@@ -1,0 +1,316 @@
+package desktop
+
+import (
+	"cmp"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"earloop/internal/library"
+	"earloop/internal/study"
+	"github.com/egoist/mygo/ui"
+)
+
+const reviewBatchSize = 5
+
+type reviewState struct {
+	cards        []study.SentenceReview // most recent activity first
+	open         bool
+	from         page // the page the round was opened in
+	round, daily *reviewRound
+	list         ui.ListState
+}
+
+type reviewRound struct {
+	keys                                  []study.ReviewKey
+	index, day                            int
+	daily, coaching, hidePrompt, assisted bool
+	answer                                string
+	before, grade                         *study.Grade
+	revealed, independent                 bool
+	audio                                 reviewAudio
+}
+
+func (r *reviewRound) key() study.ReviewKey {
+	return r.keys[r.index]
+}
+
+func (r *reviewRound) finished() bool { return r.index == len(r.keys) }
+
+func (a *app) loadReviews() {
+	cards, err := a.store.SentenceReviews()
+	if err != nil {
+		a.reportError("读取错句失败：" + err.Error())
+		return
+	}
+	a.review.cards = cards
+	a.sortReviews()
+}
+
+func (a *app) sortReviews() {
+	slices.SortFunc(a.review.cards, func(left, right study.SentenceReview) int {
+		return cmp.Or(cmp.Compare(right.Activity, left.Activity), cmp.Compare(left.EpisodeID, right.EpisodeID), cmp.Compare(left.Version, right.Version), cmp.Compare(left.SegmentID, right.SegmentID))
+	})
+}
+
+func (a *app) reviewCard(key study.ReviewKey) (study.SentenceReview, bool) {
+	for _, card := range a.review.cards {
+		if card.ReviewKey == key {
+			return card, true
+		}
+	}
+	return study.SentenceReview{}, false
+}
+
+func (a *app) saveReviews(cards []study.SentenceReview, attempt *library.Attempt) bool {
+	if err := a.store.SaveReviews(cards, attempt); err != nil {
+		a.reportError("保存复习记录失败：" + err.Error())
+		return false
+	}
+	for _, card := range cards {
+		index := slices.IndexFunc(a.review.cards, func(old study.SentenceReview) bool { return old.ReviewKey == card.ReviewKey })
+		if index >= 0 {
+			a.review.cards[index] = card
+		} else {
+			a.review.cards = append(a.review.cards, card)
+		}
+	}
+	if len(cards) > 0 {
+		a.sortReviews()
+	}
+	return true
+}
+
+func (a *app) currentReviewCard() study.SentenceReview {
+	ep, prompt := a.item().Episode, a.segment()
+	key := study.ReviewKey{EpisodeID: ep.ID, Version: ep.TranscriptVersion, SegmentID: prompt.ID}
+	if card, ok := a.reviewCard(key); ok {
+		return card
+	}
+	var ids []string
+	if unit, ok := a.focusUnit(a.index()); ok && unit.First != unit.Last {
+		ids = a.exerciseSourceIDs(prompt.ID)
+	}
+	return study.SentenceReview{ReviewKey: key, Prompt: reviewPromptSnapshot(prompt), SourceIDs: ids}
+}
+
+func reviewPromptSnapshot(prompt study.Segment) study.Segment {
+	return study.Segment{ID: prompt.ID, Text: prompt.Text, Start: prompt.Start, End: prompt.End}
+}
+
+func (a *app) saveStudyAttempt(card study.SentenceReview, grade study.Grade) bool {
+	now := time.Now()
+	attempt := reviewAttempt(card, a.answer, grade, "")
+	switch {
+	case !grade.Passed() && grade.Expected > 0 && card.Prompt.End > card.Prompt.Start && (card.Status == "" || card.Status == study.ReviewDone):
+		card.Baseline = &grade
+		card.Schedule(now)
+	case card.Status == study.ReviewPending && card.Baseline == nil && !grade.Passed():
+		card.Baseline = &grade
+	case card.Ready(study.ReviewDay(now)):
+	default:
+		return a.saveReviews(nil, &attempt)
+	}
+	card.Seen = study.ReviewDay(now)
+	return a.saveReviews([]study.SentenceReview{card}, &attempt)
+}
+
+func reviewAttempt(card study.SentenceReview, answer string, grade study.Grade, result string) library.Attempt {
+	return library.Attempt{EpisodeID: card.EpisodeID, Version: card.Version, SegmentID: card.SegmentID, SourceIDs: card.SourceIDs, Answer: answer, Grade: grade, ReviewResult: result}
+}
+
+func (a *app) revealStudyAnswer() {
+	card := a.currentReviewCard()
+	day := study.ReviewDay(time.Now())
+	if card.Ready(day) {
+		card.Seen = day
+		if !a.saveReviews([]study.SentenceReview{card}, nil) {
+			return
+		}
+	}
+	a.revealed = true
+}
+
+func (a *app) reviewEpisode(key study.ReviewKey) (int, bool) {
+	for i := range a.items {
+		ep := &a.items[i].Episode
+		if ep.ID == key.EpisodeID {
+			return i, ep.TranscriptVersion == key.Version
+		}
+	}
+	return -1, false
+}
+
+func (a *app) dailyReviewKeys(day int) []study.ReviewKey {
+	if daily := a.review.daily; daily != nil && daily.day == day && !daily.finished() {
+		return daily.keys[daily.index:]
+	}
+	var keys []study.ReviewKey
+	for _, card := range a.review.cards {
+		if !card.Ready(day) {
+			continue
+		}
+		if _, valid := a.reviewEpisode(card.ReviewKey); valid {
+			keys = append(keys, card.ReviewKey)
+			if len(keys) == reviewBatchSize {
+				break
+			}
+		}
+	}
+	return keys
+}
+
+func (a *app) rangeReviewKeys() []study.ReviewKey {
+	start, end, ok := a.practiceBounds()
+	if !ok {
+		return nil
+	}
+	ep := a.item().Episode
+	var cards []study.SentenceReview
+	for _, card := range a.review.cards {
+		if card.EpisodeID == ep.ID && card.Version == ep.TranscriptVersion && card.Status == study.ReviewPending &&
+			card.Prompt.Start >= ep.Segments[start].Start && card.Prompt.End <= ep.Segments[end].End {
+			cards = append(cards, card)
+		}
+	}
+	slices.SortStableFunc(cards, func(left, right study.SentenceReview) int { return cmp.Compare(left.Prompt.Start, right.Prompt.Start) })
+	var keys []study.ReviewKey
+	for _, card := range cards {
+		keys = append(keys, card.ReviewKey)
+	}
+	return keys
+}
+
+func (a *app) importReviewMistakes() {
+	attempts, err := a.store.UnqueuedMistakes()
+	if err != nil {
+		a.reportError("读取旧听写失败：" + err.Error())
+		return
+	}
+	now := time.Now()
+	var cards []study.SentenceReview
+	for _, attempt := range attempts {
+		key := study.ReviewKey{EpisodeID: attempt.EpisodeID, Version: attempt.Version, SegmentID: attempt.SegmentID}
+		if i, valid := a.reviewEpisode(key); valid {
+			if prompt, ok := study.ReviewPrompt(a.items[i].Episode, key, attempt.SourceIDs); ok {
+				card := study.SentenceReview{ReviewKey: key, Prompt: reviewPromptSnapshot(prompt), SourceIDs: attempt.SourceIDs, Baseline: &attempt.Grade}
+				card.Schedule(now)
+				cards = append(cards, card)
+			}
+		}
+	}
+	if len(cards) == 0 {
+		a.notice = "没有可以加入复习的旧错句。"
+	} else if a.saveReviews(cards, nil) {
+		a.notice = fmt.Sprintf("已加入 %d 句旧错句，明天可复测。", len(cards))
+	}
+}
+
+func (a *app) showReview() {
+	a.finishAudioSeek(false)
+	a.stopWordAudio()
+	if a.shadow.stage == shadowDone {
+		a.stopPlayback()
+	} else {
+		a.resetShadow()
+	}
+	if a.player != nil {
+		a.player.Pause()
+	}
+	a.playWhenReady = false
+	a.review.open, a.review.from = true, a.page
+}
+
+func (a *app) closeReview() {
+	if r := a.review.round; r != nil {
+		r.audio.close()
+		if r.daily && r.revealed {
+			r.advance()
+		}
+	}
+	a.review.round = nil
+	a.review.open = false
+}
+
+func (a *app) startReview(keys []study.ReviewKey, daily, coaching bool) {
+	if len(keys) == 0 {
+		return
+	}
+	day := study.ReviewDay(time.Now())
+	round := &reviewRound{keys: keys, day: day, daily: daily, coaching: coaching}
+	if daily {
+		if previous := a.review.daily; previous != nil && previous.day == day && !previous.finished() {
+			round = previous
+		} else {
+			a.review.daily = round
+		}
+	}
+	a.showReview()
+	a.review.round = round
+	a.openReviewAudio(round)
+}
+
+func (a *app) nextReview() {
+	r := a.review.round
+	r.advance()
+	if !r.finished() {
+		a.openReviewAudio(r)
+	}
+}
+
+func (r *reviewRound) advance() {
+	r.audio.close()
+	r.index++
+	r.answer, r.before, r.grade = "", nil, nil
+	r.revealed, r.independent = false, false
+	r.coaching, r.hidePrompt, r.assisted = false, false, false
+}
+
+func (a *app) finishReviewAnswer(card study.SentenceReview, reveal bool) {
+	r := a.review.round
+	now := time.Now()
+	day := study.ReviewDay(now)
+	isDaily := r.daily && !r.coaching && !r.assisted && card.Ready(day)
+	before := card.Baseline
+	var grade *study.Grade
+	var attempt *library.Attempt
+	if !reveal {
+		result := study.GradeDictation(card.Prompt.Text, r.answer)
+		if result.Limited || result.Expected == 0 {
+			a.reportError("这句话或答案无法评分，请缩短答案或跳过。")
+			return
+		}
+		grade = &result
+		kind := "practice"
+		if isDaily {
+			kind = "independent"
+		}
+		saved := reviewAttempt(card, r.answer, result, kind)
+		attempt = &saved
+	} else if isDaily {
+		saved := reviewAttempt(card, "", study.Grade{}, "revealed")
+		attempt = &saved
+	}
+	if isDaily {
+		card.FinishDaily(now, grade)
+	} else {
+		card.Seen = day
+	}
+	if !a.saveReviews([]study.SentenceReview{card}, attempt) {
+		return
+	}
+	r.audio.pause()
+	r.before, r.grade, r.revealed = before, grade, true
+	r.assisted, r.independent = true, isDaily
+}
+
+func recoveredReviewText(before, after *study.Grade) string {
+	if before == nil || after == nil {
+		return ""
+	}
+	if words := study.RecoveredWords(*before, *after); len(words) > 0 {
+		return "上次漏写的词，这次写出来了：" + strings.Join(words, "、")
+	}
+	return ""
+}

@@ -1,0 +1,77 @@
+package desktop
+
+import (
+	"testing"
+	"time"
+
+	"earloop/internal/source"
+)
+
+func TestSidebarFoldsIntoARailAndBack(t *testing.T) {
+	a, _ := newProviderApp(t)
+	a.page = pageLibrary
+	tt := newTester(a, 1280, 800)
+	tt.Frame()
+	if !tt.HasText("添加素材") || !tt.HasText("订阅  0") {
+		t.Fatal("the sidebar starts unfolded")
+	}
+	if err := tt.Click("收起侧边栏"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !a.prefs.CompactSidebar || tt.HasText("订阅  0") {
+		t.Fatal("folding must leave the icons only")
+	}
+	// The rail keeps every entry reachable.
+	if err := tt.Click("生词本"); err != nil || a.page != pageWords {
+		t.Fatalf("words: %v, page %d", err, a.page)
+	}
+	if err := tt.Click("设置"); err != nil || a.page != pageSettings {
+		t.Fatalf("settings: %v, page %d", err, a.page)
+	}
+	if saved, _ := a.store.Get(preferencesKey); saved == "" || !containsAny(saved, `"compactSidebar":true`) {
+		t.Fatalf("the choice must persist: %s", saved)
+	}
+	if err := tt.Click("展开侧边栏"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if a.prefs.CompactSidebar || !tt.HasText("订阅  0") {
+		t.Fatal("unfolding must bring the sidebar back")
+	}
+}
+
+// TestSidebarShowsTheWholeTitleOfASubscriptionOnHover: a long title is cut to
+// the width of the sidebar, so resting the pointer on it names the show in full.
+func TestSidebarShowsTheWholeTitleOfASubscriptionOnHover(t *testing.T) {
+	a, _ := newProviderApp(t)
+	title := "BBC Learning English - Feature: Learning English from the News"
+	show, items := newShow("https://example.com/feed.rss", source.Feed{Title: title})
+	if _, err := a.store.SaveShow(show, items); err != nil {
+		t.Fatal(err)
+	}
+	a.reloadShows()
+	a.page = pageLibrary
+	tt := newTester(a, 1280, 800)
+	tt.Frame()
+	count := func() int {
+		n := 0
+		for _, text := range tt.Texts() {
+			if text == title {
+				n++
+			}
+		}
+		return n
+	}
+	before := count()
+	rect, ok := tt.Find(title)
+	if !ok {
+		t.Fatal("the subscription is listed")
+	}
+	tt.Move(rect.X+rect.W/2, rect.Y+rect.H/2)
+	tt.Advance(2 * time.Second)
+	tt.Frame()
+	if count() <= before {
+		t.Fatalf("hovering must show the full title in a tip (%d before, %d after)", before, count())
+	}
+}

@@ -1,0 +1,543 @@
+// Package tools finds and installs the helper programs and models the app
+// relies on: yt-dlp for YouTube, ffmpeg for audio and subtitle extraction,
+// and CrispASR with Whisper models for transcription. Nothing has to be
+// installed by hand: a missing tool is downloaded into the data directory on
+// first use, verified against a pinned or published SHA-256 checksum.
+package tools
+
+import (
+	"archive/tar"
+	"archive/zip"
+	"compress/gzip"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"time"
+
+	"earloop/internal/netx"
+)
+
+// Archive is how a downloaded asset is packed.
+type Archive int
+
+const (
+	Plain Archive = iota
+	Zip
+	TarGz
+)
+
+// Asset describes one downloadable tool or model.
+type Asset struct {
+	// URLs are fallback sources; model downloads rank them by a short probe.
+	URLs []string
+	// SHA256 pins the download. When empty, ChecksumURL names a file of
+	// "<sha256>  <file>" lines and ChecksumFile is the line to use.
+	SHA256       string
+	ChecksumURL  string
+	ChecksumFile string
+	Archive      Archive
+	// Dir is the install directory under the manager's directory.
+	Dir string
+	// Entry is the file to run (or the model file) inside Dir.
+	Entry string
+	// Check is the argument list that proves an executable starts.
+	Check []string
+	// Size is a rough download size in bytes, for progress text only.
+	Size int64
+	// Whole unpacks every file of a zip, for a program that needs the libraries
+	// beside it; otherwise only Entry is taken out.
+	Whole bool
+	// Executable marks programs; models are plain data files.
+	Executable bool
+	// System lists program names to look for on the machine first.
+	System []string
+}
+
+// Progress reports a download. A negative done reports a stage in label.
+type Progress func(label string, done, total int64)
+
+// Manager locates and installs assets under Dir.
+type Manager struct {
+	Dir    string
+	HTTP   *http.Client
+	Assets map[string]Asset
+	// SearchDirs are checked after PATH, because a macOS app starts with a
+	// minimal PATH that lacks Homebrew.
+	SearchDirs []string
+}
+
+// NewManager returns a manager with the built-in assets for this machine.
+func NewManager(dir string) *Manager {
+	return &Manager{Dir: dir, HTTP: netx.NewClient(), Assets: DefaultAssets(runtime.GOOS, runtime.GOARCH), SearchDirs: []string{"/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin"}}
+}
+
+// Names of the built-in assets.
+const (
+	YtDlp    = "yt-dlp"
+	FFmpeg   = "ffmpeg"
+	CrispASR = "crispasr"
+)
+
+func modelAsset(file, sha string, size int64) Asset {
+	return Asset{
+		URLs:   []string{"https://huggingface.co/ggerganov/whisper.cpp/resolve/main/" + file, "https://hf-mirror.com/ggerganov/whisper.cpp/resolve/main/" + file},
+		SHA256: sha, Dir: "models", Entry: file, Size: size,
+	}
+}
+
+// DefaultAssets lists what can be installed on the given platform. The
+// checksums pin the exact files that were tested.
+func DefaultAssets(goos, goarch string) map[string]Asset {
+	assets := map[string]Asset{
+		"model:base":           modelAsset("ggml-base-q5_1.bin", "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898", 59707625),
+		"model:small":          modelAsset("ggml-small-q5_1.bin", "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb", 190085487),
+		"model:base.en":        modelAsset("ggml-base.en-q5_1.bin", "4baf70dd0d7c4247ba2b81fafd9c01005ac77c2f9ef064e00dcf195d0e2fdd2f", 59721011),
+		"model:small.en":       modelAsset("ggml-small.en-q5_1.bin", "bfdff4894dcb76bbf647d56263ea2a96645423f1669176f4844a1bf8e478ad30", 190098681),
+		"model:large-v3-turbo": modelAsset("ggml-large-v3-turbo-q5_0.bin", "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2", 574041195),
+	}
+	switch goos {
+	case "darwin":
+		addMacTools(assets, goarch)
+	case "windows":
+		if goarch == "amd64" {
+			addWindowsTools(assets)
+		}
+	}
+	return assets
+}
+
+// addMacTools adds the helper programs for macOS, where yt-dlp is one binary
+// for both processors.
+func addMacTools(assets map[string]Asset, goarch string) {
+	assets[YtDlp] = Asset{
+		URLs:         []string{"https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_macos"},
+		ChecksumURL:  "https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS",
+		ChecksumFile: "yt-dlp_macos",
+		Dir:          "yt-dlp", Entry: "yt-dlp", Check: []string{"--version"}, Executable: true, Size: 37466304,
+		System: []string{"yt-dlp"},
+	}
+	switch goarch {
+	case "arm64":
+		assets[FFmpeg] = Asset{
+			URLs:    []string{"https://www.osxexperts.net/ffmpeg91arm.zip"},
+			SHA256:  "2d645bb619ba294ae7a4f7a01aa251d549610bfdcd82c7ec03fc963afcb59d5a",
+			Archive: Zip, Dir: "ffmpeg-9.1", Entry: "ffmpeg", Check: []string{"-version"}, Executable: true, Size: 28645875,
+			System: []string{"ffmpeg"},
+		}
+		assets[CrispASR] = Asset{
+			URLs:    []string{"https://github.com/CrispStrobe/CrispASR/releases/download/v0.8.54/crispasr-macos-arm64.tar.gz"},
+			SHA256:  "7b04a0ad344293f360636985e26a02efb8ef7f84fa2def991eaa3f4237f105dc",
+			Archive: TarGz, Dir: "crispasr-v0.8.54", Entry: "crispasr-macos-arm64/crispasr", Check: []string{"--version"}, Executable: true, Size: 18679584,
+		}
+	case "amd64":
+		assets[FFmpeg] = Asset{
+			URLs:    []string{"https://www.osxexperts.net/ffmpeg80intel.zip"},
+			SHA256:  "2d24d22db78c87f394a5822867acd5c5dc5e762cd261a44bd26923f3a5af3e07",
+			Archive: Zip, Dir: "ffmpeg-8.0", Entry: "ffmpeg", Check: []string{"-version"}, Executable: true, Size: 26155398,
+			System: []string{"ffmpeg"},
+		}
+		assets[CrispASR] = Asset{
+			URLs:    []string{"https://github.com/CrispStrobe/CrispASR/releases/download/v0.8.54/crispasr-macos-x86_64.tar.gz"},
+			SHA256:  "b1f263696566de64f1a8d36ae4014acf8dcb2c6376431d0cb30a011d7bd7c5c6",
+			Archive: TarGz, Dir: "crispasr-v0.8.54", Entry: "crispasr-macos-x86_64/crispasr", Check: []string{"--version"}, Executable: true, Size: 19275032,
+		}
+	}
+}
+
+// addWindowsTools adds the helper programs for Windows on x86-64.
+func addWindowsTools(assets map[string]Asset) {
+	assets[YtDlp] = Asset{
+		URLs:         []string{"https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe"},
+		ChecksumURL:  "https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS",
+		ChecksumFile: "yt-dlp.exe",
+		Dir:          "yt-dlp", Entry: "yt-dlp.exe", Check: []string{"--version"}, Executable: true, Size: 18000000,
+		System: []string{"yt-dlp"},
+	}
+	assets[FFmpeg] = Asset{
+		URLs:    []string{"https://github.com/GyanD/codexffmpeg/releases/download/7.1.1/ffmpeg-7.1.1-essentials_build.zip"},
+		SHA256:  "04861d3339c5ebe38b56c19a15cf2c0cc97f5de4fa8910e4d47e5e6404e4a2d4",
+		Archive: Zip, Dir: "ffmpeg-7.1.1", Entry: "ffmpeg-7.1.1-essentials_build/bin/ffmpeg.exe", Check: []string{"-version"}, Executable: true, Size: 92234348,
+		System: []string{"ffmpeg"},
+	}
+	assets[CrispASR] = Asset{
+		URLs:    []string{"https://github.com/CrispStrobe/CrispASR/releases/download/v0.8.54/crispasr-windows-x86_64-cpu.zip"},
+		SHA256:  "7bfb1f91babc278032235b9210c2b867f6968152b70a9eccc615db488a8a6c1e",
+		Archive: Zip, Whole: true, Dir: "crispasr-v0.8.54", Entry: "crispasr-windows-x86_64-cpu/crispasr.exe", Check: []string{"--version"}, Executable: true, Size: 9480964,
+	}
+}
+
+// ErrUnsupported means the asset cannot be installed on this platform.
+var ErrUnsupported = errors.New("当前系统暂不支持自动安装")
+
+func (m *Manager) path(a Asset) string {
+	return filepath.Join(m.Dir, a.Dir, filepath.FromSlash(a.Entry))
+}
+
+// Find returns the path of an installed asset: a copy already on the machine
+// first, then the app's own. The bool is false when neither exists.
+func (m *Manager) Find(name string) (string, bool) {
+	a, ok := m.Assets[name]
+	if !ok {
+		return "", false
+	}
+	for _, program := range a.System {
+		if p, err := exec.LookPath(program); err == nil {
+			return p, true
+		}
+		for _, dir := range m.SearchDirs {
+			p := filepath.Join(dir, program)
+			if info, err := os.Stat(p); err == nil && !info.IsDir() && info.Mode()&0o111 != 0 {
+				return p, true
+			}
+		}
+	}
+	if info, err := os.Stat(m.path(a)); err == nil && info.Size() > 0 {
+		return m.path(a), true
+	}
+	return "", false
+}
+
+// Managed reports whether name resolves to the app's own copy.
+func (m *Manager) Managed(name string) bool {
+	p, ok := m.Find(name)
+	return ok && strings.HasPrefix(p, m.Dir)
+}
+
+// Ensure returns the path of name, downloading and verifying it first when it
+// is not installed.
+func (m *Manager) Ensure(ctx context.Context, name string, progress Progress) (string, error) {
+	if p, ok := m.Find(name); ok {
+		return p, nil
+	}
+	a, ok := m.Assets[name]
+	if !ok {
+		return "", fmt.Errorf("%s：%w", name, ErrUnsupported)
+	}
+	if err := m.install(ctx, a, name, progress); err != nil {
+		return "", fmt.Errorf("安装 %s 失败：%w", strings.TrimPrefix(name, "model:"), err)
+	}
+	return m.path(a), nil
+}
+
+func (m *Manager) install(ctx context.Context, a Asset, name string, progress Progress) error {
+	if err := os.MkdirAll(m.Dir, 0o700); err != nil {
+		return err
+	}
+	want, err := m.expectedSum(ctx, a)
+	if err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(m.Dir, "download-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	defer tmp.Close()
+	label := strings.TrimPrefix(name, "model:")
+	var lastErr error
+	if strings.HasPrefix(name, "model:") {
+		lastErr = m.fetchModel(ctx, a, want, tmp, progress)
+	} else {
+		for _, url := range a.URLs {
+			if _, err = tmp.Seek(0, io.SeekStart); err == nil {
+				err = tmp.Truncate(0)
+			}
+			if err != nil {
+				return err
+			}
+			var got string
+			if got, lastErr = m.fetch(ctx, url, tmp, label, a.Size, progress); lastErr != nil {
+				if ctx.Err() != nil {
+					return ctx.Err()
+				}
+				continue
+			}
+			if got != want {
+				lastErr = fmt.Errorf("校验失败：下载内容的 SHA-256 与预期不符（%s）", url)
+				continue
+			}
+			lastErr = nil
+			break
+		}
+	}
+	if lastErr != nil {
+		return lastErr
+	}
+	dir := filepath.Join(m.Dir, a.Dir)
+	if err = os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	switch a.Archive {
+	case Zip:
+		err = extractZip(tmp.Name(), dir, a.Entry, a.Whole)
+	case TarGz:
+		err = extractTarGz(tmp.Name(), dir)
+	default:
+		// Close before moving on Windows; the source and destination share
+		// the tools directory, so a plain file needs no second full copy.
+		if err = tmp.Close(); err == nil {
+			err = os.Rename(tmp.Name(), m.path(a))
+		}
+	}
+	if err != nil {
+		return err
+	}
+	if a.Executable {
+		if err = os.Chmod(m.path(a), 0o755); err != nil {
+			return err
+		}
+		if err = run(ctx, m.path(a), a.Check); err != nil {
+			os.Remove(m.path(a))
+			return fmt.Errorf("下载的程序无法运行：%w", err)
+		}
+	}
+	return nil
+}
+
+func (m *Manager) expectedSum(ctx context.Context, a Asset) (string, error) {
+	if a.SHA256 != "" {
+		return a.SHA256, nil
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, a.ChecksumURL, nil)
+	if err != nil {
+		return "", err
+	}
+	resp, err := m.HTTP.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("读取校验文件失败：%s", resp.Status)
+	}
+	data, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil {
+		return "", err
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		if fields := strings.Fields(line); len(fields) == 2 && fields[1] == a.ChecksumFile {
+			return fields[0], nil
+		}
+	}
+	return "", fmt.Errorf("校验文件中没有 %s", a.ChecksumFile)
+}
+
+func (m *Manager) fetch(ctx context.Context, url string, dst io.Writer, label string, size int64, progress Progress) (string, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("User-Agent", "Earloop/0.1")
+	resp, err := m.HTTP.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("服务器返回 %s：%s", resp.Status, url)
+	}
+	total := resp.ContentLength
+	if total <= 0 {
+		total = size
+	}
+	h := sha256.New()
+	buf := make([]byte, 64<<10)
+	var done int64
+	for {
+		n, err := resp.Body.Read(buf)
+		if n > 0 {
+			h.Write(buf[:n])
+			if _, werr := dst.Write(buf[:n]); werr != nil {
+				return "", werr
+			}
+			done += int64(n)
+			if progress != nil {
+				progress(label, done, total)
+			}
+		}
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return "", err
+		}
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+func run(ctx context.Context, path string, args []string) error {
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	if out, err := exec.CommandContext(ctx, path, args...).CombinedOutput(); err != nil {
+		return fmt.Errorf("%w：%s", err, strings.TrimSpace(string(out)))
+	}
+	return nil
+}
+
+func copyFile(src, dst string) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	if err = os.MkdirAll(filepath.Dir(dst), 0o700); err != nil {
+		return err
+	}
+	part := dst + ".part"
+	out, err := os.OpenFile(part, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o700)
+	if err != nil {
+		return err
+	}
+	_, err = io.Copy(out, in)
+	if closeErr := out.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		os.Remove(part)
+		return err
+	}
+	return os.Rename(part, dst)
+}
+
+// safeJoin refuses archive paths that would leave dir.
+func safeJoin(dir, name string) (string, error) {
+	p := filepath.Join(dir, filepath.FromSlash(name))
+	if rel, err := filepath.Rel(dir, p); err != nil || strings.HasPrefix(rel, "..") {
+		return "", fmt.Errorf("压缩包包含不安全的路径：%s", name)
+	}
+	return p, nil
+}
+
+// extractZip unpacks entry from the archive into dir, or, with whole, every
+// file of it.
+func extractZip(archive, dir, entry string, whole bool) error {
+	r, err := zip.OpenReader(archive)
+	if err != nil {
+		return err
+	}
+	defer r.Close()
+	found := false
+	for _, f := range r.File {
+		if f.FileInfo().IsDir() || strings.HasPrefix(f.Name, "__MACOSX/") || !whole && f.Name != entry {
+			continue
+		}
+		if err = extractZipFile(f, dir); err != nil {
+			return err
+		}
+		found = found || f.Name == entry
+	}
+	if !found {
+		return fmt.Errorf("压缩包中没有 %s", entry)
+	}
+	return nil
+}
+
+func extractZipFile(f *zip.File, dir string) error {
+	dst, err := safeJoin(dir, f.Name)
+	if err != nil {
+		return err
+	}
+	if err = os.MkdirAll(filepath.Dir(dst), 0o700); err != nil {
+		return err
+	}
+	rc, err := f.Open()
+	if err != nil {
+		return err
+	}
+	defer rc.Close()
+	tmp := dst + ".src"
+	if err = writeFile(tmp, rc); err != nil {
+		return err
+	}
+	defer os.Remove(tmp)
+	return copyFile(tmp, dst)
+}
+
+func extractTarGz(archive, dir string) error {
+	f, err := os.Open(archive)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	gz, err := gzip.NewReader(f)
+	if err != nil {
+		return err
+	}
+	tr := tar.NewReader(gz)
+	for {
+		h, err := tr.Next()
+		if err == io.EOF {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		dst, err := safeJoin(dir, h.Name)
+		if err != nil {
+			return err
+		}
+		switch h.Typeflag {
+		case tar.TypeDir:
+			err = os.MkdirAll(dst, 0o700)
+		case tar.TypeReg:
+			if err = os.MkdirAll(filepath.Dir(dst), 0o700); err == nil {
+				err = writeFile(dst, tr)
+			}
+			if err == nil {
+				err = os.Chmod(dst, os.FileMode(h.Mode)&0o777|0o600)
+			}
+		}
+		if err != nil {
+			return err
+		}
+	}
+}
+
+func writeFile(path string, r io.Reader) error {
+	out, err := os.OpenFile(path, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	_, err = io.Copy(out, r)
+	if closeErr := out.Close(); err == nil {
+		err = closeErr
+	}
+	return err
+}
+
+// UpdateYtDlp updates the app's own yt-dlp in place. YouTube changes often, so
+// an old copy stops working; a copy installed by the user is left alone.
+func (m *Manager) UpdateYtDlp(ctx context.Context) error {
+	a, ok := m.Assets[YtDlp]
+	if !ok || !m.Managed(YtDlp) {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
+	defer cancel()
+	if out, err := exec.CommandContext(ctx, m.path(a), "-U").CombinedOutput(); err != nil {
+		return fmt.Errorf("更新 yt-dlp 失败：%s", strings.TrimSpace(string(out)))
+	}
+	return os.WriteFile(m.path(a)+".checked", nil, 0o600)
+}
+
+// YtDlpUpdateDue reports whether the app's yt-dlp was last updated over a week ago.
+func (m *Manager) YtDlpUpdateDue() bool {
+	a, ok := m.Assets[YtDlp]
+	if !ok || !m.Managed(YtDlp) {
+		return false
+	}
+	info, err := os.Stat(m.path(a) + ".checked")
+	if err != nil {
+		info, err = os.Stat(m.path(a))
+	}
+	return err == nil && time.Since(info.ModTime()) > 7*24*time.Hour
+}

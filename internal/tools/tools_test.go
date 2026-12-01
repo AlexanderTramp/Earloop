@@ -1,0 +1,247 @@
+package tools
+
+import (
+	"archive/tar"
+	"archive/zip"
+	"bytes"
+	"compress/gzip"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+const script = "#!/bin/sh\necho ok\n"
+
+func sum(b []byte) string { h := sha256.Sum256(b); return hex.EncodeToString(h[:]) }
+
+func zipOf(t *testing.T, files map[string]string) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	w := zip.NewWriter(&buf)
+	for name, body := range files {
+		f, _ := w.Create(name)
+		f.Write([]byte(body))
+	}
+	w.Close()
+	return buf.Bytes()
+}
+
+func tarOf(t *testing.T, files map[string]string) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	gz := gzip.NewWriter(&buf)
+	tw := tar.NewWriter(gz)
+	for name, body := range files {
+		tw.WriteHeader(&tar.Header{Name: name, Mode: 0o755, Size: int64(len(body)), Typeflag: tar.TypeReg})
+		tw.Write([]byte(body))
+	}
+	tw.Close()
+	gz.Close()
+	return buf.Bytes()
+}
+
+func server(t *testing.T, files map[string][]byte) *httptest.Server {
+	t.Helper()
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if body, ok := files[r.URL.Path]; ok {
+			w.Write(body)
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	t.Cleanup(s.Close)
+	return s
+}
+
+func manager(t *testing.T, assets map[string]Asset) *Manager {
+	t.Helper()
+	return &Manager{Dir: t.TempDir(), HTTP: &http.Client{}, Assets: assets}
+}
+
+func TestEnsureInstallsPlainProgramWithPublishedChecksum(t *testing.T) {
+	s := server(t, map[string][]byte{"/prog": []byte(script), "/SUMS": []byte(fmt.Sprintf("%s  prog\n%s  other\n", sum([]byte(script)), "00"))})
+	m := manager(t, map[string]Asset{"prog": {URLs: []string{s.URL + "/prog"}, ChecksumURL: s.URL + "/SUMS", ChecksumFile: "prog", Dir: "prog", Entry: "prog", Check: []string{}, Executable: true}})
+	var reported bool
+	path, err := m.Ensure(context.Background(), "prog", func(label string, done, total int64) { reported = reported || (label == "prog" && done > 0) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command(path).Output(); err != nil || strings.TrimSpace(string(out)) != "ok" {
+		t.Fatalf("run = %q, %v", out, err)
+	}
+	if !reported || !m.Managed("prog") {
+		t.Fatalf("reported = %v, managed = %v", reported, m.Managed("prog"))
+	}
+	if again, _ := m.Ensure(context.Background(), "prog", nil); again != path {
+		t.Fatalf("second Ensure = %q", again)
+	}
+}
+
+func TestEnsureExtractsArchives(t *testing.T) {
+	zipped := zipOf(t, map[string]string{"ffmpeg": script, "README": "x"})
+	tarred := tarOf(t, map[string]string{"asr/crisp": script, "asr/lib.dylib": "lib"})
+	s := server(t, map[string][]byte{"/ff.zip": zipped, "/asr.tgz": tarred})
+	m := manager(t, map[string]Asset{
+		"ff":  {URLs: []string{s.URL + "/ff.zip"}, SHA256: sum(zipped), Archive: Zip, Dir: "ff", Entry: "ffmpeg", Check: []string{}, Executable: true},
+		"asr": {URLs: []string{s.URL + "/asr.tgz"}, SHA256: sum(tarred), Archive: TarGz, Dir: "asr", Entry: "asr/crisp", Check: []string{}, Executable: true},
+	})
+	for _, name := range []string{"ff", "asr"} {
+		if _, err := m.Ensure(context.Background(), name, nil); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(m.Dir, "asr", "asr", "lib.dylib")); err != nil {
+		t.Fatal("tar neighbours were not extracted:", err)
+	}
+	if _, err := os.Stat(filepath.Join(m.Dir, "ff", "README")); err == nil {
+		t.Fatal("zip extracted more than the entry")
+	}
+}
+
+func TestEnsureRejectsBadChecksumAndFallsBackToMirror(t *testing.T) {
+	good := []byte("model-data")
+	s := server(t, map[string][]byte{"/bad": []byte("tampered"), "/good": good})
+	asset := Asset{URLs: []string{s.URL + "/bad", s.URL + "/missing", s.URL + "/good"}, SHA256: sum(good), Dir: "models", Entry: "m.bin"}
+	m := manager(t, map[string]Asset{"model:x": asset})
+	path, err := m.Ensure(context.Background(), "model:x", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(path); !bytes.Equal(data, good) {
+		t.Fatalf("model = %q", data)
+	}
+
+	asset.URLs = []string{s.URL + "/bad"}
+	m = manager(t, map[string]Asset{"model:x": asset})
+	if _, err = m.Ensure(context.Background(), "model:x", nil); err == nil || !strings.Contains(err.Error(), "校验失败") {
+		t.Fatalf("err = %v", err)
+	}
+	if _, ok := m.Find("model:x"); ok {
+		t.Fatal("a rejected download was installed")
+	}
+}
+
+func TestEnsureDeletesProgramThatDoesNotRun(t *testing.T) {
+	broken := []byte("not a program")
+	s := server(t, map[string][]byte{"/p": broken})
+	m := manager(t, map[string]Asset{"p": {URLs: []string{s.URL + "/p"}, SHA256: sum(broken), Dir: "p", Entry: "p", Executable: true}})
+	if _, err := m.Ensure(context.Background(), "p", nil); err == nil {
+		t.Fatal("expected failure")
+	}
+	if _, ok := m.Find("p"); ok {
+		t.Fatal("a broken program was kept")
+	}
+}
+
+func TestEnsureUnknownAndFindPrefersSystemCopy(t *testing.T) {
+	m := manager(t, map[string]Asset{"sh": {System: []string{"sh"}, Dir: "sh", Entry: "sh"}})
+	if _, err := m.Ensure(context.Background(), "nope", nil); err == nil {
+		t.Fatal("expected unsupported error")
+	}
+	if p, ok := m.Find("sh"); !ok || m.Managed("sh") {
+		t.Fatalf("Find = %q, %v", p, ok)
+	}
+}
+
+func TestSafeJoinRejectsTraversal(t *testing.T) {
+	if _, err := safeJoin("/a/b", "../evil"); err == nil {
+		t.Fatal("expected error")
+	}
+	if p, err := safeJoin("/a/b", "x/y"); err != nil || p != "/a/b/x/y" {
+		t.Fatalf("got %q, %v", p, err)
+	}
+}
+
+func TestDefaultAssetsAreComplete(t *testing.T) {
+	for _, arch := range []string{"arm64", "amd64"} {
+		for name, a := range DefaultAssets("darwin", arch) {
+			if len(a.URLs) == 0 || a.Dir == "" || a.Entry == "" || (a.SHA256 == "" && a.ChecksumURL == "") {
+				t.Errorf("%s/%s incomplete: %+v", arch, name, a)
+			}
+		}
+	}
+	for _, platform := range []struct{ goos, goarch string }{{"darwin", "arm64"}, {"darwin", "amd64"}, {"windows", "amd64"}} {
+		assets := DefaultAssets(platform.goos, platform.goarch)
+		for _, name := range []string{YtDlp, FFmpeg, CrispASR} {
+			a, ok := assets[name]
+			if !ok {
+				t.Errorf("%s/%s has no %s", platform.goos, platform.goarch, name)
+				continue
+			}
+			if platform.goos == "windows" && !strings.HasSuffix(a.Entry, ".exe") {
+				t.Errorf("%s on Windows must be an .exe: %s", name, a.Entry)
+			}
+			if a.Archive == Zip && !strings.Contains(a.Entry, strings.TrimSuffix(filepath.Base(a.Entry), ".exe")) {
+				t.Errorf("%s: bad entry %s", name, a.Entry)
+			}
+		}
+	}
+	if len(DefaultAssets("windows", "arm64")) != len(DefaultAssets("linux", "amd64")) {
+		t.Error("platforms without built-in programs only have the models")
+	}
+}
+
+func TestExtractZipTakesTheEntryOrEverything(t *testing.T) {
+	archive := filepath.Join(t.TempDir(), "a.zip")
+	data := zipOf(t, map[string]string{"top/bin/prog.exe": "exe", "top/bin/prog.dll": "dll", "top/doc.txt": "doc", "__MACOSX/._junk": "x"})
+	if err := os.WriteFile(archive, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	one := t.TempDir()
+	if err := extractZip(archive, one, "top/bin/prog.exe", false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(one, "top/bin/prog.exe")); err != nil {
+		t.Fatal("the entry must be unpacked below its folders")
+	}
+	if _, err := os.Stat(filepath.Join(one, "top/bin/prog.dll")); err == nil {
+		t.Fatal("only the entry is unpacked")
+	}
+	all := t.TempDir()
+	if err := extractZip(archive, all, "top/bin/prog.exe", true); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"top/bin/prog.exe", "top/bin/prog.dll", "top/doc.txt"} {
+		if _, err := os.Stat(filepath.Join(all, name)); err != nil {
+			t.Fatalf("whole unpacking lost %s", name)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(all, "__MACOSX")); err == nil {
+		t.Fatal("macOS archive junk must stay out")
+	}
+	if err := extractZip(archive, t.TempDir(), "missing.exe", false); err == nil {
+		t.Fatal("a missing entry is an error")
+	}
+}
+
+// TestLiveDownloads installs every built-in asset from the real servers.
+// It downloads over 150 MB, so it only runs with EARLOOP_LIVE_TOOLS=1.
+func TestLiveDownloads(t *testing.T) {
+	if os.Getenv("EARLOOP_LIVE_TOOLS") == "" {
+		t.Skip("EARLOOP_LIVE_TOOLS is not set")
+	}
+	m := NewManager(t.TempDir())
+	m.SearchDirs = nil
+	for name, a := range m.Assets {
+		a.System = nil
+		m.Assets[name] = a
+	}
+	for _, name := range []string{YtDlp, FFmpeg, CrispASR, "model:base.en"} {
+		path, err := m.Ensure(context.Background(), name, nil)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		t.Logf("%s -> %s", name, path)
+	}
+	if !m.Managed(YtDlp) || m.YtDlpUpdateDue() {
+		t.Fatal("a fresh yt-dlp is managed and not due for an update")
+	}
+}

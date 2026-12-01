@@ -1,0 +1,12 @@
+{
+  "name": "Earloop",
+  "slug": "earloop",
+  "identifier": "app.earloop",
+  "version": "0.4.0",
+  "out": "build",
+  "macos": {
+    "infoPlist": {
+      "NSMicrophoneUsageDescription": "口语跟读需要麦克风权限。录音仅用于跟读练习。"
+    }
+  }
+}

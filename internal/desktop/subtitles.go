@@ -1,0 +1,297 @@
+package desktop
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"path/filepath"
+	"strings"
+
+	"earloop/internal/source"
+	"earloop/internal/study"
+	"earloop/internal/tools"
+	"earloop/internal/transcribe"
+)
+
+// Labels for where an episode's subtitles came from.
+const (
+	subtitleOfficial   = "官方字幕"
+	subtitleLocalFile  = "本地字幕文件"
+	subtitleEmbedded   = "视频内嵌字幕"
+	subtitleChosen     = "手动选择的字幕"
+	subtitleTranscript = "自动转写"
+)
+
+var videoExts = map[string]bool{".mp4": true, ".m4v": true, ".mov": true, ".mkv": true, ".webm": true}
+
+// subtitles is a transcript together with where it came from.
+type subtitles struct {
+	data       []byte
+	origin     string
+	recognized bool
+	// pending is set when data is only the start of a transcript that speech
+	// recognition goes on writing.
+	pending *study.Pending
+}
+
+// ensureTool returns the path of a helper program or model, downloading it
+// the first time. Progress is reported as "正在下载 …".
+func (a *app) ensureTool(ctx context.Context, report func(string), name string) (string, error) {
+	label := name
+	if name == tools.YtDlp {
+		label = "视频下载组件"
+	}
+	if id, ok := strings.CutPrefix(name, "model:"); ok {
+		label = "语音识别模型 " + id
+	}
+	var source string
+	progress := downloadReporter(func(text string) { report(strings.TrimSpace(text + " " + source)) }, "正在下载 "+label)
+	return a.ensureToolProgress(ctx, name, func(stage string, done, total int64) {
+		if done < 0 {
+			report(stage)
+			return
+		}
+		if strings.HasPrefix(stage, "下载源：") {
+			source = stage
+		}
+		progress(done, total)
+	})
+}
+
+// Serialize installs because concurrent jobs share the same tools folder.
+func (a *app) ensureToolProgress(ctx context.Context, name string, progress tools.Progress) (string, error) {
+	a.toolMu.Lock()
+	defer a.toolMu.Unlock()
+	return a.toolbox().Ensure(ctx, name, progress)
+}
+
+// findSubtitles gets a transcript for media that came without one. It tries,
+// in order: a text subtitle track inside a video, speech recognition (when
+// switched on), and finally asking the user for a file when allowDialog is set.
+// language is the spoken language, as transcribe.Language guesses it. The
+// error explains why nothing worked.
+func (a *app) findSubtitles(ctx context.Context, report func(string), media, title, language string, allowDialog bool) (subtitles, error) {
+	var reason error
+	if videoExts[strings.ToLower(filepath.Ext(media))] {
+		if found, err := a.embeddedSubtitles(ctx, report, media); err == nil {
+			return found, nil
+		} else if ctx.Err() != nil {
+			return subtitles{}, ctx.Err()
+		}
+	}
+	if a.prefsOf(ctx).Transcribe {
+		found, err := a.recognizeSpeech(ctx, report, media, language)
+		if err == nil {
+			return found, nil
+		}
+		if ctx.Err() != nil {
+			return subtitles{}, ctx.Err()
+		}
+		reason = fmt.Errorf("自动转写失败（%w）", err)
+	} else {
+		reason = errors.New("没有字幕，且自动转写未开启")
+	}
+	if !allowDialog {
+		return subtitles{}, reason
+	}
+	recordError(a.dataDir, fmt.Sprintf("《%s》字幕获取失败：%s", title, reason))
+	path, err := a.askSubtitle(fmt.Sprintf("「%s」%s，请选择字幕文件", title, reason))
+	if err != nil {
+		// Keep the failed fallback's cause when the file dialog is dismissed.
+		// A bare errNoSelection would hide the tool or recognition failure.
+		return subtitles{}, fmt.Errorf("%w；选择字幕未完成：%w", reason, err)
+	}
+	data, err := readSubtitleFile(path)
+	if err != nil {
+		return subtitles{}, err
+	}
+	return subtitles{data: data, origin: subtitleChosen}, nil
+}
+
+func (a *app) embeddedSubtitles(ctx context.Context, report func(string), media string) (subtitles, error) {
+	ffmpeg, err := a.ensureTool(ctx, report, tools.FFmpeg)
+	if err != nil {
+		return subtitles{}, err
+	}
+	report("正在检查视频内嵌字幕…")
+	data, err := transcribe.Embedded(ctx, ffmpeg, media)
+	if err != nil {
+		return subtitles{}, err
+	}
+	if _, _, err = study.ParseSubtitles(data); err != nil {
+		return subtitles{}, err
+	}
+	return subtitles{data: data, origin: subtitleEmbedded}, nil
+}
+
+// Recognition works through media piece by piece: a short first piece, so the
+// episode can be opened as soon as it is done, then longer ones.
+const (
+	firstPieceSeconds = 90
+	laterPieceSeconds = 300
+)
+
+// pieceSeconds is the length of the piece that starts at from.
+func pieceSeconds(from float64) float64 {
+	if from <= 0 {
+		return firstPieceSeconds
+	}
+	return laterPieceSeconds
+}
+
+// speechEngine readies the programs and the model that recognise a language,
+// downloading what is missing. The model is the one chosen in the settings of
+// the job in ctx, or its multilingual counterpart for languages other than
+// English; model names it.
+func (a *app) speechEngine(ctx context.Context, report func(string), language string) (engine transcribe.Engine, model string, err error) {
+	model = asrModelFor(a.prefsOf(ctx).Model, language)
+	engine = transcribe.Engine{Language: language}
+	if language == "zh" {
+		// Without a hint Whisper may answer in Traditional characters.
+		engine.Prompt = "以下是普通话的句子。"
+	}
+	for _, step := range []struct {
+		name string
+		path *string
+	}{{tools.FFmpeg, &engine.FFmpeg}, {tools.CrispASR, &engine.CrispASR}, {"model:" + model, &engine.Model}} {
+		path, err := a.ensureTool(ctx, report, step.name)
+		if err != nil {
+			return engine, model, err
+		}
+		*step.path = path
+	}
+	return engine, model, nil
+}
+
+// recognizeSpeech transcribes the start of media in the given language: pieces
+// are recognised until one has speech in it. If the media goes on after that,
+// the result says so (pending), and recognizeRest carries on from there.
+func (a *app) recognizeSpeech(ctx context.Context, report func(string), media, language string) (subtitles, error) {
+	engine, model, err := a.speechEngine(ctx, report, language)
+	if err != nil {
+		return subtitles{}, err
+	}
+	progress := func(stage string, percent int) {
+		if percent >= 0 {
+			report(fmt.Sprintf("%s %d%%（%s）", stage, percent, filepath.Base(media)))
+		} else {
+			report(stage + "…")
+		}
+	}
+	origin := subtitleTranscript + "（Whisper " + model + "）"
+	for from := 0.; ; {
+		srt, next, done, err := recognizeSentences(ctx, engine, media, from, pieceSeconds(from), progress)
+		if err != nil {
+			return subtitles{}, err
+		}
+		if len(srt) > 0 {
+			found := subtitles{data: srt, origin: origin, recognized: true}
+			if !done {
+				found.pending = &study.Pending{Done: next, Total: transcribe.Duration(ctx, engine.FFmpeg, media), Language: language}
+			}
+			return found, nil
+		}
+		if done {
+			return subtitles{}, errors.New("没有识别出语音内容")
+		}
+		from = next
+	}
+}
+
+// fetchVideo downloads one video with yt-dlp, keeping the app's copy of
+// yt-dlp current, and finds subtitles for it: the official ones when the site
+// has them, otherwise the usual fallbacks.
+func (a *app) fetchVideo(ctx context.Context, report func(string), video source.Video, allowDialog bool) (study.Episode, error) {
+	downloaded, err := a.downloadVideo(ctx, report, video)
+	if err != nil {
+		return study.Episode{}, err
+	}
+	var found subtitles
+	if downloaded.SubtitlePath != "" {
+		data, err := readSubtitleFile(downloaded.SubtitlePath)
+		if err != nil {
+			return study.Episode{}, err
+		}
+		found = subtitles{data: data, origin: subtitleOfficial}
+	} else if found, err = a.findSubtitles(ctx, report, downloaded.MediaPath, downloaded.Title, transcribe.Language(downloaded.Title), allowDialog); err != nil {
+		return study.Episode{}, err
+	}
+	ep, err := a.episodeWith(downloaded.MediaPath, downloaded.Title, video.Origin, found)
+	ep.SourceURL = video.PageURL
+	return ep, err
+}
+
+// downloadVideo saves a video and its official subtitles with yt-dlp.
+func (a *app) downloadVideo(ctx context.Context, report func(string), video source.Video) (_ source.YouTubeResult, downloadErr error) {
+	if video.IsYouTube() {
+		finish, err := a.beginYouTubeRequest(ctx, report)
+		if err != nil {
+			return source.YouTubeResult{}, err
+		}
+		defer func() { downloadErr = finish(downloadErr) }()
+	}
+	ytdlp, err := a.ensureTool(ctx, report, tools.YtDlp)
+	if err != nil {
+		return source.YouTubeResult{}, err
+	}
+	if a.toolbox().YtDlpUpdateDue() {
+		report("正在更新视频下载组件…")
+		// An outdated copy still works for a while, so a failed update
+		// should not block the import.
+		_ = a.toolbox().UpdateYtDlp(ctx)
+	}
+	// ffmpeg joins the video and audio streams these sites serve apart.
+	// Without it, a single file that already has sound is used.
+	ffmpeg, err := a.ensureTool(ctx, report, tools.FFmpeg)
+	if err != nil {
+		ffmpeg = ""
+	}
+	report("正在获取视频和字幕…")
+	var login source.YouTubeLogin
+	if video.IsYouTube() {
+		var cleanup func()
+		login, cleanup = a.youtubeCredentials(a.prefsOf(ctx))
+		defer cleanup()
+	}
+	return source.FetchVideo(ctx, ytdlp, video, filepath.Join(a.dataDir, "media"), source.YouTubeOptions{
+		Login: login, FFmpeg: ffmpeg,
+		Progress: report,
+	})
+}
+
+// episodeWith builds an episode from media and the subtitles found for it.
+func (a *app) episodeWith(media, title, origin string, found subtitles) (study.Episode, error) {
+	ep, err := newEpisode(media, found.data)
+	if err != nil {
+		return study.Episode{}, err
+	}
+	if found.pending != nil {
+		// The sentences are the first of many: give them the version the rest
+		// will have too.
+		ep.Pending, ep.TranscriptVersion = found.pending, study.RecognizedVersion(ep.ID)
+		if ep.Segments, err = study.ParseChunk(found.data, ep.TranscriptVersion, 0); err != nil {
+			return study.Episode{}, err
+		}
+	}
+	if !found.recognized {
+		grouped := study.GroupSubtitles(ep.Segments)
+		if len(grouped) != len(ep.Segments) {
+			ep.Segments = grouped
+			ep.TranscriptVersion = study.Digest([]byte("subtitle-groups-v1|" + ep.TranscriptVersion))
+		}
+	}
+	if title != "" {
+		ep.Title = title
+	}
+	ep.Source, ep.SubtitleSource = origin, found.origin
+	return ep, nil
+}
+
+// asrModelFor is the Whisper model to use for a language: the chosen one for
+// English, its multilingual counterpart otherwise.
+func asrModelFor(model, language string) string {
+	if language == "en" {
+		return model
+	}
+	return strings.TrimSuffix(model, ".en")
+}

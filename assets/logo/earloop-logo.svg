@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+  <title>Earloop</title>
+  <g transform="translate(8 8) scale(6)" fill="none" stroke="#0D0D0D" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke-width="1.8">
+      <path d="M3 12v-2a4 4 0 0 1 4-4h14M18.5 3.6 21 6l-2.5 2.4"/>
+      <path d="M21 12v2a4 4 0 0 1-4 4H3M5.5 15.6 3 18l2.5 2.4"/>
+    </g>
+    <g stroke-width="1.25">
+      <path d="M9 11v2M10.5 10v4M12 9.2v5.6M13.5 10v4M15 11v2"/>
+    </g>
+  </g>
+  <!-- The wordmark is live text: it needs a bold sans-serif installed. For a
+       release, outline it in a design tool. -->
+  <text x="176" y="102" font-family="Inter, 'SF Pro Display', 'Helvetica Neue', Arial, sans-serif" font-size="84" font-weight="700" letter-spacing="-2" fill="#0D0D0D">Earloop</text>
+</svg>

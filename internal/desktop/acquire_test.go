@@ -1,0 +1,528 @@
+package desktop
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"earloop/internal/library"
+	"earloop/internal/source"
+	"earloop/internal/tools"
+)
+
+const fakeFFmpeg = `#!/bin/sh
+case "$*" in
+  *-map*) for last; do :; done
+    if [ -n "$EMBEDDED_SUBTITLES" ]; then printf '%s' "$EMBEDDED_SUBTITLES"; else printf '1\n00:00:00,000 --> 00:00:01,000\nEmbedded line.\n'; fi > "$last" ;;
+  *-ar*) for last; do :; done
+    # A piece is WAV_SECONDS long, or, in the long-recording tests, 90 seconds
+    # for the first piece and 2 for the next.
+    secs="${WAV_SECONDS:-1}"
+    if [ -n "$PIECES" ]; then case "$5" in 0.000) secs=90 ;; *) secs=2 ;; esac; fi
+    head -c $((44 + 32000 * secs)) /dev/zero > "$last" ;;
+  *) printf '%s\n' "$LISTING" >&2; exit 1 ;;
+esac
+`
+
+const fakeCrispASR = `#!/bin/sh
+while [ $# -gt 0 ]; do case "$1" in -of) out="$2";; -f) wav="$2";; esac; shift; done
+printf 'progress = 100%%\n' >&2
+if [ -n "$ASR_SUBTITLES" ]; then
+  printf '%s' "$ASR_SUBTITLES" > "$out.srt"
+elif [ -z "$PIECES" ]; then
+  printf '1\n00:00:00,000 --> 00:00:02,000\n Spoken line.\n' > "$out.srt"
+elif [ "$(wc -c < "$wav")" -gt 1000000 ]; then
+  printf '1\n00:00:00,000 --> 00:00:02,000\n First.\n\n2\n00:00:50,000 --> 00:00:55,000\n Second.\n\n3\n00:01:28,500 --> 00:01:30,000\n Cut off\n' > "$out.srt"
+else
+  printf '1\n00:00:00,500 --> 00:00:01,500\n Third.\n' > "$out.srt"
+fi
+`
+
+// fakeYtDlp saves audio and, unless NO_SUBS is set, an official subtitle.
+const fakeYtDlp = `#!/bin/sh
+for last; do :; done
+id="${last##*v=}"
+for a in "$@"; do case "$a" in */*.%\(ext\)s) out="$(dirname "$a")";; esac; done
+printf 'audio-%s' "$id" > "$out/$id.m4a"
+if [ -z "$NO_SUBS" ]; then
+  if [ -n "$OFFICIAL_SUBTITLES" ]; then printf '%s' "$OFFICIAL_SUBTITLES"; else printf '1\n00:00:00,000 --> 00:00:01,000\nOfficial line.\n'; fi > "$out/$id.en.vtt"
+fi
+printf '{"title":"Video %s"}' "$id" > "$out/$id.info.json"
+`
+
+// installFakeTools puts stand-in programs where the tool manager looks for
+// installed copies, so no test downloads anything.
+func installFakeTools(t *testing.T, a *app) {
+	t.Helper()
+	dir := t.TempDir()
+	m := &tools.Manager{Dir: dir, Assets: map[string]tools.Asset{}}
+	for name, body := range map[string]string{tools.FFmpeg: fakeFFmpeg, tools.CrispASR: fakeCrispASR, tools.YtDlp: fakeYtDlp, "model:base.en": "model", "model:base": "model"} {
+		m.Assets[name] = tools.Asset{Dir: name, Entry: "bin", Executable: !strings.HasPrefix(name, "model:")}
+		path := filepath.Join(dir, name, "bin")
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a.tools = m
+	a.jobPrefs = preferences{Transcribe: true, Model: "base.en"}
+}
+
+func writeMedia(t *testing.T, name string, data []byte) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), name)
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestMediaWithoutSubtitlesIsTranscribed(t *testing.T) {
+	a := newImportTestApp(t, podcastServer(t))
+	installFakeTools(t, a)
+	out, err := a.workPaths(context.Background(), func(string) {}, []string{writeMedia(t, "talk.wav", testWAV())})
+	if err != nil || len(out.episodes) != 1 {
+		t.Fatalf("%+v, %v", out, err)
+	}
+	ep := out.episodes[0].episode
+	if ep.SubtitleSource != "自动转写（Whisper base.en）" || ep.Segments[0].Text != "Spoken line." || ep.Source != "本地文件" {
+		t.Fatalf("episode = %+v", ep)
+	}
+	if got := sourceLabel(ep); got != "本地文件 / 自动转写（Whisper base.en）" {
+		t.Fatalf("label = %q", got)
+	}
+}
+
+func TestVideoWithEmbeddedSubtitlesSkipsRecognition(t *testing.T) {
+	a := newImportTestApp(t, podcastServer(t))
+	installFakeTools(t, a)
+	t.Setenv("LISTING", "  Stream #0:2[0x3](eng): Subtitle: mov_text (tx3g / 0x67337874)")
+	out, err := a.workPaths(context.Background(), func(string) {}, []string{writeMedia(t, "clip.mp4", []byte("video"))})
+	if err != nil || len(out.episodes) != 1 {
+		t.Fatalf("%+v, %v", out, err)
+	}
+	if ep := out.episodes[0].episode; ep.SubtitleSource != subtitleEmbedded || ep.Segments[0].Text != "Embedded line." {
+		t.Fatalf("episode = %+v", ep)
+	}
+
+	// Without a subtitle track the same video falls back to recognition.
+	t.Setenv("LISTING", "  Stream #0:1(eng): Audio: aac")
+	if out, err = a.workPaths(context.Background(), func(string) {}, []string{writeMedia(t, "plain.mp4", []byte("video2"))}); err != nil {
+		t.Fatal(err)
+	}
+	if ep := out.episodes[0].episode; !strings.HasPrefix(ep.SubtitleSource, subtitleTranscript) {
+		t.Fatalf("episode = %+v", ep)
+	}
+}
+
+func TestRecognitionOffReportsBatchFilesInsteadOfAsking(t *testing.T) {
+	a := newImportTestApp(t, podcastServer(t))
+	installFakeTools(t, a)
+	a.jobPrefs.Transcribe = false
+	paths := []string{writeMedia(t, "a.wav", testWAV()), writeMedia(t, "b.wav", append(testWAV(), 1))}
+	if _, err := a.workPaths(context.Background(), func(string) {}, paths); err == nil || !strings.Contains(err.Error(), "自动转写未开启") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestYouTubeShowItemUsesOfficialSubtitlesThenRecognition(t *testing.T) {
+	a := newImportTestApp(t, podcastServer(t))
+	installFakeTools(t, a)
+	show := library.Show{ID: "s1", Title: "Daily English", FeedURL: "https://www.youtube.com/feeds/videos.xml?playlist_id=UULFx"}
+	item := library.ShowItem{GUID: "yt:video:abcDEF12345", Title: "Fill me in", AudioURL: "https://www.youtube.com/watch?v=abcDEF12345"}
+
+	out, err := a.workShowItem(context.Background(), func(string) {}, show, item)
+	if err != nil || len(out.episodes) != 1 {
+		t.Fatalf("%+v, %v", out, err)
+	}
+	got := out.episodes[0]
+	if got.showID != "s1" || got.guid != item.GUID || got.episode.Title != "Fill me in" || got.episode.Source != "YouTube · Daily English" || got.episode.SubtitleSource != subtitleOfficial {
+		t.Fatalf("imported = %+v", got)
+	}
+
+	t.Setenv("NO_SUBS", "1")
+	item.AudioURL = "https://www.youtube.com/watch?v=zzzDEF12345"
+	if out, err = a.workShowItem(context.Background(), func(string) {}, show, item); err != nil {
+		t.Fatal(err)
+	}
+	if ep := out.episodes[0].episode; !strings.HasPrefix(ep.SubtitleSource, subtitleTranscript) {
+		t.Fatalf("a video without subtitles must be recognised: %+v", ep)
+	}
+}
+
+func TestPodcastItemWithoutTranscriptIsRecognised(t *testing.T) {
+	srv := podcastServer(t)
+	a := newImportTestApp(t, srv)
+	installFakeTools(t, a)
+	show := library.Show{ID: "s1", Title: "Everyday English", FeedURL: srv.URL + "/feed"}
+	item := library.ShowItem{GUID: "g", Title: "No transcript", AudioURL: srv.URL + "/ep1.wav"}
+	out, err := a.workShowItem(context.Background(), func(string) {}, show, item)
+	if err != nil || len(out.episodes) != 1 {
+		t.Fatalf("%+v, %v", out, err)
+	}
+	if ep := out.episodes[0].episode; ep.Source != "播客 · Everyday English" || !strings.HasPrefix(ep.SubtitleSource, subtitleTranscript) {
+		t.Fatalf("episode = %+v", ep)
+	}
+	item.TranscriptURL = srv.URL + "/ep1.srt"
+	if out, err = a.workShowItem(context.Background(), func(string) {}, show, item); err != nil || out.episodes[0].episode.SubtitleSource != subtitleOfficial {
+		t.Fatalf("a published transcript wins: %+v, %v", out, err)
+	}
+}
+
+func TestApplyOutcomeKeepsTheEpisodeBeingStudied(t *testing.T) {
+	a := newImportTestApp(t, podcastServer(t))
+	installFakeTools(t, a)
+	for _, name := range []string{"first.wav", "second.wav"} {
+		path := writeMedia(t, name, append(testWAV(), byte(len(name))))
+		found, err := a.findSubtitles(context.Background(), func(string) {}, path, name, "en", false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ep, err := a.episodeWith(path, name, "本地文件", found)
+		if err != nil {
+			t.Fatal(err)
+		}
+		a.applyOutcome(outcome{episodes: []importedEpisode{{episode: ep}}})
+	}
+	studying := a.item().Episode.ID
+	a.applyOutcome(outcome{message: "工具已就绪"})
+	if a.item() == nil || a.item().Episode.ID != studying || !strings.Contains(a.notice, "工具已就绪") {
+		t.Fatalf("selection moved: item=%v notice=%q", a.item(), a.notice)
+	}
+}
+
+func TestRefreshAllStoresNewEpisodesAndReports(t *testing.T) {
+	srv := podcastServer(t)
+	a := newImportTestApp(t, srv)
+	feed, err := source.FetchFeed(context.Background(), srv.Client(), srv.URL+"/feed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	show, items := newShow(srv.URL+"/feed", feed)
+	if _, err = a.store.SaveShow(show, items[:0]); err != nil {
+		t.Fatal(err)
+	}
+	broken := library.Show{ID: "broken", Title: "Broken", FeedURL: srv.URL + "/missing"}
+	if _, err = a.store.SaveShow(broken, nil); err != nil {
+		t.Fatal(err)
+	}
+	a.reloadShows()
+
+	shows := append([]library.Show(nil), a.shows...)
+	a.applyRefresh(shows, fetchShows(context.Background(), source.Resolver{HTTP: srv.Client()}, shows), false)
+	if !strings.Contains(a.notice, "新增 1 集") || !strings.Contains(a.notice, "Everyday English") {
+		t.Fatalf("a scheduled run reports new episodes: %q", a.notice)
+	}
+	if a.autoUpdatedAt.IsZero() || len(a.shows) != 2 {
+		t.Fatalf("checked at %v, shows %d", a.autoUpdatedAt, len(a.shows))
+	}
+
+	a.notice = ""
+	a.applyRefresh(shows, fetchShows(context.Background(), source.Resolver{HTTP: srv.Client()}, shows), false)
+	if a.notice != "" {
+		t.Fatalf("a scheduled run with nothing new stays silent: %q", a.notice)
+	}
+	a.applyRefresh(shows, fetchShows(context.Background(), source.Resolver{HTTP: srv.Client()}, shows), true)
+	if !strings.Contains(a.err, "1 个读取失败") {
+		t.Fatalf("a manual run reports failures: %q", a.err)
+	}
+}
+
+func TestAutoUpdateDueFollowsTheChosenInterval(t *testing.T) {
+	a := &app{}
+	now := time.Now()
+	if a.autoUpdateDue(now) {
+		t.Fatal("zero preferences turn updates off")
+	}
+	a.prefs.AutoUpdateHours = 6
+	if !a.autoUpdateDue(now) {
+		t.Fatal("never checked means due")
+	}
+	a.autoUpdatedAt = now.Add(-5 * time.Hour)
+	if a.autoUpdateDue(now) {
+		t.Fatal("not due yet")
+	}
+	a.autoUpdatedAt = now.Add(-7 * time.Hour)
+	if !a.autoUpdateDue(now) {
+		t.Fatal("due")
+	}
+}
+
+func TestPreferencesPersistOverDefaults(t *testing.T) {
+	a := newImportTestApp(t, podcastServer(t))
+	a.loadPreferences()
+	if a.prefs != defaultPreferences {
+		t.Fatalf("defaults = %+v", a.prefs)
+	}
+	a.prefs.Transcribe, a.prefs.Browser, a.prefs.AutoUpdateHours = false, "chrome", 0
+	a.savePreferences()
+	a.prefs = preferences{}
+	a.loadPreferences()
+	if a.prefs.Transcribe || a.prefs.Browser != "chrome" || a.prefs.AutoUpdateHours != 0 || a.prefs.Model != "small.en" {
+		t.Fatalf("loaded = %+v", a.prefs)
+	}
+}
+
+func TestSearchResultsAreShownAndSubscribable(t *testing.T) {
+	a := newImportTestApp(t, podcastServer(t))
+	a.page = pageImport
+	a.searchQuery = "all ears english"
+	a.finishSearch([]source.SearchResult{{Title: "All Ears English", Author: "Lindsay", Kind: "播客", Link: "https://feeds/x"}}, nil)
+	tt := newTester(a, 1120, 900)
+	for _, want := range []string{"All Ears English", "播客 · Lindsay", "订阅"} {
+		if !tt.HasText(want) {
+			t.Fatalf("missing %q on the import page", want)
+		}
+	}
+	a.finishSearch(nil, nil)
+	if tt = newTester(a, 1120, 900); !tt.HasText("没有找到相关节目") {
+		t.Fatal("an empty search must say so")
+	}
+	a.finishSearch(nil, context.DeadlineExceeded)
+	if tt = newTester(a, 1120, 900); !tt.HasText("context deadline exceeded") {
+		t.Fatal("a failed search must show why")
+	}
+	a.finishSearch([]source.SearchResult{{Title: "All Ears English", Kind: "播客", Link: "https://feeds/x"}}, nil)
+	a.searchQuery = "  "
+	if tt = newTester(a, 1120, 900); tt.HasText("All Ears English") || a.searched || len(a.searchResults) != 0 {
+		t.Fatal("clearing the search box must clear its results")
+	}
+}
+
+func TestSettingsPagesRender(t *testing.T) {
+	a := newImportTestApp(t, podcastServer(t))
+	a.prefs = defaultPreferences
+	for _, tab := range []settingsTab{settingsTools, settingsUpdate} {
+		a.openSettings(tab)
+		tt := newTester(a, 1120, 900)
+		want := map[settingsTab][]string{settingsTools: {"自动转写", "识别模型", "yt-dlp", "YouTube 登录状态", "在应用内登录 YouTube"}, settingsUpdate: {"自动检查订阅", "立即检查全部订阅"}}[tab]
+		for _, text := range want {
+			if !tt.HasText(text) {
+				t.Fatalf("tab %d is missing %q", tab, text)
+			}
+		}
+	}
+	a.openSettings(settingsTools)
+	tt := newTester(a, 1120, 900)
+	if err := tt.Click("没有字幕时自动转写"); err != nil || a.prefs.Transcribe {
+		t.Fatalf("turning recognition off: %v, %+v", err, a.prefs)
+	}
+}
+
+// recommend makes the given shows the recommendations of the learner's region.
+func recommend(t *testing.T, a *app, shows ...recommended) {
+	t.Helper()
+	saved := regionSubscriptions
+	regionSubscriptions = map[string][]recommended{regionGlobal: shows}
+	a.prefs.Region = regionGlobal
+	t.Cleanup(func() { regionSubscriptions = saved })
+}
+
+func TestDefaultSubscriptionsAreSeededOnceAndSurviveUnsubscribe(t *testing.T) {
+	srv := podcastServer(t)
+	a := newImportTestApp(t, srv)
+	recommend(t, a, recommended{"Everyday English", srv.URL + "/feed"}, recommended{"Offline", srv.URL + "/missing"})
+
+	pending := a.pendingDefaults()
+	if len(pending) != 2 {
+		t.Fatalf("pending = %+v", pending)
+	}
+	a.page = pageHome
+	a.applyDefaults(pending, fetchDefaults(context.Background(), a.resolver, pending))
+	if len(a.shows) != 1 {
+		t.Fatalf("shows = %d", len(a.shows))
+	}
+	if !strings.Contains(a.err, "Offline 暂时无法连接") {
+		t.Fatalf("an unreachable default must be reported: %q", a.err)
+	}
+	if len(a.items) != 1 || a.page != pageHome || len(a.jobs) != 0 {
+		t.Fatalf("the latest episode is downloaded without leaving the page: items=%d page=%d jobs=%d", len(a.items), a.page, len(a.jobs))
+	}
+	if !strings.Contains(a.notice, "素材已添加：《Fill Me In》") {
+		t.Fatalf("notice = %q", a.notice)
+	}
+	if left := a.pendingDefaults(); len(left) != 1 || left[0].name != "Offline" {
+		t.Fatalf("an unreachable show is retried next launch: %+v", left)
+	}
+
+	if err := a.store.DeleteShow(a.shows[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	a.reloadShows()
+	if left := a.pendingDefaults(); len(left) != 1 {
+		t.Fatalf("an unsubscribed show must not return: %+v", left)
+	}
+}
+
+func TestRegionSubscriptionsListTheRecommendedShows(t *testing.T) {
+	if got := len(regionSubscriptions[regionGlobal]); got != 8 {
+		t.Fatalf("global: got %d", got)
+	}
+	if got := len(regionSubscriptions[regionChina]); got != 5 {
+		t.Fatalf("china: got %d", got)
+	}
+	for region, list := range regionSubscriptions {
+		for _, r := range list {
+			if r.name == "" || !strings.HasPrefix(r.link, "https://") {
+				t.Fatalf("%s: bad entry %+v", region, r)
+			}
+		}
+	}
+	for _, r := range regionSubscriptions[regionChina] {
+		if !strings.HasPrefix(r.link, "https://www.xiaoyuzhoufm.com/podcast/") {
+			t.Fatalf("a mainland recommendation must be a 小宇宙 show: %+v", r)
+		}
+	}
+}
+
+func TestNothingIsSubscribedBeforeTheRegionIsChosen(t *testing.T) {
+	srv := podcastServer(t)
+	a := newImportTestApp(t, srv)
+	saved := regionSubscriptions
+	regionSubscriptions = map[string][]recommended{regionChina: {{"Everyday English", srv.URL + "/feed"}}}
+	t.Cleanup(func() { regionSubscriptions = saved })
+
+	if pending := a.pendingDefaults(); len(pending) != 0 {
+		t.Fatalf("pending = %+v", pending)
+	}
+	a.needsSetup = true
+	a.closed = true // the background fetch of the shows then changes nothing
+	a.chooseRegion(regionChina)
+	if a.needsSetup || a.prefs.Region != regionChina {
+		t.Fatalf("the choice must end the setup: %+v", a.prefs)
+	}
+	if saved, _ := a.store.Get(preferencesKey); !strings.Contains(saved, `"region":"china"`) {
+		t.Fatalf("the region must be remembered: %s", saved)
+	}
+	if pending := a.pendingDefaults(); len(pending) != 1 {
+		t.Fatalf("the chosen region's shows are due: %+v", pending)
+	}
+}
+func TestFirstRunSetupAsksForTheRegion(t *testing.T) {
+	a := newImportTestApp(t, podcastServer(t))
+	a.needsSetup = true
+	a.closed = true // choosing starts the background fetch of the shows; keep it inert
+	tt := newTester(a, 1120, 900)
+	for _, text := range []string{"欢迎使用 Earloop", "选择国内", "选择国外", "Learning English Conversations"} {
+		if !tt.HasText(text) {
+			t.Fatalf("the setup is missing %q", text)
+		}
+	}
+	if err := tt.Click("选择国内"); err != nil {
+		t.Fatal(err)
+	}
+	if a.needsSetup || a.prefs.Region != regionChina {
+		t.Fatalf("choosing 国内 must end the setup: needsSetup=%v region=%q", a.needsSetup, a.prefs.Region)
+	}
+	if tt = newTester(a, 1120, 900); tt.HasText("欢迎使用 Earloop") {
+		t.Fatal("the setup must go away once a region is chosen")
+	}
+}
+
+func TestAYouTubeShowIsNotTheRecommendedXiaoyuzhouShow(t *testing.T) {
+	a := newImportTestApp(t, podcastServer(t))
+	a.shows = []library.Show{{ID: "y", Title: "All Ears English", FeedURL: "https://www.youtube.com/feeds/videos.xml?playlist_id=x"}}
+	if _, ok := a.subscribedDefault(recommended{"All Ears English", "https://www.xiaoyuzhoufm.com/podcast/p"}); ok {
+		t.Fatal("a subscription of another channel must not stand in for the recommendation")
+	}
+	if _, ok := a.subscribedDefault(recommended{"All Ears English", "https://www.youtube.com/channel/c"}); !ok {
+		t.Fatal("the same channel counts")
+	}
+}
+
+func TestNewestItemPrefersTheLatestPublishDate(t *testing.T) {
+	items := []library.ShowItem{{GUID: "a", Published: 10}, {GUID: "b", Published: 30}, {GUID: "c", Published: 20}}
+	if got, _ := newestItem(items); got.GUID != "b" {
+		t.Fatalf("got %s", got.GUID)
+	}
+	undated := []library.ShowItem{{GUID: "first"}, {GUID: "second"}}
+	if got, _ := newestItem(undated); got.GUID != "first" {
+		t.Fatalf("feed order decides when dates are missing: %s", got.GUID)
+	}
+	if _, ok := newestItem(nil); ok {
+		t.Fatal("an empty feed has no latest episode")
+	}
+}
+
+func TestAlreadySubscribedDefaultsGetTheirLatestEpisodeOnce(t *testing.T) {
+	srv := podcastServer(t)
+	a := newImportTestApp(t, srv)
+	link := srv.URL + "/feed"
+	recommend(t, a, recommended{"Everyday English", link}, recommended{"Dropped Show", srv.URL + "/dropped"})
+
+	// Subscribed on an earlier launch, before episodes were fetched.
+	resolved, err := a.resolver.Resolve(context.Background(), link)
+	if err != nil {
+		t.Fatal(err)
+	}
+	show, items := newShow(resolved.URL, resolved.Feed)
+	if _, err := a.store.SaveShow(show, items); err != nil {
+		t.Fatal(err)
+	}
+	a.reloadShows()
+
+	targets := a.latestBacklog()
+	if len(targets) != 1 || targets[0].show.ID != show.ID || targets[0].link != link {
+		t.Fatalf("only the subscribed recommendation is due: %+v", targets)
+	}
+
+	a.page = pageHome
+	a.importBacklog()
+	if len(a.items) != 1 {
+		t.Fatalf("the latest episode should be imported: %d", len(a.items))
+	}
+	if left := a.latestBacklog(); len(left) != 0 {
+		t.Fatalf("an imported default must not come back: %+v", left)
+	}
+
+	// Deleting the episode later must not trigger another download.
+	if err := a.store.Set(latestKey(link), "1"); err != nil {
+		t.Fatal(err)
+	}
+	if left := a.latestBacklog(); len(left) != 0 {
+		t.Fatalf("left = %+v", left)
+	}
+}
+
+func TestANewestEpisodeAlreadyInTheLibraryCountsAsGiven(t *testing.T) {
+	srv := podcastServer(t)
+	a := newImportTestApp(t, srv)
+	recommend(t, a, recommended{"Everyday English", srv.URL + "/feed"})
+	link := srv.URL + "/feed"
+	resolved, _ := a.resolver.Resolve(context.Background(), link)
+	show, items := newShow(resolved.URL, resolved.Feed)
+	a.store.SaveShow(show, items)
+	if err := a.store.MarkImported(show.ID, items[0].GUID, "episode-1"); err != nil {
+		t.Fatal(err)
+	}
+	a.reloadShows()
+	if got := a.latestBacklog(); len(got) != 0 {
+		t.Fatalf("got %+v", got)
+	}
+	if done, _ := a.store.Get(latestKey(link)); done == "" {
+		t.Fatal("the episode being present must be remembered")
+	}
+}
+
+func TestChinesePodcastIsRecognisedWithTheMultilingualModel(t *testing.T) {
+	srv := podcastServer(t)
+	a := newImportTestApp(t, srv)
+	installFakeTools(t, a)
+	show := library.Show{ID: "s1", Title: "机核游戏频道", FeedURL: srv.URL + "/feed"}
+	item := library.ShowItem{GUID: "g", Title: "元宇宙批评", AudioURL: srv.URL + "/ep1.wav"}
+	out, err := a.workShowItem(context.Background(), func(string) {}, show, item)
+	if err != nil || len(out.episodes) != 1 {
+		t.Fatalf("%+v, %v", out, err)
+	}
+	if got := out.episodes[0].episode.SubtitleSource; !strings.HasSuffix(got, "（Whisper base）") {
+		t.Fatalf("a Chinese episode needs the model without .en: %s", got)
+	}
+	if asrModelFor("small.en", "en") != "small.en" || asrModelFor("small.en", "zh") != "small" || asrModelFor("large-v3-turbo", "zh") != "large-v3-turbo" {
+		t.Fatal("model choice per language")
+	}
+}

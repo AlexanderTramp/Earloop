@@ -1,0 +1,74 @@
+package playback
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"time"
+
+	"github.com/egoist/mygo/audio"
+)
+
+func PlayAudioClip(ctx context.Context, ffmpeg, media string, start, end time.Duration, onStart ...func()) error {
+	if start < 0 || end <= start {
+		return errors.New("原句的时间范围无效")
+	}
+	temp, err := os.CreateTemp("", "earloop-sentence-*.wav")
+	if err != nil {
+		return err
+	}
+	path := temp.Name()
+	defer os.Remove(path)
+	if err := temp.Close(); err != nil {
+		return err
+	}
+	out, err := exec.CommandContext(ctx, ffmpeg, "-nostdin", "-y", "-loglevel", "error",
+		"-ss", fmt.Sprintf("%.3f", start.Seconds()), "-i", media,
+		"-t", fmt.Sprintf("%.3f", (end-start).Seconds()), "-vn", "-ac", "2", "-c:a", "pcm_s16le", path).CombinedOutput()
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if err != nil {
+		return fmt.Errorf("无法提取原句音频：%w %s", err, lastLine(string(out)))
+	}
+	file, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	return PlayAudio(ctx, file, onStart...)
+}
+
+func PlayAudio(ctx context.Context, source io.ReadSeeker, onStart ...func()) error {
+	player, err := audio.OpenStream(source)
+	if err != nil {
+		if closer, ok := source.(io.Closer); ok {
+			_ = closer.Close()
+		}
+		return err
+	}
+	defer player.Close()
+	if player.Duration() == 0 {
+		return errors.New("没有可播放的音频")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	done := make(chan struct{})
+	off := player.OnEnd(func() { close(done) })
+	defer off()
+	player.Play()
+	for _, start := range onStart {
+		if start != nil {
+			start()
+		}
+	}
+	select {
+	case <-done:
+		return audio.Err()
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}

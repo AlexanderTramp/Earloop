@@ -1,0 +1,598 @@
+// Package desktop coordinates native views. Media players and study state are
+// owned by the main thread; background work publishes through Window.Update.
+package desktop
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"earloop/internal/library"
+	"earloop/internal/playback"
+	"earloop/internal/source"
+	"earloop/internal/study"
+	"earloop/internal/tools"
+	"earloop/internal/translate"
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
+)
+
+type app struct {
+	components      componentSetup
+	youtube         *youtubeLogin
+	youtubeRequests youtubeRequests
+	// media says whether the open episode's media file can be played.
+	media  mediaState
+	tr     translation
+	rec    recognition
+	shadow shadow
+	// celebration is when a high-scoring dictation or shadowing last ended.
+	celebration  time.Time
+	openRecorder func(context.Context, string) (recorder, error)
+	// afplay is the program that plays a recording; empty means the system's.
+	afplay                  string
+	confirmDelete, deleting string
+	// pick is the selection mode of the library page.
+	pick   libraryPick
+	toolMu sync.Mutex
+	jobs   []*importJob
+	// imported maps a library episode to the subscription listing it came from.
+	imported            map[string]library.RecentItem
+	fakeTranslator      translate.Translator
+	win                 *mygo.Window
+	store               *library.Store
+	items               []library.Item
+	current             int
+	player              *playback.Player
+	playerOpened        time.Time
+	converting          string // id of the episode whose audio is being converted for playback
+	bookmarks           map[string]bool
+	analysed            map[string]string // saved grammar analyses by sentence ID
+	list                *ui.ListState
+	historyList         ui.ListState // the playback record page
+	libraryList         ui.ListState
+	query, libraryQuery string
+	subtitleView        int
+	answer              string
+	draftID             string // identity of the answer currently loaded in the editor
+	grade               *study.Grade
+	revealed            bool
+	revealFeedback      bool
+	listening           listeningPractice
+	subtitleFixOpen     bool
+	boundaryFix         boundaryFixState
+	pendingSeek         *float64
+	seekSettles         time.Time
+	audioSeek           audioSeekDrag
+	lastSave            time.Time
+	lastPersisted       string
+	err, notice         string
+	noticeShown         string    // the notice the toast is timing
+	noticeSince         time.Time // when the toast first showed it
+	importing, closed   bool
+	// needsSetup is set while the first-run setup, which asks for the learner's
+	// region, is on screen.
+	needsSetup   bool
+	page         page
+	review       reviewState
+	focus        focusViewState
+	segmentation segmentationState
+	settingsTab  settingsTab
+	dataDir      string
+	// configBase is the user's config directory, where the choice of the data
+	// folder is kept; it is empty when the folder cannot be changed, such as
+	// when it was given on the command line.
+	configBase               string
+	resolver                 source.Resolver
+	prefs, jobPrefs          preferences
+	tools                    *tools.Manager
+	toolsOnce                sync.Once
+	refreshing               bool
+	stopAutoUpdate           func()
+	autoUpdatedAt            time.Time
+	searchQuery, searchError string
+	searchResults            []source.SearchResult
+	searching, searched      bool
+	importURL, importStatus  string
+	importCancel             context.CancelFunc
+	shows                    []library.Show
+	updates                  []library.RecentItem
+	thumbs                   thumbCache
+	showsList                ui.ListState
+	showID                   string
+	showItems                []library.ShowItem
+	blurbs                   blurbs
+	lookup                   lookupState
+	grammar                  grammarState
+	rng                      loopRange // the AB loop over sentences
+	practiceContext          bool      // explicit browsing outside the frozen short-practice range
+	practiceTranscriptAll    bool      // transient whole-transcript view within a practice range
+	practiceReturnID         string
+	practiceReturnPosition   float64
+	speak                    func(context.Context, string) error
+	edgeSpeak                func(context.Context, string, func()) error
+	playlistOpen             bool
+	playWhenReady            bool // the player bar asked to play before the media was ready
+	stopAfterCaption         bool // one-shot source playback from a saved analysis
+	showList                 *ui.ListState
+	// showFocus is the GUID of the episode the subscription page points at,
+	// and showScroll says the page still has to scroll to it.
+	showFocus          string
+	showScroll         bool
+	confirmUnsubscribe bool
+	coverRepairTried   bool // the stale video pictures of subscriptions were refreshed this run
+	showMore           bool // the subscription page's extra actions are open
+	showFilter         showFilter
+	followed           string // segment the sentence list last scrolled to
+	forceFollow        bool   // the next frame scrolls to the current sentence
+	hideSidebar        bool
+	// scopeSwitched is set once the learner has changed between the normal
+	// page and focus practice, which is when the page change animates; the
+	// first page the app opens does not fade in.
+	scopeSwitched          bool
+	dark                   bool // the interface is in the dark appearance this frame
+	systemDark             bool // the system is in dark mode
+	reduceMotion           bool // the desktop asks for less motion
+	wave                   appearanceWave
+	subscriptionsCollapsed bool
+	studyFrom              page // the page the study page was opened from
+	sidebarTab             int
+	prov                   providerState
+	appUpdate              appUpdateState
+	secrets                secretStore // nil means the system keychain
+	keys                   keyCache
+	learn                  learning     // progress of the open episode
+	stars                  starBook     // every star earned
+	lockHint               study.Mode   // the locked ability whose hint is open
+	egg                    eggState     // the prize animation for the Golden Loop
+	profile                profileState // the page of stars
+}
+
+func Run(dataDir, media, subtitle string) (runErr error) {
+	defer func() {
+		if runErr != nil {
+			recordError(dataDir, "启动失败："+runErr.Error())
+		}
+	}()
+	store, err := library.Open(filepath.Join(dataDir, "library.sqlite"))
+	if err != nil {
+		return err
+	}
+	defer store.Close()
+	if err := RebaseLegacyMedia(store, dataDir); err != nil {
+		return err
+	}
+	items, err := store.List()
+	if err != nil {
+		return err
+	}
+	a := &app{store: store, dataDir: dataDir, resolver: source.NewResolver(), items: items, current: -1, page: pageHome, bookmarks: map[string]bool{}, youtube: newYouTubeLogin(), speak: newSpeaker(), edgeSpeak: speakWithEdge}
+	if base, err := os.UserConfigDir(); err == nil && ResolveDataDir(base) == dataDir {
+		a.configBase = base
+		a.reportError(TakeMoveFailure(base))
+	}
+	a.loadPreferences()
+	a.loadReviews()
+	a.needsSetup = a.prefs.Region == ""
+	a.reloadShows()
+	if last, e := store.Get(autoUpdateKey); e == nil && last != "" {
+		if unix, e := strconv.ParseInt(last, 10, 64); e == nil {
+			a.autoUpdatedAt = time.Unix(unix, 0)
+		}
+	}
+	a.loadProviders()
+	mygo.App.SetName("Earloop")
+	mygo.App.WhenReady(func() {
+		a.win = mygo.NewWindow(windowOptions(ui.View(a.view)))
+		a.win.OnClose(func(e *mygo.CloseEvent) {
+			if err := a.save(); err != nil {
+				a.reportError(err.Error())
+				e.PreventDefault()
+				a.win.Invalidate()
+				return
+			}
+			a.close()
+		})
+		a.win.OnClosed(func() { mygo.App.Quit() })
+		a.win.OnFileDrop(func(e *mygo.FileDropEvent) {
+			a.importPaths(e.Paths)
+			a.win.Invalidate()
+		})
+		a.refreshYouTubeLogin()
+		a.components.after = func() {
+			if media != "" {
+				a.importPaths([]string{media, subtitle})
+			}
+			a.seedDefaults()
+			a.resumeRecognition()
+			a.stopAutoUpdate = a.startAutoUpdate()
+			a.autoUpdate()
+		}
+		a.prepareComponents()
+	})
+	mygo.App.OnWillQuit(func(e *mygo.QuitEvent) {
+		if err := a.save(); err != nil {
+			a.reportError(err.Error())
+			e.PreventDefault()
+			if a.win != nil {
+				a.win.Invalidate()
+			}
+		}
+	})
+	mygo.App.OnQuit(func() { a.close() })
+	mygo.App.Run()
+	return nil
+}
+
+func (a *app) item() *library.Item {
+	if a.current < 0 || a.current >= len(a.items) {
+		return nil
+	}
+	return &a.items[a.current]
+}
+func (a *app) index() int {
+	item := a.item()
+	if item == nil {
+		return -1
+	}
+	for i, s := range item.Episode.Segments {
+		if s.ID == item.Session.SegmentID {
+			return i
+		}
+	}
+	return 0
+}
+func (a *app) segment() study.Segment {
+	if item := a.item(); item != nil && len(item.Episode.Segments) > 0 {
+		if unit, ok := a.focusUnit(a.index()); ok {
+			return unit.Segment
+		}
+		return item.Episode.Segments[a.index()]
+	}
+	return study.Segment{}
+}
+func (a *app) saveDraft() {
+	if item := a.item(); item != nil {
+		if item.Session.Drafts == nil {
+			item.Session.Drafts = map[string]string{}
+		}
+		id := a.draftID
+		if id == "" {
+			id = a.segment().ID
+		}
+		if a.answer == "" {
+			delete(item.Session.Drafts, id)
+		} else {
+			item.Session.Drafts[id] = a.answer
+		}
+	}
+}
+
+func (a *app) loadDraft() {
+	a.draftID = a.segment().ID
+	a.answer = a.item().Session.Drafts[a.draftID]
+}
+
+func (a *app) save() error {
+	a.saveDraft()
+	a.saveLearning()
+	if item := a.item(); item != nil {
+		if a.player != nil && a.player.Ready() && a.pendingSeek == nil && time.Now().After(a.seekSettles) {
+			item.Session.Position = a.player.Position().Seconds()
+		}
+		encoded, err := json.Marshal(item.Session)
+		if err != nil {
+			return err
+		}
+		signature := item.Episode.ID + string(encoded)
+		if signature != a.lastPersisted {
+			if err := a.store.SaveSession(item.Episode.ID, item.Session); err != nil {
+				return err
+			}
+			a.lastPersisted = signature
+			item.Updated = time.Now().Unix()
+		}
+	}
+	a.lastSave = time.Now()
+	return nil
+}
+func (a *app) close() {
+	if a.closed {
+		return
+	}
+	a.closed = true
+	a.closeReview()
+	a.resetSegmentation()
+	if a.components.cancel != nil {
+		a.components.cancel()
+	}
+	a.cancelImport()
+	a.cancelJobs()
+	a.cancelTranslation()
+	a.cancelRecognition()
+	a.stopWordAudio()
+	a.resetShadow()
+	if a.stopAutoUpdate != nil {
+		a.stopAutoUpdate()
+	}
+	if a.player != nil {
+		a.player.Close()
+		a.player = nil
+	}
+}
+
+func (a *app) selectEpisode(i int) {
+	a.resetSegmentation()
+	if a.practiceActive() {
+		a.exitFocus()
+	}
+	if err := a.save(); err != nil {
+		a.reportError(err.Error())
+		return
+	}
+	a.playWhenReady = false
+	a.stopAfterCaption = false
+	a.focus = focusViewState{}
+	a.listening.hideRevealedAnswers()
+	a.practiceTranscriptAll = false
+	a.practiceReturnID = ""
+	a.practiceReturnPosition = 0
+	a.media = mediaUsable
+	if a.player != nil {
+		a.player.Close()
+		a.player = nil
+	}
+	a.current = i
+	a.clearRange()
+	// Retire the old state as a whole: the previous frame may still expose
+	// its rows to accessibility until the next frame has been built.
+	a.list = &ui.ListState{}
+	a.followed = ""
+	// Opening an episode counts as studying it: the next save stamps it.
+	a.lastPersisted = ""
+	a.grade = nil
+	a.revealed = false
+	a.query = ""
+	a.sidebarTab = tabSentences
+	item := a.item()
+	if item == nil {
+		return
+	}
+	a.practiceContext = false
+	a.loadDraft()
+	var err error
+	a.bookmarks, err = a.store.Bookmarks(item.Episode)
+	if err != nil {
+		a.reportError(err.Error())
+	}
+	a.loadGrammarNotes(item.Episode)
+	info, err := os.Stat(item.Episode.MediaPath)
+	if err != nil {
+		a.media = mediaMissing
+		return
+	}
+	if item.Episode.MediaModified != 0 && (info.Size() != item.Episode.MediaSize || info.ModTime().UnixNano() != item.Episode.MediaModified) {
+		a.media = mediaReplaced
+		return
+	}
+	a.openMedia(item)
+}
+
+// seek is shared by transcript clicks, controls and cited AI passages.
+func (a *app) seek(i int, play bool) {
+	item := a.item()
+	if item == nil || i < 0 || i >= len(item.Episode.Segments) {
+		return
+	}
+	a.stopAfterCaption = false
+	if play {
+		a.stopWordAudio()
+	}
+	a.saveDraft()
+	a.forceFollow = true
+	s := item.Episode.Segments[i]
+	a.updatePracticeContext(i, s.Start)
+	if unit, ok := a.focusUnit(i); ok {
+		i, s = unit.First, item.Episode.Segments[unit.First]
+	}
+	if item.Session.SegmentID != s.ID {
+		a.listening.hideRevealedAnswers()
+	}
+	item.Session.SegmentID = s.ID
+	item.Session.Position = s.Start
+	a.loadDraft()
+	a.grade = nil
+	a.revealed = false
+	if !play {
+		a.playWhenReady = false
+	}
+	if a.player != nil {
+		pos := s.Start
+		a.pendingSeek = &pos
+		if a.player.Ready() {
+			a.player.Seek(seconds(pos))
+			a.pendingSeek = nil
+		}
+		a.seekSettles = time.Now().Add(180 * time.Millisecond)
+		if play && a.media == mediaUsable {
+			if a.player.Ready() {
+				a.playMedia()
+			} else {
+				a.playWhenReady = true
+			}
+		} else {
+			a.playWhenReady = false
+			a.player.Pause()
+		}
+	}
+}
+
+func (a *app) tick(c *ui.Context) {
+	if audio := a.lookup.audio; audio != nil && audio.page != a.page {
+		a.stopWordAudio()
+	}
+	if a.audioSeek.player != nil && (a.page != pageStudy && a.page != pageFocus || a.audioSeek.player != a.player) {
+		a.finishAudioSeek(false)
+	}
+	a.shadowTick(c.After)
+	if a.player == nil {
+		return
+	}
+	p := a.player
+	if !p.Ready() && time.Since(a.playerOpened) > 15*time.Second {
+		message := "媒体加载超时（15 秒），请重试或重新下载这一集。"
+		if err := p.Err(); err != nil {
+			message = "媒体加载失败：" + err.Error()
+		}
+		a.reportError(message)
+		p.Close()
+		a.player = nil
+		return
+	}
+	item := a.item()
+	if item == nil {
+		return
+	}
+	a.trackWatching(p)
+	if p.Playing() {
+		a.markPracticeStarted()
+	}
+	if p.Ready() && a.pendingSeek != nil {
+		p.Seek(seconds(*a.pendingSeek))
+		a.pendingSeek = nil
+		a.seekSettles = time.Now().Add(180 * time.Millisecond)
+	}
+	if p.Ready() && a.playWhenReady {
+		a.playWhenReady = false
+		a.togglePlay()
+	}
+	blind := a.blindListeningActive()
+	if !blind && p.Ready() && a.pendingSeek == nil && time.Now().After(a.seekSettles) && a.finishPracticeAt(p.Position().Seconds()) {
+		// A short practice ends once, including when the decoder stopped at EOF.
+	} else if p.Ready() && p.Playing() && time.Now().After(a.seekSettles) {
+		pos := p.Position().Seconds()
+		s := a.segment()
+		// Compare on the player's clock so rounding a source timestamp to a
+		// seek target cannot leave its endpoint just beyond that target.
+		if (blind || a.stopAfterCaption || item.Session.Mode != study.Watch || item.Session.Loop) && p.Position() >= seconds(s.End) {
+			if (blind && a.listening.BlindLoop || !blind && item.Session.Loop) && !a.stopAfterCaption {
+				a.seek(a.index(), true)
+			} else {
+				a.stopAfterCaption = false
+				p.Pause()
+				p.Seek(seconds(s.End))
+				item.Session.Position = s.End
+			}
+		} else if !blind && a.wrapRange(pos) {
+			// Back at the start of the chosen range.
+		} else if !blind && item.Session.Mode == study.Watch && !item.Session.Loop && !a.stopAfterCaption {
+			i := study.SegmentAt(item.Episode.Segments, pos)
+			if i >= 0 && item.Session.SegmentID != item.Episode.Segments[i].ID {
+				before := a.segment().ID
+				a.saveDraft()
+				item.Session.SegmentID = item.Episode.Segments[i].ID
+				if a.segment().ID != before {
+					a.loadDraft()
+					a.grade = nil
+					a.revealed = false
+				}
+			}
+		}
+	}
+	if time.Since(a.lastSave) > 2*time.Second {
+		if err := a.save(); err != nil {
+			a.reportError("学习进度未保存：" + err.Error())
+		}
+	}
+	if p.Playing() {
+		c.After(30 * time.Millisecond)
+	} else {
+		c.After(500 * time.Millisecond)
+	}
+}
+
+func readSubtitleFile(path string) ([]byte, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	data, err := io.ReadAll(io.LimitReader(f, (8<<20)+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > 8<<20 {
+		return nil, fmt.Errorf("字幕文件超过 8 MB")
+	}
+	return data, nil
+}
+
+// fingerprint identifies a media file by the SHA-256 of its bytes and records
+// its size and modification time, so a replaced file is detected when reopened.
+type fingerprint struct {
+	path, id       string
+	size, modified int64
+}
+
+func fingerprintOf(media string) (fingerprint, error) {
+	path, err := filepath.Abs(media)
+	if err != nil {
+		return fingerprint{}, err
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return fingerprint{}, err
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		return fingerprint{}, err
+	}
+	if !info.Mode().IsRegular() {
+		return fingerprint{}, fmt.Errorf("请选择普通媒体文件")
+	}
+	h := sha256.New()
+	if _, err = io.Copy(h, f); err != nil {
+		return fingerprint{}, err
+	}
+	after, err := f.Stat()
+	if err != nil {
+		return fingerprint{}, err
+	}
+	if info.Size() != after.Size() || !info.ModTime().Equal(after.ModTime()) {
+		return fingerprint{}, fmt.Errorf("媒体正在变化，请等待下载或写入完成后重试")
+	}
+	return fingerprint{path: path, id: hex.EncodeToString(h.Sum(nil)), size: info.Size(), modified: info.ModTime().UnixNano()}, nil
+}
+
+func newEpisode(media string, subtitle []byte) (study.Episode, error) {
+	fp, err := fingerprintOf(media)
+	if err != nil {
+		return study.Episode{}, err
+	}
+	segments, version, err := study.ParseSubtitles(subtitle)
+	if err != nil {
+		return study.Episode{}, err
+	}
+	return study.Episode{ID: fp.id, Title: strings.TrimSuffix(filepath.Base(fp.path), filepath.Ext(fp.path)), MediaPath: fp.path, MediaSize: fp.size, MediaModified: fp.modified, TranscriptVersion: version, Segments: segments}, nil
+}
+
+func seconds(v float64) time.Duration { return time.Duration(v * float64(time.Second)) }
+func clock(v float64) string {
+	if v < 0 {
+		v = 0
+	}
+	if v >= 3600 {
+		return fmt.Sprintf("%d:%02d:%02d", int(v)/3600, int(v)%3600/60, int(v)%60)
+	}
+	return fmt.Sprintf("%02d:%02d", int(v)/60, int(v)%60)
+}

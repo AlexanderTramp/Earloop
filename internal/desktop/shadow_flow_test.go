@@ -1,0 +1,213 @@
+package desktop
+
+import (
+	"context"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"earloop/internal/library"
+	"earloop/internal/study"
+	"github.com/egoist/mygo/ui"
+)
+
+func shadowTestApp(t *testing.T) *app {
+	t.Helper()
+	a := newImportTestApp(t, podcastServer(t))
+	installFakeTools(t, a)
+	a.openRecorder = openFixtureRecording
+	a.prefs = a.jobPrefs
+	a.afplay = "true"
+	ep := study.Episode{ID: "e", Title: "Practice", TranscriptVersion: "1", Segments: []study.Segment{{ID: "a", Text: "Spoken line.", Start: 0, End: 2}, {ID: "b", Text: "Another one.", Start: 2, End: 4}}}
+	if err := a.store.SaveEpisode(ep); err != nil {
+		t.Fatal(err)
+	}
+	a.current = 0
+	a.items = []library.Item{{Episode: ep, Session: study.Session{Mode: study.Shadow, SegmentID: "a", Rate: 1}}}
+	unlockAll(t, a)
+	t.Cleanup(a.resetShadow)
+	return a
+}
+
+func TestShadowingScoresTheRecordingAgainstTheSentence(t *testing.T) {
+	a := shadowTestApp(t)
+	a.beginRecording()
+	if a.shadow.stage != shadowRecording || a.shadow.rec == nil {
+		t.Fatalf("stage %v, err %q", a.shadow.stage, a.err)
+	}
+	a.finishRecording()
+	sh := a.shadow
+	if sh.stage != shadowDone || sh.heard != "Spoken line." || sh.speech == nil || !gradePassed(&sh.speech.Grade) || a.err != "" {
+		t.Fatalf("stage %v, heard %q, speech %+v, err %q", sh.stage, sh.heard, sh.speech, a.err)
+	}
+	if _, err := os.Stat(sh.file); err != nil {
+		t.Fatalf("the recording must be kept for playback: %v", err)
+	}
+	a.playRecording()
+	if a.shadow.stage != shadowDone || a.shadow.play != nil {
+		t.Fatalf("playback must leave the result in place: %+v", a.shadow)
+	}
+
+	// Another sentence starts over and the recording is deleted.
+	file := sh.file
+	a.shadowOf(study.Segment{ID: "b"})
+	if a.shadow.stage != shadowIdle || a.shadow.speech != nil {
+		t.Fatalf("shadow = %+v", a.shadow)
+	}
+	if _, err := os.Stat(file); !os.IsNotExist(err) {
+		t.Fatalf("the old recording must be deleted: %v", err)
+	}
+}
+
+func TestShadowRecordingEndsByItself(t *testing.T) {
+	a := shadowTestApp(t)
+	a.beginRecording()
+	a.shadow.started = time.Now().Add(-time.Minute)
+	a.shadowTick(func(time.Duration) {})
+	if a.shadow.stage != shadowDone {
+		t.Fatalf("a recording past its limit must be scored: stage %v, err %q", a.shadow.stage, a.err)
+	}
+}
+
+func TestShadowingStopsWhenTheModeChanges(t *testing.T) {
+	a := shadowTestApp(t)
+	a.beginRecording()
+	a.setMode(study.Watch)
+	if a.shadow.stage != shadowIdle || a.shadow.rec != nil {
+		t.Fatalf("shadow = %+v", a.shadow)
+	}
+}
+
+type fixtureRecording string
+
+func openFixtureRecording(_ context.Context, path string) (recorder, error) {
+	return fixtureRecording(path), nil
+}
+
+func (r fixtureRecording) failure() error { return nil }
+func (r fixtureRecording) Abort()         {}
+func (r fixtureRecording) Stop() error {
+	return os.WriteFile(string(r), testWAV(), 0600)
+}
+
+func TestShadowMicrophoneDialogOpensSettingsAndDismisses(t *testing.T) {
+	if !shadowSupported {
+		t.Skip("macOS microphone settings")
+	}
+	for _, size := range [][2]int{{1120, 760}, {1340, 900}} {
+		a := focusTransportApp(t)
+		a.setMode(study.Shadow)
+		if !a.modeUnlocked(study.Shadow) {
+			t.Fatal("shadowing unavailable")
+		}
+		a.shadowOf(a.segment())
+		tt := ui.NewTester(a.view, size[0], size[1])
+		for i, route := range []string{"focus", "study"} {
+			if route == "study" {
+				a.exitFocus()
+			}
+			a.openRecorder = func(context.Context, string) (recorder, error) { return nil, errMicrophoneDenied }
+			a.beginRecording()
+			tt.Frame()
+			if !tt.HasText("需要麦克风权限") || tt.HasText(errMicrophoneDenied.Error()) {
+				t.Fatalf("%s: expected only the microphone permission dialog", route)
+			}
+			focusVideoScreenshot(t, tt, "microphone-dialog-"+route, size)
+			tt.Key(0, ui.KeyEscape)
+			tt.Frame()
+			if tt.HasText("需要麦克风权限") {
+				t.Fatalf("%s: dialog persisted after Escape", route)
+			}
+			a.beginRecording()
+			tt.Frame()
+			focusTransportClick(t, tt, "打开麦克风设置")
+			if urls := tt.OpenedURLs(); len(urls) != i+1 || urls[i] != microphoneSettingsURL {
+				t.Fatalf("%s: privacy settings URLs = %v", route, urls)
+			}
+			if tt.HasText("需要麦克风权限") {
+				t.Fatalf("%s: dialog persisted after opening settings", route)
+			}
+			focusTransportClick(t, tt, "跟读本句")
+		}
+		a.openRecorder = func(context.Context, string) (recorder, error) { return nil, errNoMicrophone }
+		a.beginRecording()
+		tt.Frame()
+		focusTransportClick(t, tt, "打开声音输入设置")
+		if urls := tt.OpenedURLs(); len(urls) != 3 || urls[2] != soundInputURL {
+			t.Fatalf("input settings URLs = %v", urls)
+		}
+	}
+}
+
+func TestShadowPanelShowsTheStepsAndTheResult(t *testing.T) {
+	a := shadowTestApp(t)
+	tt := ui.NewTester(a.view, 1340, 900)
+	tt.Frame()
+	for _, text := range []string{"听原句", "开口复述", "看结果", "跟读本句"} {
+		if !tt.HasText(text) {
+			t.Fatalf("missing %q", text)
+		}
+	}
+	a.beginRecording()
+	tt.Frame()
+	if !tt.HasText("停止录音") {
+		t.Fatal("recording must offer to stop")
+	}
+	a.finishRecording()
+	tt.Frame()
+	for _, text := range []string{"Spoken", "准确度", "流利度", "完整度", "你说的：“Spoken line.”", "读对了，跟读下一句", "再读一遍"} {
+		if !tt.HasText(text) {
+			t.Fatalf("missing %q", text)
+		}
+	}
+}
+
+func TestRealMicrophone(t *testing.T) {
+	if os.Getenv("EARLOOP_REAL_MICROPHONE") == "" {
+		t.Skip("EARLOOP_REAL_MICROPHONE is not set")
+	}
+	path := filepath.Join(t.TempDir(), "take.wav")
+	rec, err := startRecording(t.Context(), path)
+	if errors.Is(err, errNoMicrophone) {
+		t.Skipf("macOS reports no input device: %v", err)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rec.Abort()
+	time.Sleep(1500 * time.Millisecond)
+	if err = rec.Stop(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestShadowResultActionsShowPlaybackState(t *testing.T) {
+	a := shadowTestApp(t)
+	a.beginRecording()
+	a.finishRecording()
+	if a.shadow.speech == nil || a.shadow.stage != shadowDone {
+		t.Fatalf("recording result missing: %+v", a.shadow)
+	}
+	a.shadow.play = &exec.Cmd{}
+	tt := ui.NewTester(a.view, 1340, 900)
+	tt.Frame()
+	if !tt.HasText("停止回放") || !tt.HasText("▶ 正在回放你的录音") {
+		t.Fatalf("replay shows no state: %v", tt.Texts())
+	}
+	focusTransportClick(t, tt, "停止回放")
+	if a.shadow.play != nil {
+		t.Fatal("replay did not stop")
+	}
+	a.shadow.stage = shadowComparing
+	tt.Frame()
+	if !tt.HasText("停止对比") || !tt.HasText("正在对比：先听原句，随后播放你的录音") {
+		t.Fatalf("comparison shows no state: %v", tt.Texts())
+	}
+	focusTransportClick(t, tt, "停止对比")
+	if a.shadow.stage != shadowDone {
+		t.Fatalf("comparison did not stop: %v", a.shadow.stage)
+	}
+}

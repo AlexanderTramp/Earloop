@@ -1,0 +1,142 @@
+package source
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"html"
+	"io"
+	"mime"
+	"net/http"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+
+	"earloop/internal/study"
+)
+
+const maxMediaBytes = 4 << 30
+
+var unsafeName = regexp.MustCompile(`[^\p{L}\p{N}._-]+`)
+
+var contentTypeExt = map[string]string{
+	"audio/mpeg": ".mp3", "audio/mp3": ".mp3", "audio/mp4": ".m4a", "audio/x-m4a": ".m4a",
+	"audio/aac": ".aac", "audio/wav": ".wav", "audio/x-wav": ".wav", "video/mp4": ".mp4",
+}
+
+// Download saves a media link into dir and returns the file path. The name
+// includes a hash of the URL, so the same link reuses an earlier download.
+// progress receives bytes received and the total size, or -1 when unknown.
+//
+// A link to a web page, such as an episode page a feed lists instead of a
+// file, is read for the audio it links to, and that is downloaded.
+func Download(ctx context.Context, client *http.Client, rawURL, dir string, progress func(done, total int64)) (string, error) {
+	return download(ctx, client, rawURL, dir, progress, true)
+}
+
+// download is Download; followPage says whether a web page may stand in for
+// the file, so a page that links to itself is not read again and again.
+func download(ctx context.Context, client *http.Client, rawURL, dir string, progress func(done, total int64), followPage bool) (string, error) {
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return "", err
+	}
+	name := unsafeName.ReplaceAllString(mediaName(rawURL), "_")
+	prefix := study.Digest([]byte(normalizeURL(rawURL)))[:10] + "-"
+	if existing, _ := filepath.Glob(filepath.Join(dir, prefix+"*")); len(existing) > 0 {
+		for _, p := range existing {
+			if !strings.HasSuffix(p, ".part") {
+				if info, err := os.Stat(p); err == nil && info.Size() > 0 {
+					return p, nil
+				}
+			}
+		}
+	}
+	resp, err := get(ctx, client, rawURL)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	if followPage && strings.HasPrefix(strings.ToLower(resp.Header.Get("Content-Type")), "text/html") {
+		page, err := io.ReadAll(io.LimitReader(resp.Body, maxPageBytes))
+		if err != nil {
+			return "", err
+		}
+		audio := audioOnPage(page)
+		if audio == "" {
+			return "", fmt.Errorf("这个页面里没有找到音频：%s", rawURL)
+		}
+		return download(ctx, client, audio, dir, progress, false)
+	}
+	if resp.ContentLength > maxMediaBytes {
+		return "", errors.New("媒体文件超过 4 GB")
+	}
+	if ext := filepath.Ext(name); !mediaExts[strings.ToLower(ext)] {
+		kind, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type"))
+		name = strings.TrimSuffix(name, ext) + contentTypeExt[kind]
+		if contentTypeExt[kind] == "" {
+			return "", fmt.Errorf("无法识别媒体格式（%s）", resp.Header.Get("Content-Type"))
+		}
+	}
+	final := filepath.Join(dir, prefix+name)
+	part, err := os.OpenFile(final+".part", os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0600)
+	if err != nil {
+		return "", err
+	}
+	defer os.Remove(final + ".part")
+	_, err = io.Copy(part, io.LimitReader(&progressReader{r: resp.Body, total: resp.ContentLength, fn: progress}, maxMediaBytes))
+	if closeErr := part.Close(); err == nil {
+		err = closeErr
+	}
+	if err == nil {
+		err = ctx.Err()
+	}
+	if err != nil {
+		return "", err
+	}
+	return final, os.Rename(final+".part", final)
+}
+
+var audioLink = regexp.MustCompile(`https?://[^"'\s<>\\]+?\.(?:mp3|m4a)(?:\?[^"'\s<>\\]*)?`)
+
+// audioOnPage returns the first audio file a web page links to, or "".
+func audioOnPage(page []byte) string {
+	return html.UnescapeString(audioLink.FindString(string(page)))
+}
+
+// DownloadText fetches a small text resource such as a transcript.
+func DownloadText(ctx context.Context, client *http.Client, rawURL string) ([]byte, error) {
+	resp, err := get(ctx, client, rawURL)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	data, err := io.ReadAll(io.LimitReader(resp.Body, (8<<20)+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > 8<<20 {
+		return nil, errors.New("字幕文件超过 8 MB")
+	}
+	return data, nil
+}
+
+type progressReader struct {
+	r     io.Reader
+	done  int64
+	total int64
+	fn    func(done, total int64)
+}
+
+func (p *progressReader) Read(b []byte) (int, error) {
+	n, err := p.r.Read(b)
+	p.done += int64(n)
+	if p.fn != nil {
+		total := p.total
+		if total <= 0 {
+			total = -1
+		}
+		p.fn(p.done, total)
+	}
+	return n, err
+}

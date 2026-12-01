@@ -1,0 +1,33 @@
+{
+  "version": 2,
+  "skills": {
+    "mygo-components": {
+      "source": "transmit-bug/mygo-skills",
+      "commit": "f1232d9d7eac162a794cc202de5305272ceaa9be",
+      "sourceType": "github",
+      "skillPath": "skills/mygo-components/SKILL.md",
+      "computedHash": "9baeb7bd9d25c8e66dd2566915fb822860ce7df98a5cab488ed108a4e49c159d"
+    },
+    "mygo-drawing": {
+      "source": "transmit-bug/mygo-skills",
+      "commit": "f1232d9d7eac162a794cc202de5305272ceaa9be",
+      "sourceType": "github",
+      "skillPath": "skills/mygo-drawing/SKILL.md",
+      "computedHash": "c0df17ce2cf6abb7a20053763f1a06e0f52794118e17460dbaadd272c9886ab2"
+    },
+    "mygo-motion": {
+      "source": "transmit-bug/mygo-skills",
+      "commit": "f1232d9d7eac162a794cc202de5305272ceaa9be",
+      "sourceType": "github",
+      "skillPath": "skills/mygo-motion/SKILL.md",
+      "computedHash": "7f4ef9eb28e816339cffc9e67c76820570500294f641338e8eb21d1a8334487d"
+    },
+    "mygo-usage": {
+      "source": "transmit-bug/mygo-skills",
+      "commit": "f1232d9d7eac162a794cc202de5305272ceaa9be",
+      "sourceType": "github",
+      "skillPath": "skills/mygo-usage/SKILL.md",
+      "computedHash": "a8f47c0584b93bb53749a1c6f6caa86e697d17e45f3061800df78d50e51486cd"
+    }
+  }
+}

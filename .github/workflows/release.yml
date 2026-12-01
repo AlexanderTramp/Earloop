@@ -1,0 +1,122 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Validate release version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Match tag to app version
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+
+          with open("mygo.json", encoding="utf-8") as file:
+              version = json.load(file)["version"]
+          expected = "v" + version
+          tag = os.environ["RELEASE_TAG"]
+          if tag != expected:
+              raise SystemExit(f"Tag {tag!r} must match mygo.json version {expected!r}")
+          PY
+
+  checks:
+    needs: version
+    uses: ./.github/workflows/ci.yml
+
+  draft:
+    name: Upload draft release
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download tested apps
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          pattern: earloop-*
+          merge-multiple: true
+          path: artifacts
+
+      - name: Verify package checksums and combine them
+        working-directory: artifacts
+        run: |
+          cat -- *.sha256 > SHA256SUMS
+          sha256sum --check SHA256SUMS
+          rm -- *.sha256
+          ls -l
+
+      - name: Create or refresh draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          cat > "$RUNNER_TEMP/release-notes.md" <<'NOTES'
+          Downloads:
+          - macOS, Apple silicon (M1 and later): Earloop-*-macos-arm64.dmg
+          - macOS, Intel: Earloop-*-macos-x86_64.dmg
+          - Windows 10/11, 64-bit: Earloop-*-windows-x86_64-setup.exe
+
+          On macOS, open the disk image and drag Earloop to Applications.
+          SHA256SUMS holds the SHA-256 checksum of every file.
+
+          The macOS builds are ad hoc signed and not notarized by Apple, and the
+          Windows installer is not code signed, so the system may warn on first
+          launch. Speaking practice (recording) works on macOS only. No build
+          enables in-app automatic updates.
+          NOTES
+
+          if draft=$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft 2>/dev/null); then
+            if [[ "$draft" != "true" ]]; then
+              echo "Refusing to replace assets of an already published release."
+              exit 1
+            fi
+            gh release upload "$RELEASE_TAG" artifacts/* --clobber
+          else
+            gh release create "$RELEASE_TAG" artifacts/* \
+              --draft --verify-tag --title "Earloop $RELEASE_TAG" \
+              --notes-file "$RUNNER_TEMP/release-notes.md" --generate-notes
+          fi
+
+  publish:
+    name: Publish release
+    needs: draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Add required reviewers to the "release" environment in the repository
+    # settings to make a person approve every release before it goes public.
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - name: Publish the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          draft=$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft)
+          if [[ "$draft" != "true" ]]; then
+            echo "Release $RELEASE_TAG is already published."
+            exit 0
+          fi
+          gh release edit "$RELEASE_TAG" --draft=false --latest

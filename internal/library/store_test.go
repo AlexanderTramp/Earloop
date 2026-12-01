@@ -1,0 +1,217 @@
+package library
+
+import (
+	"encoding/json"
+	"path/filepath"
+	"reflect"
+	"testing"
+
+	"earloop/internal/progress"
+	"earloop/internal/study"
+)
+
+func TestReopenAndTranscriptReplacement(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "library.sqlite")
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ep := study.Episode{ID: "episode", Title: "Test", TranscriptVersion: "version-1", Segments: []study.Segment{{ID: "sentence-1", Text: "fill me in", Start: 1, End: 3}}}
+	if err = s.SaveEpisode(ep); err != nil {
+		t.Fatal(err)
+	}
+	session := study.Session{SegmentID: "sentence-1", Position: 2, Mode: study.Dictation, Rate: .75, Drafts: map[string]string{"sentence-1": "fill in"}}
+	if err = s.SaveSession(ep.ID, session); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.Bookmark(ep, "sentence-1", true); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.SaveAttempt(Attempt{EpisodeID: ep.ID, Version: ep.TranscriptVersion, SegmentID: "sentence-1", Answer: "fill in", Grade: study.GradeDictation("fill me in", "fill in")}); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	s, err = Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	items, err := s.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 1 || items[0].Session.Position != 2 || items[0].Session.Mode != study.Dictation || items[0].Session.Drafts["sentence-1"] != "fill in" {
+		t.Fatalf("lost state: %+v", items)
+	}
+	// Saving a translation must keep the same practice session.
+	ep.Segments[0].Translation = "告诉我详情"
+	if err = s.SaveEpisode(ep); err != nil {
+		t.Fatal(err)
+	}
+	items, _ = s.List()
+	if items[0].Session.Position != 2 {
+		t.Fatal("translation reset session")
+	}
+	ep.TranscriptVersion = "version-2"
+	ep.Segments[0].ID = "sentence-2"
+	if err = s.SaveEpisode(ep); err != nil {
+		t.Fatal(err)
+	}
+	items, _ = s.List()
+	if items[0].Session.SegmentID != "" || len(items[0].Session.Drafts) > 0 {
+		t.Fatal("old practice attached to new version")
+	}
+	marks, err := s.Bookmarks(ep)
+	if err != nil || len(marks) != 0 {
+		t.Fatalf("old bookmark attached to new transcript: %+v %v", marks, err)
+	}
+	rows, err := s.db.Query(t.Context(), `SELECT COUNT(*) FROM transcript_versions`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rows.Values[0][0] != int64(2) {
+		t.Fatalf("versions not archived: %+v", rows.Values)
+	}
+	rows, err = s.db.Query(t.Context(), `SELECT version,segment_id FROM attempts`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows.Values) != 1 || rows.Values[0][0] != "version-1" || rows.Values[0][1] != "sentence-1" {
+		t.Fatal("attempt lost its source identity")
+	}
+}
+
+func TestShowsKeepImportStateAcrossRefresh(t *testing.T) {
+	s, err := Open(filepath.Join(t.TempDir(), "library.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	show := Show{ID: "show-1", FeedURL: "https://example.com/feed", Title: "Everyday English"}
+	added, err := s.SaveShow(show, []ShowItem{{GUID: "a", Title: "A", AudioURL: "https://x/a.mp3", Published: 10}, {GUID: "b", Title: "B", AudioURL: "https://x/b.mp3", Published: 20}})
+	if err != nil || added != 2 {
+		t.Fatalf("added %d %v", added, err)
+	}
+	if err = s.MarkImported("show-1", "a", "episode-a"); err != nil {
+		t.Fatal(err)
+	}
+	added, err = s.SaveShow(show, []ShowItem{{GUID: "a", Title: "A renamed", AudioURL: "https://x/a.mp3", Published: 10}, {GUID: "c", Title: "C", AudioURL: "https://x/c.mp3", Published: 30}})
+	if err != nil || added != 1 {
+		t.Fatalf("refresh must report one new episode: %d %v", added, err)
+	}
+	items, err := s.ShowItems("show-1")
+	if err != nil || len(items) != 3 || items[0].GUID != "c" || items[2].GUID != "a" {
+		t.Fatalf("items %+v %v", items, err)
+	}
+	if items[2].EpisodeID != "episode-a" || items[2].Title != "A renamed" {
+		t.Fatalf("refresh lost import state or metadata: %+v", items[2])
+	}
+	shows, err := s.Shows()
+	if err != nil || len(shows) != 1 || shows[0].Total != 3 || shows[0].Imported != 1 {
+		t.Fatalf("shows %+v %v", shows, err)
+	}
+	if err = s.SetShowError("show-1", "超时"); err != nil {
+		t.Fatal(err)
+	}
+	if shows, _ = s.Shows(); shows[0].Error != "超时" || shows[0].Title != "Everyday English" {
+		t.Fatalf("error not recorded: %+v", shows[0])
+	}
+	if err = s.DeleteShow("show-1"); err != nil {
+		t.Fatal(err)
+	}
+	if shows, _ = s.Shows(); len(shows) != 0 {
+		t.Fatal("show not deleted")
+	}
+	if items, _ = s.ShowItems("show-1"); len(items) != 0 {
+		t.Fatal("items not deleted")
+	}
+}
+
+func TestReopenIsIdempotent(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "library.sqlite")
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Close()
+	s, err = Open(path)
+	if err != nil {
+		t.Fatalf("reopening must be idempotent: %v", err)
+	}
+	s.Close()
+}
+
+func TestStarsAreEarnedOnceAndSurviveDeletingTheEpisode(t *testing.T) {
+	s, err := Open(filepath.Join(t.TempDir(), "library.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	fresh, err := s.AwardStar("e1", study.Watch, "2026-11-26")
+	if err != nil || !fresh {
+		t.Fatalf("first star: %v %v", fresh, err)
+	}
+	if fresh, _ = s.AwardStar("e1", study.Watch, "2026-11-27"); fresh {
+		t.Fatal("the same star twice")
+	}
+	if _, err = s.AwardStar("e1", study.Shadow, "2026-11-27"); err != nil {
+		t.Fatal(err)
+	}
+	var rec progress.Record
+	rec.AddWatched(0, 5)
+	rec.MarkSentence(study.Shadow, "a")
+	if err = s.SaveRecord("e1", rec); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Record("e1")
+	if err != nil || len(got.Watched) != 1 || !got.Shadowed["a"] {
+		t.Fatalf("record = %+v, %v", got, err)
+	}
+	if err = s.DeleteEpisode("e1"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ = s.Record("e1"); len(got.Watched) != 0 {
+		t.Fatal("progress goes with the episode")
+	}
+	stars, err := s.Stars()
+	if err != nil || len(stars) != 2 || stars[0].Day != "2026-11-26" {
+		t.Fatalf("stars = %+v, %v", stars, err)
+	}
+}
+
+func TestFocusAttemptSourceMappingRoundTrip(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "focus-source.sqlite")
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	source := []study.Segment{{ID: "raw-a", Start: 1, End: 2, Text: "We were looking"}, {ID: "raw-b", Start: 2.1, End: 4, Text: "for the original recording."}}
+	unit := study.PracticeUnits(source)[0]
+	want := Attempt{EpisodeID: "episode", Version: "asr-v1", SegmentID: unit.Segment.ID, Answer: unit.Segment.Text,
+		Grade: study.GradeDictation(unit.Segment.Text, unit.Segment.Text), SourceIDs: []string{"raw-a", "raw-b"}}
+	if err := s.SaveAttempt(want); err != nil {
+		s.Close()
+		t.Fatal(err)
+	}
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	s, err = Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	rows, err := s.db.Query(t.Context(), `SELECT document FROM attempts`)
+	if err != nil || len(rows.Values) != 1 {
+		t.Fatalf("saved attempts: %+v %v", rows, err)
+	}
+	var got Attempt
+	if err := json.Unmarshal([]byte(rows.Values[0][0].(string)), &got); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("derived attempt lost original source IDs: %+v", got)
+	}
+}

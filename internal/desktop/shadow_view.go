@@ -1,0 +1,323 @@
+package desktop
+
+import (
+	"errors"
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+	"unicode"
+
+	"earloop/internal/dict"
+	"earloop/internal/study"
+	"github.com/egoist/mygo/ui"
+)
+
+// shadowSteps are the three things shadowing asks of the learner, in order.
+var shadowSteps = []string{"听原句", "开口复述", "看结果"}
+
+// step is the position in shadowSteps of the step a stage belongs to, or -1.
+func (st shadowStage) step() int {
+	switch st {
+	case shadowListening, shadowComparing:
+		return 0
+	case shadowStarting, shadowRecording:
+		return 1
+	case shadowScoring, shadowDone:
+		return 2
+	}
+	return -1
+}
+
+// shadowPanel is what shadowing adds under the sentence: the steps, the
+// button that runs them, and the result of the last try.
+func (a *app) shadowPanel(c *ui.Context) {
+	s := a.segment()
+	sh := a.shadowOf(s)
+	ui.Column(c.Key("shadow-panel")).FillWidth().Gap(space3).AlignItems(ui.Center).Padding(space2, 0, 0, 0).Children(func() {
+		ui.Row(c.Key("shadow-actions")).FillWidth().Gap(space3).AlignItems(ui.Center).Wrap().Justify(ui.Center).Children(func() {
+			a.shadowStepLine(c, sh.stage)
+			a.shadowButtons(c, sh)
+		})
+		if sh.stage == shadowRecording {
+			shadowRecordingStatus(c, sh)
+		}
+		if sh.stage == shadowStarting {
+			caption(c, "正在打开麦克风…")
+		}
+		if sh.stage == shadowScoring {
+			caption(c, "正在识别你的录音…")
+		}
+		if sh.speech != nil {
+			a.shadowResult(c, sh)
+		}
+	})
+}
+
+const recordingWavePeriod = 640 * time.Millisecond
+
+var recordingWaveFrames = []ui.Keyframe{
+	{Value: 0.35},
+	{At: recordingWavePeriod / 2, Value: 1, Ease: ui.EaseInOut},
+	{At: recordingWavePeriod, Value: 0.35, Ease: ui.EaseInOut},
+}
+
+func shadowRecordingStatus(c *ui.Context, sh *shadow) {
+	left := max(sh.limit-time.Since(sh.started), 0)
+	ui.Column(c.Key("shadow-recording-status")).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
+		ui.Row(c.Key("recording-wave")).Height(space5).Gap(space1).AlignItems(ui.Center).Children(func() {
+			reduceMotion := c.Preferences().ReduceMotion
+			for i, height := range [...]float32{6, 10, 7, 15, 22, 16, 9, 6, 12, 8, 18, 24, 14, 9, 6, 12, 7, 16, 21, 11, 7} {
+				bar := ui.Box(c.Key(i)).Size(2, height).Radius(1).Background(ink)
+				if !reduceMotion {
+					scale := bar.Keyframes("pulse", recordingWaveFrames, ui.KeyframeOptions{
+						Run: uint64(sh.started.UnixNano()), Repeat: ui.RepeatForever,
+						Delay: time.Duration(i%7) * recordingWavePeriod / 10,
+					})
+					bar.Scale(1, scale)
+				}
+			}
+		})
+		caption(c, fmt.Sprintf("正在录音，读完点「停止录音」（%d 秒后自动结束）", int(left.Seconds())+1)).FillWidth().TextAlign(ui.Center)
+	})
+}
+
+const microphoneSettingsURL = "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"
+const soundInputURL = "x-apple.systempreferences:com.apple.Sound-Settings.extension?input"
+
+func (a *app) microphoneDialog(c *ui.Context) {
+	sh := &a.shadow
+	if sh.micError == nil {
+		return
+	}
+	title := "无法使用麦克风"
+	msg := "请检查麦克风权限和声音输入，再点「跟读本句」重试。"
+	label, url, settings := "打开麦克风设置", microphoneSettingsURL, "隐私与安全性 → 麦克风"
+	switch {
+	case errors.Is(sh.micError, errNoMicrophone):
+		title = "未检测到麦克风"
+		msg = "请连接麦克风，在声音输入设置中选中它，再点「跟读本句」重试。"
+		label, url, settings = "打开声音输入设置", soundInputURL, "声音 → 输入"
+	case errors.Is(sh.micError, errMicrophoneDenied):
+		title = "需要麦克风权限"
+		msg = "请在麦克风设置中允许 Earloop 使用麦克风，再回来点「跟读本句」。"
+	}
+	open := true
+	ui.Modal(c.Key("microphone-dialog"), &open, func() {
+		ui.Column(c).Width(360).Gap(space3).Children(func() {
+			ui.Text(c, title).Bold()
+			note(c, msg).FillWidth()
+			ui.Row(c).Gap(space2).Justify(ui.End).Children(func() {
+				if button(c, "close-microphone-dialog", "关闭", "", secondaryButton).Clicked() {
+					open = false
+				}
+				if button(c, "open-microphone-settings", label, "settings", primaryButton).Clicked() {
+					open = false
+					c.OpenURLThen(url, func(err error) {
+						if err != nil {
+							a.reportError("无法打开系统设置，请手动前往「系统设置 → " + settings + "」。")
+						}
+					})
+				}
+			})
+		})
+	}).Label(title)
+	if !open {
+		sh.micError = nil
+	}
+}
+
+// shadowStepLine shows the three steps, the current one in dark.
+func (a *app) shadowStepLine(c *ui.Context, stage shadowStage) {
+	ui.Row(c.Key("shadow-steps")).Gap(space2).AlignItems(ui.Center).Children(func() {
+		for i, name := range shadowSteps {
+			color, weight := muted, false
+			if i == stage.step() {
+				color, weight = ink, true
+			}
+			if i > 0 {
+				ui.Text(c.Key(fmt.Sprintf("arrow-%d", i)), "→").FontSize(fontSmall).TextColor(muted)
+			}
+			t := ui.Text(c.Key(fmt.Sprintf("step-%d", i)), name).FontSize(fontBody).TextColor(color)
+			if weight {
+				t.Bold()
+			}
+		}
+	})
+}
+
+func (a *app) shadowButtons(c *ui.Context, sh *shadow) {
+	switch sh.stage {
+	case shadowRecording:
+		if button(c, "shadow-stop", "停止录音", "stop", primaryButton).Clicked() {
+			a.finishRecording()
+		}
+	case shadowListening, shadowStarting, shadowScoring, shadowComparing:
+		busy := map[shadowStage]string{shadowListening: "正在播放原句…", shadowStarting: "正在打开麦克风…", shadowScoring: "正在评分…", shadowComparing: "对比播放中…"}[sh.stage]
+		button(c, "shadow-busy", busy, "", primaryButton).Disabled(true)
+	default:
+		label := "跟读本句"
+		if sh.stage == shadowDone {
+			label = "再读一遍"
+		}
+		if button(c, "shadow-start", label, "mic", primaryButton).Disabled(a.player == nil).Clicked() {
+			a.startShadow()
+		}
+	}
+	a.shadowNext(c, sh, primaryButton)
+}
+
+func (a *app) shadowNext(c *ui.Context, sh *shadow, style buttonStyle) {
+	if sh.stage != shadowDone || sh.speech == nil || !gradePassed(&sh.speech.Grade) {
+		return
+	}
+	_, end, bounded := a.practiceBounds()
+	_, last := a.sentenceBounds()
+	finishingRange := a.practiceActive() && bounded && !a.practiceOutside() && last >= end
+	button(c, "shadow-next", "读对了，跟读下一句", "next", style).AlignSelf(ui.Center).
+		Disabled(!a.canAdvanceSentence() || a.practiceActive() && !finishingRange && !a.focusReady()).OnClick(func() {
+		if a.advanceSentence(false) {
+			a.startShadow()
+		}
+	})
+}
+
+func shadowScores(c *ui.Context, speech *study.Speech) {
+	ui.Row(c).FillWidth().Gap(space2).Children(func() {
+		scoreTile(c, "准确度", speech.Accuracy)
+		scoreTile(c, "流利度", speech.Fluency)
+		scoreTile(c, "完整度", speech.Completeness)
+	})
+}
+
+// shadowResult shows how the recording went in one card: the scores, the
+// sentence word by word as it was said, and what the recogniser heard with the
+// means to play it. It is kept short, for it shares the page with the video.
+func (a *app) shadowResult(c *ui.Context, sh *shadow) {
+	sp := sh.speech
+	ui.Column(c.Key("shadow-feedback")).FillWidth().Gap(space3).Padding(space3, space4).Background(surface).Border(1, line).Radius(radiusCard).Children(func() {
+		shadowScores(c, sp)
+		a.spokenWords(c, sp)
+		a.youSaid(c, sh)
+		caption(c, fmt.Sprintf("%d 个词中 %d 个清晰 · %s", sp.Grade.Expected, sp.Clear(), shadowLegend(sp)))
+	})
+}
+
+// shadowLegend explains the marks on the words, and lists the extra words.
+func shadowLegend(sp *study.Speech) string {
+	legend := "加粗 = 读对，波浪线 = 读错，划掉 = 漏读"
+	if len(sp.Extra) > 0 {
+		legend += "；多读：" + strings.Join(sp.Extra, " ")
+	}
+	return legend
+}
+
+func scoreTile(c *ui.Context, name string, value int) {
+	ui.Row(c.Key("score-"+name)).Grow(1).Gap(space2).AlignItems(ui.Center).Padding(space2, space2).Background(well).Radius(radiusControl).Children(func() {
+		ui.Text(c, name).FontSize(fontCaption).TextColor(muted).SingleLine()
+		ui.Text(c, strconv.Itoa(value)).FontSize(fontTitle).Bold()
+	})
+}
+
+// spokenWords is the sentence with each word marked as it was said, and its
+// pronunciation under it.
+func (a *app) spokenWords(c *ui.Context, sp *study.Speech) {
+	d := a.dictionary()
+	ui.Row(c.Key("spoken-words")).FillWidth().Wrap().Gap(space3).Children(func() {
+		for i, mark := range sp.Marks {
+			ui.Column(c.Key(fmt.Sprintf("spoken-%d", i))).AlignItems(ui.Center).Margin(0, 0, space2, 0).Children(func() {
+				word := ui.Text(c, mark.Text).FontSize(fontHeading).TextColor(ink)
+				switch mark.State {
+				case study.WordCorrect:
+					word.Bold()
+				case study.WordWrong:
+					word.WavyUnderline()
+				case study.WordMissing:
+					word.TextColor(muted).Strikethrough()
+				case study.WordPlain:
+					word.TextColor(muted)
+				}
+				if ipa := pronunciation(d, mark.Text); ipa != "" {
+					ui.Text(c, ipa).FontSize(fontCaption).TextColor(muted).Font("monospace")
+				}
+			})
+		}
+	})
+}
+
+// pronunciation is the phonetic spelling of a written word, or "".
+func pronunciation(d *dict.Dict, written string) string {
+	if d == nil {
+		return ""
+	}
+	token := strings.ToLower(strings.TrimFunc(written, func(r rune) bool { return !unicode.IsLetter(r) && r != '\'' }))
+	if token == "" {
+		return ""
+	}
+	if entry, ok := d.Lookup(token); ok && entry.IPA != "" {
+		return "/" + entry.IPA + "/"
+	}
+	return ""
+}
+
+// youSaid is what the recogniser heard, with the buttons that play the
+// recording and the original against it.
+func (a *app) youSaid(c *ui.Context, sh *shadow) {
+	playing := sh.play != nil
+	comparing := sh.stage == shadowComparing
+	ui.Column(c.Key("you-said-block")).FillWidth().Gap(space2).Children(func() {
+		ui.Row(c.Key("you-said")).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
+			playLabel, compareLabel := "回放我的录音", "对比播放"
+			if playing {
+				playLabel = "停止回放"
+			}
+			if comparing {
+				compareLabel = "停止对比"
+			}
+			a.saidAction(c, "shadow-play", playLabel, "play", playing, sh.file == "", func() {
+				if playing {
+					a.stopPlayback()
+				} else {
+					a.playRecording()
+				}
+			})
+			a.saidAction(c, "shadow-compare", compareLabel, "volume", comparing, sh.file == "", func() {
+				if comparing {
+					a.stopComparing()
+				} else {
+					a.compareShadow()
+				}
+			})
+			heard := sh.heard
+			if heard == "" {
+				heard = "没有识别出内容"
+			}
+			ui.Text(c, "你说的：“"+heard+"”").Grow(1).FontSize(fontBody).TextColor(muted).LineHeight(lineHeight)
+		})
+		switch {
+		case playing:
+			caption(c, "▶ 正在回放你的录音").FillWidth()
+		case comparing:
+			caption(c, "正在对比：先听原句，随后播放你的录音").FillWidth()
+		}
+	})
+}
+
+// saidAction is a labelled result action that darkens while pressed, or while
+// what it started is under way, so a click never looks like it did nothing.
+func (a *app) saidAction(c *ui.Context, key, label, glyph string, active, disabled bool, run func()) {
+	control := ui.ButtonBase(c.Key(key)).Label(label).Tooltip(label).Height(heightControl).
+		Padding(0, space2).Gap(space2).Radius(radiusControl).Border(1, line)
+	switch {
+	case active || control.Pressed():
+		control.Background(ink).TextColor(onInk)
+	case control.Hovered():
+		control.Background(well).TextColor(ink)
+	default:
+		control.TextColor(ink)
+	}
+	control.Disabled(disabled).Children(func() {
+		icon(c, glyph, 15)
+		ui.Text(c, label).FontSize(fontSmall).SingleLine()
+	}).OnClick(run)
+}

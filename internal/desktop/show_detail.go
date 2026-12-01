@@ -1,0 +1,460 @@
+package desktop
+
+import (
+	"fmt"
+	"strings"
+	"time"
+
+	"earloop/internal/library"
+	"github.com/egoist/mygo/ui"
+)
+
+const (
+	showPageWidth float32 = 1100 // the subscription page never gets wider
+	bannerRatio   float32 = 6    // a channel banner is about six times wider than tall
+	showAvatar    float32 = 128
+)
+
+// showDetail is a subscription's page, laid out like a channel page: banner,
+// avatar with name and actions, tabs, and a grid of episodes. It all scrolls
+// as one list.
+func (a *app) showDetail(c *ui.Context, show library.Show) {
+	if a.showList == nil {
+		a.showList = &ui.ListState{}
+	}
+	a.prepareBlurbs(show.ID, a.showItems)
+	now := time.Now()
+	rows := a.showRows(a.showItems, a.showFilter, columnsOf(show), a.canLoadMore(show))
+	a.showList.Key = func(i int) any { return rows[i].key() }
+	a.scrollToFocus(rows)
+	ui.List(c.Key("show-items-"+show.ID), a.showList, len(rows), func(i int) {
+		ui.Box(c.Key("show-row-" + rows[i].key())).FillWidth().Children(func() {
+			ui.Column(c).FillWidth().MaxWidth(showPageWidth).Children(func() {
+				a.showRow(c, show, rows[i], now)
+			})
+		})
+	}).Grow(1).FillWidth()
+}
+
+// scrollToFocus brings the row of the pointed-at episode into view, and stops
+// trying once it is there so that browsing away is left alone.
+func (a *app) scrollToFocus(rows []showRow) {
+	if !a.showScroll {
+		return
+	}
+	for r, row := range rows {
+		if row.kind != rowEpisodes || !a.rowHasFocus(row) {
+			continue
+		}
+		a.showList.ScrollTo(r, ui.Center)
+		if first, last := a.showList.Visible(); r >= first && r <= last {
+			a.showScroll = false
+		}
+		return
+	}
+	a.showScroll = false
+}
+
+func (a *app) rowHasFocus(row showRow) bool {
+	for _, i := range row.items {
+		if a.showItems[i].GUID == a.showFocus {
+			return true
+		}
+	}
+	return false
+}
+
+func (a *app) showRow(c *ui.Context, show library.Show, row showRow, now time.Time) {
+	switch row.kind {
+	case rowHead:
+		a.showHead(c, show)
+	case rowCalendar:
+		a.monthCalendar(c, now)
+	case rowFilters:
+		a.episodeFilters(c)
+	case rowEpisodes:
+		a.episodeRow(c, show, row.items, now)
+	case rowMore:
+		a.loadMore(c, show)
+	case rowNothing:
+		note(c, row.text).Padding(space5, 0)
+	}
+}
+
+// showHead is the banner, picture, name and actions of the subscription.
+func (a *app) showHead(c *ui.Context, show library.Show) {
+	ui.Column(c).FillWidth().Gap(space4).Padding(0, 0, space4, 0).Children(func() {
+		if show.Banner != "" {
+			ui.Box(c).FillWidth().AspectRatio(bannerRatio).Radius(radiusCard).Background(well).Clip().Children(func() {
+				if bmp := a.thumbImage(show.Banner); bmp != nil {
+					ui.Image(c, bmp).Fill().Fit(ui.Cover)
+				}
+			})
+		}
+		ui.Row(c).FillWidth().Gap(space5).AlignItems(ui.Center).Children(func() {
+			a.avatar(c, show.Cover, "rss", showAvatar)
+			ui.Column(c).Grow(1).Gap(space2).Children(func() {
+				ui.Text(c, show.Title).FontSize(fontDisplay).Bold().LineHeight(1.2).MaxLines(2)
+				if meta := showMeta(show); meta != "" {
+					ui.Text(c, meta).FontSize(fontSmall).TextColor(muted).MaxLines(1)
+				}
+				if about := strings.Join(strings.Fields(show.About), " "); about != "" {
+					note(c, about).MaxLines(2)
+				}
+				if show.Error != "" {
+					ui.Text(c, "上次更新失败："+show.Error).FontSize(fontSmall).Bold()
+				}
+				ui.Row(c).Gap(space2).Padding(space1, 0, 0, 0).AlignItems(ui.Center).Children(func() {
+					a.showActions(c, show)
+				})
+			})
+		})
+	})
+}
+
+// loadMore is the foot of the list: the button that reads older videos.
+func (a *app) loadMore(c *ui.Context, show library.Show) {
+	ui.Column(c).FillWidth().Gap(space2).AlignItems(ui.Center).Padding(space4, 0, space5, 0).Children(func() {
+		if len(a.showItems) == 0 {
+			note(c, "还没有单集，点「检查更新」获取")
+		}
+		label, unit := "加载更多视频", "个视频"
+		if isXiaoyuzhou(show) {
+			label, unit = "加载更早的单集", "集"
+		}
+		if button(c, "load-more", label, "arrow-down", secondaryButton).Disabled(a.importing).Clicked() {
+			a.loadMoreEpisodes(show)
+		}
+		caption(c, fmt.Sprintf("已有 %d %s", len(a.showItems), unit))
+	})
+}
+
+// showMeta is the line under the name: handle and size for a channel, author
+// and episode count for anything else.
+func showMeta(show library.Show) string {
+	var parts []string
+	if show.Handle != "" {
+		parts = append(parts, show.Handle)
+	} else if show.Author != "" {
+		parts = append(parts, show.Author)
+	}
+	if show.Stats != "" {
+		parts = append(parts, show.Stats)
+	} else {
+		parts = append(parts, fmt.Sprintf("%d 集 / 已下载 %d", show.Total, show.Imported))
+	}
+	return strings.Join(parts, " · ")
+}
+
+func (a *app) showActions(c *ui.Context, show library.Show) {
+	label := "检查更新"
+	if a.refreshing {
+		label = "正在检查…"
+	}
+	if button(c, "refresh-show", label, "refresh", secondaryButton).Disabled(a.importing || a.refreshing).Clicked() {
+		a.refreshShow(show)
+	}
+	newest := a.newestImported()
+	if button(c, "play-newest", "学习最新一集", "play", secondaryButton).Disabled(newest < 0).Clicked() {
+		a.selectEpisode(newest)
+		a.showStudy()
+	}
+	if button(c, "show-more", "更多", "more", secondaryButton).TextColor(muted).Clicked() {
+		a.showMore, a.confirmUnsubscribe = !a.showMore, false
+	}
+	if !a.showMore {
+		return
+	}
+	label = "取消订阅"
+	imported := a.importedCount()
+	if a.confirmUnsubscribe {
+		label = "确认取消"
+		if imported > 0 {
+			label = fmt.Sprintf("确认取消并删除已下载的 %d 集", imported)
+		}
+	}
+	if button(c, "unsubscribe", label, "trash", secondaryButton).TextColor(muted).Clicked() {
+		if !a.confirmUnsubscribe {
+			a.confirmUnsubscribe = true
+		} else {
+			a.unsubscribe(show)
+		}
+	}
+}
+
+// newestImported is the library index of the subscription's newest imported
+// episode, or -1.
+func (a *app) newestImported() int {
+	for _, item := range a.showItems {
+		if i := a.libraryIndexOf(item); i >= 0 {
+			return i
+		}
+	}
+	return -1
+}
+
+// monthCalendar counts the year's episodes per month; a month can be picked
+// to list only its episodes.
+func (a *app) monthCalendar(c *ui.Context, now time.Time) {
+	f := &a.showFilter
+	first, last := yearSpan(a.showItems, now)
+	counts := monthCounts(a.showItems, f.year)
+	total, busiest := 0, 1
+	for _, n := range counts {
+		total += n
+		busiest = max(busiest, n)
+	}
+	ui.Column(c).FillWidth().Padding(space3, space4).Gap(space2).Background(canvas).Border(1, line).Radius(radiusCard).Children(func() {
+		ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
+			icon(c, "calendar", 15)
+			if iconAction(c, "year-before", "上一年", "back").Disabled(f.year <= first).Clicked() {
+				f.year, f.month = f.year-1, 0
+			}
+			ui.Text(c, fmt.Sprint(f.year)).FontSize(fontBody).Bold()
+			if iconAction(c, "year-after", "下一年", "chevron").Disabled(f.year >= last).Clicked() {
+				f.year, f.month = f.year+1, 0
+			}
+			caption(c, fmt.Sprintf("%d 期", total))
+		})
+		ui.Row(c).FillWidth().Gap(space1).Children(func() {
+			for m := 1; m <= 12; m++ {
+				a.monthCell(c, m, counts[m-1], busiest)
+			}
+		})
+	})
+}
+
+func (a *app) monthCell(c *ui.Context, month, count, busiest int) {
+	f := &a.showFilter
+	b := ui.ButtonBase(c.Key(fmt.Sprintf("month-%d", month))).Label(fmt.Sprintf("%d月 %d 期", month, count)).Grow(1).Padding(space2, 0).Radius(radiusControl).Disabled(count == 0)
+	switch {
+	case f.month == month:
+		b.Background(well).Border(1, line)
+	case b.Hovered() && count > 0:
+		b.Background(surface)
+	}
+	b.Children(func() {
+		ui.Column(c).FillWidth().Gap(space1).AlignItems(ui.Center).Children(func() {
+			textColor := ink
+			if count == 0 {
+				textColor = line
+			}
+			ui.Text(c, fmt.Sprintf("%d月", month)).FontSize(fontCaption).TextColor(muted)
+			ui.Text(c, countText(count)).FontSize(fontBody).Bold().TextColor(textColor)
+			bar := ui.Box(c).Width(28).Height(3).Radius(2)
+			if count > 0 {
+				bar.Background(withAlpha(ink, .25+.6*float32(count)/float32(busiest)))
+			}
+		})
+	})
+	if b.Clicked() {
+		if f.month == month {
+			f.month = 0
+		} else {
+			f.month = month
+		}
+	}
+}
+
+func countText(n int) string {
+	if n == 0 {
+		return "-"
+	}
+	return fmt.Sprint(n)
+}
+
+// episodeFilters is the tab bar of the episode list: the viewing filter on the
+// left, search and the calendar switch on the right.
+func (a *app) episodeFilters(c *ui.Context) {
+	f := &a.showFilter
+	ui.Column(c).FillWidth().Gap(space3).Children(func() {
+		ui.Row(c).FillWidth().Gap(space3).AlignItems(ui.Center).Children(func() {
+			if i := segmented(c, "episode-filter", filterNames, int(f.kind)); i >= 0 {
+				f.kind = episodeFilter(i)
+			}
+			ui.Box(c).Grow(1)
+			ui.TextInput(c.Key("episode-query"), &f.query).Width(220).Height(heightControl).Placeholder("搜索本节目").Label("搜索单集").FontSize(fontSmall)
+			cal := toneIconAction(c, "calendar-toggle", "按月份查看", "calendar", onCanvas())
+			if f.calendar {
+				cal.Background(well).TextColor(ink)
+			}
+			if cal.Clicked() {
+				f.calendar = !f.calendar
+				if !f.calendar {
+					f.month = 0
+				}
+			}
+		})
+		divider(c)
+	})
+}
+
+// episodeRow is one row of episodes: cards side by side for a video channel,
+// a single list entry for a podcast.
+func (a *app) episodeRow(c *ui.Context, show library.Show, items []int, now time.Time) {
+	columns := columnsOf(show)
+	if columns == 1 {
+		a.episodeListItem(c, show, a.showItems[items[0]], now)
+		return
+	}
+	ui.Row(c).FillWidth().Gap(space4).Padding(space3, 0, space3, 0).Children(func() {
+		for _, i := range items {
+			a.episodeCard(c, show, a.showItems[i], now)
+		}
+		// Short rows keep their cells as wide as the others.
+		for range columns - len(items) {
+			ui.Box(c).Grow(1).Basis(0)
+		}
+	})
+}
+
+// episodeListItem is a podcast episode on a line of its own: cover, date,
+// title, description and where it stands.
+func (a *app) episodeListItem(c *ui.Context, show library.Show, item library.ShowItem, now time.Time) {
+	idx := a.libraryIndexOf(item)
+	imported := idx >= 0
+	box := ui.Box(c.Key("show-item-" + item.GUID)).FillWidth()
+	if item.GUID == a.showFocus {
+		box.Border(2, ink).Radius(radiusCard).Background(well).Clip()
+	}
+	box.Children(func() {
+		listRow(c, item.Title, item.GUID == a.showFocus, func() {
+			ui.Row(c).FillWidth().Gap(space4).Children(func() {
+				a.thumb(c, itemThumb(&show, item), "headphones", 96, 96)
+				ui.Column(c).Grow(1).Gap(space1).Children(func() {
+					if line := a.episodeLine(item, now); line != "" {
+						caption(c, line)
+					}
+					ui.Text(c, item.Title).FontSize(fontTitle).Bold().LineHeight(lineHeight).MaxLines(2)
+					if text, aiMade := a.itemBlurb(show, item); text != "" {
+						if aiMade {
+							text = "AI 摘要 · " + text
+						}
+						note(c, text).MaxLines(2)
+					}
+					ui.Row(c).Gap(space1).Padding(space1, 0, 0, 0).Children(func() {
+						a.focusTag(c, item)
+						for _, tag := range a.episodeTags(item, imported) {
+							ui.Text(c, tag).FontSize(fontCaption).TextColor(muted).Padding(1, space2).Background(well).Radius(space1).SingleLine()
+						}
+					})
+				})
+			})
+		}).OnClick(func() {
+			if imported {
+				a.selectEpisode(idx)
+				a.showStudy()
+			} else {
+				a.importItem(show, item)
+			}
+		})
+		a.jobOverlay(c, show.ID, item.GUID)
+	})
+}
+
+// episodeCard is one episode: its picture with progress, title, and how often
+// and when it was published. Clicking imports it, or opens it once imported.
+func (a *app) episodeCard(c *ui.Context, show library.Show, item library.ShowItem, now time.Time) {
+	idx := a.libraryIndexOf(item)
+	imported := idx >= 0
+	box := ui.Box(c.Key("show-item-" + item.GUID)).Grow(1).Basis(0)
+	if item.GUID == a.showFocus {
+		box.Border(2, ink).Radius(radiusCard).Background(well)
+	}
+	box.Children(func() {
+		card := ui.ButtonBase(c.Key("episode-" + item.GUID)).FillWidth().Padding(space1).Radius(radiusCard).Label(item.Title)
+		if item.GUID == a.showFocus {
+			card.Background(well)
+		} else if card.Hovered() {
+			card.Background(surface)
+		}
+		card.Children(func() {
+			ui.Column(c).FillWidth().Gap(space2).Children(func() {
+				a.wideThumb(c, itemThumb(&show, item), "headphones", a.progressFraction(idx))
+				ui.Text(c, item.Title).FontSize(fontBody).Bold().LineHeight(lineHeight).MaxLines(2).TextAlign(ui.Start)
+				ui.Text(c, a.episodeLine(item, now)).FontSize(fontCaption).TextColor(muted).MaxLines(1)
+				ui.Row(c).Gap(space1).Children(func() {
+					a.focusTag(c, item)
+					for _, tag := range a.episodeTags(item, imported) {
+						ui.Text(c, tag).FontSize(fontCaption).TextColor(muted).Padding(1, space2).Background(well).Radius(space1).SingleLine()
+					}
+				})
+			})
+		}).OnClick(func() {
+			if imported {
+				a.selectEpisode(idx)
+				a.showStudy()
+			} else {
+				a.importItem(show, item)
+			}
+		})
+		a.jobOverlay(c, show.ID, item.GUID)
+	})
+}
+
+// progressFraction is how far into its sentences an imported episode is; zero
+// for one that is not imported.
+func (a *app) progressFraction(libraryIdx int) float32 {
+	if libraryIdx < 0 {
+		return 0
+	}
+	done, total := progressOf(a.items[libraryIdx])
+	if total == 0 {
+		return 0
+	}
+	return float32(done) / float32(total)
+}
+
+// wideThumb is a 16:9 picture that fills the width it is given, with a thin
+// progress bar along its foot when progress is above zero.
+func (a *app) wideThumb(c *ui.Context, url, iconName string, progress float32) {
+	frame := ui.Box(c).FillWidth().AspectRatio(stageRatio).Radius(radiusCard).Background(well).Clip().Center()
+	frame.Children(func() {
+		if bmp := a.thumbImage(url); bmp != nil {
+			ui.Image(c, bmp).Fill().Fit(ui.Cover)
+		} else {
+			ui.Icon(c, icons[iconName]).Size(20, 20).TextColor(muted)
+		}
+		if progress > 0 {
+			ui.Box(c.Key("thumb-progress")).Absolute().Left(0).Right(0).Bottom(0).Height(3).Children(func() {
+				progressBar(c, progress)
+			})
+		}
+	})
+}
+
+// episodeLine is the grey line under a title: views and age.
+func (a *app) episodeLine(item library.ShowItem, now time.Time) string {
+	var parts []string
+	if v := viewsText(item.Views); v != "" {
+		parts = append(parts, v)
+	}
+	if t, ok := published(item); ok {
+		parts = append(parts, agoText(t, now))
+	}
+	return strings.Join(parts, " · ")
+}
+
+// focusTag marks the episode the page was opened for: a dark pill ahead of
+// the other tags, which is all the colour this interface has.
+func (a *app) focusTag(c *ui.Context, item library.ShowItem) {
+	if item.GUID == a.showFocus {
+		ui.Text(c.Key("focus-tag"), "刚粘贴的").FontSize(fontCaption).Bold().TextColor(onInk).Padding(1, space2).Background(ink).Radius(space1).SingleLine()
+	}
+}
+
+func (a *app) episodeTags(item library.ShowItem, imported bool) []string {
+	var tags []string
+	if isVideo(item) {
+		tags = append(tags, "视频")
+	} else {
+		tags = append(tags, "音频")
+	}
+	if item.TranscriptURL != "" {
+		tags = append(tags, "含字幕")
+	}
+	if imported {
+		tags = append(tags, "已下载")
+	}
+	return tags
+}

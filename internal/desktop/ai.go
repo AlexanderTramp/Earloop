@@ -1,0 +1,69 @@
+package desktop
+
+import (
+	"context"
+	"errors"
+
+	"earloop/internal/assistant"
+	"earloop/internal/providers"
+	"github.com/egoist/mygo"
+)
+
+// generateText reuses cached text before reading a key or calling the model.
+// Call from a worker: the keychain and model can both block.
+func (a *app) generateText(provider providers.Provider, model string, request assistant.Request, tidy func(string) string) (assistant.Result, error) {
+	config := assistant.Config{BaseURL: provider.BaseURL, Model: model}
+	cacheKey := assistant.CacheKey(config, request)
+	if cached, err := a.store.AIResult(cacheKey); err == nil && cached != "" {
+		return assistant.Result{Text: cached}, nil
+	}
+	client := assistant.Client{Config: config, Key: a.providerKey(provider.ID)}
+	result, err := client.Generate(context.Background(), request, nil)
+	if err == nil {
+		result.Text = tidy(result.Text)
+		_ = a.store.SaveAIResult(cacheKey, result.Text)
+	}
+	return result, err
+}
+
+// legacyKeychainService is the service earlier versions saved API keys under,
+// from before the app was called Earloop.
+const legacyKeychainService = "org.mygo.english-learning"
+
+// credentials is the system keychain, where API keys live: under the app's own
+// identifier, so the system names the app, not its old name, when it asks to
+// open them. Keys saved under the old service move over the first time they
+// are read.
+var credentials secretStore = movingSecrets{current: mygo.Secrets, legacy: mygo.Secrets.Service(legacyKeychainService)}
+
+// movingSecrets is a keychain that moves keys from an old service to the
+// current one as they are asked for.
+type movingSecrets struct{ current, legacy secretStore }
+
+// Get returns the key from the current service, or moves it there from the
+// legacy one.
+func (m movingSecrets) Get(name string) ([]byte, error) {
+	value, err := m.current.Get(name)
+	if !errors.Is(err, mygo.ErrSecretNotFound) {
+		return value, err
+	}
+	old, oldErr := m.legacy.Get(name)
+	if oldErr != nil {
+		return nil, err
+	}
+	if m.current.Set(name, old) == nil {
+		_ = m.legacy.Delete(name)
+	}
+	return old, nil
+}
+
+// Set saves the key under the current service.
+func (m movingSecrets) Set(name string, value []byte) error { return m.current.Set(name, value) }
+
+// Delete removes the key from both services, so a removed key cannot come
+// back from the old one.
+func (m movingSecrets) Delete(name string) error {
+	err := m.current.Delete(name)
+	_ = m.legacy.Delete(name)
+	return err
+}
