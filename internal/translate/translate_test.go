@@ -2,7 +2,9 @@ package translate
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -133,5 +135,55 @@ func TestGoogleExplainsAnHTTPRefusal(t *testing.T) {
 	_, err := Google{HTTP: srv.Client(), Endpoint: srv.URL}.Translate(context.Background(), []string{"a"})
 	if err == nil || !strings.Contains(err.Error(), "429") {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+type googleTransport func(*http.Request) (*http.Response, error)
+
+func (transport googleTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	return transport(req)
+}
+
+func TestGoogleRetriesATimeoutWithoutResendingOtherBatches(t *testing.T) {
+	var attempts []string
+	g := Google{HTTP: &http.Client{Transport: googleTransport(func(req *http.Request) (*http.Response, error) {
+		line := req.URL.Query().Get("q")
+		attempts = append(attempts, line)
+		if len(attempts) == 2 {
+			return nil, context.DeadlineExceeded
+		}
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(fmt.Sprintf("[%q]", strings.ToUpper(line))))}, nil
+	})}}
+	if got := collect(t, g, []string{"first", "second"}, 1); strings.Join(got, ",") != "FIRST,SECOND" {
+		t.Fatalf("translations = %v", got)
+	}
+	if got := strings.Join(attempts, ","); got != "first,second,second" {
+		t.Fatalf("attempts = %s", got)
+	}
+}
+
+func TestGoogleStopsAfterTheSecondTimeoutAndKeepsSubtitlesOutOfErrors(t *testing.T) {
+	calls := 0
+	g := Google{HTTP: &http.Client{Transport: googleTransport(func(*http.Request) (*http.Response, error) {
+		calls++
+		return nil, context.DeadlineExceeded
+	})}}
+	_, err := g.Translate(t.Context(), []string{"sensitive subtitle"})
+	if calls != 2 || !errors.Is(err, context.DeadlineExceeded) || !strings.Contains(err.Error(), "翻译成中文") || strings.Contains(err.Error(), "sensitive") {
+		t.Fatalf("attempts = %d, error = %v", calls, err)
+	}
+}
+
+func TestGoogleSkipsTheRetryWhenCancelled(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	calls := 0
+	g := Google{HTTP: &http.Client{Transport: googleTransport(func(*http.Request) (*http.Response, error) {
+		calls++
+		cancel()
+		return nil, context.DeadlineExceeded
+	})}}
+	if _, err := g.Translate(ctx, []string{"hello"}); calls != 1 || !errors.Is(err, context.Canceled) {
+		t.Fatalf("attempts = %d, error = %v", calls, err)
 	}
 }

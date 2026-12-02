@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -112,6 +113,13 @@ type Google struct {
 
 const googleEndpoint = "https://clients5.google.com/translate_a/t"
 
+// Share the transport so separate batches can reuse an existing TLS connection.
+var googleHTTP = func() *http.Client {
+	client := netx.NewClient()
+	client.Timeout = 30 * time.Second
+	return client
+}()
+
 // Translate implements Translator.
 func (g Google) Translate(ctx context.Context, lines []string) ([]string, error) {
 	endpoint := g.Endpoint
@@ -120,8 +128,7 @@ func (g Google) Translate(ctx context.Context, lines []string) ([]string, error)
 	}
 	client := g.HTTP
 	if client == nil {
-		client = netx.NewClient()
-		client.Timeout = 30 * time.Second
+		client = googleHTTP
 	}
 	form := url.Values{"client": {"dict-chrome-ex"}, "sl": {"en"}, "tl": {"zh-CN"}, "q": lines}
 	// The service answers a GET; it refuses a POST of the same form.
@@ -131,8 +138,24 @@ func (g Google) Translate(ctx context.Context, lines []string) ([]string, error)
 	}
 	req.Header.Set("User-Agent", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36")
 	resp, err := client.Do(req)
+	// A transient handshake timeout can clear on a fresh connection. Retry
+	// this read-only batch once, while still respecting caller cancellation.
+	if requestTimedOut(err) && ctx.Err() == nil {
+		resp, err = client.Do(req.Clone(ctx))
+	}
 	if err != nil {
-		return nil, err
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		// http.Client's URL error includes the subtitles in the query string.
+		var urlErr *url.Error
+		if errors.As(err, &urlErr) {
+			err = urlErr.Err
+		}
+		if requestTimedOut(err) {
+			return nil, fmt.Errorf("连接免费翻译服务超时（%w）。请检查网络后点击「翻译成中文」继续，或在「设置 → AI 服务」配置翻译模型", err)
+		}
+		return nil, fmt.Errorf("无法连接免费翻译服务：%w", err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
@@ -143,6 +166,11 @@ func (g Google) Translate(ctx context.Context, lines []string) ([]string, error)
 		return nil, fmt.Errorf("免费翻译服务返回了无法识别的内容：%w", err)
 	}
 	return parseGoogle(raw, len(lines))
+}
+
+func requestTimedOut(err error) bool {
+	var networkErr net.Error
+	return errors.As(err, &networkErr) && networkErr.Timeout()
 }
 
 // parseGoogle reads the answer, a list of strings, or of [text, language]
