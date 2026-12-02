@@ -6,10 +6,11 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"time"
 
 	"github.com/egoist/mygo/audio"
+
+	"earloop/internal/subprocess"
 )
 
 func PlayAudioClip(ctx context.Context, ffmpeg, media string, start, end time.Duration, onStart ...func()) error {
@@ -25,7 +26,7 @@ func PlayAudioClip(ctx context.Context, ffmpeg, media string, start, end time.Du
 	if err := temp.Close(); err != nil {
 		return err
 	}
-	out, err := exec.CommandContext(ctx, ffmpeg, "-nostdin", "-y", "-loglevel", "error",
+	out, err := subprocess.CommandContext(ctx, ffmpeg, "-nostdin", "-y", "-loglevel", "error",
 		"-ss", fmt.Sprintf("%.3f", start.Seconds()), "-i", media,
 		"-t", fmt.Sprintf("%.3f", (end-start).Seconds()), "-vn", "-ac", "2", "-c:a", "pcm_s16le", path).CombinedOutput()
 	if ctx.Err() != nil {

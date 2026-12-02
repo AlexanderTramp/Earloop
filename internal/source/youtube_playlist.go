@@ -7,9 +7,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
-	"os/exec"
 	"strings"
 	"time"
+
+	"earloop/internal/subprocess"
 )
 
 // AtomLimit is how many videos a YouTube Atom feed lists; later ones can only
@@ -43,7 +44,7 @@ func (r Resolver) PlaylistOf(feedURL string) string {
 func ListPlaylist(ctx context.Context, ytdlp, playlistID string, from, count int) ([]FeedItem, error) {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, ytdlp, "--flat-playlist", "--dump-json", "--no-warnings", "--sleep-requests", "0.75",
+	cmd := subprocess.CommandContext(ctx, ytdlp, "--flat-playlist", "--dump-json", "--no-warnings", "--sleep-requests", "0.75",
 		"--playlist-items", fmt.Sprintf("%d-%d", from, from+count-1),
 		"--extractor-args", "youtubetab:approximate_date",
 		"--", "https://www.youtube.com/playlist?list="+url.QueryEscape(playlistID))

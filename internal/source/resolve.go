@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -199,7 +200,7 @@ func (r Resolver) resolveFeedOrMedia(ctx context.Context, input string) (Resolve
 	}
 	feed, err := ParseFeed(resp.Body)
 	if err != nil {
-		return Resolved{}, errors.New("该链接既不是播客 RSS，也不是可识别的媒体链接")
+		return Resolved{}, fmt.Errorf("无法解析此链接的订阅内容：%w", err)
 	}
 	return Resolved{Kind: KindFeed, URL: input, Feed: feed}, nil
 }

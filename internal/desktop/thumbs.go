@@ -1,6 +1,7 @@
 package desktop
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -8,7 +9,6 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -16,6 +16,7 @@ import (
 	"earloop/internal/library"
 	"earloop/internal/netx"
 	"earloop/internal/source"
+	"earloop/internal/subprocess"
 	"earloop/internal/tools"
 	"github.com/egoist/mygo/ui"
 )
@@ -75,7 +76,7 @@ func (a *app) fetchThumb(url string) ([]byte, error) {
 // black opening, or the very first frame of a shorter video.
 func videoFrame(ffmpeg, media string) ([]byte, error) {
 	for _, at := range []string{"3", "0"} {
-		out, err := exec.Command(ffmpeg, "-v", "error", "-ss", at, "-i", media, "-frames:v", "1",
+		out, err := subprocess.CommandContext(context.Background(), ffmpeg, "-v", "error", "-ss", at, "-i", media, "-frames:v", "1",
 			"-vf", fmt.Sprintf("scale=%d:-2", thumbMaxSide), "-f", "image2", "-c:v", "mjpeg", "pipe:1").Output()
 		if err == nil && len(out) > 0 {
 			return out, nil

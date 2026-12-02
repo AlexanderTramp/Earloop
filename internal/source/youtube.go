@@ -7,12 +7,13 @@ import (
 	"fmt"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
 	"time"
+
+	"earloop/internal/subprocess"
 )
 
 // YouTubeVideoID returns the video id of a YouTube link, or "" for anything
@@ -220,7 +221,7 @@ func runYtDlp(ctx context.Context, binary string, args, target []string, login Y
 			a = append(a, "--cookies-from-browser", login.Browser)
 		}
 		a = append(a, target...)
-		cmd := exec.CommandContext(ctx, binary, a...)
+		cmd := subprocess.CommandContext(ctx, binary, a...)
 		// The downloader can launch helpers that inherit its output pipes.
 		cmd.WaitDelay = 250 * time.Millisecond
 		cancelDownloadProcessTree(cmd)

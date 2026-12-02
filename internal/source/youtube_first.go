@@ -5,9 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
+
+	"earloop/internal/subprocess"
 )
 
 // No call here passes --sleep-requests. yt-dlp's pause of 0.75 seconds before
@@ -95,7 +96,7 @@ func fetchPictureOnly(ctx context.Context, binary string, video Video, dir strin
 	}
 	joined := filepath.Join(dir, video.ID+".joining.mp4")
 	defer os.Remove(joined)
-	cmd := exec.CommandContext(ctx, opts.FFmpeg, "-y", "-v", "error", "-i", picture, "-i", sound,
+	cmd := subprocess.CommandContext(ctx, opts.FFmpeg, "-y", "-v", "error", "-i", picture, "-i", sound,
 		"-map", "0:v:0", "-map", "1:a:0", "-c", "copy", "-f", "mp4", joined)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return "", fmt.Errorf("合并视频和音频失败：%s", strings.TrimSpace(string(out)))

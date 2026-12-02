@@ -4,6 +4,7 @@
 package source
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/xml"
@@ -106,8 +107,8 @@ const maxFeedItems = 300
 
 // readRSSChannel reads the channel of an RSS document, stopping after
 // maxFeedItems episodes so that the rest of a huge listing is never parsed.
-func readRSSChannel(data []byte) (rssChannel, error) {
-	decoder := xml.NewDecoder(bytes.NewReader(data))
+func readRSSChannel(r io.Reader) (rssChannel, error) {
+	decoder := xml.NewDecoder(r)
 	decoder.Strict = false
 	var ch rssChannel
 	inChannel := false
@@ -168,7 +169,15 @@ var spaces = regexp.MustCompile(`\s+`)
 // ParseFeed reads a show listing in any supported format: an RSS 2.0 podcast
 // feed, a YouTube Atom feed, or a 小宇宙 podcast page.
 func ParseFeed(r io.Reader) (Feed, error) {
-	data, err := io.ReadAll(io.LimitReader(r, maxFeedBytes))
+	buffered := bufio.NewReader(io.LimitReader(r, maxFeedBytes))
+	prefix, peekErr := buffered.Peek(buffered.Size())
+	if isRSS(prefix) {
+		return parseRSS(buffered)
+	}
+	if peekErr != nil && !errors.Is(peekErr, io.EOF) {
+		return Feed{}, peekErr
+	}
+	data, err := io.ReadAll(buffered)
 	if err != nil {
 		return Feed{}, err
 	}
@@ -178,15 +187,29 @@ func ParseFeed(r io.Reader) (Feed, error) {
 	case isAtom(data):
 		return parseAtom(data)
 	}
-	return parseRSS(data)
+	return parseRSS(bytes.NewReader(data))
+}
+
+// isRSS identifies a normal RSS document without consuming its body.
+func isRSS(prefix []byte) bool {
+	decoder := xml.NewDecoder(bytes.NewReader(prefix))
+	for {
+		token, err := decoder.Token()
+		if err != nil {
+			return false
+		}
+		if root, ok := token.(xml.StartElement); ok {
+			return root.Name.Local == "rss"
+		}
+	}
 }
 
 // parseRSS reads an RSS 2.0 feed. Namespaced elements such as itunes:author
 // and podcast:transcript are matched by local name.
-func parseRSS(data []byte) (Feed, error) {
-	ch, err := readRSSChannel(data)
+func parseRSS(r io.Reader) (Feed, error) {
+	ch, err := readRSSChannel(r)
 	if err != nil {
-		return Feed{}, errors.New("不是有效的 RSS 节目源")
+		return Feed{}, fmt.Errorf("读取 RSS 节目源失败：%w", err)
 	}
 	feed := Feed{Title: strings.TrimSpace(ch.Title), Author: strings.TrimSpace(ch.Author)}
 	for _, img := range ch.Images {

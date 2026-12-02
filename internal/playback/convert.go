@@ -4,9 +4,10 @@ import (
 	"context"
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
+
+	"earloop/internal/subprocess"
 )
 
 // streamed lists the extensions Open plays with the app's own audio decoders,
@@ -34,7 +35,7 @@ func ConvertAudio(ctx context.Context, ffmpeg, src, dst string) error {
 	if err := temp.Close(); err != nil {
 		return err
 	}
-	out, err := exec.CommandContext(ctx, ffmpeg, "-y", "-loglevel", "error", "-i", src,
+	out, err := subprocess.CommandContext(ctx, ffmpeg, "-y", "-loglevel", "error", "-i", src,
 		"-vn", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", part).CombinedOutput()
 	if err != nil {
 		if ctx.Err() != nil {

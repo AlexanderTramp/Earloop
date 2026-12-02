@@ -1,9 +1,12 @@
 package source
 
 import (
+	"errors"
 	"fmt"
+	"io"
 	"strings"
 	"testing"
+	"testing/iotest"
 )
 
 func TestParseFeedKeepsTheNewestEpisodesOfAHugeListing(t *testing.T) {
@@ -15,7 +18,8 @@ func TestParseFeedKeepsTheNewestEpisodesOfAHugeListing(t *testing.T) {
 	// The listing is cut off in the middle of an episode, as a download that
 	// hit the size limit would be.
 	b.WriteString(`<item><title>Cut`)
-	feed, err := ParseFeed(strings.NewReader(b.String()))
+	// A stalled download must not be read beyond the most recent episodes.
+	feed, err := ParseFeed(io.MultiReader(strings.NewReader(b.String()), iotest.ErrReader(errors.New("feed tail timed out"))))
 	if err != nil || feed.Title != "Huge" || len(feed.Items) != maxFeedItems || feed.Items[0].Title != "Ep 0" {
 		t.Fatalf("got %d items, err %v", len(feed.Items), err)
 	}
