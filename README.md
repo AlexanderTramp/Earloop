@@ -1,42 +1,98 @@
-# Earloop
+<div align="center">
+  <p align="center">
+    <img src="assets/logo/earloop-icon-512.png" width="96" height="96" alt="Earloop 图标">
+  </p>
+  <h1 align="center">Earloop</h1>
+  <p align="center"><strong>用喜欢的视频和播客，逐句练英语。</strong></p>
+  <p align="center">哪句没听清，就点字幕回到原声。跟读、听写，下一次复习再听那些漏掉的词。</p>
+  <p align="center">
+    <strong><a href="https://github.com/AlexanderTramp/Earloop/releases">下载 macOS / Windows 版</a></strong>
+    &nbsp;·&nbsp; <a href="#快速开始">快速开始</a>
+    &nbsp;·&nbsp; <a href="#功能">功能</a>
+    &nbsp;·&nbsp; <a href="docs/details.md">使用与开发说明</a>
+  </p>
+  <p align="center">
+    <img src="docs/screenshots/playback.png" width="900" alt="Earloop 播放页，左侧是节目订阅，中间播放视频，右侧是可点击定位的双语字幕">
+  </p>
+</div>
 
-用自己想看的视频、想听的播客练英语。听到没跟上的一句，点字幕就能回去听，不必在进度条上来回拖。
+## Earloop 适合哪些练习？
 
-[下载 macOS / Windows 版](https://github.com/AlexanderTramp/Earloop/releases) · [使用与开发说明](docs/details.md)
+- **想用手头的素材练英语。** 导入本地音视频、YouTube 视频或播客。有字幕就直接用，没有字幕可以在本机转写。
 
-## 看视频，按字幕回听
+## 快速开始
 
-右侧字幕列表里，点哪一句就能从哪里开始听。比如想再听一遍 *canopy* 的发音，点「This is called a canopy.」，不用拖动进度条。
+1. **安装。** 从 [GitHub Releases](https://github.com/AlexanderTramp/Earloop/releases) 下载对应平台的安装包，参见[安装与更新](#安装与更新)。
+2. **选择地区，等默认素材就绪。** 首次启动时选择「国内」或「国外」。组件准备好后，Earloop 会订阅对应的推荐节目并下载各节目的最新一集。
+3. **开始练。** 从首页打开已准备好的素材，点右侧字幕定位。右上角切到「专注」，选择观看聆听、口语跟读或听写练习。
 
-![播放页：右侧选中 This is called a canopy.，视频下方显示这句英文和译文](docs/screenshots/playback.png)
+想练自己的素材，可以随时点侧栏「＋」添加链接或本地文件。
 
-## 听写时，缩写也算对
+### 默认节目示例
 
-在「专注练习」里切到「听写练习」，先听原声，再写下听到的句子。下图的原句是 *Now we are waiting in a queue.*，答案写成了 *Now we're waiting in a queue.*，两种写法都算对。点「通过了，听下一句」就能继续。
+#### 国内
 
-![听写练习：答案用了 we're，原句用了 we are，文本匹配率为 100%](docs/screenshots/dictation.png)
+| 学习类 | 实时类 |
+| --- | --- |
+| ![6 Minute English 封面](docs/show-covers/6-minute-english.jpg) [6 Minute English](https://www.xiaoyuzhoufm.com/podcast/5e4b906a418a84a046e36af6) | ![CGTN Headline News 封面](docs/show-covers/cgtn-headline-news.jpg) [CGTN Headline News](https://podcasts.apple.com/us/podcast/headline-news/id1483020181) |
+| ![Luke's English Podcast 封面](docs/show-covers/luke-english-podcast.jpg) [Luke's English Podcast](https://www.xiaoyuzhoufm.com/podcast/5e32801c418a84a046120206) | ![CD Voice 封面](docs/show-covers/cd-voice.jpg) [CD Voice](https://www.ximalaya.com/album/3987311) |
+| | ![TED Talks Daily 封面](docs/show-covers/ted-talks-daily.jpg) [TED Talks Daily](https://www.xiaoyuzhoufm.com/podcast/5e4b9067418a84a046e35aef) |
 
-## 带自己的素材来
+#### 国外
 
-点侧栏的「＋」，粘贴视频或播客链接，或者直接拖入本地文件。支持 YouTube、BBC Learning English、小宇宙、Apple Podcasts、RSS 和音频直链；已有播客订阅也可以用 OPML 导入。
+| 学习类 · BBC | 学习类 · YouTube | 实时类 |
+| --- | --- | --- |
+| ![6 Minute English 封面](docs/show-covers/6-minute-english.jpg) [6 Minute English](https://www.bbc.co.uk/learningenglish/english/features/6-minute-english) | ![All Ears English 封面](docs/show-covers/all-ears-english.jpg) [All Ears English](https://www.youtube.com/channel/UCajKaiBJSwYcDFbfMICpSpA) | ![FT News Briefing 封面](docs/show-covers/ft-news-briefing.jpg) [FT News Briefing](https://www.ft.com/ft-news-briefing) |
+| ![Real Easy English 封面](docs/show-covers/real-easy-english.jpg) [Real Easy English](https://www.bbc.co.uk/learningenglish/english/features/real-easy-english) | ![English with Evie 封面](docs/show-covers/english-with-evie.jpg) [English with Evie](https://www.youtube.com/channel/UC0y5KsJPqgkH-yeuJBJQOKg) | ![The Intelligence 封面](docs/show-covers/the-intelligence.jpg) [The Intelligence](https://shows.acast.com/theintelligencepodcast) |
+| ![The English We Speak 封面](docs/show-covers/the-english-we-speak.jpg) [The English We Speak](https://www.bbc.co.uk/learningenglish/english/features/the-english-we-speak) | ![English by Jay 封面](docs/show-covers/english-by-jay.jpg) [English by Jay](https://www.youtube.com/channel/UCXtj403nEjWU073xESSMi9w) | |
+| ![Learning English from the News 封面](docs/show-covers/learning-english-from-the-news.jpg) [Learning English from the News](https://www.bbc.co.uk/learningenglish/english/features/learning-english-from-the-news_2026) | ![Volka English 封面](docs/show-covers/volka-english.jpg) [Volka English](https://www.youtube.com/channel/UCcvjK35lDPZTlkIrrwxpepg) | |
 
-![添加素材：搜索节目、粘贴链接或选择本地文件](docs/screenshots/import.png)
+## 功能
 
-有字幕时优先用原字幕。没有字幕时，可以让本机的 Whisper 转写：第一批字幕出来就能开始听，剩下的在后台继续处理。首次使用会下载工具和模型，没下完的项目可以在「设置 → 转写与工具」重试。
+### 用你本来就想看的内容练英语
 
-## 把值得回听的内容留下
+可以订阅 YouTube 频道和播客，也可以直接添加一集节目或导入本地音视频。支持 BBC Learning English、小宇宙、Apple Podcasts、RSS 和音频直链。已经在别处订阅的节目，可以通过 OPML 一次导入。
 
-- **记词，也记住原句。** 点字幕里的词查离线释义。把 _bittersweet_ 加入生词本，之后不只看得到词义，还能回听当初遇见它的那一句。
-- **拆开长句。** 配置 AI 服务后，可以看逐句翻译、语境词义和语法分析。分析过的句子集中保存在「语法」里，点「播放原句」会跳到原素材的播放页，从这条字幕开始播放，到句末暂停。
-- **下次接着听。** 收藏想再练的句子，或直接关掉应用。学习记录保存在本机，下次从首页点「继续上次练习」，不用再找集数和时间。
+本地音视频会自动配对同名的 SRT 或 VTT。没有可用字幕时，Earloop 用本机 Whisper 转写，第一批字幕出来就能开始听。
 
-![生词本：词义、双语原句和回听按钮](docs/screenshots/vocabulary.png)
+![添加素材页提供节目搜索、链接解析、本地文件和 OPML 导入入口](docs/screenshots/import.png)
 
-![语法分析：原句结构、词组解释和播放原句按钮](docs/screenshots/grammar.png)
+### 听不清哪句，就回到哪句
 
-## 平台
+在右侧字幕里点一句，就能从那句开始播放。可以放慢语速、循环本句，只看关键词，或者把字幕全部藏起来，听完再查看原句。
 
-支持 macOS（Apple 芯片和 Intel）及 Windows 10/11（x64）。录音跟读目前仅限 macOS。听写和跟读默认无需积分解锁；翻译、语境查词和语法分析所用的服务商可在「设置 → AI 服务」中配置。
+字幕如果断在半句话中间，可以用「语音纠正断句」。Whisper 在本机识别实际停顿，结合句末标点建议合并或拆分。你可以先看预览，也可以手动修正。
+
+### 用同一句原声练跟读和听写
+
+- **跟读** 在 macOS 和 Windows 上都可以录下自己的复述，把录音和原声对比播放，并查看准确度、流利度和完整度。
+- **听写** 可以写整句、听音填空或从词库选词。检查答案时会标出漏写和多写的词，并识别 `we're` 和 `we are` 这类等价写法。
+
+![整句听写示例，缩写 we're 与原句的 we are 匹配](docs/screenshots/dictation.png)
+
+### 下次重点练上次漏掉的词
+
+听写有差异的句子会自动进复习清单，也可以手动加入没听清的句子。「今日复习」先播原声，等你写完，再对照上次漏掉的词。练完整集时，也可以直接重听本集错句。
+
+### 生词和语法都能回到原句
+
+点字幕里的词，就能查离线释义并将单词连同原句一起保存。日后复习生词时，可以再听它当时在句子里是怎么读的。中文字幕可以用免费翻译生成，也可以选自己的模型。配置 AI 服务后，还能查看语境词义和长句分析。
+
+| 生词本 | 语法分析 |
+| --- | --- |
+| [![生词本中的词义、双语原句和回听按钮](docs/screenshots/vocabulary.png)](docs/screenshots/vocabulary.png) | [![语法分析中的原句结构、词组解释和播放原句按钮](docs/screenshots/grammar.png)](docs/screenshots/grammar.png) |
+
+## 安装与更新
+
+| 平台 | 安装包 | 安装方式 |
+| --- | --- | --- |
+| macOS · Apple 芯片 | `-macos-arm64.dmg` | 打开磁盘映像，把 Earloop 拖进「应用程序」。 |
+| macOS · Intel | `-macos-x86_64.dmg` | 打开磁盘映像，把 Earloop 拖进「应用程序」。 |
+| Windows 10/11 · 64 位 | `-windows-x86_64-setup.exe` | 运行安装程序。 |
+
+发布页提供 `SHA256SUMS` 校验文件。
+
+升级时先退出 Earloop，再安装新版。学习记录保存在独立的数据目录里。可以在「设置 → 关于」检查版本。如果应用无法读取私有仓库的版本信息，点「打开下载页」，用有访问权限的 GitHub 账号登录后下载。
 
 ## 开发
 
@@ -47,7 +103,7 @@ go tool mygo dev
 go test ./... -count=1
 ```
 
-打包与发布见 [使用与开发说明](docs/details.md)。
+推送 `main` 会运行 CI。发版前将 `mygo.json` 和 `internal/desktop/settings_view.go` 改为相同的版本号，再推送对应的 `v版本号` 标签，Release 工作流会校验版本并打包发布。打包细节见 [使用与开发说明](docs/details.md#开发与发布)。
 
 ## 参考项目与致谢
 
