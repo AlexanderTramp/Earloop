@@ -48,6 +48,7 @@ func init() {
 		"headphones": `<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="13" width="4.5" height="7" rx="2.25"/><rect x="16.5" y="13" width="4.5" height="7" rx="2.25"/>`,
 		"book":       `<path d="M5 4.5h11a3 3 0 0 1 3 3V20H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11"/>`,
 		"star":       `<path d="M12 3.5 14.6 9l6 .8-4.4 4.1 1.2 5.9L12 16.8 6.6 19.8l1.2-5.9L3.4 9.8l6-.8z"/>`,
+		"compass":    `<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>`,
 		"rss":        `<path d="M5 11a8 8 0 0 1 8 8M5 5a14 14 0 0 1 14 14"/><circle cx="6" cy="18" r="1.25" fill="currentColor"/>`,
 		"settings":   `<path d="M4 7h7.5m5 0H20M4 17h3.5m5 0H20"/><circle cx="14" cy="7" r="2.5"/><circle cx="10" cy="17" r="2.5"/>`,
 		"keyboard":   `<rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M8 14h8"/>`,

@@ -103,7 +103,7 @@ func (a *app) rangeLabel() string {
 // range, and cancels one that is being picked or looping.
 func (a *app) rangeButton(c *ui.Context) {
 	label := a.rangeLabel()
-	b := ui.ButtonBase(c.Key("range")).Label(label).Height(28).Padding(0, space3).Radius(14).Border(1, line).TextColor(ink).FontSize(fontSmall)
+	b := ui.ButtonBase(c.Key("range")).Label(label).Height(28).Padding(0, space3).Radius(14).TextColor(ink).FontSize(fontSmall)
 	switch {
 	case a.rng.state == rangeOn:
 		b.Background(ink).TextColor(onInk)

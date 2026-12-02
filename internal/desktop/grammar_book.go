@@ -85,11 +85,12 @@ func (a *app) grammarPage(c *ui.Context) {
 		first := entries[rows[i][0]]
 		return first.episode.ID + ":" + first.segment.ID
 	}
-	ui.List(c.Key("grammar-book-list"), &a.grammar.book.list, len(rows), func(row int) {
+	staggeredList(c, "grammar-book-list", &a.grammar.book.list, len(rows), 0, func(row int, entry listEntry) {
 		first := entries[rows[row][0]]
 		cardGrid(c, "grammar-cards-"+first.episode.ID+":"+first.segment.ID, cols).Children(func() {
-			for _, e := range entries[rows[row][0]:rows[row][1]] {
-				a.grammarBookRow(c, e)
+			for column, e := range entries[rows[row][0]:rows[row][1]] {
+				el := entry.apply(listCard(c, "grammar-book-"+e.episode.ID+":"+e.segment.ID), row, column, cols)
+				a.grammarBookRow(c, el, e)
 			}
 		})
 	}).Grow(1).FillWidth()
@@ -101,9 +102,9 @@ const grammarCardMinWidth float32 = 460
 // grammarBookRow is one analysed sentence. The whole row opens its analysis;
 // the trash in its corner deletes the analysis on its own, so the two actions
 // never share a target.
-func (a *app) grammarBookRow(c *ui.Context, e grammarEntry) {
+func (a *app) grammarBookRow(c *ui.Context, el ui.Element, e grammarEntry) {
 	key := e.episode.ID + ":" + e.segment.ID
-	listCard(c, "grammar-book-"+key).Padding(0).Clip().Children(func() {
+	el.Padding(0).Clip().Children(func() {
 		row := ui.ButtonBase(c.Key("grammar-book-open-" + key)).Label("查看分析 " + e.segment.ID).FillWidth().Padding(space4).Radius(radiusCard)
 		if row.Hovered() {
 			row.Background(well)

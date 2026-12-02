@@ -22,6 +22,12 @@ func (j fakeJar) List(f mygo.CookieFilter) ([]mygo.Cookie, error) {
 	return out, nil
 }
 
+type changingJar struct{ cookies fakeJar }
+
+func (j *changingJar) List(filter mygo.CookieFilter) ([]mygo.Cookie, error) {
+	return j.cookies.List(filter)
+}
+
 var signedInJar = fakeJar{
 	{Name: "LOGIN_INFO", Value: "abc", Domain: ".youtube.com", Path: "/", Secure: true, HTTPOnly: true, Expires: time.Unix(2000000000, 0)},
 	{Name: "PREF", Value: "f6=4", Domain: "www.youtube.com"},
@@ -80,5 +86,60 @@ func TestSignInStatusIsRefreshedFromTheSession(t *testing.T) {
 	a.refreshYouTubeLogin()
 	if !a.youtube.signedIn {
 		t.Fatal("a session holding LOGIN_INFO is signed in")
+	}
+}
+
+func TestYouTubeSignInCompletesAtTheRightPage(t *testing.T) {
+	for _, tc := range []struct {
+		name, page                         string
+		signedIn, previouslySignedIn, want bool
+	}{
+		{"first login on a redirect", "https://accounts.google.com/redirect", true, false, true},
+		{"returning user still on Google", "https://accounts.google.com/ServiceLogin", true, true, false},
+		{"returning user at YouTube", "https://www.youtube.com/", true, true, true},
+		{"lookalike host", "https://youtube.com.attacker.test/", true, true, false},
+		{"not signed in", "https://www.youtube.com/", false, false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := shouldFinishYouTubeSignIn(tc.signedIn, tc.previouslySignedIn, tc.page); got != tc.want {
+				t.Fatalf("finish = %t, want %t", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestYouTubeSignInStatusRefreshesWhileSettingsDisappearAndReturn(t *testing.T) {
+	a := newImportTestApp(t, podcastServer(t))
+	jar := &changingJar{}
+	a.youtube = &youtubeLogin{jar: jar}
+	a.page, a.settingsTab = pageSettings, settingsTools
+	tt := newTester(a, 1340, 900)
+	if !tt.HasText("尚未登录") {
+		t.Fatal("settings must show the unsigned state")
+	}
+	jar.cookies = signedInJar
+	a.refreshYouTubeLogin()
+	tt.Frame()
+	if !tt.HasText("已登录") || tt.HasText("尚未登录") {
+		t.Fatal("settings did not show the refreshed sign-in state")
+	}
+	if err := tt.Click("首页"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.Click("设置"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.Click("转写与工具"); err != nil {
+		t.Fatal(err)
+	}
+	tt.SetSize(1120, 760)
+	if !tt.HasText("已登录") {
+		t.Fatal("sign-in state was lost when settings returned")
+	}
+	jar.cookies = nil
+	a.refreshYouTubeLogin()
+	tt.Frame()
+	if !tt.HasText("尚未登录") || tt.HasText("已登录") {
+		t.Fatal("settings did not show the refreshed signed-out state")
 	}
 }

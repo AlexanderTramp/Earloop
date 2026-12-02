@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -36,11 +37,14 @@ type app struct {
 	rec    recognition
 	shadow shadow
 	// celebration is when a high-scoring dictation or shadowing last ended.
-	celebration  time.Time
-	openRecorder func(context.Context, string) (recorder, error)
-	// afplay is the program that plays a recording; empty means the system's.
-	afplay                  string
+	celebration             time.Time
+	openRecorder            func(context.Context, string) (recorder, error)
+	recordingPlayback       func(string) *exec.Cmd
+	recordingRecognition    func(context.Context, string) ([]study.TimedWord, error)
 	confirmDelete, deleting string
+	// resetting is set while the reset of the settings waits for its phrase.
+	resetting, resetNow bool
+	resetAnswer         string
 	// pick is the selection mode of the library page.
 	pick   libraryPick
 	toolMu sync.Mutex
@@ -63,6 +67,7 @@ type app struct {
 	query, libraryQuery string
 	subtitleView        int
 	answer              string
+	slots               dictationSlots
 	draftID             string // identity of the answer currently loaded in the editor
 	grade               *study.Grade
 	revealed            bool
@@ -108,16 +113,16 @@ type app struct {
 	updates                  []library.RecentItem
 	thumbs                   thumbCache
 	showsList                ui.ListState
+	discover                 discoverState
+	heads                    map[string]string // starts of audio awaiting removal, by episode
+	pictures                 pictureState      // videos fetched after their episodes began as sound
+	fetchLatest              fetchLatest
 	showID                   string
 	showItems                []library.ShowItem
 	blurbs                   blurbs
 	lookup                   lookupState
 	grammar                  grammarState
 	rng                      loopRange // the AB loop over sentences
-	practiceContext          bool      // explicit browsing outside the frozen short-practice range
-	practiceTranscriptAll    bool      // transient whole-transcript view within a practice range
-	practiceReturnID         string
-	practiceReturnPosition   float64
 	speak                    func(context.Context, string) error
 	edgeSpeak                func(context.Context, string, func()) error
 	playlistOpen             bool
@@ -343,9 +348,6 @@ func (a *app) selectEpisode(i int) {
 	a.stopAfterCaption = false
 	a.focus = focusViewState{}
 	a.listening.hideRevealedAnswers()
-	a.practiceTranscriptAll = false
-	a.practiceReturnID = ""
-	a.practiceReturnPosition = 0
 	a.media = mediaUsable
 	if a.player != nil {
 		a.player.Close()
@@ -367,7 +369,6 @@ func (a *app) selectEpisode(i int) {
 	if item == nil {
 		return
 	}
-	a.practiceContext = false
 	a.loadDraft()
 	var err error
 	a.bookmarks, err = a.store.Bookmarks(item.Episode)
@@ -400,9 +401,8 @@ func (a *app) seek(i int, play bool) {
 	a.saveDraft()
 	a.forceFollow = true
 	s := item.Episode.Segments[i]
-	a.updatePracticeContext(i, s.Start)
 	if unit, ok := a.focusUnit(i); ok {
-		i, s = unit.First, item.Episode.Segments[unit.First]
+		s = item.Episode.Segments[unit.First]
 	}
 	if item.Session.SegmentID != s.ID {
 		a.listening.hideRevealedAnswers()
@@ -437,6 +437,12 @@ func (a *app) seek(i int, play bool) {
 }
 
 func (a *app) tick(c *ui.Context) {
+	if len(a.pictures.ready) > 0 {
+		a.applyPictures()
+	}
+	if len(a.heads) > 0 {
+		a.dropStartFiles()
+	}
 	if audio := a.lookup.audio; audio != nil && audio.page != a.page {
 		a.stopWordAudio()
 	}
@@ -463,9 +469,6 @@ func (a *app) tick(c *ui.Context) {
 		return
 	}
 	a.trackWatching(p)
-	if p.Playing() {
-		a.markPracticeStarted()
-	}
 	if p.Ready() && a.pendingSeek != nil {
 		p.Seek(seconds(*a.pendingSeek))
 		a.pendingSeek = nil
@@ -477,7 +480,7 @@ func (a *app) tick(c *ui.Context) {
 	}
 	blind := a.blindListeningActive()
 	if !blind && p.Ready() && a.pendingSeek == nil && time.Now().After(a.seekSettles) && a.finishPracticeAt(p.Position().Seconds()) {
-		// A short practice ends once, including when the decoder stopped at EOF.
+		// The episode ends once, including when the decoder stopped at EOF.
 	} else if p.Ready() && p.Playing() && time.Now().After(a.seekSettles) {
 		pos := p.Position().Seconds()
 		s := a.segment()

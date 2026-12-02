@@ -133,11 +133,12 @@ func (a *app) reviewList(c *ui.Context) {
 	cols := a.cardColumns(c, reviewCardMinWidth, 3)
 	rows := cardRows(len(cards), cols)
 	a.review.list.Key = func(i int) any { return cards[rows[i][0]].ReviewKey }
-	ui.List(c.Key("review-list"), &a.review.list, len(rows), func(i int) {
+	staggeredList(c, "review-list", &a.review.list, len(rows), 0, func(i int, entry listEntry) {
 		first := cards[rows[i][0]]
 		cardGrid(c, "review-cards-"+reviewCardID(first), cols).Children(func() {
-			for _, card := range cards[rows[i][0]:rows[i][1]] {
-				a.reviewListRow(c, card, day)
+			for column, card := range cards[rows[i][0]:rows[i][1]] {
+				el := entry.apply(listCard(c, "review-card-"+reviewCardID(card)), i, column, cols)
+				a.reviewListRow(c, el, card, day)
 			}
 		})
 	}).Grow(1).FillWidth()
@@ -154,7 +155,7 @@ func reviewCardID(card study.SentenceReview) string {
 
 // reviewListRow is one sentence to review: the sentence itself, where it comes
 // from and when it is due, with the ways to act on it in one row.
-func (a *app) reviewListRow(c *ui.Context, card study.SentenceReview, day int) {
+func (a *app) reviewListRow(c *ui.Context, el ui.Element, card study.SentenceReview, day int) {
 	i, valid := a.reviewEpisode(card.ReviewKey)
 	status := "待复习"
 	switch {
@@ -170,7 +171,7 @@ func (a *app) reviewListRow(c *ui.Context, card study.SentenceReview, day int) {
 		status = "明天复测"
 	}
 	ep := a.items[i].Episode
-	listCard(c, "review-card-"+reviewCardID(card)).Gap(space3).Children(func() {
+	el.Gap(space3).Children(func() {
 		ui.Row(c).FillWidth().Gap(space3).AlignItems(ui.Center).Children(func() {
 			a.thumb(c, a.episodeThumb(ep), "headphones", libraryThumbWidth, libraryThumbHeight)
 			ui.Column(c).Grow(1).MinWidth(0).Gap(space1).Children(func() {

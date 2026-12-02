@@ -71,6 +71,16 @@ func download(ctx context.Context, client *http.Client, rawURL, dir string, prog
 	if resp.ContentLength > maxMediaBytes {
 		return "", errors.New("媒体文件超过 4 GB")
 	}
+	final, err := finalPath(dir, prefix, name, resp)
+	if err != nil {
+		return "", err
+	}
+	return saveBody(ctx, resp, final, progress)
+}
+
+// finalPath is where a media response will be kept: its name from the link,
+// or from its content type when the link names no media file.
+func finalPath(dir, prefix, name string, resp *http.Response) (string, error) {
 	if ext := filepath.Ext(name); !mediaExts[strings.ToLower(ext)] {
 		kind, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 		name = strings.TrimSuffix(name, ext) + contentTypeExt[kind]
@@ -78,7 +88,12 @@ func download(ctx context.Context, client *http.Client, rawURL, dir string, prog
 			return "", fmt.Errorf("无法识别媒体格式（%s）", resp.Header.Get("Content-Type"))
 		}
 	}
-	final := filepath.Join(dir, prefix+name)
+	return filepath.Join(dir, prefix+name), nil
+}
+
+// saveBody writes a response to final, through a .part file that only becomes
+// final once whole.
+func saveBody(ctx context.Context, resp *http.Response, final string, progress func(done, total int64)) (string, error) {
 	part, err := os.OpenFile(final+".part", os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0600)
 	if err != nil {
 		return "", err

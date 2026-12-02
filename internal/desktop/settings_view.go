@@ -10,7 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-const appVersion = "0.4.0"
+const appVersion = "0.5.0"
 
 // settingsPage 渲染设置：左侧是二级页面导航，右侧是当前页面的表单。
 func (a *app) settingsPage(c *ui.Context) {
@@ -25,6 +25,7 @@ func (a *app) settingsPage(c *ui.Context) {
 					settingsSection(c, "外观", func() {
 						a.appearanceSetting(c)
 						a.colorThemeSetting(c)
+						a.rainbowSetting(c)
 					})
 				case settingsTools:
 					a.toolSettings(c)
@@ -45,6 +46,7 @@ func (a *app) settingsPage(c *ui.Context) {
 					a.aboutSettings(c)
 				default:
 					a.aiSettings(c)
+					a.aiCacheSettings(c)
 				}
 			})
 		})
@@ -70,13 +72,7 @@ func (a *app) dataSettings(c *ui.Context) {
 			})
 		}
 	})
-	settingsSection(c, "AI 生成缓存", func() {
-		settingRow(c, "清除缓存", "清除后，已生成的词义说明、节目摘要和批量翻译结果需要重新生成。学习进度、收藏、听写记录、已保存的译文及语法分析会保留。", func() {
-			if button(c, "clear-ai-cache", "清除 AI 生成缓存", "", secondaryButton).Clicked() {
-				a.clearAICache()
-			}
-		})
-	})
+	a.resetSettings(c)
 }
 
 func (a *app) aboutSettings(c *ui.Context) {
@@ -110,4 +106,22 @@ func mygoVersion() string {
 		}
 	}
 	return "未知"
+}
+
+// rainbowSetting offers the prize theme of the Golden Loop once it is won.
+func (a *app) rainbowSetting(c *ui.Context) {
+	if a.rainbowUnlocked() && settingCheck(c, "rainbow-theme", "彩虹主题", "达到 64 级获得的奖励。关闭后界面恢复为黑白灰，随时可以再打开。", &a.prefs.RainbowTheme) {
+		a.savePreferences()
+	}
+}
+
+// aiCacheSettings is the AI page's last section: the results generated so far.
+func (a *app) aiCacheSettings(c *ui.Context) {
+	settingsSection(c, "AI 生成缓存", func() {
+		settingRow(c, "清除缓存", "清除后，已生成的词义说明、节目摘要和批量翻译结果需要重新生成。学习进度、收藏、听写记录、已保存的译文及语法分析会保留。", func() {
+			if button(c, "clear-ai-cache", "清除 AI 生成缓存", "", secondaryButton).Clicked() {
+				a.clearAICache()
+			}
+		})
+	})
 }

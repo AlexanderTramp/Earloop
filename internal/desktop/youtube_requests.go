@@ -22,7 +22,7 @@ type youtubeRequests struct {
 	next, pausedUntil time.Time
 }
 
-func (a *app) beginYouTubeRequest(ctx context.Context, report func(string)) (func(error) error, error) {
+func (a *app) youtubeRequestState() *youtubeRequests {
 	requests := &a.youtubeRequests
 	requests.init.Do(func() {
 		requests.active = make(chan struct{}, 1)
@@ -31,6 +31,11 @@ func (a *app) beginYouTubeRequest(ctx context.Context, report func(string)) (fun
 			requests.pausedUntil, _ = time.Parse(time.RFC3339Nano, saved)
 		}
 	})
+	return requests
+}
+
+func (a *app) beginYouTubeRequest(ctx context.Context, report func(string)) (func(error) error, error) {
+	requests := a.youtubeRequestState()
 	select {
 	case requests.active <- struct{}{}:
 	default:
@@ -77,6 +82,30 @@ func (a *app) beginYouTubeRequest(ctx context.Context, report func(string)) (fun
 		}
 		return err
 	}, nil
+}
+
+// allowYouTubeRetry clears only Earloop's local pause. The next request still
+// waits for the normal request gap, and another YouTube limit starts a new pause.
+func (a *app) allowYouTubeRetry() {
+	var clearErr error
+	a.background(func() {
+		requests := a.youtubeRequestState()
+		requests.active <- struct{}{}
+		defer func() { <-requests.active }()
+		if a.store != nil {
+			clearErr = a.store.Set(youtubePauseKey, "")
+			if clearErr != nil {
+				return
+			}
+		}
+		requests.pausedUntil = time.Time{}
+	}, func() {
+		if clearErr != nil {
+			a.reportError("无法解除 YouTube 请求暂停：" + clearErr.Error())
+			return
+		}
+		a.notice = "已允许重新请求 YouTube，请再点击要下载的视频。"
+	})
 }
 
 func youtubePausedError(until time.Time) error {

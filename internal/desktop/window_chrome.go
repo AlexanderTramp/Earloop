@@ -6,10 +6,8 @@ import (
 )
 
 // The window has no native title bar. The sidebar runs to the top edge and
-// the window controls sit over its top-left corner, on the same row as its
-// quiet actions, the way editors such as Cursor lay out their top: one band
-// holds the controls, the sidebar toggle and, on a page without a sidebar,
-// the page header.
+// the window controls occupy the leading corner on macOS and the trailing
+// corner on Windows. The sidebar actions keep clear of that reserved space.
 //
 // topBarHeight is that band, as tall as a page's own header so the controls,
 // the sidebar actions and a page header share one centre line.

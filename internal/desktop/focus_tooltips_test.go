@@ -8,7 +8,7 @@ import (
 )
 
 func TestFocusControlIconsShowHoverHints(t *testing.T) {
-	for _, label := range []string{"重听本句", "从这里练一段", "下一句", "语法分析"} {
+	for _, label := range []string{"重听本句", "下一句", "语法分析"} {
 		t.Run(label, func(t *testing.T) {
 			a := focusPageApp(t)
 			tt := ui.NewTester(a.view, 1120, 760)

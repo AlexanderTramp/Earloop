@@ -225,7 +225,7 @@ func mustParse(raw string) *url.URL {
 }
 
 func TestChannelProfileReadsBannerHandleAndSize(t *testing.T) {
-	page := `<script>var ytInitialData = {"metadata":{"channelMetadataRenderer":{"description":"Join the club\n"}},"header":{"banner":{"imageBannerViewModel":{"image":{"sources":[{"url":"small","width":1060},{"url":"big","width":1707},{"url":"huge","width":2560}]}}},"metadata":{"contentMetadataViewModel":{"metadataRows":[{"metadataParts":[{"text":{"content":"@daily"}}]},{"metadataParts":[{"text":{"content":"41.9万位订阅者"}},{"text":{"content":"44 个视频"}}]}]}}}};</script><script>other()</script>`
+	page := `<script>var ytInitialData = {"metadata":{"channelMetadataRenderer":{"description":"Join the club\n"}},"header":{"banner":{"imageBannerViewModel":{"image":{"sources":[{"url":"small","width":1060},{"url":"big","width":2560},{"url":"huge","width":3200}]}}},"metadata":{"contentMetadataViewModel":{"metadataRows":[{"metadataParts":[{"text":{"content":"@daily"}}]},{"metadataParts":[{"text":{"content":"41.9万位订阅者"}},{"text":{"content":"44 个视频"}}]}]}}}};</script><script>other()</script>`
 	got := channelProfile([]byte(page))
 	want := Profile{Banner: "big", Handle: "@daily", About: "Join the club", Stats: "41.9万位订阅者 · 44 个视频"}
 	if got != want {

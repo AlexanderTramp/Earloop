@@ -1,0 +1,203 @@
+package desktop
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+	"time"
+
+	"earloop/internal/source"
+)
+
+// The embedded list is valid: every entry has a link, a known region and group.
+func TestEmbeddedRecommendationsAreValid(t *testing.T) {
+	if _, err := parseRecommendations(recommendJSON); err != nil {
+		t.Fatal(err)
+	}
+	if len(recommendations) == 0 {
+		t.Fatal("the list is empty")
+	}
+}
+
+func TestParseRecommendationsRefusesBadEntries(t *testing.T) {
+	for name, data := range map[string]string{
+		"no link":   `[{"name":"A","link":"","group":"news"}]`,
+		"duplicate": `[{"name":"A","link":"https://a","group":"news"},{"name":"B","link":"https://a","group":"news"}]`,
+		"region":    `[{"name":"A","link":"https://a","region":"mars","group":"news"}]`,
+		"group":     `[{"name":"A","link":"https://a","group":"odd"}]`,
+	} {
+		if _, err := parseRecommendations([]byte(data)); err == nil {
+			t.Fatalf("%s: accepted", name)
+		}
+	}
+}
+
+// A recommended show a learner already follows is not offered again, and the
+// list follows their region.
+func TestOfferedRecommendationsFollowRegionAndSubscriptions(t *testing.T) {
+	a, _ := newProviderApp(t)
+	a.prefs.Region = regionChina
+	for _, r := range a.offeredRecommendations() {
+		if r.Region == regionGlobal {
+			t.Fatalf("%s is for the global region", r.Name)
+		}
+	}
+	a.prefs.Region = regionGlobal
+	before := len(a.offeredRecommendations())
+	show, items := newShow("https://feeds.npr.org/510318/podcast.xml", source.Feed{Title: "Up First from NPR"})
+	if _, err := a.store.SaveShow(show, items); err != nil {
+		t.Fatal(err)
+	}
+	a.reloadShows()
+	if got := len(a.offeredRecommendations()); got != before-1 {
+		t.Fatalf("offered %d, want %d after subscribing", got, before-1)
+	}
+}
+
+func TestFreshnessSaysHowRecentTheNewestEpisodeIs(t *testing.T) {
+	now := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
+	ago := func(d time.Duration) int64 { return now.Add(-d).Unix() }
+	for _, c := range []struct {
+		l    latestEpisode
+		want string
+	}{
+		{latestEpisode{published: ago(2 * time.Hour)}, "今天有新的一集"},
+		{latestEpisode{published: ago(30 * time.Hour)}, "昨天更新"},
+		{latestEpisode{published: ago(72 * time.Hour)}, "3 天前更新"},
+		{latestEpisode{published: ago(30 * 24 * time.Hour)}, "最近没有更新"},
+		{latestEpisode{err: "timeout"}, "暂时读不到"},
+	} {
+		if got := freshness(c.l, now); !strings.Contains(got, c.want) {
+			t.Fatalf("%+v: %q, want %q", c.l, got, c.want)
+		}
+	}
+}
+
+// The sidebar opens the page, each show shows how fresh it is, a show that
+// cannot be read says so, and the page returns to the same state after leaving.
+func TestDiscoverPageListsShowsWithTheirNewestEpisode(t *testing.T) {
+	a, _ := newProviderApp(t)
+	a.prefs.Region = regionGlobal
+	a.page = pageLibrary
+	now := time.Now()
+	a.thumbs.fetch = func(string) ([]byte, error) { return solidPNG(t, 120), nil }
+	a.fetchLatest = func(_ context.Context, link string) (latestEpisode, error) {
+		switch link {
+		case "https://podcasts.files.bbci.co.uk/p02nq0gn.rss":
+			return latestEpisode{title: "Hourly update", published: now.Add(-time.Hour).Unix(), cover: "https://example.com/news-now.png"}, nil
+		case "https://feeds.npr.org/510318/podcast.xml":
+			return latestEpisode{}, errors.New("offline")
+		}
+		return latestEpisode{title: "Older", published: now.Add(-40 * 24 * time.Hour).Unix(), cover: "https://example.com/" + link + ".png"}, nil
+	}
+	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
+		tt := newTester(a, size[0], size[1])
+		tt.Frame()
+		a.page = pageLibrary
+		if err := tt.Click("推荐订阅"); err != nil || a.page != pageDiscover {
+			t.Fatalf("open: %v, page %d", err, a.page)
+		}
+		tt.Advance(400 * time.Millisecond)
+		focusVideoScreenshot(t, tt, "discover", size)
+	}
+	tt := newTester(a, 1340, 900)
+	tt.Frame()
+	a.page = pageLibrary
+	if err := tt.Click("推荐订阅"); err != nil || a.page != pageDiscover {
+		t.Fatalf("open: %v, page %d", err, a.page)
+	}
+	tt.Advance(400 * time.Millisecond)
+	for _, want := range []string{"推荐订阅", "实时新闻", "实时播客", "BBC Global News Podcast", "今天有新的一集", "Hourly update", "暂时读不到最新一集", "最近没有更新"} {
+		if !tt.HasText(want) {
+			t.Fatalf("missing %q: %v", want, tt.Texts())
+		}
+	}
+	tt.Frame()
+	if a.thumbs.images["https://example.com/news-now.png"] == nil {
+		t.Fatal("the cover of a recommended show is not shown")
+	}
+	if err := tt.Click("设置"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(400 * time.Millisecond)
+	if err := tt.Click("推荐订阅"); err != nil || !tt.HasText("BBC Global News Podcast") {
+		t.Fatalf("return: %v", err)
+	}
+}
+
+// A default show is one entry of the list with its region, so the page can
+// offer it again after an unsubscribe; a default without a region is refused.
+func TestDefaultsBelongToARegion(t *testing.T) {
+	if _, err := parseRecommendations([]byte(`[{"name":"A","link":"https://a","group":"news","default":true}]`)); err == nil {
+		t.Fatal("a default without a region was accepted")
+	}
+	for _, r := range recommendations {
+		if r.Default && r.Region == "" {
+			t.Fatalf("%s is a default of no region", r.Name)
+		}
+	}
+}
+
+// The four BBC Learning English feeds share one picture of their own, so the
+// list gives each its own, and a subscription made from the feed keeps it.
+func TestBBCLearningEnglishShowsHaveTheirOwnCovers(t *testing.T) {
+	seen := map[string]string{}
+	for _, r := range recommendations {
+		if !strings.Contains(r.Link, "feeds.bbci.co.uk/learningenglish") {
+			continue
+		}
+		if r.Cover == "" {
+			t.Fatalf("%s has no cover", r.Name)
+		}
+		if other, dup := seen[r.Cover]; dup {
+			t.Fatalf("%s and %s share a cover", r.Name, other)
+		}
+		seen[r.Cover] = r.Name
+		show, _ := newShow(r.Link, source.Feed{Title: r.Name, Cover: "https://ichef.bbci.co.uk/images/ic/304xn/p027bv9k.jpg"})
+		if show.Cover != r.Cover {
+			t.Fatalf("%s: subscribed with cover %s", r.Name, show.Cover)
+		}
+	}
+	if len(seen) != 4 {
+		t.Fatalf("covers for %d BBC shows, want 4", len(seen))
+	}
+}
+
+// One slow feed must not hold back the others: each show is published as soon
+// as its own feed has been read.
+func TestDiscoverShowsEachShowWithoutWaitingForTheSlowest(t *testing.T) {
+	a, _ := newProviderApp(t)
+	a.prefs.Region = regionGlobal
+	slow := "https://podcasts.files.bbci.co.uk/p02nq0gn.rss"
+	release := make(chan struct{})
+	a.fetchLatest = func(_ context.Context, link string) (latestEpisode, error) {
+		if link == slow {
+			<-release
+		}
+		return latestEpisode{title: "x", published: time.Now().Unix()}, nil
+	}
+	want := len(a.offeredRecommendations()) - 1
+	done := make(chan struct{})
+	go func() { a.openDiscover(); close(done) }()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		a.discover.mu.Lock()
+		got := len(a.discover.latest)
+		a.discover.mu.Unlock()
+		if got == want {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("%d of %d shows are shown while one feed is slow", got, want)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	close(release)
+	<-done
+	a.discover.mu.Lock()
+	defer a.discover.mu.Unlock()
+	if _, ok := a.discover.latest[slow]; !ok || a.discover.loading {
+		t.Fatalf("the slow show must arrive too: %v loading=%v", ok, a.discover.loading)
+	}
+}

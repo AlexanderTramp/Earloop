@@ -8,11 +8,14 @@ import (
 )
 
 // focusViewState contains presentation only. The episode's existing session owns
-// the range, drafts and progress, including while an auxiliary view is open.
+// the cursor, drafts and progress, including while an auxiliary view is open.
 type focusViewState struct {
 	Video       bool
 	Translation bool
 	Auxiliary   string
+	// Finished is set once the last sentence has been heard; the page then
+	// shows the end screen until the learner goes on from it.
+	Finished bool
 
 	units []study.PracticeUnit
 }
@@ -31,7 +34,7 @@ func (a *app) focusPage(c *ui.Context) {
 	if !isEnglish(item.Episode) || item.Session.Mode == study.Shadow && !shadowSupported {
 		a.setMode(study.Watch)
 	}
-	completed := item.Session.Practice != nil && item.Session.Practice.Completed && !a.practiceOutside()
+	completed := a.focus.Finished
 	// A native video must be built once to become ready. Keep its existing
 	// transport alive behind a covered host while its picture is collapsed.
 	concealed := a.concealsPracticeAnswer()
@@ -62,14 +65,14 @@ func (a *app) focusPage(c *ui.Context) {
 	})
 	if auxiliary == "" && !completed {
 		ui.Box(c.Key("focus-progress")).FillWidth().Height(3).Shrink(0).Radius(2).Clip().Children(func() {
-			ui.Progress(c, a.focusProgress()).FillWidth().Height(3).Label("本段进度")
+			ui.Progress(c, a.focusProgress()).FillWidth().Height(3).Label("整集进度")
 		})
 	}
 	_, viewport := c.Size()
 	ui.Scroll(c.Key("focus-scroll")).FillWidth().Grow(1).Children(func() {
 		ui.Column(c).FillWidth().MinHeight(viewport-topBarHeight-space5*3).Padding(space5, space4).Gap(space4).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
 			ui.Column(c.Key("focus-task")).FillWidth().MaxWidth(focusTaskMaxWidth).Gap(space4).Padding(space5).Background(surface).Border(1, line).Radius(radiusCard).Clip().Children(func() {
-				if item.Session.Practice != nil && item.Session.Practice.Completed && !a.practiceOutside() {
+				if a.focus.Finished {
 					a.focusCompletion(c)
 					return
 				}
@@ -128,17 +131,23 @@ func (a *app) focusVideo(c *ui.Context) {
 // Video owns fitting and playback. Its host follows the decoded source ratio,
 // with a viewport height budget that leaves the sentence and controls visible.
 func focusVideoFrame(c *ui.Context, picture *ui.VideoPlayer) ui.Element {
-	ratio := stageRatio
-	if picture != nil {
-		if w, h := picture.Size(); w > 0 && h > 0 {
-			ratio = float32(w) / float32(h)
-		}
-	}
+	ratio := videoRatio(picture)
 	const maxVideoHeight float32 = 320
 	_, height := c.Size()
 	videoHeight := min(maxVideoHeight, height*0.32)
 	return ui.Box(c.Key("focus-video")).FillWidth().MaxWidth(videoHeight * ratio).AspectRatio(ratio).AlignSelf(ui.Center).
 		Background(well).Radius(radiusControl).Clip()
+}
+
+// videoRatio is the width over the height of the decoded picture, or the
+// stage's ratio while there is none.
+func videoRatio(picture *ui.VideoPlayer) float32 {
+	if picture != nil {
+		if w, h := picture.Size(); w > 0 && h > 0 {
+			return float32(w) / float32(h)
+		}
+	}
+	return stageRatio
 }
 
 func (a *app) focusMethods(c *ui.Context) {
@@ -203,16 +212,16 @@ func (a *app) focusActions(c *ui.Context) {
 	case study.Shadow:
 		a.focusShadowActions(c)
 	default:
-		label, name := "开始本段", "play"
+		label, name := "开始练习", "play"
 		if a.blindListeningActive() {
 			label = "听本句"
 		}
 		if a.player != nil && a.player.Playing() {
 			label, name = "暂停", "pause"
 		} else if !a.blindListeningActive() && a.practiceStarted() {
-			label = "继续本段"
+			label = "继续练习"
 		}
-		if button(c, "play", label, name, primaryButton).MinWidth(96).Height(heightLarge).Disabled(!a.focusReady()).Clicked() {
+		if button(c, "play", label, name, primaryButton).MinWidth(96).Height(heightLarge).FontSize(fontTitle).Disabled(!a.focusReady()).Clicked() {
 			a.togglePlay()
 		}
 	}
@@ -267,9 +276,9 @@ func (a *app) focusControls(c *ui.Context) {
 	busy := a.focusShadowBusy()
 	concealed := a.concealsPracticeAnswer()
 	ui.Row(c.Key("focus-controls")).FillWidth().Gap(space2).Height(heightLarge).Role(ui.RoleToolbar).Label("练习控制").Children(func() {
-		ui.Row(c.Key("focus-tools-start")).Grow(1).Basis(0).MinWidth(0).Gap(space1).AlignItems(ui.Center).Children(func() {
+		ui.Row(c.Key("focus-tools-start")).Grow(1).Basis(0).MinWidth(0).Gap(space2).AlignItems(ui.Center).Children(func() {
 			if !concealed {
-				ui.Toggle(c.Key("focus-translation"), &a.focus.Translation, "").Size(heightControl, heightControl).Border(1, line).
+				ui.Toggle(c.Key("focus-translation"), &a.focus.Translation, "").Size(heightLarge, heightLarge).Border(1, line).
 					Padding(0).Justify(ui.Center).AlignItems(ui.Center).Label("显示译文").Tooltip("显示译文").Children(func() {
 					ui.Icon(c, icons["translate"]).Size(16, 16)
 				})
@@ -279,49 +288,45 @@ func (a *app) focusControls(c *ui.Context) {
 				if a.focus.Video {
 					label = "收起视频"
 				}
-				ui.Toggle(c.Key("focus-video-toggle"), &a.focus.Video, "").Size(heightControl, heightControl).
+				ui.Toggle(c.Key("focus-video-toggle"), &a.focus.Video, "").Size(heightLarge, heightLarge).
 					Padding(0).Justify(ui.Center).AlignItems(ui.Center).Label(label).Tooltip(label).Children(func() {
 					ui.Icon(c, icons["video"]).Size(16, 16)
 				})
 			}
-			if a.item().Session.Mode == study.Watch && !a.blindListeningActive() && boxedIconAction(c, "focus-replay-sentence", "重听本句", "replay").Size(heightControl, heightControl).Disabled(!a.focusReady()).Clicked() {
+			if a.item().Session.Mode == study.Watch && !a.blindListeningActive() && boxedIconAction(c, "focus-replay-sentence", "重听本句", "replay").Size(heightLarge, heightLarge).Disabled(!a.focusReady()).Clicked() {
 				a.seek(a.index(), true)
-			}
-			if boxedIconAction(c, "focus-reselect", "从这里练一段", "headphones").Size(heightControl, heightControl).Disabled(busy).Clicked() {
-				a.startPractice(a.index())
 			}
 			saved := a.focusBookmarked()
 			label, name := "收藏本句", "bookmark"
 			if saved {
 				label, name = "取消收藏", "bookmark-on"
 			}
-			ui.Toggle(c.Key("focus-bookmark"), &saved, "").Size(heightControl, heightControl).Border(1, line).
+			ui.Toggle(c.Key("focus-bookmark"), &saved, "").Size(heightLarge, heightLarge).Border(1, line).
 				Padding(0).Justify(ui.Center).AlignItems(ui.Center).Label(label).Tooltip(label).Children(func() {
 				ui.Icon(c, icons[name]).Size(16, 16)
 			}).OnClick(a.toggleFocusBookmark)
 			// A hidden dictation key must not leak through grammar analysis.
 			if !concealed && isEnglish(a.item().Episode) && (a.item().Session.Mode != study.Dictation || a.revealed) {
-				if boxedIconAction(c, "focus-grammar", "语法分析", "g-tree").Size(heightControl, heightControl).Disabled(busy).Clicked() {
+				if boxedIconAction(c, "focus-grammar", "语法分析", "g-tree").Size(heightLarge, heightLarge).Disabled(busy).Clicked() {
 					a.openFocusAuxiliary("grammar")
 				}
 			}
+			a.dictationSecondary(c, true)
 		})
 		ui.Row(c.Key("focus-transport")).Shrink(0).Gap(space2).Justify(ui.Center).AlignItems(ui.Center).Children(func() {
-			start, _, bounded := a.practiceBounds()
 			first, _ := a.sentenceBounds()
-			previous := first > 0 && (!bounded || first > start)
-			if boxedIconAction(c, "focus-previous", "上一句", "previous").Size(heightControl, heightControl).Disabled(!previous || busy).Clicked() {
+			previous := first > 0
+			if boxedIconAction(c, "focus-previous", "上一句", "previous").Size(heightLarge, heightLarge).Disabled(!previous || busy).Clicked() {
 				a.seek(first-1, false)
 			}
 			a.focusActions(c)
 			if a.dictationHasNextAction() {
-				ui.Spacer(c).Width(heightControl)
-			} else if boxedIconAction(c, "focus-next", "下一句", "next").Size(heightControl, heightControl).Disabled(!a.canAdvanceSentence() || busy).Clicked() {
+				ui.Spacer(c).Width(heightLarge)
+			} else if boxedIconAction(c, "focus-next", "下一句", "next").Size(heightLarge, heightLarge).Disabled(!a.canAdvanceSentence() || busy).Clicked() {
 				a.advanceSentence(false)
 			}
 		})
-		ui.Row(c.Key("focus-tools-end")).Grow(1).Basis(0).MinWidth(0).Gap(space1).Justify(ui.End).AlignItems(ui.Center).Children(func() {
-			a.dictationSecondary(c)
+		ui.Row(c.Key("focus-tools-end")).Grow(1).Basis(0).MinWidth(0).Gap(space2).Justify(ui.End).AlignItems(ui.Center).Children(func() {
 			if a.item().Session.Mode == study.Dictation {
 				a.studyReviewAction(c)
 			}
@@ -329,11 +334,10 @@ func (a *app) focusControls(c *ui.Context) {
 				a.blindLoopToggle(c)
 				a.blindRevealButton(c)
 			}
+			a.practiceMethodMenu(c, secondaryButton, heightLarge)
 			rate := a.item().Session.Rate
 			rateLabel := fmt.Sprintf("播放速度 %g×", rate)
-			if button(c, "focus-rate", fmt.Sprintf("%g×", rate), "", secondaryButton).Height(heightLarge).FontSize(fontTitle).Label(rateLabel).Tooltip(rateLabel).Disabled(a.player == nil).Clicked() {
-				a.cycleRate()
-			}
+			button(c, "focus-rate", fmt.Sprintf("%g×", rate), "", secondaryButton).Height(heightLarge).FontSize(fontTitle).Label(rateLabel).Tooltip(rateLabel).Disabled(a.player == nil).PopoverMenuButton(a.rateMenu)
 		})
 	})
 }
@@ -361,46 +365,43 @@ func (a *app) focusAuxiliary(c *ui.Context) {
 	}
 }
 
+// focusCompletion is the end screen of the episode.
 func (a *app) focusCompletion(c *ui.Context) {
-	ui.Text(c, "本段已听完").FillWidth().FontSize(fontHeading).Bold().TextAlign(ui.Center)
-	_, end, ok := a.practiceBounds()
-	next := ok && end+1 < len(a.item().Episode.Segments)
-	status := "已到整集末尾，可以再听本段或回到整集。"
-	if next {
-		status = "下一段已就绪，继续后由你开始播放。"
-	} else if a.item().Episode.Pending != nil {
-		status = "下一段字幕准备中，可以先再听本段。"
+	ui.Text(c, "整集已听完").FillWidth().FontSize(fontHeading).Bold().TextAlign(ui.Center)
+	status := "可以从头再练一遍，或回到整集。"
+	if a.item().Episode.Pending != nil {
+		status = "后面的字幕还在准备，准备好后可以继续练习。"
 	}
 	caption(c, status).FillWidth().TextAlign(ui.Center)
 	ui.Row(c.Key("focus-completion-actions")).FillWidth().Wrap().Gap(space3).Justify(ui.Center).AlignItems(ui.Center).Children(func() {
-		if next && button(c, "focus-next-range", "继续下一段", "next", primaryButton).MinWidth(128).Height(heightLarge).Clicked() {
-			a.nextPractice()
-		}
-		style := secondaryButton
-		if !next {
-			style = primaryButton
-		}
-		if keys := a.rangeReviewKeys(); len(keys) > 0 {
-			label := fmt.Sprintf("重听本段错句（%d）", len(keys))
-			button(c, "focus-review-range", label, "headphones", secondaryButton).Height(heightLarge).OnClick(func() {
+		if keys := a.episodeReviewKeys(); len(keys) > 0 {
+			label := fmt.Sprintf("重听错句（%d）", len(keys))
+			button(c, "focus-review-range", label, "headphones", secondaryButton).Height(heightLarge).FontSize(fontTitle).OnClick(func() {
 				a.startReview(keys, false, false)
 			})
 		}
-		if button(c, "focus-repeat-range", "再听一遍", "replay", style).MinWidth(128).Height(heightLarge).Disabled(!a.focusReady()).Clicked() {
+		if button(c, "focus-repeat-range", "再听一遍", "replay", primaryButton).MinWidth(128).Height(heightLarge).FontSize(fontTitle).Disabled(!a.focusReady()).Clicked() {
 			a.replayPractice()
 		}
-		if button(c, "focus-finish", "结束练习", "", secondaryButton).MinWidth(128).Height(heightLarge).Clicked() {
+		if button(c, "focus-finish", "结束练习", "", secondaryButton).MinWidth(128).Height(heightLarge).FontSize(fontTitle).Clicked() {
 			a.exitFocus()
 		}
 	})
 }
 
-// focusProgress is how far through the practice range the current sentence is.
+// focusProgress is how far through the episode the current sentence is.
 func (a *app) focusProgress() float64 {
-	start, end, ok := a.practiceBounds()
-	if !ok || end < start {
+	units := a.focus.units
+	if len(units) == 0 {
 		return 0
 	}
-	done := min(max(a.index()-start+1, 0), end-start+1)
-	return float64(done) / float64(end-start+1)
+	index := a.index()
+	done := 0
+	for i, unit := range units {
+		if index >= unit.First && index <= unit.Last {
+			done = i + 1
+			break
+		}
+	}
+	return float64(done) / float64(len(units))
 }

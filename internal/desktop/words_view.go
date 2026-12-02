@@ -22,10 +22,11 @@ func (a *app) wordsPage(c *ui.Context) {
 	cols := a.cardColumns(c, wordCardMinWidth, 3)
 	rows := cardRows(len(words), cols)
 	a.lookup.list.Key = func(i int) any { return words[rows[i][0]].ID }
-	ui.List(c.Key("word-list"), &a.lookup.list, len(rows), func(row int) {
+	staggeredList(c, "word-list", &a.lookup.list, len(rows), 0, func(row int, entry listEntry) {
 		cardGrid(c, "word-cards-"+words[rows[row][0]].ID, cols).Children(func() {
-			for _, w := range words[rows[row][0]:rows[row][1]] {
-				a.wordRow(c, w)
+			for column, w := range words[rows[row][0]:rows[row][1]] {
+				el := entry.apply(listCard(c, "word-row-"+w.ID), row, column, cols)
+				a.wordRow(c, el, w)
 			}
 		})
 	}).Grow(1).FillWidth()
@@ -35,9 +36,9 @@ func (a *app) wordsPage(c *ui.Context) {
 // translation read on a line or two: narrower windows get fewer columns.
 const wordCardMinWidth float32 = 460
 
-func (a *app) wordRow(c *ui.Context, w wordbook.Word) {
+func (a *app) wordRow(c *ui.Context, el ui.Element, w wordbook.Word) {
 	sourceIndex := a.itemIndex(w.EpisodeID)
-	listCard(c, "word-row-"+w.ID).Gap(space2).Children(func() {
+	el.Gap(space2).Children(func() {
 		ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, w.ID).FontSize(fontTitle).Bold().SingleLine()
 			if w.IPA != "" {
@@ -102,16 +103,16 @@ func (a *app) itemIndex(id string) int {
 	return -1
 }
 
-// learnSettings is the settings page of click-to-look-up.
+// learnSettings is the learning settings page: star mode, look-up and the word book.
 func (a *app) learnSettings(c *ui.Context) {
 	settingsSection(c, "积分模式", func() {
 		if settingCheck(c, "star-mode", "开启积分模式", "按「观看聆听 → 口语跟读 → 听写练习」的顺序逐项解锁，每完成一项得一颗星星，个人页「学习星星」记录等级和月历。关闭后三种练习随时可用，不计星星，也不显示星星和个人页；已得的星星和进度保留，再次打开即恢复。", &a.prefs.StarMode) {
 			a.prefs.StarModeOptIn = true
 			a.savePreferences()
 		}
-		if a.rainbowUnlocked() && settingCheck(c, "rainbow-theme", "彩虹主题", "达到 64 级获得的奖励。关闭后界面恢复为黑白灰，随时可以再打开。", &a.prefs.RainbowTheme) {
-			a.savePreferences()
-		}
+	})
+	settingsSection(c, "听写", func() {
+		a.keySwitchSetting(c)
 	})
 	settingsSection(c, "查词", func() {
 		if settingCheck(c, "lookup", "点字幕里的单词查词", "点击字幕里的单词可查看音标和中文释义，并加入生词本。词典内置，离线可用。", &a.prefs.Lookup) {

@@ -233,7 +233,7 @@ func TestWorkspaceLayouts(t *testing.T) {
 					tt.Frame()
 				}
 				if screen == "dictation" {
-					if err = tt.Click("听写答案"); err != nil {
+					if err = tt.Click("第 1 个词"); err != nil {
 						t.Fatal(err)
 					}
 					tt.Type("Could you fill in?")

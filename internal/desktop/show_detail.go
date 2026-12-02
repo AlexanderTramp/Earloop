@@ -27,7 +27,7 @@ func (a *app) showDetail(c *ui.Context, show library.Show) {
 	rows := a.showRows(a.showItems, a.showFilter, columnsOf(show), a.canLoadMore(show))
 	a.showList.Key = func(i int) any { return rows[i].key() }
 	a.scrollToFocus(rows)
-	ui.List(c.Key("show-items-"+show.ID), a.showList, len(rows), func(i int) {
+	staggeredRows(c, "show-items-"+show.ID, a.showList, len(rows), 0, func(i int) {
 		ui.Box(c.Key("show-row-" + rows[i].key())).FillWidth().Children(func() {
 			ui.Column(c).FillWidth().MaxWidth(showPageWidth).Children(func() {
 				a.showRow(c, show, rows[i], now)
@@ -86,7 +86,7 @@ func (a *app) showHead(c *ui.Context, show library.Show) {
 	ui.Column(c).FillWidth().Gap(space4).Padding(0, 0, space4, 0).Children(func() {
 		if show.Banner != "" {
 			ui.Box(c).FillWidth().AspectRatio(bannerRatio).Radius(radiusCard).Background(well).Clip().Children(func() {
-				if bmp := a.thumbImage(show.Banner); bmp != nil {
+				if bmp := a.thumbImageAt(show.Banner, bannerMaxSide); bmp != nil {
 					ui.Image(c, bmp).Fill().Fit(ui.Cover)
 				}
 			})
@@ -322,7 +322,7 @@ func (a *app) episodeListItem(c *ui.Context, show library.Show, item library.Sho
 			ui.Row(c).FillWidth().Gap(space4).Children(func() {
 				a.thumb(c, itemThumb(&show, item), "headphones", 96, 96)
 				ui.Column(c).Grow(1).Gap(space1).Children(func() {
-					if line := a.episodeLine(item, now); line != "" {
+					if line := a.episodeLine(item, now, true); line != "" {
 						caption(c, line)
 					}
 					ui.Text(c, item.Title).FontSize(fontTitle).Bold().LineHeight(lineHeight).MaxLines(2)
@@ -370,9 +370,9 @@ func (a *app) episodeCard(c *ui.Context, show library.Show, item library.ShowIte
 		}
 		card.Children(func() {
 			ui.Column(c).FillWidth().Gap(space2).Children(func() {
-				a.wideThumb(c, itemThumb(&show, item), "headphones", a.progressFraction(idx))
+				a.wideThumb(c, itemThumb(&show, item), "headphones", a.progressFraction(idx), durationText(a.itemSeconds(item)))
 				ui.Text(c, item.Title).FontSize(fontBody).Bold().LineHeight(lineHeight).MaxLines(2).TextAlign(ui.Start)
-				ui.Text(c, a.episodeLine(item, now)).FontSize(fontCaption).TextColor(muted).MaxLines(1)
+				ui.Text(c, a.episodeLine(item, now, false)).FontSize(fontCaption).TextColor(muted).MaxLines(1)
 				ui.Row(c).Gap(space1).Children(func() {
 					a.focusTag(c, item)
 					for _, tag := range a.episodeTags(item, imported) {
@@ -406,8 +406,9 @@ func (a *app) progressFraction(libraryIdx int) float32 {
 }
 
 // wideThumb is a 16:9 picture that fills the width it is given, with a thin
-// progress bar along its foot when progress is above zero.
-func (a *app) wideThumb(c *ui.Context, url, iconName string, progress float32) {
+// progress bar along its foot when progress is above zero, and the episode's
+// length over its corner when known.
+func (a *app) wideThumb(c *ui.Context, url, iconName string, progress float32, length string) {
 	frame := ui.Box(c).FillWidth().AspectRatio(stageRatio).Radius(radiusCard).Background(well).Clip().Center()
 	frame.Children(func() {
 		if bmp := a.thumbImage(url); bmp != nil {
@@ -415,6 +416,7 @@ func (a *app) wideThumb(c *ui.Context, url, iconName string, progress float32) {
 		} else {
 			ui.Icon(c, icons[iconName]).Size(20, 20).TextColor(muted)
 		}
+		durationBadge(c, length)
 		if progress > 0 {
 			ui.Box(c.Key("thumb-progress")).Absolute().Left(0).Right(0).Bottom(0).Height(3).Children(func() {
 				progressBar(c, progress)
@@ -423,9 +425,13 @@ func (a *app) wideThumb(c *ui.Context, url, iconName string, progress float32) {
 	})
 }
 
-// episodeLine is the grey line under a title: views and age.
-func (a *app) episodeLine(item library.ShowItem, now time.Time) string {
+// episodeLine is the grey line under a title: views and age, led by the length
+// when withLength is set (a card shows its length on the picture instead).
+func (a *app) episodeLine(item library.ShowItem, now time.Time, withLength bool) string {
 	var parts []string
+	if d := durationText(a.itemSeconds(item)); withLength && d != "" {
+		parts = append(parts, d)
+	}
 	if v := viewsText(item.Views); v != "" {
 		parts = append(parts, v)
 	}

@@ -16,9 +16,9 @@ func TestReviewPageBackButtonClearsTheWindowControls(t *testing.T) {
 	tt := ui.NewTester(a.view, 1340, 900)
 	tt.SetTitleBar(macBar)
 	focusTransportClick(t, tt, "检查答案")
-	a.completePractice()
+	a.finishPractice()
 	tt.Frame()
-	focusTransportClick(t, tt, "重听本段错句（1）")
+	focusTransportClick(t, tt, "重听错句（1）")
 	if !a.review.open {
 		t.Fatal("the review page did not open")
 	}
@@ -86,9 +86,9 @@ func TestReviewRoundOpensInThePageAndEndsWhenLeaving(t *testing.T) {
 	a.answer = "We can practise short passage."
 	tt := ui.NewTester(a.view, 1340, 900)
 	focusTransportClick(t, tt, "检查答案")
-	a.completePractice()
+	a.finishPractice()
 	tt.Frame()
-	focusTransportClick(t, tt, "重听本段错句（1）")
+	focusTransportClick(t, tt, "重听错句（1）")
 	a.closeReview()
 	a.exitFocus()
 	a.page = pageReviews

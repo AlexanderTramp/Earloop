@@ -46,6 +46,7 @@ func (a *app) view(c *ui.Context) {
 		}
 	})
 	a.finishDeletion()
+	a.finishReset()
 }
 
 // windowBody is what fills the window: the focus page, or the
@@ -117,6 +118,8 @@ func (a *app) content(c *ui.Context) {
 		a.importPage(c)
 	case pageShows:
 		a.showsPage(c)
+	case pageDiscover:
+		a.discoverPage(c)
 	case pageWords:
 		a.wordsPage(c)
 	case pageGrammar:
@@ -177,14 +180,23 @@ func (a *app) libraryPage(c *ui.Context) {
 	if len(rows) == 0 {
 		note(c, "没有匹配的内容。可以在左侧点击「添加素材」添加。")
 	}
-	grid := libraryGridRows(rows, a.libraryColumns(c))
+	cols := a.libraryColumns(c)
+	grid := libraryGridRows(rows, cols)
 	a.libraryList.Key = func(i int) any { return grid[i].key(a.items) }
-	ui.List(c.Key("library-list"), &a.libraryList, len(grid), func(row int) {
+	staggeredList(c, "library-list", &a.libraryList, len(grid), 0, func(row int, entry listEntry) {
 		if grid[row].heading.heading != "" {
-			a.libraryHeading(c, grid[row].heading)
+			entry.apply(ui.Column(c.Key("library-heading-entry")).FillWidth(), row, 0, 1).Children(func() {
+				a.libraryHeading(c, grid[row].heading)
+			})
 			return
 		}
-		a.libraryCards(c, grid[row].cards)
+		indices := grid[row].cards
+		cardGrid(c, "library-cards-"+a.items[indices[0]].Episode.ID, cols).Children(func() {
+			for column, i := range indices {
+				el := entry.apply(ui.Box(c.Key("library-row-"+a.items[i].Episode.ID)).FillWidth(), row, column, cols)
+				a.libraryCard(c, el, i)
+			}
+		})
 	}).Grow(1).FillWidth()
 }
 
@@ -334,19 +346,10 @@ func (a *app) libraryHeading(c *ui.Context, row libraryRow) {
 }
 
 // libraryCards draws one line of episode cards.
-func (a *app) libraryCards(c *ui.Context, indices []int) {
-	cols := a.libraryColumns(c)
-	cardGrid(c, "library-cards-"+a.items[indices[0]].Episode.ID, cols).Children(func() {
-		for _, i := range indices {
-			a.libraryCard(c, i)
-		}
-	})
-}
-
 // libraryCard draws an episode of the library: its picture above its title,
 // source and stars. While episodes are being picked, a check box sits on the
 // picture, and a click picks the episode instead of opening it.
-func (a *app) libraryCard(c *ui.Context, i int) {
+func (a *app) libraryCard(c *ui.Context, el ui.Element, i int) {
 	item := a.items[i]
 	ep := item.Episode
 	selected := i == a.current
@@ -355,7 +358,7 @@ func (a *app) libraryCard(c *ui.Context, i int) {
 		selected = a.pick.ids[ep.ID]
 		click = func() { a.pick.set(ep.ID, !a.pick.ids[ep.ID]) }
 	}
-	ui.Box(c.Key("library-row-" + ep.ID)).FillWidth().Children(func() {
+	el.Children(func() {
 		card := ui.ButtonBase(c.Key("library-card-"+ep.ID)).Label(ep.Title).FillWidth().Padding(space2).Radius(radiusCard).Background(surface).Border(1, line)
 		if selected {
 			card.Border(2, ink)
@@ -364,7 +367,7 @@ func (a *app) libraryCard(c *ui.Context, i int) {
 		}
 		card.Children(func() {
 			ui.Column(c).FillWidth().Gap(space2).Children(func() {
-				a.coverThumb(c, a.episodeThumb(ep), "headphones")
+				a.coverThumb(c, a.episodeThumb(ep), "headphones", durationText(episodeSeconds(ep)))
 				ui.Column(c).FillWidth().Gap(space1).Padding(0, space1, space1, space1).Children(func() {
 					ui.Text(c, ep.Title).FillWidth().FontSize(fontBody).Bold().LineHeight(lineHeight).MaxLines(2).MinHeight(fontBody * lineHeight * 2).TextAlign(ui.Start)
 					caption(c, fmt.Sprintf("%02d 句 / %s", len(ep.Segments), sourceLabel(ep))).SingleLine()
@@ -379,6 +382,10 @@ func (a *app) libraryCard(c *ui.Context, i int) {
 					a.pick.set(ep.ID, on)
 				}
 			})
+			return
+		}
+		if a.confirmDelete == ep.ID {
+			a.deleteVeil(c, ep)
 			return
 		}
 		ui.Box(c).Absolute().Right(space3).Top(space3).Background(surface).Radius(radiusControl).Children(func() {

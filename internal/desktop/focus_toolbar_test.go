@@ -14,11 +14,14 @@ func TestFocusPageFlatControlsOperateOnCurrentTask(t *testing.T) {
 			tt := ui.NewTester(a.view, size[0], size[1])
 			bar, ok := tt.AccessByRole(ui.RoleToolbar, "练习控制")
 			toggle, toggleOK := tt.AccessByRole(ui.RoleToggleButton, "显示译文")
-			rate, rateOK := tt.AccessByRole(ui.RoleButton, "播放速度 1×")
+			rate, rateOK := tt.AccessByRole(ui.RoleMenuButton, "播放速度 1×")
 			if !ok || !toggleOK || !rateOK || toggle.Bounds.X >= float32(size[0])/2 || rate.Bounds.X <= float32(size[0])/2 {
 				t.Fatal("translation and playback options must flank the transport")
 			}
-			for _, label := range []string{"语法分析", "从这里练一段"} {
+			if rate.Bounds.H != toggle.Bounds.H || rate.Bounds.H != heightLarge {
+				t.Fatalf("left and right toolbar controls must share one height: %v and %v", toggle.Bounds.H, rate.Bounds.H)
+			}
+			for _, label := range []string{"语法分析"} {
 				control, ok := tt.AccessByRole(ui.RoleButton, label)
 				if !ok {
 					t.Fatalf("%q must be available without opening a menu", label)
@@ -31,8 +34,16 @@ func TestFocusPageFlatControlsOperateOnCurrentTask(t *testing.T) {
 			focusPageClick(t, tt, "显示译文")
 			focusTranslationScreenshot(t, tt, "toolbar-flat", size)
 			focusPageClick(t, tt, "播放速度 1×")
-			if a.item().Session.Rate == 1 {
-				t.Fatal("compact speed control did not update playback rate")
+			tt.Frame()
+			for _, rate := range []string{"0.75×", "1.25×", "1.5×"} {
+				if !tt.HasText(rate) {
+					t.Fatalf("the speed menu must list %s at once", rate)
+				}
+			}
+			focusPageClick(t, tt, "1.5×")
+			tt.Frame()
+			if a.item().Session.Rate != 1.5 {
+				t.Fatalf("choosing a speed must set it in one step, got %v", a.item().Session.Rate)
 			}
 			saved := a.focusBookmarked()
 			label := "收藏本句"
@@ -55,13 +66,6 @@ func TestFocusPageFlatControlsOperateOnCurrentTask(t *testing.T) {
 				if !a.focus.Translation {
 					t.Fatal("tool navigation lost the translation setting")
 				}
-			}
-			focusPageClick(t, tt, "下一句")
-			start := a.index()
-			focusPageClick(t, tt, "从这里练一段")
-			first, _, active := a.practiceBounds()
-			if !active || first != start || !a.focus.Translation {
-				t.Fatal("direct range selection must start here and preserve translation")
 			}
 		})
 	}

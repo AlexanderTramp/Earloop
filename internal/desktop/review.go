@@ -161,16 +161,13 @@ func (a *app) dailyReviewKeys(day int) []study.ReviewKey {
 	return keys
 }
 
-func (a *app) rangeReviewKeys() []study.ReviewKey {
-	start, end, ok := a.practiceBounds()
-	if !ok {
-		return nil
-	}
+// episodeReviewKeys lists the pending mistakes of the open episode, in the
+// order they were heard.
+func (a *app) episodeReviewKeys() []study.ReviewKey {
 	ep := a.item().Episode
 	var cards []study.SentenceReview
 	for _, card := range a.review.cards {
-		if card.EpisodeID == ep.ID && card.Version == ep.TranscriptVersion && card.Status == study.ReviewPending &&
-			card.Prompt.Start >= ep.Segments[start].Start && card.Prompt.End <= ep.Segments[end].End {
+		if card.EpisodeID == ep.ID && card.Version == ep.TranscriptVersion && card.Status == study.ReviewPending {
 			cards = append(cards, card)
 		}
 	}

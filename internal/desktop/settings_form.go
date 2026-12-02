@@ -60,3 +60,24 @@ func settingCheck(c *ui.Context, key, label, hint string, on *bool) bool {
 	})
 	return changed
 }
+
+// keySwitchSetting 渲染听写按键声的选择：一个菜单，列出各轴体的录音，选中时试听。
+func (a *app) keySwitchSetting(c *ui.Context) {
+	settingRow(c, "按键声", "听写时每敲一个字母响一声，录音来自真实键盘的各种轴体；空格键用它自己的声音。", func() {
+		button(c, "key-switch", keySwitchName(a.keySwitchChoice()), "", secondaryButton).Height(heightLarge).Label("按键声").PopoverMenuButton(func(m *ui.Menu) {
+			choose := func(id string) {
+				a.prefs.KeySwitch = id
+				a.savePreferences()
+				a.typingClick(false)
+			}
+			if m.Item("关闭").Radio(a.keySwitchChoice() == keySwitchOff).Chosen() {
+				choose(keySwitchOff)
+			}
+			for _, sw := range keySwitches {
+				if m.Item(sw.family + " · " + sw.name).Radio(a.keySwitchChoice() == sw.id).Chosen() {
+					choose(sw.id)
+				}
+			}
+		})
+	})
+}

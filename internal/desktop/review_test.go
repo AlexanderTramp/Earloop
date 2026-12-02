@@ -26,13 +26,13 @@ func TestReviewFromFocusToIndependentRetest(t *testing.T) {
 			if card.Baseline == nil || card.Baseline.Passed() || card.Due != study.ReviewDay(time.Now())+1 {
 				t.Fatalf("automatic collection = %+v", card)
 			}
-			a.completePractice()
+			a.finishPractice()
 			tt.Frame()
 			originalPlayer, originalPosition := a.player, a.item().Session.Position
-			focusTransportClick(t, tt, "重听本段错句（1）")
+			focusTransportClick(t, tt, "重听错句（1）")
 			reviewText(t, tt, "错句重练", true)
 			focusTransportClick(t, tt, "返回")
-			reviewText(t, tt, "本段已听完", true)
+			reviewText(t, tt, "整集已听完", true)
 			if a.player != originalPlayer || a.item().Session.Position != originalPosition || a.item().Session.Drafts[prompt.ID] != "We can practise short passage." {
 				t.Fatal("return from review disturbed the original player, position or draft")
 			}
@@ -133,11 +133,11 @@ func TestReviewImportsOnlyUsableStoredAttempts(t *testing.T) {
 	a := focusTransportApp(t)
 	card := a.currentReviewCard()
 	attempt := reviewAttempt(card, "a wrong answer", study.GradeDictation(card.Prompt.Text, "a wrong answer"), "")
-	if err := a.store.SaveAttempt(attempt); err != nil {
+	if err := a.store.SaveReviews(nil, &attempt); err != nil {
 		t.Fatal(err)
 	}
 	attempt.Version += "-retired"
-	if err := a.store.SaveAttempt(attempt); err != nil {
+	if err := a.store.SaveReviews(nil, &attempt); err != nil {
 		t.Fatal(err)
 	}
 	a.exitFocus()

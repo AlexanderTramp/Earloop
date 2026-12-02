@@ -54,12 +54,16 @@ type YouTubeOptions struct {
 	FFmpeg string
 	// Progress hears download speed, ETA and post-processing stages.
 	Progress func(string)
+	// Trace hears every other line yt-dlp prints, such as each request it
+	// makes, to show where the time before a download goes.
+	Trace func(string)
 }
 
 // progressWriter keeps yt-dlp's output for error messages and reports the
 // percent of each "[download]" line it prints.
 type progressWriter struct {
 	report func(string)
+	trace  func(string)
 	buf    strings.Builder
 	line   strings.Builder
 	stream string
@@ -90,6 +94,9 @@ func (w *progressWriter) read(line string) {
 			w.stream = "音频"
 		}
 		return
+	}
+	if w.trace != nil && !strings.HasPrefix(line, "[download]") && strings.TrimSpace(line) != "" {
+		w.trace(line)
 	}
 	if w.report == nil {
 		return
@@ -128,6 +135,9 @@ type YouTubeResult struct {
 	Title, MediaPath, SubtitlePath string
 }
 
+// h264 limits a format to the one video stream the system player can decode.
+const h264 = "[vcodec^=avc1][ext=mp4]"
+
 // FetchVideo downloads the audio and official English subtitles of a single
 // video into dir. Automatic captions are skipped: their rolling cues are
 // unsuitable for sentence practice. The video is kept so the study page can
@@ -144,12 +154,8 @@ func FetchVideo(ctx context.Context, binary string, video Video, dir string, opt
 	// Only H.264 video: YouTube's AV1 and VP9 streams are also mp4 or webm,
 	// but the system player cannot decode them, which fails as "media could
 	// not be loaded". Audio alone is the fallback when there is no H.264.
-	const h264 = "[vcodec^=avc1][ext=mp4]"
 	format := "b[height<=720]" + h264 + "/b" + h264 + "/bestaudio[ext=m4a]"
 	args := []string{"--no-playlist", "--newline", "--no-warnings", "--concurrent-fragments", "4"}
-	if video.IsYouTube() {
-		args = append(args, "--sleep-requests", "0.75")
-	}
 	if ffmpeg != "" {
 		format = "bv*[height<=720]" + h264 + "+ba[ext=m4a]/" + format
 		args = append(args, "--ffmpeg-location", ffmpeg, "--merge-output-format", "mp4")
@@ -157,39 +163,21 @@ func FetchVideo(ctx context.Context, binary string, video Video, dir string, opt
 	args = append(args, "-f", format,
 		"--write-subs", "--sub-langs", "en.*,en", "--sub-format", "vtt/srt/ttml/best",
 		"--write-info-json", "-o", filepath.Join(dir, videoID+".%(ext)s"))
-	run := func(login YouTubeLogin) (string, error) {
-		a := append([]string(nil), args...)
-		switch {
-		case login.CookieFile != "":
-			a = append(a, "--cookies", login.CookieFile)
-		case login.Browser != "":
-			a = append(a, "--cookies-from-browser", login.Browser)
-		}
-		a = append(a, "--", video.PageURL)
-		cmd := exec.CommandContext(ctx, binary, a...)
-		// The downloader can launch helpers that inherit its output pipes.
-		cmd.WaitDelay = 250 * time.Millisecond
-		cancelDownloadProcessTree(cmd)
-		out := &progressWriter{report: opts.Progress}
-		cmd.Stdout, cmd.Stderr = out, out
-		err := cmd.Run()
-		return out.String(), err
-	}
-	out, err := run(login)
-	if err != nil && ctx.Err() == nil && login.CookieFile == "" && login.Browser != "" && missingCookieStore(out) {
-		// The browser is not installed, or the system keeps other apps out
-		// of its folder. Most videos need no login, so try again without
-		// one rather than fail the import.
-		out, err = run(YouTubeLogin{})
-	}
+	out, err := runYtDlp(ctx, binary, args, []string{"--", video.PageURL}, login, opts)
 	if err != nil {
 		if ctx.Err() != nil {
 			return YouTubeResult{}, ctx.Err()
 		}
 		return YouTubeResult{}, ytDlpError(out, video.IsYouTube())
 	}
+	return readResult(dir, videoID, []string{".mp4", ".m4a"})
+}
+
+// readResult finds what yt-dlp saved for videoID in dir: the first of media
+// extensions that exists, the shortest-named English subtitles and the title.
+func readResult(dir, videoID string, media []string) (YouTubeResult, error) {
 	result := YouTubeResult{Title: videoID}
-	for _, ext := range []string{".mp4", ".m4a"} {
+	for _, ext := range media {
 		if _, err := os.Stat(filepath.Join(dir, videoID+ext)); err == nil {
 			result.MediaPath = filepath.Join(dir, videoID+ext)
 			break
@@ -216,6 +204,36 @@ func FetchVideo(ctx context.Context, binary string, video Video, dir string, opt
 		}
 	}
 	return result, nil
+}
+
+// runYtDlp runs yt-dlp with args, the sign-in and then target, and returns what it printed.
+// When the browser it was told to borrow cookies from cannot be read, it runs
+// once more without a sign-in: most videos need none, so that should not fail
+// the import.
+func runYtDlp(ctx context.Context, binary string, args, target []string, login YouTubeLogin, opts YouTubeOptions) (string, error) {
+	run := func(login YouTubeLogin) (string, error) {
+		a := append([]string(nil), args...)
+		switch {
+		case login.CookieFile != "":
+			a = append(a, "--cookies", login.CookieFile)
+		case login.Browser != "":
+			a = append(a, "--cookies-from-browser", login.Browser)
+		}
+		a = append(a, target...)
+		cmd := exec.CommandContext(ctx, binary, a...)
+		// The downloader can launch helpers that inherit its output pipes.
+		cmd.WaitDelay = 250 * time.Millisecond
+		cancelDownloadProcessTree(cmd)
+		out := &progressWriter{report: opts.Progress, trace: opts.Trace}
+		cmd.Stdout, cmd.Stderr = out, out
+		err := cmd.Run()
+		return out.String(), err
+	}
+	out, err := run(login)
+	if err != nil && ctx.Err() == nil && login.CookieFile == "" && login.Browser != "" && missingCookieStore(out) {
+		return run(YouTubeLogin{})
+	}
+	return out, err
 }
 
 // missingCookieStore reports whether yt-dlp failed because the browser it was

@@ -67,15 +67,16 @@ func parsePlaylist(output []byte) []FeedItem {
 	scanner.Buffer(nil, 1<<20)
 	for scanner.Scan() {
 		var entry struct {
-			ID        string `json:"id"`
-			Title     string `json:"title"`
-			Views     int64  `json:"view_count"`
-			Timestamp int64  `json:"timestamp"`
+			ID        string  `json:"id"`
+			Title     string  `json:"title"`
+			Views     int64   `json:"view_count"`
+			Timestamp int64   `json:"timestamp"`
+			Duration  float64 `json:"duration"`
 		}
 		if json.Unmarshal(scanner.Bytes(), &entry) != nil || !youtubeID.MatchString(entry.ID) {
 			continue
 		}
-		item := FeedItem{GUID: "yt:video:" + entry.ID, Title: strings.TrimSpace(entry.Title), AudioURL: youtubeWatch + entry.ID, Views: entry.Views}
+		item := FeedItem{GUID: "yt:video:" + entry.ID, Title: strings.TrimSpace(entry.Title), AudioURL: youtubeWatch + entry.ID, Views: entry.Views, Duration: entry.Duration}
 		if entry.Timestamp > 0 {
 			item.Published = time.Unix(entry.Timestamp, 0)
 		}

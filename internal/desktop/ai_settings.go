@@ -292,7 +292,7 @@ func (a *app) modelPicker(c *ui.Context) {
 // modelList draws a scrolling list of model names; chosen marks the current one.
 func (a *app) modelList(c *ui.Context, key string, state *ui.ListState, models []string, chosen func(string) bool, pick func(string)) {
 	state.Key = func(i int) any { return models[i] }
-	ui.List(c.Key(key), state, len(models), func(i int) {
+	staggeredRows(c, key, state, len(models), 0, func(i int) {
 		m := models[i]
 		listRow(c, "模型 "+m, chosen(m), func() {
 			ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
@@ -392,7 +392,7 @@ func (a *app) assignPicker(c *ui.Context) {
 		if pv.pickTask != taskDefault {
 			current = pv.settings.Tasks[pv.pickTask]
 		}
-		ui.List(c.Key("pick-list"), pv.pickList, len(models), func(i int) {
+		staggeredRows(c, "pick-list", pv.pickList, len(models), 0, func(i int) {
 			m := models[i]
 			listRow(c, "选用 "+m.Ref(), m.Ref() == current, func() {
 				ui.Row(c).FillWidth().Gap(space3).AlignItems(ui.Center).Children(func() {

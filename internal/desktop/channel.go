@@ -6,16 +6,12 @@ import (
 	"earloop/internal/library"
 )
 
-// A channel is where a subscription comes from. Subscriptions are grouped by
-// it, and each channel can have a layout of its own.
+// A channel is where a subscription comes from. Each channel can have a layout of its own.
 const (
 	channelYouTube    = "YouTube"
 	channelPodcast    = "播客"
 	channelXiaoyuzhou = "小宇宙"
 )
-
-// channelOrder is the order the groups appear in.
-var channelOrder = []string{channelYouTube, channelPodcast, channelXiaoyuzhou}
 
 // channelLayout is how the subscriptions of one channel are presented. It is
 // the one place to give a channel a look of its own.
@@ -45,20 +41,34 @@ func channelOf(show library.Show) string {
 	return channelPodcast
 }
 
-// channelGroup is the subscriptions of one channel, by index into the list.
-type channelGroup struct {
+// otherKind groups the subscriptions the learner added themselves.
+const otherKind = "其他"
+
+// kindGroup is the subscriptions of one kind, by index into the list.
+type kindGroup struct {
 	name  string
 	shows []int
 }
 
-// groupByChannel splits subscriptions by channel, in channelOrder and keeping
-// their own order within a channel. Channels without subscriptions are left out.
-func groupByChannel(shows []library.Show) []channelGroup {
-	var groups []channelGroup
-	for _, name := range channelOrder {
-		group := channelGroup{name: name}
+// groupByKind splits subscriptions into live news, live podcasts and
+// learning shows (the groups of recommend.json), then the learner's own, in
+// that order and keeping their own order within a group. Empty groups are left
+// out.
+func groupByKind(shows []library.Show) []kindGroup {
+	names := make([]string, 0, len(recommendGroups)+1)
+	for _, g := range recommendGroups {
+		names = append(names, g.name)
+	}
+	names = append(names, otherKind)
+	var groups []kindGroup
+	for _, name := range names {
+		group := kindGroup{name: name}
 		for i, show := range shows {
-			if channelOf(show) == name {
+			kind := groupOf(show)
+			if kind == "" {
+				kind = otherKind
+			}
+			if kind == name {
 				group.shows = append(group.shows, i)
 			}
 		}

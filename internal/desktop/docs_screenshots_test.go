@@ -8,6 +8,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -99,15 +100,18 @@ func subscribeDefaults(t *testing.T, a *app) {
 		"English by Jay":                 {"Speak English like you mean it", "Mistakes even fluent speakers make"},
 		"Volka English":                  {"English listening practice for beginners"},
 	}
-	for n, d := range regionSubscriptions[regionGlobal] {
-		link := "https://example.com/" + d.name
-		if n >= 4 {
-			link = "https://www.youtube.com/channel/" + d.name
+	for n, d := range defaultShowsOf(regionGlobal) {
+		if len(titles[d.Name]) == 0 {
+			continue
 		}
-		show := library.Show{ID: d.name, FeedURL: link, Title: d.name, Cover: "https://example.com/" + d.name + ".jpg"}
+		link := "https://example.com/" + d.Name
+		if strings.Contains(d.Link, "youtube.com") {
+			link = "https://www.youtube.com/channel/" + d.Name
+		}
+		show := library.Show{ID: d.Name, FeedURL: link, Title: d.Name, Cover: "https://example.com/" + d.Name + ".jpg"}
 		var items []library.ShowItem
-		for i, title := range titles[d.name] {
-			items = append(items, library.ShowItem{GUID: fmt.Sprint(d.name, i), Title: title, AudioURL: "https://example.com/e.mp3", Published: time.Now().AddDate(0, 0, -i).Add(-time.Duration(n) * time.Hour).Unix()})
+		for i, title := range titles[d.Name] {
+			items = append(items, library.ShowItem{GUID: fmt.Sprint(d.Name, i), Title: title, AudioURL: "https://example.com/e.mp3", Published: time.Now().AddDate(0, 0, -i).Add(-time.Duration(n) * time.Hour).Unix()})
 		}
 		if _, err := a.store.SaveShow(show, items); err != nil {
 			t.Fatal(err)

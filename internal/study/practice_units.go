@@ -7,13 +7,6 @@ import (
 	"unicode/utf8"
 )
 
-// PracticeSpan freezes a focus sentence against persisted transcript IDs. It
-// never replaces those IDs or the source cues used by ordinary browsing.
-type PracticeSpan struct {
-	StartID string `json:"startId"`
-	EndID   string `json:"endId"`
-}
-
 // PracticeUnit is a derived prompt and its inclusive indices in Episode.Segments.
 // SourceCues retains original caption metadata, including nested import groups.
 type PracticeUnit struct {
@@ -205,32 +198,8 @@ func practiceUnit(source []Segment, first, last int) PracticeUnit {
 	return unit
 }
 
-// ResolvePracticeSpans reconstructs frozen focus prompts after reopening. Invalid
-// or nonconsecutive references are rejected together, never partially applied.
-func ResolvePracticeSpans(source []Segment, spans []PracticeSpan) ([]PracticeUnit, bool) {
-	if len(spans) == 0 {
-		return nil, false
-	}
-	indices := make(map[string]int, len(source))
-	for i, s := range source {
-		indices[s.ID] = i
-	}
-	units := make([]PracticeUnit, 0, len(spans))
-	previous := -1
-	for _, span := range spans {
-		first, ok := indices[span.StartID]
-		last, endOK := indices[span.EndID]
-		if !ok || !endOK || first > last || previous >= 0 && first != previous+1 {
-			return nil, false
-		}
-		units = append(units, practiceUnit(source, first, last))
-		previous = last
-	}
-	return units, true
-}
-
-// PracticeTailReady keeps a still-arriving ASR sentence out of newly selected
-// ranges until it has an ending. The raw tail remains available for browsing.
+// PracticeTailReady keeps a still-arriving ASR sentence out of the practice
+// until it has an ending. The raw tail remains available for browsing.
 func PracticeTailReady(unit PracticeUnit) bool {
 	return practiceSentenceEnd(unit.Segment.Text, "") || practiceReply(unit.Segment.Text)
 }

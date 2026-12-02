@@ -127,7 +127,7 @@ func TestPracticeUnitsAudioAndSpeakerGuards(t *testing.T) {
 	}
 }
 
-func TestPracticeUnitsSourceMetadataAndFrozenRoundTrip(t *testing.T) {
+func TestPracticeUnitsSourceMetadata(t *testing.T) {
 	raw := practiceCaptionFixture("I wanted to", "describe the idea", "in more detail.")
 	for i := range raw {
 		raw[i].Translation = fmt.Sprintf("译文%d", i)
@@ -138,25 +138,6 @@ func TestPracticeUnitsSourceMetadataAndFrozenRoundTrip(t *testing.T) {
 		t.Fatalf("derived metadata = %+v", units)
 	}
 	assertGroupingSources(t, raw, []Segment{units[0].Segment})
-	span := []PracticeSpan{{StartID: imported[0].ID, EndID: imported[len(imported)-1].ID}}
-	encoded, err := json.Marshal(span)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var restored []PracticeSpan
-	if err := json.Unmarshal(encoded, &restored); err != nil {
-		t.Fatal(err)
-	}
-	appended := append(append([]Segment(nil), imported...), Segment{ID: "later", Start: 6.3, End: 8, Text: "The next sentence."})
-	got, ok := ResolvePracticeSpans(appended, restored)
-	if !ok || !reflect.DeepEqual(got, units) {
-		t.Fatalf("frozen source mapping changed: %+v, %v", got, ok)
-	}
-	for _, invalid := range [][]PracticeSpan{nil, {{StartID: "missing", EndID: imported[0].ID}}, {{StartID: imported[len(imported)-1].ID, EndID: imported[0].ID}}, {span[0], span[0]}} {
-		if _, ok := ResolvePracticeSpans(imported, invalid); ok {
-			t.Fatalf("accepted invalid mapping %+v", invalid)
-		}
-	}
 }
 
 func TestPracticeUnitsCrossChunkTailRetainsEveryWord(t *testing.T) {

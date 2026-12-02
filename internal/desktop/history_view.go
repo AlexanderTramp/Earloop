@@ -33,7 +33,7 @@ func (a *app) historyPage(c *ui.Context) {
 	}
 	caption(c, fmt.Sprintf("%d 条记录", len(items)))
 	a.historyList.Key = func(i int) any { return a.items[items[i]].Episode.ID }
-	ui.List(c.Key("history-list"), &a.historyList, len(items), func(row int) {
+	staggeredRows(c, "history-list", &a.historyList, len(items), 0, func(row int) {
 		a.historyRow(c, items[row])
 	}).Grow(1).FillWidth()
 }
@@ -60,7 +60,11 @@ func (a *app) historyRow(c *ui.Context, i int) {
 					ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
 						caption(c, barProgress(done, total, nil))
 						ui.Box(c).Grow(1)
-						caption(c, clock(pos)).Font("monospace")
+						position := clock(pos)
+						if length := durationText(episodeSeconds(item.Episode)); length != "" {
+							position += " / " + length
+						}
+						caption(c, position).Font("monospace")
 						if item.Updated > 0 {
 							caption(c, "· "+agoText(time.Unix(item.Updated, 0), time.Now()))
 						}

@@ -85,6 +85,11 @@ func (a *app) toolSettings(c *ui.Context) {
 				}
 			})
 		})
+		settingRow(c, "请求暂停", "遇到 YouTube 限流时，应用会暂停请求一小时。可以提前解除暂停，再点击视频重试；如果仍被限流，会重新暂停。", func() {
+			if button(c, "youtube-retry-now", "提前解除暂停", "refresh", secondaryButton).Clicked() {
+				a.allowYouTubeRetry()
+			}
+		})
 		names, selected := make([]string, len(browsers)), 0
 		for i, browser := range browsers {
 			names[i] = browser.name

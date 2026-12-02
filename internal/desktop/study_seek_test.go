@@ -94,7 +94,7 @@ func TestStudySpaceTogglesPlaybackAndPreservesTyping(t *testing.T) {
 	}
 	a.setMode(study.Dictation)
 	tt.Frame()
-	focusTransportClick(t, tt, "听写答案")
+	focusTransportClick(t, tt, "第 1 个词")
 	tt.Type("a")
 	tt.TypeKey(0, ui.KeySpace, " ")
 	tt.Type("word")

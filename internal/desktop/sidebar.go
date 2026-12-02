@@ -27,20 +27,22 @@ const (
 	pageProfile
 	pageFocus
 	pageReviews
+	pageDiscover
 )
 
-// settingsTab 表示「设置」下的二级页面。
+// settingsTab 表示「设置」下的二级页面；常用的在前：外观、学习、快捷键和订阅，
+// 其后是需要配置的 AI 与转写工具，最后是数据和关于。
 type settingsTab int
 
 const (
-	settingsAI settingsTab = iota
+	settingsAppearance settingsTab = iota // the first page, which "设置" opens on
 	settingsLearn
-	settingsTools
+	settingsShortcuts
 	settingsUpdate
+	settingsAI
+	settingsTools
 	settingsData
 	settingsAbout
-	settingsShortcuts
-	settingsAppearance
 )
 
 var studyModes = []struct {
@@ -48,9 +50,8 @@ var studyModes = []struct {
 	name  string
 }{{study.Watch, "观看聆听"}, {study.Shadow, "口语跟读"}, {study.Dictation, "听写练习"}}
 
-// shadowSupported says whether this system can record the learner and play the
-// recording back: only macOS can, so far.
-var shadowSupported = runtime.GOOS == "darwin"
+// shadowSupported says whether this system can record and replay the learner.
+var shadowSupported = runtime.GOOS == "darwin" || runtime.GOOS == "windows"
 
 // offeredModes are the study modes this system can run.
 func offeredModes() []struct {
@@ -69,7 +70,7 @@ func offeredModes() []struct {
 var settingsTabs = []struct {
 	value      settingsTab
 	name, icon string
-}{{settingsAI, "AI 服务", "spark"}, {settingsAppearance, "外观", "palette"}, {settingsLearn, "学习与生词", "book"}, {settingsShortcuts, "快捷键", "keyboard"}, {settingsTools, "转写与工具", "wave"}, {settingsUpdate, "订阅更新", "rss"}, {settingsData, "数据与缓存", "database"}, {settingsAbout, "关于", "info"}}
+}{{settingsAppearance, "外观", "palette"}, {settingsLearn, "学习与生词", "book"}, {settingsShortcuts, "快捷键", "keyboard"}, {settingsUpdate, "订阅更新", "rss"}, {settingsAI, "AI 服务", "spark"}, {settingsTools, "转写与工具", "wave"}, {settingsData, "数据与缓存", "database"}, {settingsAbout, "关于", "info"}}
 
 func (a *app) openSettings(tab settingsTab) {
 	if a.practiceActive() {
@@ -92,6 +93,9 @@ func (a *app) sidebar(c *ui.Context) {
 		ui.Scroll(c.Key("sidebar-content")).FillWidth().Grow(1).Children(func() {
 			ui.Column(c).FillWidth().Gap(space1).Children(func() {
 				sectionLabel(c, "资源")
+				if navItem(c, "open-discover", "推荐订阅", a.page == pageDiscover, func() { sidebarIcon(c, "compass") }).Clicked() {
+					a.openDiscover()
+				}
 				if navItem(c, "open-library", "已下载", a.page == pageLibrary, func() { sidebarIcon(c, "library") }).Clicked() {
 					a.page = pageLibrary
 				}
@@ -142,11 +146,17 @@ func brandIcon(c *ui.Context, size float32, golden bool) {
 	ui.Icon(c, brandMark()).Size(size, size)
 }
 
-// sidebarTopBar is the band at the top of the sidebar. The window controls sit
-// over its left; its quiet actions, fold and import, sit at its right.
+// sidebarTopBar keeps fold and import clear of any controls over the sidebar.
 func (a *app) sidebarTopBar(c *ui.Context) {
-	ui.Row(c.Key("sidebar-top")).FillWidth().Height(topBarHeight).Shrink(0).Gap(space1).AlignItems(ui.Center).DragWindow().Children(func() {
-		ui.Box(c).Grow(1)
+	bar := c.TitleBar()
+	row := ui.Row(c.Key("sidebar-top")).FillWidth().Height(topBarHeight).Shrink(0).Gap(space1).AlignItems(ui.Center).DragWindow()
+	if bar.Left == 0 {
+		row.Padding(0, 0, 0, (railWidth-heightControl)/2-space3)
+	}
+	row.Children(func() {
+		if bar.Left > 0 {
+			ui.Box(c).Grow(1)
+		}
 		if topBarAction(c, "collapse-sidebar", "收起侧边栏", "sidebar-left").Clicked() {
 			a.setCompactSidebar(true)
 		}
@@ -191,10 +201,16 @@ func (a *app) sidebarRail(c *ui.Context) {
 	// The folded sidebar is at least as wide as the window controls over it,
 	// so they never hang over the page beside it.
 	ui.Column(c.Key("sidebar")).Width(max(railWidth, c.TitleBar().Left+space2)).FillHeight().Padding(0, space2, space3, space2).Gap(space2).AlignItems(ui.Center).Background(sidebarBg).BorderWidth(0, 1, 0, 0).BorderColor(line).Children(func() {
-		// The window controls sit over this band.
-		dragBand(c, "rail-top", topBarHeight-space2)
-		if topBarAction(c, "expand-sidebar", "展开侧边栏", "sidebar-left").Clicked() {
-			a.setCompactSidebar(false)
+		expand := func() {
+			if topBarAction(c, "expand-sidebar", "展开侧边栏", "sidebar-left").Clicked() {
+				a.setCompactSidebar(false)
+			}
+		}
+		if c.TitleBar().Left > 0 {
+			dragBand(c, "rail-top", topBarHeight-space2)
+			expand()
+		} else {
+			ui.Row(c.Key("rail-top")).FillWidth().Height(topBarHeight).Shrink(0).AlignItems(ui.Center).Justify(ui.Center).DragWindow().Children(expand)
 		}
 		home := ui.ButtonBase(c.Key("open-home")).Label("首页").Size(heightLarge, heightControl).Radius(radiusControl).Border(1, ui.Transparent)
 		if a.page == pageHome {
@@ -211,6 +227,9 @@ func (a *app) sidebarRail(c *ui.Context) {
 		}
 		if a.importing {
 			ui.Spinner(c)
+		}
+		if railItem(c, "open-discover", "推荐订阅", "compass", a.page == pageDiscover).Clicked() {
+			a.openDiscover()
 		}
 		if railItem(c, "open-library", "已下载", "library", a.page == pageLibrary).Clicked() {
 			a.page = pageLibrary
@@ -330,21 +349,31 @@ func (a *app) subscriptionList(c *ui.Context) {
 		}
 	})
 	p.Panel(func() {
-		groups := groupByChannel(a.shows)
-		for _, group := range groups {
-			if len(groups) > 1 {
-				sectionLabel(c, fmt.Sprintf("%s  %d", group.name, len(group.shows)))
-			}
-			for _, i := range group.shows {
-				a.subscriptionRow(c, a.shows[i])
-			}
+		rows := ui.Column(c.Key("subscription-entries")).FillWidth().Gap(space1)
+		entry := listEntry{elapsed: listEntryTotal}
+		if open {
+			entry = listOpening(c, rows, 0)
 		}
-	}).FillWidth().Gap(space1)
+		rows.Children(func() {
+			row := 0
+			groups := groupByKind(a.shows)
+			for _, group := range groups {
+				if len(groups) > 1 {
+					sectionLabel(c, fmt.Sprintf("%s  %d", group.name, len(group.shows)))
+				}
+				for _, i := range group.shows {
+					a.subscriptionRow(c, a.shows[i], entry, row)
+					row++
+				}
+			}
+		})
+	}).FillWidth()
 }
 
-func (a *app) subscriptionRow(c *ui.Context, show library.Show) {
+func (a *app) subscriptionRow(c *ui.Context, show library.Show, entry listEntry, row int) {
 	active := a.page == pageShows && a.showID == show.ID
 	b := ui.ButtonBase(c.Key("show-"+show.ID)).Label("打开订阅 "+show.Title).FillWidth().Height(heightControl).Padding(0, space2).Radius(radiusControl).Border(1, ui.Transparent)
+	entry.apply(b, row, 0, 1)
 	if active {
 		b.Current(ui.CurrentPage).Background(surface).BorderColor(line)
 	} else if b.Hovered() {

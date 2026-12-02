@@ -90,7 +90,6 @@ func TestWholeEpisodeCorrectionMigratesAndUndoes(t *testing.T) {
 	a.loadDraft()
 	a.answer = "draft two"
 	a.saveDraft()
-	item.Session.Practice = &study.PracticeRange{StartID: segs[1].ID, EndID: segs[3].ID}
 	item.Session.FillAttempts = map[string]*study.FillAttempt{segs[2].ID: {Prompt: segs[2].Text, Answers: [2]string{"x"}}}
 	if err := a.store.Bookmark(item.Episode, segs[1].ID, true); err != nil {
 		t.Fatal(err)
@@ -124,9 +123,6 @@ func TestWholeEpisodeCorrectionMigratesAndUndoes(t *testing.T) {
 	}
 	if item.Session.SegmentID != segs[2].ID || item.Session.Drafts[segs[2].ID] != "draft two" {
 		t.Fatalf("session draft was not carried over: %+v", item.Session)
-	}
-	if p := item.Session.Practice; p == nil || p.StartID != segs[0].ID || p.EndID != segs[3].ID {
-		t.Fatalf("practice range was not remapped: %+v", p)
 	}
 	if _, ok := item.Session.FillAttempts[segs[2].ID]; !ok {
 		t.Fatal("assisted attempt was lost")

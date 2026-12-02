@@ -30,16 +30,17 @@ func TestSharedSentenceAndDictationPrivacy(t *testing.T) {
 	if tt.HasText("fill me in") || tt.HasText("a future secret") {
 		t.Fatal("dictation leaked an answer")
 	}
-	if err = tt.Click("听写答案"); err != nil {
+	if err = tt.Click("第 1 个词"); err != nil {
 		t.Fatal(err)
 	}
 	tt.SetSize(1120, 760)
 	tt.Type("fill")
 	tt.TypeKey(0, ui.KeySpace, " ")
 	tt.Type("in")
-	editor, ok := tt.Access("听写答案")
-	if !ok || !tt.Focused("听写答案") || editor.Value != "fill in" || a.answer != "fill in" {
-		t.Fatalf("multiword draft: editor=%+v, answer=%q", editor, a.answer)
+	first, firstOK := tt.Access("第 1 个词")
+	second, secondOK := tt.Access("第 2 个词")
+	if !firstOK || !secondOK || !tt.Focused("第 2 个词") || first.Value != "fill" || second.Value != "in" || a.answer != "fill in" {
+		t.Fatalf("a space must end the word and move to the next box: %+v %+v, answer=%q", first, second, a.answer)
 	}
 	if err = tt.Click("检查答案"); err != nil {
 		t.Fatal(err)
@@ -379,7 +380,7 @@ func TestPassedDictationOffersTheNextSentence(t *testing.T) {
 	tt := ui.NewTester(a.view, 1340, 900)
 	check := func(answer string) {
 		t.Helper()
-		if err := tt.Click("听写答案"); err != nil {
+		if err := tt.Click("第 1 个词"); err != nil {
 			t.Fatal(err)
 		}
 		tt.Type(answer)

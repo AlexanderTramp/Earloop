@@ -13,9 +13,10 @@ import (
 )
 
 const (
-	autoUpdateKey   = "auto-update-last"
-	autoUpdateTick  = time.Minute
-	feedConcurrency = 4
+	autoUpdateKey    = "auto-update-last"
+	durationsReadKey = "durations-read"
+	autoUpdateTick   = time.Minute
+	feedConcurrency  = 4
 )
 
 // parallel runs fn for every index below n, at most limit at a time, and waits
@@ -67,7 +68,7 @@ func (a *app) autoUpdate() {
 	if a.closed {
 		return
 	}
-	if a.autoUpdateDue(time.Now()) || a.needsCoverRepair() {
+	if a.autoUpdateDue(time.Now()) || a.needsCoverRepair() || a.needsDurationRepair() {
 		a.refreshAllShows(false)
 	}
 }
@@ -88,6 +89,23 @@ func (a *app) needsCoverRepair() bool {
 		}
 	}
 	return false
+}
+
+// needsDurationRepair reports whether the subscriptions were listed before
+// episode lengths were kept. One refresh, once, reads them in; the mark is
+// saved first so that a feed without lengths is not read again at every start.
+func (a *app) needsDurationRepair() bool {
+	if len(a.shows) == 0 {
+		return false
+	}
+	if done, err := a.store.Get(durationsReadKey); err != nil || done != "" {
+		return false
+	}
+	if err := a.store.Set(durationsReadKey, "1"); err != nil {
+		a.reportError(err.Error())
+		return false
+	}
+	return true
 }
 
 func (a *app) autoUpdateDue(now time.Time) bool {

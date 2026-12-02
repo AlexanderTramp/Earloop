@@ -38,17 +38,17 @@ func (a *app) regionCard(c *ui.Context, id, name, hint string) {
 	panel(c.Key("region-" + id)).FillWidth().Children(func() {
 		title(c, name)
 		note(c, hint)
-		note(c, "推荐节目："+recommendedNames(regionSubscriptions[id]))
+		note(c, "推荐节目："+recommendedNames(defaultShowsOf(id)))
 		if button(c, "region-pick-"+id, "选择"+name, "check", primaryButton).Clicked() {
 			a.chooseRegion(id)
 		}
 	})
 }
 
-func recommendedNames(shows []recommended) string {
+func recommendedNames(shows []recommendation) string {
 	names := make([]string, len(shows))
 	for i, show := range shows {
-		names[i] = show.name
+		names[i] = show.Name
 	}
 	return strings.Join(names, "、")
 }

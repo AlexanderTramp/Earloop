@@ -89,7 +89,7 @@ func TestChoosingRegionWaitsForComponentPreparation(t *testing.T) {
 	if a.needsSetup || a.prefs.Region != regionGlobal || len(a.jobs) != 0 {
 		t.Fatal("the region should be saved without starting imports before components are ready")
 	}
-	if retired, _ := a.store.Get(retiredKey(retiredSubscriptions[0])); retired != "" {
+	if seeded, _ := a.store.Get(seededKey(defaultShowsOf(regionGlobal)[0].Link)); seeded != "" {
 		t.Fatal("subscription initialization must wait until components are ready")
 	}
 }

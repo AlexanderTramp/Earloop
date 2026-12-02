@@ -5,6 +5,8 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"sync/atomic"
+	"time"
 
 	"earloop/internal/source"
 	"github.com/egoist/mygo"
@@ -70,6 +72,21 @@ func hasSignIn(cookies []mygo.Cookie) bool {
 		}
 	}
 	return false
+}
+
+func shouldFinishYouTubeSignIn(signedIn, previouslySignedIn bool, pageURL string) bool {
+	if !signedIn {
+		return false
+	}
+	if !previouslySignedIn {
+		return true
+	}
+	u, err := url.Parse(pageURL)
+	if err != nil || u.Scheme != "https" {
+		return false
+	}
+	host := strings.ToLower(u.Hostname())
+	return host == "youtube.com" || strings.HasSuffix(host, ".youtube.com")
 }
 
 // netscapeJar writes cookies in the format yt-dlp reads with --cookies.
@@ -149,8 +166,9 @@ func (a *app) refreshYouTubeLogin() {
 	}, func() { a.youtube.signedIn = signed })
 }
 
-// openYouTubeSignIn shows Google's sign-in page in a window of its own. When
-// the user lands back on youtube.com signed in, the window closes itself.
+// openYouTubeSignIn shows Google's sign-in page in a window of its own. Google
+// can leave the page on an intermediate redirect after setting the YouTube
+// cookie, so navigation, completed loads, and a short poll check for sign-in.
 func (a *app) openYouTubeSignIn() {
 	l := a.youtube
 	if l == nil || l.session == nil {
@@ -170,24 +188,58 @@ func (a *app) openYouTubeSignIn() {
 		Page: mygo.PageOptions{Session: l.session, UserAgent: safariAgent},
 	})
 	l.window = win
-	win.OnClosed(func() { a.post(func() { l.window = nil }) })
-	win.Page().OnDidNavigate(func(raw string) {
-		if u, err := url.Parse(raw); err != nil || !strings.HasSuffix(u.Hostname(), "youtube.com") {
+	previouslySignedIn := l.signedIn
+	var closed atomic.Bool
+	var checking atomic.Bool
+	done := make(chan struct{})
+	win.OnClosed(func() {
+		if closed.Swap(true) {
 			return
 		}
-		// Reading cookies waits on the web view, so not on this callback.
-		go func() {
-			cookies, err := l.cookies()
-			if err != nil || !hasSignIn(cookies) {
+		close(done)
+		a.post(func() {
+			if l.window != win {
 				return
 			}
-			a.post(func() {
-				l.signedIn = true
-				a.notice = "已登录 YouTube，之后的下载会使用这个登录状态。"
-				win.Close()
-			})
-		}()
+			l.window = nil
+			a.refreshYouTubeLogin()
+		})
 	})
+	checkSignIn := func() {
+		if closed.Load() || !checking.CompareAndSwap(false, true) {
+			return
+		}
+		// Reading cookies waits on the web view, so keep it off its callbacks.
+		var signedIn bool
+		a.background(func() {
+			cookies, err := l.cookies()
+			signedIn = err == nil && hasSignIn(cookies)
+		}, func() {
+			checking.Store(false)
+			if closed.Load() || l.window != win ||
+				!shouldFinishYouTubeSignIn(signedIn, previouslySignedIn, win.Page().URL()) {
+				return
+			}
+			l.signedIn = true
+			a.notice = "已登录 YouTube，之后的下载会使用这个登录状态。"
+			win.Close()
+		})
+	}
+	win.Page().OnDidNavigate(func(string) { checkSignIn() })
+	win.Page().OnDidFinishLoad(checkSignIn)
+	win.Page().OnPageTitleUpdated(func(*mygo.TitleEvent) { checkSignIn() })
+	go func() {
+		ticker := time.NewTicker(2 * time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-done:
+				return
+			case <-ticker.C:
+				a.post(checkSignIn)
+			}
+		}
+	}()
 }
 
 // signOutYouTube forgets the app's YouTube sign-in.

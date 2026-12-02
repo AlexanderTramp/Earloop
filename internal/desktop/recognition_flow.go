@@ -4,8 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
+	"time"
 
 	"earloop/internal/library"
+	"earloop/internal/source"
 	"earloop/internal/study"
 )
 
@@ -47,6 +50,13 @@ func (a *app) queueRecognition(episodeID string) {
 	if a.recognizing(episodeID) {
 		return
 	}
+	if item, ok := a.itemByID(episodeID); ok && source.IsHead(item.Episode.MediaPath) {
+		// Only the start of the audio is here, so recognising on would
+		// take its end for the end of the episode: fetch the rest first,
+		// which queues recognition again.
+		a.queueRest(episodeID, item.Episode.SourceURL, nil)
+		return
+	}
 	a.rec.queue = append(a.rec.queue, episodeID)
 	a.recognizeNext()
 }
@@ -75,6 +85,15 @@ func (a *app) recognizeRest(id string) {
 	var err error
 	a.background(func() {
 		defer cancel()
+		started := time.Now()
+		mediaName := filepath.Base(media)
+		model := asrModelFor(a.prefsOf(ctx).Model, pending.Language)
+		a.logPerformance(performanceLogEntry{Event: "transcription", Status: "resumed", Media: mediaName, Model: model,
+			AudioSeconds: pending.Total, FromSeconds: pending.Done})
+		defer func() {
+			a.logPerformance(performanceLogEntry{Event: "transcription", Status: performanceStatus(err), Media: mediaName, Model: model,
+				ElapsedMS: time.Since(started).Milliseconds(), AudioSeconds: pending.Total, Error: performanceError(err)})
+		}()
 		engine, _, e := a.speechEngine(ctx, func(string) {}, pending.Language)
 		if e != nil {
 			err = e
@@ -83,7 +102,10 @@ func (a *app) recognizeRest(id string) {
 		for from, done := pending.Done, false; !done && err == nil; {
 			var srt []byte
 			var next float64
-			srt, next, done, err = recognizeSentences(ctx, engine, media, from, pieceSeconds(from), func(string, int) {})
+			window := pieceSeconds(from)
+			pieceStarted := time.Now()
+			srt, next, done, err = recognizeSentences(ctx, engine, media, from, window, func(string, int) {})
+			a.logTranscriptionPiece(media, model, from, window, next, srt, done, time.Since(pieceStarted), err)
 			if err != nil {
 				return
 			}
@@ -136,6 +158,7 @@ func (a *app) appendRecognized(id string, srt []byte, next float64, done bool) {
 			a.reportError("转写结果未保存：" + err.Error())
 			return
 		}
+		a.refreshFocusUnits(id)
 		if len(more) > 0 && (a.prefs.AutoTranslate || a.translating(id)) {
 			a.queueTranslation(id)
 		}

@@ -20,8 +20,7 @@ func TestHomeActionCoverAndFallbackKeepPracticeAvailable(t *testing.T) {
 				a := homeActionApp(t)
 				item := &a.items[0]
 				item.Episode.Title = "Talk About Your Memories in English | Comprehensible Input and Conversations from Everyday Life"
-				item.Session = study.Session{Mode: study.Watch, Rate: 1, SegmentID: "3", Position: 11.25,
-					Practice: &study.PracticeRange{StartID: "2", EndID: "4", Started: true}}
+				item.Session = study.Session{Mode: study.Watch, Rate: 1, SegmentID: "3", Position: 11.25}
 				const cover = "https://example.com/practice-cover.png"
 				a.imported = map[string]library.RecentItem{}
 				if scene == "episode" || scene == "failed" {

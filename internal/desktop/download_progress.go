@@ -1,8 +1,13 @@
 package desktop
 
 import (
+	"context"
 	"fmt"
+	"os"
+	"path/filepath"
 	"time"
+
+	"earloop/internal/source"
 )
 
 // downloadMeter excludes resumed bytes from the measured transfer rate.
@@ -35,4 +40,32 @@ func downloadReporter(report func(string), label string) func(done, total int64)
 	return func(done, total int64) {
 		report(label + " " + meter.text(done, total, time.Now()))
 	}
+}
+
+// downloadDirectMedia measures the same direct-link transfer used for podcasts and
+// pasted media links. It logs one start and one outcome, not every read.
+func (a *app) downloadDirectMedia(ctx context.Context, report func(string), rawURL, title, kind, label string) (string, error) {
+	started := time.Now()
+	a.logPerformance(performanceLogEntry{Event: "download", Status: "started", Source: kind, Title: title})
+	progress := downloadReporter(report, label)
+	var received int64
+	path, err := source.Download(ctx, a.resolver.HTTP, rawURL, filepath.Join(a.dataDir, "media"), func(done, total int64) {
+		received = done
+		progress(done, total)
+	})
+	elapsed := time.Since(started)
+	entry := performanceLogEntry{Event: "download", Status: performanceStatus(err), Source: kind, Title: title,
+		ElapsedMS: elapsed.Milliseconds(), Received: received, Error: performanceError(err)}
+	if err == nil {
+		if info, statErr := os.Stat(path); statErr == nil {
+			entry.Bytes = info.Size()
+		}
+		entry.Media = filepath.Base(path)
+		entry.CacheHit = received == 0
+		if !entry.CacheHit {
+			entry.MBPerSecond = performanceMBPerSecond(entry.Bytes, elapsed)
+		}
+	}
+	a.logPerformance(entry)
+	return path, err
 }

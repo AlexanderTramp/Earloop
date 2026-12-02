@@ -86,6 +86,22 @@ func (s *Store) ClearAIResults() error {
 	return err
 }
 
+// Reset deletes every record: episodes and their study history, subscriptions,
+// reviews, stars, cached AI results and saved settings. The schema stays, so
+// the store is as empty as on the first launch.
+func (s *Store) Reset() error {
+	tables, err := s.db.Query(context.Background(), `SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'`)
+	if err != nil {
+		return err
+	}
+	statements := make([]sqlite.Statement, 0, len(tables.Values))
+	for _, row := range tables.Values {
+		statements = append(statements, sqlite.Statement{SQL: `DELETE FROM "` + row[0].(string) + `"`})
+	}
+	_, err = s.db.Transaction(context.Background(), statements)
+	return err
+}
+
 func (s *Store) SaveEpisode(ep study.Episode) error {
 	b, err := json.Marshal(ep)
 	if err != nil {
@@ -180,15 +196,6 @@ func (s *Store) SaveSession(id string, session study.Session) error {
 		return err
 	}
 	_, err = s.db.Execute(context.Background(), `UPDATE episodes SET session=?,updated_at=? WHERE id=?`, string(b), time.Now().Unix(), id)
-	return err
-}
-
-func (s *Store) SaveAttempt(a Attempt) error {
-	statement, err := attemptStatement(a)
-	if err != nil {
-		return err
-	}
-	_, err = s.db.Execute(context.Background(), statement.SQL, statement.Args...)
 	return err
 }
 

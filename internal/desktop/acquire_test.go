@@ -2,6 +2,8 @@ package desktop
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -43,9 +45,7 @@ fi
 
 // fakeYtDlp saves audio and, unless NO_SUBS is set, an official subtitle.
 const fakeYtDlp = `#!/bin/sh
-for last; do :; done
-id="${last##*v=}"
-for a in "$@"; do case "$a" in */*.%\(ext\)s) out="$(dirname "$a")";; esac; done
+for a in "$@"; do case "$a" in */*.%\(ext\)s) out="$(dirname "$a")"; id="$(basename "$a" '.%(ext)s')";; esac; done
 printf 'audio-%s' "$id" > "$out/$id.m4a"
 if [ -z "$NO_SUBS" ]; then
   if [ -n "$OFFICIAL_SUBTITLES" ]; then printf '%s' "$OFFICIAL_SUBTITLES"; else printf '1\n00:00:00,000 --> 00:00:01,000\nOfficial line.\n'; fi > "$out/$id.en.vtt"
@@ -315,25 +315,36 @@ func TestSettingsPagesRender(t *testing.T) {
 }
 
 // recommend makes the given shows the recommendations of the learner's region.
-func recommend(t *testing.T, a *app, shows ...recommended) {
+func recommend(t *testing.T, a *app, shows ...recommendation) {
 	t.Helper()
-	saved := regionSubscriptions
-	regionSubscriptions = map[string][]recommended{regionGlobal: shows}
+	setRecommendations(t, shows, regionGlobal)
 	a.prefs.Region = regionGlobal
-	t.Cleanup(func() { regionSubscriptions = saved })
+}
+
+// setRecommendations replaces the list for the test, making every show a
+// default of the region.
+func setRecommendations(t *testing.T, shows []recommendation, region string) {
+	t.Helper()
+	saved := recommendations
+	recommendations = nil
+	for _, s := range shows {
+		s.Region, s.Default, s.Group = region, true, "learning"
+		recommendations = append(recommendations, s)
+	}
+	t.Cleanup(func() { recommendations = saved })
 }
 
 func TestDefaultSubscriptionsAreSeededOnceAndSurviveUnsubscribe(t *testing.T) {
 	srv := podcastServer(t)
 	a := newImportTestApp(t, srv)
-	recommend(t, a, recommended{"Everyday English", srv.URL + "/feed"}, recommended{"Offline", srv.URL + "/missing"})
+	recommend(t, a, recommendation{Name: "Everyday English", Link: srv.URL + "/feed"}, recommendation{Name: "Offline", Link: srv.URL + "/missing"})
 
 	pending := a.pendingDefaults()
 	if len(pending) != 2 {
 		t.Fatalf("pending = %+v", pending)
 	}
 	a.page = pageHome
-	a.applyDefaults(pending, fetchDefaults(context.Background(), a.resolver, pending))
+	a.applyDefaults(pending, fetchDefaults(context.Background(), a.resolver, pending, nil))
 	if len(a.shows) != 1 {
 		t.Fatalf("shows = %d", len(a.shows))
 	}
@@ -346,7 +357,7 @@ func TestDefaultSubscriptionsAreSeededOnceAndSurviveUnsubscribe(t *testing.T) {
 	if !strings.Contains(a.notice, "素材已添加：《Fill Me In》") {
 		t.Fatalf("notice = %q", a.notice)
 	}
-	if left := a.pendingDefaults(); len(left) != 1 || left[0].name != "Offline" {
+	if left := a.pendingDefaults(); len(left) != 1 || left[0].Name != "Offline" {
 		t.Fatalf("an unreachable show is retried next launch: %+v", left)
 	}
 
@@ -360,32 +371,36 @@ func TestDefaultSubscriptionsAreSeededOnceAndSurviveUnsubscribe(t *testing.T) {
 }
 
 func TestRegionSubscriptionsListTheRecommendedShows(t *testing.T) {
-	if got := len(regionSubscriptions[regionGlobal]); got != 8 {
+	if got := len(defaultShowsOf(regionGlobal)); got != 10 {
 		t.Fatalf("global: got %d", got)
 	}
-	if got := len(regionSubscriptions[regionChina]); got != 5 {
+	if got := len(defaultShowsOf(regionChina)); got != 7 {
 		t.Fatalf("china: got %d", got)
 	}
-	for region, list := range regionSubscriptions {
-		for _, r := range list {
-			if r.name == "" || !strings.HasPrefix(r.link, "https://") {
-				t.Fatalf("%s: bad entry %+v", region, r)
-			}
+	// News shows come from hosts that serve mainland China directly.
+	for _, r := range defaultShowsOf(regionChina) {
+		if r.Group == "news" {
+			continue
 		}
-	}
-	for _, r := range regionSubscriptions[regionChina] {
-		if !strings.HasPrefix(r.link, "https://www.xiaoyuzhoufm.com/podcast/") {
+		if !strings.HasPrefix(r.Link, "https://www.xiaoyuzhoufm.com/podcast/") {
 			t.Fatalf("a mainland recommendation must be a 小宇宙 show: %+v", r)
 		}
+	}
+	news := 0
+	for _, r := range defaultShowsOf(regionChina) {
+		if r.Group == "news" {
+			news++
+		}
+	}
+	if news != 2 {
+		t.Fatalf("mainland default news shows = %d, want 2", news)
 	}
 }
 
 func TestNothingIsSubscribedBeforeTheRegionIsChosen(t *testing.T) {
 	srv := podcastServer(t)
 	a := newImportTestApp(t, srv)
-	saved := regionSubscriptions
-	regionSubscriptions = map[string][]recommended{regionChina: {{"Everyday English", srv.URL + "/feed"}}}
-	t.Cleanup(func() { regionSubscriptions = saved })
+	setRecommendations(t, []recommendation{{Name: "Everyday English", Link: srv.URL + "/feed"}}, regionChina)
 
 	if pending := a.pendingDefaults(); len(pending) != 0 {
 		t.Fatalf("pending = %+v", pending)
@@ -427,10 +442,10 @@ func TestFirstRunSetupAsksForTheRegion(t *testing.T) {
 func TestAYouTubeShowIsNotTheRecommendedXiaoyuzhouShow(t *testing.T) {
 	a := newImportTestApp(t, podcastServer(t))
 	a.shows = []library.Show{{ID: "y", Title: "All Ears English", FeedURL: "https://www.youtube.com/feeds/videos.xml?playlist_id=x"}}
-	if _, ok := a.subscribedDefault(recommended{"All Ears English", "https://www.xiaoyuzhoufm.com/podcast/p"}); ok {
+	if _, ok := a.subscribedDefault(recommendation{Name: "All Ears English", Link: "https://www.xiaoyuzhoufm.com/podcast/p"}); ok {
 		t.Fatal("a subscription of another channel must not stand in for the recommendation")
 	}
-	if _, ok := a.subscribedDefault(recommended{"All Ears English", "https://www.youtube.com/channel/c"}); !ok {
+	if _, ok := a.subscribedDefault(recommendation{Name: "All Ears English", Link: "https://www.youtube.com/channel/c"}); !ok {
 		t.Fatal("the same channel counts")
 	}
 }
@@ -453,7 +468,7 @@ func TestAlreadySubscribedDefaultsGetTheirLatestEpisodeOnce(t *testing.T) {
 	srv := podcastServer(t)
 	a := newImportTestApp(t, srv)
 	link := srv.URL + "/feed"
-	recommend(t, a, recommended{"Everyday English", link}, recommended{"Dropped Show", srv.URL + "/dropped"})
+	recommend(t, a, recommendation{Name: "Everyday English", Link: link}, recommendation{Name: "Dropped Show", Link: srv.URL + "/dropped"})
 
 	// Subscribed on an earlier launch, before episodes were fetched.
 	resolved, err := a.resolver.Resolve(context.Background(), link)
@@ -492,7 +507,7 @@ func TestAlreadySubscribedDefaultsGetTheirLatestEpisodeOnce(t *testing.T) {
 func TestANewestEpisodeAlreadyInTheLibraryCountsAsGiven(t *testing.T) {
 	srv := podcastServer(t)
 	a := newImportTestApp(t, srv)
-	recommend(t, a, recommended{"Everyday English", srv.URL + "/feed"})
+	recommend(t, a, recommendation{Name: "Everyday English", Link: srv.URL + "/feed"})
 	link := srv.URL + "/feed"
 	resolved, _ := a.resolver.Resolve(context.Background(), link)
 	show, items := newShow(resolved.URL, resolved.Feed)
@@ -525,4 +540,45 @@ func TestChinesePodcastIsRecognisedWithTheMultilingualModel(t *testing.T) {
 	if asrModelFor("small.en", "en") != "small.en" || asrModelFor("small.en", "zh") != "small" || asrModelFor("large-v3-turbo", "zh") != "large-v3-turbo" {
 		t.Fatal("model choice per language")
 	}
+}
+
+func TestDefaultShowsAppearAsEachListingArrives(t *testing.T) {
+	srv := podcastServer(t)
+	slow := make(chan struct{})
+	slowSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		<-slow
+		http.NotFound(w, r)
+	}))
+	t.Cleanup(slowSrv.Close)
+	t.Cleanup(func() {
+		select {
+		case <-slow:
+		default:
+			close(slow)
+		}
+	})
+	a := newImportTestApp(t, srv)
+	pending := []recommendation{{Name: "Slow", Link: slowSrv.URL + "/feed"}, {Name: "Fast", Link: srv.URL + "/feed"}}
+
+	arrived := make(chan string, 2)
+	finished := make(chan struct{})
+	go func() {
+		fetchDefaults(context.Background(), a.resolver, pending, func(i int, r refreshed) { arrived <- pending[i].Name })
+		close(finished)
+	}()
+	select {
+	case name := <-arrived:
+		if name != "Fast" {
+			t.Fatalf("first to arrive = %s", name)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("a fast show must not wait for a slow one")
+	}
+	select {
+	case <-finished:
+		t.Fatal("the slow show was still being read")
+	default:
+	}
+	close(slow)
+	<-finished
 }

@@ -21,25 +21,14 @@ const (
 	tabGrammar
 )
 
-// sentencePanel follows the playing sentence. Only the focus route scopes its
-// optional transcript; the ordinary study page always exposes the full episode.
+// sentencePanel follows the playing sentence and exposes the full episode.
 func (a *app) sentencePanel(c *ui.Context) {
 	if a.list == nil {
 		a.list = &ui.ListState{}
 	}
 	segments := a.item().Episode.Segments
 	concealed := a.concealsPracticeAnswer()
-	first, last, scoped := a.transcriptScope()
 	transcriptLabel := fmt.Sprintf("字幕  %d", len(segments))
-	practiceStart, practiceEnd, practicing := a.practiceBounds()
-	practicing = practicing && a.practiceActive()
-	if practicing {
-		if scoped {
-			transcriptLabel = fmt.Sprintf("本段字幕  %d", last-first+1)
-		} else {
-			transcriptLabel = fmt.Sprintf("整集字幕  %d", len(segments))
-		}
-	}
 	marked, analysed := 0, 0
 	for _, s := range segments {
 		if a.bookmarks[s.ID] {
@@ -61,22 +50,6 @@ func (a *app) sentencePanel(c *ui.Context) {
 			a.grammarPane(c)
 			return
 		}
-		if practicing && a.sidebarTab == tabSentences {
-			ui.Row(c).FillWidth().Wrap().Gap(space2).AlignItems(ui.Center).Children(func() {
-				if a.practiceContext || a.index() < practiceStart || a.index() > practiceEnd {
-					ui.Text(c, "正在听上下文").FontSize(fontSmall).TextColor(muted)
-					return
-				}
-				label := "查看整集字幕"
-				if !scoped {
-					label = "只看本段"
-				}
-				action(c, "transcript-scope", label, "", false).OnClick(func() {
-					a.practiceTranscriptAll = !a.practiceTranscriptAll
-					a.forceFollow = true
-				})
-			})
-		}
 		if a.picking() {
 			pickHint(c)
 		}
@@ -88,20 +61,11 @@ func (a *app) sentencePanel(c *ui.Context) {
 		}
 		indices := a.visibleSentences()
 		if !concealed && a.query != "" {
-			scope := ""
-			if practicing && a.sidebarTab == tabSentences {
-				scope = "整集"
-				if scoped {
-					scope = "本段"
-				}
-			}
-			note(c, fmt.Sprintf("%s匹配 %d 句", scope, len(indices)))
+			note(c, fmt.Sprintf("匹配 %d 句", len(indices)))
 		}
 		if len(indices) == 0 {
 			if a.sidebarTab == tabGrammar && a.query == "" {
 				note(c, "还没有分析过的句子。点句子右上角的分析按钮，分析过的句子会保存在这里。")
-			} else if scoped && a.sidebarTab == tabSentences {
-				note(c, "本段没有匹配的字幕。可查看整集字幕继续搜索。")
 			} else {
 				note(c, "没有匹配的字幕。")
 			}
@@ -110,7 +74,7 @@ func (a *app) sentencePanel(c *ui.Context) {
 		a.followCurrent(indices)
 		ui.Box(c).Grow(1).FillWidth().Children(func() {
 			a.list.Key = func(row int) any { return segments[indices[row]].ID }
-			ui.List(c.Key("sentence-list"), a.list, len(indices), func(row int) {
+			staggeredRows(c, "sentence-list", a.list, len(indices), uint64(a.sidebarTab), func(row int) {
 				a.sentenceRow(c, indices[row])
 			}).Fill()
 			a.backToCurrent(c, indices)
@@ -120,8 +84,6 @@ func (a *app) sentencePanel(c *ui.Context) {
 
 func (a *app) panelTab(c *ui.Context, tab int, label string) {
 	active := a.sidebarTab == tab
-	_, _, practicing := a.practiceBounds()
-	practicing = practicing && a.practiceActive()
 	b := ui.ButtonBase(c.Key("sentence-tab-"+label)).Label(label).Height(heightControl).Padding(0, space3).Radius(radiusControl).TextColor(muted)
 	if active {
 		b.Background(well).TextColor(ink)
@@ -130,7 +92,7 @@ func (a *app) panelTab(c *ui.Context, tab int, label string) {
 	}
 	if b.Children(func() {
 		ui.Text(c, label).FontSize(fontBody).Bold().SingleLine()
-		if active && !practicing {
+		if active {
 			rainbowEdge(c, false)
 		}
 	}).Clicked() {
@@ -138,29 +100,15 @@ func (a *app) panelTab(c *ui.Context, tab int, label string) {
 	}
 }
 
-// transcriptScope expands automatically while listening outside the range, but
-// never changes either the saved range or the explicit whole-transcript choice.
-func (a *app) transcriptScope() (first, last int, scoped bool) {
-	first, last, ok := a.practiceBounds()
-	if a.practiceActive() && ok && !a.practiceTranscriptAll && !a.practiceContext && a.index() >= first && a.index() <= last {
-		return first, last, true
-	}
-	return 0, len(a.item().Episode.Segments) - 1, false
-}
-
-// visibleSentences applies the search within the selected tab's scope.
+// visibleSentences applies the search within the selected tab.
 func (a *app) visibleSentences() []int {
 	q := strings.ToLower(a.query)
 	if a.concealsPracticeAnswer() {
 		q = ""
 	}
 	segments := a.item().Episode.Segments
-	first, last := 0, len(segments)-1
-	if a.sidebarTab == tabSentences {
-		first, last, _ = a.transcriptScope()
-	}
 	indices := []int{}
-	for i := first; i <= last; i++ {
+	for i := range segments {
 		s := segments[i]
 		if a.sidebarTab == tabBookmarks && !a.bookmarks[s.ID] || a.sidebarTab == tabGrammar && a.analysed[s.ID] == "" {
 			continue
@@ -311,14 +259,11 @@ func (a *app) sentenceEntry(c *ui.Context, i int) {
 	s := a.segment()
 	seg := a.item().Episode.Segments[i]
 	active := seg.ID == s.ID
-	start, end, practicing := a.practiceBounds()
-	practicing = practicing && a.practiceActive()
-	inPractice := practicing && i >= start && i <= end
 	inRange := a.inRange(i) || a.rng.state == rangeEnd && i == a.rng.start
 	b := ui.ButtonBase(c.Key(seg.ID)).Label("定位句子 "+seg.ID).FillWidth().Padding(space3).Margin(0, 0, space1, 0).Radius(radiusControl)
 	if active {
 		fill := well
-		if !practicing && !inRange {
+		if !inRange {
 			fill = tintOf(seg.ID)
 		}
 		b.Background(fill).Border(1, line)
@@ -326,11 +271,9 @@ func (a *app) sentenceEntry(c *ui.Context, i int) {
 		b.Background(well)
 	} else if inRange && a.sidebarTab == tabSentences {
 		b.Background(well).Border(1, line)
-	} else if inPractice && a.sidebarTab == tabSentences {
-		b.Background(well).Border(1, line)
 	}
 	b.Children(func() {
-		if active && !practicing {
+		if active {
 			rainbowEdge(c, true)
 		}
 		ui.Column(c).FillWidth().Gap(space2).AlignItems(ui.Start).Children(func() {
@@ -343,9 +286,7 @@ func (a *app) sentenceEntry(c *ui.Context, i int) {
 				if a.picking() && chipBg != ink {
 					chip.Border(1, ink)
 				}
-				if inPractice && a.sidebarTab == tabSentences {
-					ui.Text(c, "本段").FontSize(fontCaption).TextColor(muted).Margin(0, 0, 0, space2)
-				} else if inRange && a.sidebarTab == tabSentences {
+				if inRange && a.sidebarTab == tabSentences {
 					ui.Text(c, "AB 段").FontSize(fontCaption).TextColor(muted).Margin(0, 0, 0, space2)
 				}
 				ui.Box(c).Grow(1)

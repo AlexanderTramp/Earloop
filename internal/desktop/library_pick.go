@@ -102,11 +102,13 @@ func (a *app) libraryToolbar(c *ui.Context, rows []libraryRow) {
 			}
 			return
 		}
-		if button(c, "pick-confirm", fmt.Sprintf("确认删除 %d 集", len(picked)), "", secondaryButton).Height(28).Clicked() {
-			a.pick.doomed = picked
-		}
-		if button(c, "pick-cancel", "取消", "", secondaryButton).Height(28).Clicked() {
+		caption(c, deleteHint).SingleLine()
+		cancelled, confirmed := confirmButtons(c, "pick-cancel", "pick-confirm", fmt.Sprintf("确认删除 %d 集", len(picked)), 28)
+		if cancelled {
 			a.pick.confirm = false
+		}
+		if confirmed {
+			a.pick.doomed = picked
 		}
 	})
 }

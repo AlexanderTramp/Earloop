@@ -1,30 +1,52 @@
 package desktop
 
 import (
+	"slices"
 	"testing"
 
 	"earloop/internal/library"
 )
 
-func TestSubscriptionsAreGroupedByChannel(t *testing.T) {
+func TestSubscriptionsAreGroupedByKind(t *testing.T) {
 	shows := []library.Show{
-		{Title: "RSS one", FeedURL: "https://example.com/a.xml"},
-		{Title: "Channel", FeedURL: "https://www.youtube.com/feeds/videos.xml?channel_id=x"},
-		{Title: "Xyz", FeedURL: "https://www.xiaoyuzhoufm.com/podcast/abc"},
-		{Title: "RSS two", FeedURL: "https://example.com/b.xml"},
+		{Title: "My own show", FeedURL: "https://example.com/a.xml"},
+		{Title: "6 Minute English", FeedURL: "https://feeds.bbci.co.uk/learningenglish/english/features/6-minute-english/rss"},
+		{Title: "Up First from NPR", FeedURL: "https://feeds.npr.org/510318/podcast.xml"},
+		{Title: "English by Jay - Sprout", FeedURL: "https://www.youtube.com/feeds/videos.xml?channel_id=UCXtj403nEjWU073xESSMi9w"},
+		{Title: "The Daily", FeedURL: "https://feeds.simplecast.com/54nAGcIl"},
+		{Title: "Another of mine", FeedURL: "https://example.com/b.xml"},
 	}
-	groups := groupByChannel(shows)
-	if len(groups) != 3 || groups[0].name != channelYouTube || groups[1].name != channelPodcast || len(groups[1].shows) != 2 || groups[2].name != channelXiaoyuzhou {
-		t.Fatalf("groups = %+v", groups)
+	groups := groupByKind(shows)
+	var names []string
+	for _, g := range groups {
+		names = append(names, g.name)
 	}
-	if groups[1].shows[0] != 0 || groups[1].shows[1] != 3 {
-		t.Fatalf("a channel keeps the subscriptions' own order: %+v", groups[1])
+	if want := []string{"实时新闻", "实时播客", "学习类", otherKind}; !slices.Equal(names, want) {
+		t.Fatalf("groups = %v, want %v", names, want)
+	}
+	if got := groups[2].shows; !slices.Equal(got, []int{1, 3}) {
+		t.Fatalf("learning shows = %v", got)
+	}
+	if got := groups[3].shows; !slices.Equal(got, []int{0, 5}) {
+		t.Fatalf("a group keeps the subscriptions' own order: %v", got)
 	}
 	rows := showsRows(shows)
-	if len(rows) != 7 || rows[0].show != -1 || rows[0].heading != channelYouTube || rows[2].count != 2 {
+	if len(rows) != 10 || rows[0].show != -1 || rows[0].heading != "实时新闻" || rows[4].count != 2 {
 		t.Fatalf("rows = %+v", rows)
 	}
-	if got := groupByChannel(nil); len(got) != 0 {
+	if got := groupByKind(nil); len(got) != 0 {
 		t.Fatalf("no subscriptions, no groups: %+v", got)
+	}
+}
+
+// A YouTube channel is subscribed as its feed, not at the address the list
+// gives, and a feed may name itself a little differently.
+func TestRecommendationMatchesItsSubscription(t *testing.T) {
+	r := recommendation{Name: "All Ears English", Link: "https://www.youtube.com/channel/UCajKaiBJSwYcDFbfMICpSpA"}
+	if !isRecommendation(library.Show{Title: "All Ears English", FeedURL: "https://www.youtube.com/feeds/videos.xml?playlist_id=UULFajKaiBJSwYcDFbfMICpSpA"}, r) {
+		t.Fatal("the channel's feed is the recommendation")
+	}
+	if isRecommendation(library.Show{Title: "All Ears English Podcast", FeedURL: "https://www.xiaoyuzhoufm.com/podcast/x"}, r) {
+		t.Fatal("another channel's show of the same name is not")
 	}
 }

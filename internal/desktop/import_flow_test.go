@@ -104,8 +104,8 @@ func TestSubscribeThenImportEpisodeFromLink(t *testing.T) {
 	if err := tt.Click("首页"); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.Click("开始练一段"); err != nil || a.page != pageFocus || a.player != player || a.player == nil || a.player.Playing() || a.playWhenReady {
-		t.Fatalf("imported media must enter paused focus with its existing player: %v, page %d", err, a.page)
+	if err := tt.Click("开始练习"); err != nil || a.page != pageStudy || a.player != player || a.player == nil || a.player.Playing() || a.playWhenReady {
+		t.Fatalf("imported media must open the normal page, paused, with its existing player: %v, page %d", err, a.page)
 	}
 	a.openShow(show.ID)
 	if a.showItems[0].EpisodeID != a.item().Episode.ID || a.shows[0].Imported != 1 {

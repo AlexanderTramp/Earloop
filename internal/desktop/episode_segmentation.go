@@ -255,7 +255,6 @@ func (a *app) undoSegmentation() {
 
 func remapSession(session study.Session, oldToNew map[string]string, newIndex map[string]int, merged []study.Segment) study.Session {
 	remapped := session
-	remapped.FocusSpans = nil
 	if id, ok := oldToNew[session.SegmentID]; ok {
 		remapped.SegmentID = id
 		if i, ok := newIndex[id]; ok {
@@ -267,17 +266,6 @@ func remapSession(session study.Session, oldToNew map[string]string, newIndex ma
 	} else {
 		remapped.SegmentID = ""
 		remapped.Position = 0
-	}
-	if practice := session.Practice; practice != nil {
-		start, okStart := oldToNew[practice.StartID]
-		end, okEnd := oldToNew[practice.EndID]
-		if !okStart || !okEnd || newIndex[start] > newIndex[end] {
-			remapped.Practice = nil
-		} else {
-			copied := *practice
-			copied.StartID, copied.EndID = start, end
-			remapped.Practice = &copied
-		}
 	}
 	remapped.Drafts = remapDrafts(session.Drafts, oldToNew)
 	remapped.FillAttempts = remapAttempts(session.FillAttempts, oldToNew)

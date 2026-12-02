@@ -81,15 +81,12 @@ const (
 )
 
 type Session struct {
-	SegmentID string            `json:"segmentId"`
-	Position  float64           `json:"position"`
-	Mode      Mode              `json:"mode"`
-	Rate      float64           `json:"rate"`
-	Loop      bool              `json:"loop"`
-	Drafts    map[string]string `json:"drafts,omitempty"`
-	Practice  *PracticeRange    `json:"practice,omitempty"`
-	// FocusSpans freeze derived prompts without replacing raw transcript IDs.
-	FocusSpans   []PracticeSpan          `json:"focusSpans,omitempty"`
+	SegmentID    string                  `json:"segmentId"`
+	Position     float64                 `json:"position"`
+	Mode         Mode                    `json:"mode"`
+	Rate         float64                 `json:"rate"`
+	Loop         bool                    `json:"loop"`
+	Drafts       map[string]string       `json:"drafts,omitempty"`
 	FillAttempts map[string]*FillAttempt `json:"fillAttempts,omitempty"`
 	WordAttempts map[string]*FillAttempt `json:"wordAttempts,omitempty"`
 }

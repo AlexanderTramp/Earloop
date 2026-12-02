@@ -103,7 +103,7 @@ func (a *app) showsPage(c *ui.Context) {
 		}
 		return a.shows[rows[i].show].ID
 	}
-	ui.List(c.Key("shows-list"), &a.showsList, len(rows), func(i int) {
+	staggeredRows(c, "shows-list", &a.showsList, len(rows), 0, func(i int) {
 		if rows[i].show < 0 {
 			ui.Row(c.Key("channel-"+rows[i].heading)).FillWidth().Gap(space2).AlignItems(ui.Center).Padding(space4, 0, space2, space1).Children(func() {
 				ui.Text(c, rows[i].heading).FontSize(fontBody).Bold()
@@ -139,7 +139,7 @@ type showsRow struct {
 // showsRows lists the subscriptions under a heading for each channel.
 func showsRows(shows []library.Show) []showsRow {
 	var rows []showsRow
-	for _, group := range groupByChannel(shows) {
+	for _, group := range groupByKind(shows) {
 		rows = append(rows, showsRow{show: -1, heading: group.name, count: len(group.shows)})
 		for _, i := range group.shows {
 			rows = append(rows, showsRow{show: i})
@@ -161,6 +161,9 @@ func (a *app) itemMeta(item library.ShowItem) string {
 	}
 	if item.Published > 0 {
 		meta = time.Unix(item.Published, 0).Format("2006-01-02") + " / " + meta
+	}
+	if d := durationText(a.itemSeconds(item)); d != "" {
+		meta = d + " / " + meta
 	}
 	return meta
 }

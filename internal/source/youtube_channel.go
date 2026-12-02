@@ -127,7 +127,7 @@ func channelProfile(page []byte) (profile Profile) {
 		profile.About = strings.TrimSpace(asString(meta["description"]))
 	}
 	for _, banner := range findAll(data, "imageBannerViewModel") {
-		profile.Banner = widestBelow(banner, 1800)
+		profile.Banner = widestBelow(banner, 2560)
 	}
 	for _, card := range findAll(data, "contentMetadataViewModel") {
 		rows, _ := card["metadataRows"].([]any)

@@ -16,11 +16,12 @@ const xiaoyuzhouMarker = `id="__NEXT_DATA__"`
 var nextData = regexp.MustCompile(`(?s)<script id="__NEXT_DATA__"[^>]*>(.*?)</script>`)
 
 type xiaoyuzhouEpisode struct {
-	EID         string `json:"eid"`
-	PID         string `json:"pid"`
-	Title       string `json:"title"`
-	Description string `json:"description"`
-	PubDate     string `json:"pubDate"`
+	EID         string  `json:"eid"`
+	PID         string  `json:"pid"`
+	Title       string  `json:"title"`
+	Description string  `json:"description"`
+	PubDate     string  `json:"pubDate"`
+	Duration    float64 `json:"duration"`
 	Enclosure   struct {
 		URL string `json:"url"`
 	} `json:"enclosure"`
@@ -72,7 +73,7 @@ func parseXiaoyuzhouPodcast(data []byte) (Feed, error) {
 			continue
 		}
 		published, _ := time.Parse(time.RFC3339, ep.PubDate)
-		feed.Items = append(feed.Items, FeedItem{GUID: ep.EID, Title: strings.TrimSpace(ep.Title), Description: plainText(ep.Description), AudioURL: ep.Enclosure.URL, Published: published})
+		feed.Items = append(feed.Items, FeedItem{GUID: ep.EID, Title: strings.TrimSpace(ep.Title), Description: plainText(ep.Description), AudioURL: ep.Enclosure.URL, Published: published, Duration: ep.Duration})
 	}
 	return feed, nil
 }
@@ -97,7 +98,7 @@ func parseXiaoyuzhouEpisode(data []byte) (xiaoyuzhouEpisodeInfo, error) {
 	}
 	published, _ := time.Parse(time.RFC3339, ep.PubDate)
 	info := xiaoyuzhouEpisodeInfo{
-		Item: FeedItem{GUID: ep.EID, Title: strings.TrimSpace(ep.Title), Description: plainText(ep.Description), AudioURL: ep.Enclosure.URL, Published: published},
+		Item: FeedItem{GUID: ep.EID, Title: strings.TrimSpace(ep.Title), Description: plainText(ep.Description), AudioURL: ep.Enclosure.URL, Published: published, Duration: ep.Duration},
 		Show: strings.TrimSpace(ep.Podcast.Title),
 	}
 	if pid := firstNonEmpty(ep.Podcast.PID, ep.PID); pid != "" {

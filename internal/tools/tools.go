@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"earloop/internal/netx"
+	"earloop/internal/subprocess"
 )
 
 // Archive is how a downloaded asset is packed.
@@ -115,14 +116,18 @@ func DefaultAssets(goos, goarch string) map[string]Asset {
 	return assets
 }
 
-// addMacTools adds the helper programs for macOS, where yt-dlp is one binary
-// for both processors.
+// addMacTools adds the helper programs for macOS. yt-dlp is the folder build
+// (a program with its libraries beside it), for both processors: the
+// single-file build unpacks itself into a fresh temporary folder at every
+// start, and macOS then checks each of those files again, which kept every
+// call waiting about eleven seconds before it did anything.
 func addMacTools(assets map[string]Asset, goarch string) {
 	assets[YtDlp] = Asset{
-		URLs:         []string{"https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_macos"},
+		URLs:         []string{"https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_macos.zip"},
 		ChecksumURL:  "https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS",
-		ChecksumFile: "yt-dlp_macos",
-		Dir:          "yt-dlp", Entry: "yt-dlp", Check: []string{"--version"}, Executable: true, Size: 37466304,
+		ChecksumFile: "yt-dlp_macos.zip",
+		Archive:      Zip, Whole: true,
+		Dir: "yt-dlp", Entry: "yt-dlp_macos", Check: []string{"--version"}, Executable: true, Size: 54175412,
 		System: []string{"yt-dlp"},
 	}
 	switch goarch {
@@ -377,7 +382,7 @@ func (m *Manager) fetch(ctx context.Context, url string, dst io.Writer, label st
 func run(ctx context.Context, path string, args []string) error {
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
-	if out, err := exec.CommandContext(ctx, path, args...).CombinedOutput(); err != nil {
+	if out, err := subprocess.CommandContext(ctx, path, args...).CombinedOutput(); err != nil {
 		return fmt.Errorf("%w：%s", err, strings.TrimSpace(string(out)))
 	}
 	return nil
@@ -523,7 +528,7 @@ func (m *Manager) UpdateYtDlp(ctx context.Context) error {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
 	defer cancel()
-	if out, err := exec.CommandContext(ctx, m.path(a), "-U").CombinedOutput(); err != nil {
+	if out, err := subprocess.CommandContext(ctx, m.path(a), "-U").CombinedOutput(); err != nil {
 		return fmt.Errorf("更新 yt-dlp 失败：%s", strings.TrimSpace(string(out)))
 	}
 	return os.WriteFile(m.path(a)+".checked", nil, 0o600)

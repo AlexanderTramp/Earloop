@@ -27,8 +27,7 @@ func completeSentenceApp(t *testing.T) *app {
 	}
 	a.item().Episode = ep
 	a.item().Session = study.Session{Mode: study.Watch, Rate: 1, SegmentID: "asr-3", Position: 6.8,
-		Practice: &study.PracticeRange{StartID: "asr-2", EndID: "asr-4", Started: true},
-		Drafts:   map[string]string{"asr-3": "old raw draft", "asr-7": "another old draft"}}
+		Drafts: map[string]string{"asr-3": "old raw draft", "asr-7": "another old draft"}}
 	a.draftID = ""
 	a.loadDraft()
 	a.player.Seek(seconds(6.8))
@@ -51,7 +50,7 @@ func completeSentenceApp(t *testing.T) *app {
 	return a
 }
 
-func TestFocusUnitsLegacyRangeAlignsWithoutTranscriptOrLearningMutation(t *testing.T) {
+func TestFocusUnitsEntryGroupsWithoutTranscriptOrLearningMutation(t *testing.T) {
 	a := completeSentenceApp(t)
 	before, _ := json.Marshal(a.item().Episode)
 	record, err := a.store.Record(a.item().Episode.ID)
@@ -59,10 +58,7 @@ func TestFocusUnitsLegacyRangeAlignsWithoutTranscriptOrLearningMutation(t *testi
 		t.Fatal(err)
 	}
 	a.enterFocus()
-	if start, end, ok := a.practiceBounds(); !ok || start != 1 || end != 6 {
-		t.Fatalf("legacy interior range must expand to its complete source sentence: %d..%d %v", start, end, ok)
-	}
-	if a.index() != 3 || a.item().Session.Position != 6.8 || len(a.focus.units) != 1 || a.practicePositionLabel() != "本段第 1 / 1 句" {
+	if a.index() != 3 || a.item().Session.Position != 6.8 || len(a.focus.units) != 4 || a.practicePositionLabel() != "第 2 / 4 句" {
 		t.Fatalf("entry moved raw source cursor or failed to group: %+v", a.item().Session)
 	}
 	want := "Although the team had been working on the new design for nearly six months, we still needed another week to finish."
@@ -73,7 +69,7 @@ func TestFocusUnitsLegacyRangeAlignsWithoutTranscriptOrLearningMutation(t *testi
 		t.Fatal("old fragment draft/bookmark was lost or mistaken for a complete-sentence answer")
 	}
 	tt := ui.NewTester(a.view, 1120, 760)
-	if !tt.HasText(want) || !tt.HasText("本段第 1 / 1 句") {
+	if !tt.HasText(want) || !tt.HasText("第 2 / 4 句") {
 		t.Fatal("existing episode did not render its complete focus prompt")
 	}
 	after, _ := json.Marshal(a.item().Episode)
@@ -85,10 +81,6 @@ func TestFocusUnitsLegacyRangeAlignsWithoutTranscriptOrLearningMutation(t *testi
 	gotRecord, err := a.store.Record(stored.ID)
 	if err != nil || !reflect.DeepEqual(gotRecord, record) {
 		t.Fatal("entering focus rewrote old learning progress")
-	}
-	spans := persistedPracticeSession(t, a).FocusSpans
-	if !reflect.DeepEqual(spans, []study.PracticeSpan{{StartID: "asr-1", EndID: "asr-6"}}) {
-		t.Fatalf("missing explicit persisted source mapping: %+v", spans)
 	}
 	a.exitFocus()
 	if a.segment().ID != "asr-3" || a.segment().Text != "on the new design" || a.answer != "old raw draft" || a.item().Session.Position != 6.8 {
@@ -102,8 +94,9 @@ func TestFocusUnitsLegacyRangeAlignsWithoutTranscriptOrLearningMutation(t *testi
 func TestFocusUnitsNavigationLoopsDictationAndShadowUseSameSpan(t *testing.T) {
 	a := completeSentenceApp(t)
 	a.enterFocus()
-	if !a.startPractice(3) || a.index() != 1 || len(a.focus.units) != 3 {
-		t.Fatal("new range selected a fragment instead of containing complete unit")
+	a.seek(3, false)
+	if a.index() != 1 || len(a.focus.units) != 4 {
+		t.Fatal("seeking into a sentence selected a fragment instead of its complete unit")
 	}
 	unit := a.segment()
 	a.setMode(study.Dictation)
@@ -215,7 +208,6 @@ func TestFocusUnitsWholeEpisodeBookmarksAndReopenPreserveBothDraftIdentities(t *
 	if err := a.save(); err != nil {
 		t.Fatal(err)
 	}
-	before := persistedPracticeSession(t, a)
 	a.exitFocus()
 	var loadErr error
 	a.items, loadErr = a.store.List()
@@ -224,8 +216,8 @@ func TestFocusUnitsWholeEpisodeBookmarksAndReopenPreserveBothDraftIdentities(t *
 	}
 	a.selectEpisode(0)
 	a.enterFocus()
-	if a.segment().ID != id || a.answer != "new complete sentence draft" || a.index() != 3 || a.item().Session.Position != 6.8 || !reflect.DeepEqual(a.item().Session.FocusSpans, before.FocusSpans) {
-		t.Fatal("reopened focus lost frozen source mapping, raw source cursor or grouped answer")
+	if a.segment().ID != id || a.answer != "new complete sentence draft" || a.index() != 3 || a.item().Session.Position != 6.8 {
+		t.Fatal("reopened focus lost its source cursor or grouped answer")
 	}
 	if a.item().Session.Drafts["asr-3"] != "old raw draft" || a.item().Session.Drafts["asr-7"] != "raw sentence draft" {
 		t.Fatal("round trip lost original raw sentence drafts")
@@ -244,84 +236,50 @@ func TestFocusUnitsPendingCrossChunkSentenceIsDeferredNotDiscarded(t *testing.T)
 	if err := a.store.SaveEpisode(*ep); err != nil {
 		t.Fatal(err)
 	}
-	a.item().Session = initialPracticeSession(*ep)
+	a.item().Session = initialSession(*ep)
 	a.draftID = ""
 	a.loadDraft()
 	a.player.Seek(0)
 	a.enterFocus()
-	if _, end, ok := a.practiceBounds(); !ok || end != 0 || len(ep.Segments) != 3 {
-		t.Fatal("new range must retain but defer a still-arriving sentence")
-	}
-	frozen := append([]study.PracticeSpan(nil), a.item().Session.FocusSpans...)
-	a.completePractice()
-	if a.nextPractice() || !strings.Contains(a.notice, "转写尚未结束") || len(ep.Segments) != 3 {
-		t.Fatal("unfinished next tail must be retained and explained")
+	if len(a.focus.units) != 1 || len(ep.Segments) != 3 {
+		t.Fatal("the page must keep but defer a still-arriving sentence")
 	}
 	a.appendRecognized(ep.ID, []byte("1\n00:00:06,100 --> 00:00:08,000\nwhere the children\n\n2\n00:00:08,100 --> 00:00:10,000\ncould play safely.\n"), 10, true)
-	if !reflect.DeepEqual(a.item().Session.FocusSpans, frozen) || a.segment().Text != "The recording has started." {
-		t.Fatal("append reshaped an active frozen exercise")
+	if len(a.focus.units) != 2 || a.segment().Text != "The recording has started." {
+		t.Fatalf("the finished sentence must join the page without moving the open one: %d", len(a.focus.units))
 	}
-	if !a.nextPractice() || a.index() != 1 || a.segment().Text != "We were looking for a place where the children could play safely." || a.segment().Start != 2.1 || a.segment().End != 10 {
-		t.Fatalf("cross-chunk next exercise lost tail words or bounds: %+v", a.segment())
+	if !a.advanceSentence(false) || a.index() != 1 || a.segment().Text != "We were looking for a place where the children could play safely." || a.segment().Start != 2.1 || a.segment().End != 10 {
+		t.Fatalf("cross-chunk exercise lost tail words or bounds: %+v", a.segment())
 	}
 	if ep.Segments[1].ID != "tail-a" || ep.Segments[2].ID != "tail-b" || len(ep.Segments) != 5 {
 		t.Fatal("cross-chunk grouping rewrote the original recognition cues")
 	}
 }
 
-func TestFocusUnitsLegacyIncompleteTailFreezesAcrossAppendAndReopen(t *testing.T) {
+func TestFocusUnitsOpenOnTheLastFinishedSentenceWhileTheTailIsPending(t *testing.T) {
 	a := completeSentenceApp(t)
 	ep := &a.item().Episode
 	ep.Segments = ep.Segments[:4]
 	ep.Pending = &study.Pending{Done: 8.3, Total: 27, Language: "en"}
-	a.item().Session.Practice = &study.PracticeRange{StartID: "asr-2", EndID: "asr-3", Started: true}
 	a.enterFocus()
-	text, id := a.segment().Text, a.segment().ID
-	a.answer = "draft for available words"
-	a.persistPractice()
-	if !strings.Contains(a.notice, "转写尚未结束") {
-		t.Fatal("legacy incomplete tail must be explained without fabricating words")
+	if a.segment().Text != "Yes." || !strings.Contains(a.notice, "转写尚未结束") {
+		t.Fatalf("the page must open on the last finished sentence and say why: %q %q", a.segment().Text, a.notice)
 	}
 	a.appendRecognized(ep.ID, []byte("1\n00:00:08,400 --> 00:00:10,000\nfor nearly six months,\n\n2\n00:00:10,100 --> 00:00:13,000\nwe still needed another week to finish.\n"), 13, true)
-	if a.segment().Text != text || a.segment().ID != id || a.answer != "draft for available words" {
-		t.Fatal("append silently reshaped an already-active prompt")
-	}
-	a.exitFocus()
-	var loadErr error
-	a.items, loadErr = a.store.List()
-	if loadErr != nil {
-		t.Fatal(loadErr)
-	}
-	a.selectEpisode(0)
-	a.enterFocus()
-	if a.segment().Text != text || a.segment().ID != id || a.answer != "draft for available words" {
-		t.Fatal("reopening silently reshaped a frozen exercise or lost its draft")
+	if !a.advanceSentence(false) || !strings.HasPrefix(a.segment().Text, "Although the team had been working on the new design for nearly six months") {
+		t.Fatalf("the arrived words must complete the sentence, not fabricate it: %q", a.segment().Text)
 	}
 }
 
-func TestFocusUnitsHomepageEntryAndCompletedNextUseCompleteSentences(t *testing.T) {
-	for _, completed := range []bool{false, true} {
-		t.Run(fmt.Sprintf("completed-%v", completed), func(t *testing.T) {
-			a := completeSentenceApp(t)
-			if completed {
-				a.item().Session.Practice = &study.PracticeRange{StartID: "asr-1", EndID: "asr-6", Started: true, Completed: true}
-				a.item().Session.SegmentID = "asr-6"
-				a.item().Session.Position = a.item().Episode.Segments[6].End
-				a.loadDraft()
-			}
-			a.page = pageHome
-			a.openHomePractice(a.suggestedPractice())
-			if !a.practiceActive() || strings.HasPrefix(a.segment().Text, "had been working") || a.segment().ID == "asr-3" {
-				t.Fatal("homepage entry exposed a raw fragment")
-			}
-			if completed {
-				if a.index() != 7 || a.segment().Text != "Thank you." || a.item().Session.Practice.Completed {
-					t.Fatal("completed homepage task reopened its old summary instead of the next complete sentence")
-				}
-			} else if !strings.HasPrefix(a.segment().Text, "Although the team had been working") || a.index() != 3 {
-				t.Fatal("homepage resume lost complete prompt or exact raw source cursor")
-			}
-		})
+func TestFocusUnitsHomepageEntryUsesCompleteSentences(t *testing.T) {
+	a := completeSentenceApp(t)
+	a.page = pageHome
+	a.openHomePractice(a.suggestedPractice())
+	if !a.practiceActive() || strings.HasPrefix(a.segment().Text, "had been working") || a.segment().ID == "asr-3" {
+		t.Fatal("homepage entry exposed a raw fragment")
+	}
+	if !strings.HasPrefix(a.segment().Text, "Although the team had been working") || a.index() != 3 {
+		t.Fatal("homepage resume lost complete prompt or exact raw source cursor")
 	}
 }
 
@@ -333,7 +291,7 @@ func TestFocusUnitsLongPromptEditorAndRecordingRemainWhole(t *testing.T) {
 	a.enterFocus()
 	a.setMode(study.Dictation)
 	tt := ui.NewTester(a.view, 1120, 760)
-	focusTransportClick(t, tt, "听写答案")
+	focusTransportClick(t, tt, "第 1 个词")
 	tt.Type(text)
 	if len(text) <= 2000 || a.answer != text {
 		t.Fatal("focus editor truncated a complete long source sentence")
@@ -346,30 +304,31 @@ func TestFocusUnitsLongPromptEditorAndRecordingRemainWhole(t *testing.T) {
 func TestFocusUnitsListeningFollowsRawCursorWithoutFragmentingPrompt(t *testing.T) {
 	a := completeSentenceApp(t)
 	a.enterFocus()
-	a.startPractice(3)
+	a.seek(3, false)
 	prompt := a.segment()
 	a.seek(1, true)
 	a.player.Seek(seconds(8))
 	a.seekSettles = time.Time{}
 	tt := ui.NewTester(a.view, 1120, 760)
-	if !a.player.Playing() || a.index() != 3 || a.segment().ID != prompt.ID || !tt.HasText(prompt.Text) || a.practicePositionLabel() != "本段第 1 / 3 句" {
+	if !a.player.Playing() || a.index() != 3 || a.segment().ID != prompt.ID || !tt.HasText(prompt.Text) || a.practicePositionLabel() != "第 2 / 4 句" {
 		t.Fatal("listening across raw cues fragmented the prompt or lost its exact source cursor")
 	}
 	a.player.Seek(seconds(15.2))
 	a.seekSettles = time.Time{}
 	tt.Frame()
-	if !a.player.Playing() || a.index() != 7 || a.segment().Text != "Thank you." || a.practicePositionLabel() != "本段第 2 / 3 句" {
+	if !a.player.Playing() || a.index() != 7 || a.segment().Text != "Thank you." || a.practicePositionLabel() != "第 3 / 4 句" {
 		t.Fatal("listening did not advance exactly to the next independent short reply")
 	}
 	a.player.Pause()
 }
 
-func TestFocusUnitsPlaybackClockEndpointCompletesListening(t *testing.T) {
+func TestFocusUnitsPlaybackClockEndpointFinishesTheEpisode(t *testing.T) {
 	a := completeSentenceApp(t)
 	a.enterFocus()
-	endpoint := seconds(a.segment().End)
+	last := a.item().Episode.Segments[len(a.item().Episode.Segments)-1]
+	endpoint := seconds(last.End)
 	a.player.Seek(endpoint)
-	if !a.finishPracticeAt(endpoint.Seconds()) || !a.item().Session.Practice.Completed || a.player.Position() != endpoint {
-		t.Fatal("an exact native seek to a fractional source endpoint must complete the listening span")
+	if !a.finishPracticeAt(endpoint.Seconds()) || !a.focus.Finished || a.player.Position() != endpoint {
+		t.Fatal("an exact native seek to the fractional last endpoint must finish the episode")
 	}
 }

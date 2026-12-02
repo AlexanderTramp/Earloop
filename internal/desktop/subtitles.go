@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"earloop/internal/source"
 	"earloop/internal/study"
@@ -62,7 +64,24 @@ func (a *app) ensureTool(ctx context.Context, report func(string), name string) 
 func (a *app) ensureToolProgress(ctx context.Context, name string, progress tools.Progress) (string, error) {
 	a.toolMu.Lock()
 	defer a.toolMu.Unlock()
-	return a.toolbox().Ensure(ctx, name, progress)
+	manager := a.toolbox()
+	_, installed := manager.Find(name)
+	if installed {
+		return manager.Ensure(ctx, name, progress)
+	}
+	started := time.Now()
+	a.logPerformance(performanceLogEntry{Event: "tool_install", Status: "started", Title: name})
+	path, err := manager.Ensure(ctx, name, progress)
+	entry := performanceLogEntry{Event: "tool_install", Status: performanceStatus(err), Title: name,
+		ElapsedMS: time.Since(started).Milliseconds(), Error: performanceError(err)}
+	if err == nil {
+		entry.Media = filepath.Base(path)
+		if info, statErr := os.Stat(path); statErr == nil {
+			entry.Bytes = info.Size()
+		}
+	}
+	a.logPerformance(entry)
+	return path, err
 }
 
 // findSubtitles gets a transcript for media that came without one. It tries,
@@ -166,11 +185,31 @@ func (a *app) speechEngine(ctx context.Context, report func(string), language st
 // recognizeSpeech transcribes the start of media in the given language: pieces
 // are recognised until one has speech in it. If the media goes on after that,
 // the result says so (pending), and recognizeRest carries on from there.
-func (a *app) recognizeSpeech(ctx context.Context, report func(string), media, language string) (subtitles, error) {
+func (a *app) recognizeSpeech(ctx context.Context, report func(string), media, language string) (found subtitles, err error) {
+	started := time.Now()
+	model := asrModelFor(a.prefsOf(ctx).Model, language)
+	mediaName := filepath.Base(media)
+	a.logPerformance(performanceLogEntry{Event: "transcription", Status: "started", Media: mediaName, Model: model})
+	var lastNext float64
+	defer func() {
+		status := performanceStatus(err)
+		if err == nil {
+			status = "first_ready"
+		}
+		entry := performanceLogEntry{Event: "transcription", Status: status, Media: mediaName, Model: model,
+			ElapsedMS: time.Since(started).Milliseconds(), Sentences: performanceSentenceCount(found.data),
+			AudioSeconds: lastNext, Pending: found.pending != nil, Error: performanceError(err)}
+		if found.pending != nil {
+			entry.AudioSeconds = found.pending.Total
+		}
+		a.logPerformance(entry)
+	}()
 	engine, model, err := a.speechEngine(ctx, report, language)
 	if err != nil {
 		return subtitles{}, err
 	}
+	a.logPerformance(performanceLogEntry{Event: "transcription", Status: "engine_ready", Media: mediaName, Model: model,
+		ElapsedMS: time.Since(started).Milliseconds()})
 	progress := func(stage string, percent int) {
 		if percent >= 0 {
 			report(fmt.Sprintf("%s %d%%（%s）", stage, percent, filepath.Base(media)))
@@ -180,14 +219,18 @@ func (a *app) recognizeSpeech(ctx context.Context, report func(string), media, l
 	}
 	origin := subtitleTranscript + "（Whisper " + model + "）"
 	for from := 0.; ; {
-		srt, next, done, err := recognizeSentences(ctx, engine, media, from, pieceSeconds(from), progress)
+		window := pieceSeconds(from)
+		pieceStarted := time.Now()
+		srt, next, done, err := recognizeSentences(ctx, engine, media, from, window, progress)
+		a.logTranscriptionPiece(media, model, from, window, next, srt, done, time.Since(pieceStarted), err)
 		if err != nil {
 			return subtitles{}, err
 		}
+		lastNext = next
 		if len(srt) > 0 {
-			found := subtitles{data: srt, origin: origin, recognized: true}
+			found = subtitles{data: srt, origin: origin, recognized: true}
 			if !done {
-				found.pending = &study.Pending{Done: next, Total: transcribe.Duration(ctx, engine.FFmpeg, media), Language: language}
+				found.pending = &study.Pending{Done: next, Total: mediaTotal(ctx, engine.FFmpeg, media), Language: language}
 			}
 			return found, nil
 		}
@@ -201,8 +244,24 @@ func (a *app) recognizeSpeech(ctx context.Context, report func(string), media, l
 // fetchVideo downloads one video with yt-dlp, keeping the app's copy of
 // yt-dlp current, and finds subtitles for it: the official ones when the site
 // has them, otherwise the usual fallbacks.
-func (a *app) fetchVideo(ctx context.Context, report func(string), video source.Video, allowDialog bool) (study.Episode, error) {
-	downloaded, err := a.downloadVideo(ctx, report, video)
+func (a *app) fetchVideo(ctx context.Context, report func(string), video source.Video, allowDialog bool) (ep study.Episode, err error) {
+	started := time.Now()
+	kind := "video"
+	if video.IsYouTube() {
+		kind = "youtube"
+	}
+	a.logPerformance(performanceLogEntry{Event: "prepare", Status: "started", Source: kind, Media: video.ID})
+	defer func() {
+		entry := performanceLogEntry{Event: "prepare", Status: performanceStatus(err), Source: kind, Media: video.ID,
+			ElapsedMS: time.Since(started).Milliseconds(), Error: performanceError(err)}
+		if err == nil {
+			entry.Title = ep.Title
+			entry.Media, entry.Sentences = filepath.Base(ep.MediaPath), len(ep.Segments)
+			entry.TranscriptSource, entry.Pending = ep.SubtitleSource, ep.Pending != nil
+		}
+		a.logPerformance(entry)
+	}()
+	downloaded, err := a.download(ctx, report, video, video.IsYouTube())
 	if err != nil {
 		return study.Episode{}, err
 	}
@@ -216,13 +275,46 @@ func (a *app) fetchVideo(ctx context.Context, report func(string), video source.
 	} else if found, err = a.findSubtitles(ctx, report, downloaded.MediaPath, downloaded.Title, transcribe.Language(downloaded.Title), allowDialog); err != nil {
 		return study.Episode{}, err
 	}
-	ep, err := a.episodeWith(downloaded.MediaPath, downloaded.Title, video.Origin, found)
+	ep, err = a.episodeWith(downloaded.MediaPath, downloaded.Title, video.Origin, found)
 	ep.SourceURL = video.PageURL
 	return ep, err
 }
 
 // downloadVideo saves a video and its official subtitles with yt-dlp.
-func (a *app) downloadVideo(ctx context.Context, report func(string), video source.Video) (_ source.YouTubeResult, downloadErr error) {
+func (a *app) downloadVideo(ctx context.Context, report func(string), video source.Video) (source.YouTubeResult, error) {
+	return a.download(ctx, report, video, false)
+}
+
+// download is downloadVideo, or, with audioFirst, a download of a YouTube
+// video's sound and subtitles alone, so that studying can start before the
+// picture has arrived; downloadPicture fetches the picture afterwards. Without
+// ffmpeg to join them later, the whole video is downloaded at once.
+func (a *app) download(ctx context.Context, report func(string), video source.Video, audioFirst bool) (result source.YouTubeResult, downloadErr error) {
+	started := time.Now()
+	kind := "video"
+	if video.IsYouTube() {
+		kind = "youtube"
+	}
+	a.logPerformance(performanceLogEntry{Event: "download", Status: "started", Source: kind, Media: video.ID})
+	defer func() {
+		elapsed := time.Since(started)
+		entry := performanceLogEntry{Event: "download", Status: performanceStatus(downloadErr), Source: kind, Media: video.ID,
+			ElapsedMS: elapsed.Milliseconds(), Error: performanceError(downloadErr)}
+		if downloadErr == nil {
+			entry.Title = result.Title
+			entry.Media = filepath.Base(result.MediaPath)
+			if info, err := os.Stat(result.MediaPath); err == nil {
+				entry.Bytes = info.Size()
+				entry.MBPerSecond = performanceMBPerSecond(entry.Bytes, elapsed)
+			}
+			if result.SubtitlePath != "" {
+				if info, err := os.Stat(result.SubtitlePath); err == nil {
+					entry.SubtitleBytes = info.Size()
+				}
+			}
+		}
+		a.logPerformance(entry)
+	}()
 	if video.IsYouTube() {
 		finish, err := a.beginYouTubeRequest(ctx, report)
 		if err != nil {
@@ -253,9 +345,28 @@ func (a *app) downloadVideo(ctx context.Context, report func(string), video sour
 		login, cleanup = a.youtubeCredentials(a.prefsOf(ctx))
 		defer cleanup()
 	}
-	return source.FetchVideo(ctx, ytdlp, video, filepath.Join(a.dataDir, "media"), source.YouTubeOptions{
+	a.logPerformance(performanceLogEntry{Event: "download_stage", Status: "extracting", Source: kind, Media: video.ID,
+		ElapsedMS: time.Since(started).Milliseconds()})
+	lastStage := ""
+	fetch := source.FetchVideo
+	if audioFirst && ffmpeg != "" {
+		fetch = source.FetchAudioFirst
+	}
+	return fetch(ctx, ytdlp, video, filepath.Join(a.dataDir, "media"), source.YouTubeOptions{
 		Login: login, FFmpeg: ffmpeg,
-		Progress: report,
+		Trace: func() func(string) {
+			log, show := a.ytDlpTrace(kind, video.ID, started), extractionReporter(report)
+			return func(line string) { log(line); show(line) }
+		}(),
+		Progress: func(text string) {
+			report(text)
+			stage := performanceDownloadStage(text)
+			if stage != "" && stage != lastStage {
+				lastStage = stage
+				a.logPerformance(performanceLogEntry{Event: "download_stage", Status: stage, Source: kind, Media: video.ID,
+					ElapsedMS: time.Since(started).Milliseconds()})
+			}
+		},
 	})
 }
 

@@ -36,9 +36,18 @@ exit 1
 	if !errors.Is(err, source.ErrYouTubeRateLimited) || !strings.Contains(err.Error(), "后再试") || !strings.Contains(err.Error(), "ZUk7GSNqLmQ") {
 		t.Fatalf("expected pause time and original error: %v", err)
 	}
+	logged := false
+	for _, entry := range performanceEntries(t, a.dataDir) {
+		if entry.Event == "download" && entry.Source == "youtube" && entry.Status == "failed" && strings.Contains(entry.Error, "rate-limited") {
+			logged = true
+		}
+	}
+	if !logged {
+		t.Fatal("the failed video download was not recorded in the performance log")
+	}
 	args, err := os.ReadFile(argsFile)
-	if err != nil || !strings.Contains(string(args), "--sleep-requests\n0.75\n") {
-		t.Fatalf("request pacing not passed to yt-dlp: %q, %v", args, err)
+	if err != nil || strings.Contains(string(args), "--sleep-requests") {
+		t.Fatalf("yt-dlp must not pause between its own requests: %q, %v", args, err)
 	}
 	restarted := &app{store: a.store, dataDir: a.dataDir, tools: a.tools}
 	for _, instance := range []*app{a, restarted} {
@@ -50,6 +59,46 @@ exit 1
 	got, err := os.ReadFile(argsFile)
 	if err != nil || string(got) != string(args) {
 		t.Fatalf("a retry during the pause started another yt-dlp command: %v", err)
+	}
+}
+
+func TestManualYouTubeRetryClearsOnlyTheLocalPause(t *testing.T) {
+	a := newImportTestApp(t, podcastServer(t))
+	until := time.Now().Add(time.Hour).Format(time.RFC3339Nano)
+	if err := a.store.Set(youtubePauseKey, until); err != nil {
+		t.Fatal(err)
+	}
+	a.page, a.settingsTab = pageSettings, settingsTools
+	tt := newTester(a, 1340, 900)
+	if !tt.HasText("提前解除暂停") {
+		t.Fatal("manual retry control is missing from settings")
+	}
+	tt.SetSize(1120, 760)
+	if !tt.HasText("提前解除暂停") {
+		t.Fatal("manual retry control is missing at the minimum window size")
+	}
+	requests := a.youtubeRequestState()
+	next := time.Now().Add(time.Minute)
+	requests.next = next
+	if err := tt.Click("提前解除暂停"); err != nil {
+		t.Fatal(err)
+	}
+	if requests.pausedUntil != (time.Time{}) || !requests.next.Equal(next) {
+		t.Fatalf("manual retry cleared the request gap or kept the pause: %+v", requests)
+	}
+	if saved, err := a.store.Get(youtubePauseKey); err != nil || saved != "" {
+		t.Fatalf("stored pause = %q, %v", saved, err)
+	}
+	if a.notice != "已允许重新请求 YouTube，请再点击要下载的视频。" {
+		t.Fatalf("retry notice = %q", a.notice)
+	}
+	requests.next = time.Time{}
+	for _, instance := range []*app{a, {store: a.store}} {
+		finish, err := instance.beginYouTubeRequest(t.Context(), func(string) {})
+		if err != nil {
+			t.Fatalf("request stayed paused after manual retry: %v", err)
+		}
+		_ = finish(nil)
 	}
 }
 

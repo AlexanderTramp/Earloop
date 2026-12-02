@@ -5,12 +5,10 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"testing"
 	"time"
 
-	"earloop/internal/study"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -53,17 +51,6 @@ func TestFocusPageTranslationSwitchPersistsAcrossTasks(t *testing.T) {
 			checkTranslation(false)
 			focusPageClick(t, tt, "显示译文")
 			checkTranslation(true)
-			for range 3 {
-				if a.item().Session.Practice.Completed {
-					break
-				}
-				focusPageClick(t, tt, "下一句")
-			}
-			if !a.item().Session.Practice.Completed {
-				t.Fatal("fixture did not reach the range end")
-			}
-			focusPageClick(t, tt, "继续下一段")
-			checkTranslation(true)
 		})
 	}
 }
@@ -85,7 +72,6 @@ func TestFocusPageTranslationSwitchRefreshesArrivingTranslations(t *testing.T) {
 			}
 			a.enterFocus()
 			before := a.segment()
-			spans := append([]study.PracticeSpan(nil), a.item().Session.FocusSpans...)
 			first, last := a.sentenceBounds()
 			ids, translations := make([]string, last-first+1), make([]string, last-first+1)
 			for i := range ids {
@@ -115,8 +101,8 @@ func TestFocusPageTranslationSwitchRefreshesArrivingTranslations(t *testing.T) {
 				t.Fatal("arriving translation was not shown without toggling again")
 			}
 			after := a.segment()
-			if after.ID != before.ID || after.Text != before.Text || after.Start != before.Start || after.End != before.End || !reflect.DeepEqual(a.item().Session.FocusSpans, spans) {
-				t.Fatal("translation arrival changed frozen words, identity or audio boundaries")
+			if after.ID != before.ID || after.Text != before.Text || after.Start != before.Start || after.End != before.End {
+				t.Fatal("translation arrival changed words, identity or audio boundaries")
 			}
 		})
 	}

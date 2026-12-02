@@ -27,7 +27,7 @@ func TestReopenAndTranscriptReplacement(t *testing.T) {
 	if err = s.Bookmark(ep, "sentence-1", true); err != nil {
 		t.Fatal(err)
 	}
-	if err = s.SaveAttempt(Attempt{EpisodeID: ep.ID, Version: ep.TranscriptVersion, SegmentID: "sentence-1", Answer: "fill in", Grade: study.GradeDictation("fill me in", "fill in")}); err != nil {
+	if err = s.SaveReviews(nil, &Attempt{EpisodeID: ep.ID, Version: ep.TranscriptVersion, SegmentID: "sentence-1", Answer: "fill in", Grade: study.GradeDictation("fill me in", "fill in")}); err != nil {
 		t.Fatal(err)
 	}
 	if err = s.Close(); err != nil {
@@ -191,7 +191,7 @@ func TestFocusAttemptSourceMappingRoundTrip(t *testing.T) {
 	unit := study.PracticeUnits(source)[0]
 	want := Attempt{EpisodeID: "episode", Version: "asr-v1", SegmentID: unit.Segment.ID, Answer: unit.Segment.Text,
 		Grade: study.GradeDictation(unit.Segment.Text, unit.Segment.Text), SourceIDs: []string{"raw-a", "raw-b"}}
-	if err := s.SaveAttempt(want); err != nil {
+	if err := s.SaveReviews(nil, &want); err != nil {
 		s.Close()
 		t.Fatal(err)
 	}

@@ -15,17 +15,15 @@ func TestFocusListeningModes(t *testing.T) {
 		t.Run(fmt.Sprintf("%dx%d", size[0], size[1]), func(t *testing.T) {
 			a := completeSentenceApp(t)
 			a.enterFocus()
-			if !a.startPractice(3) {
-				t.Fatal("could not start grouped sentence practice")
-			}
+			a.seek(3, false)
 			seg := a.segment()
 			a.focus.Translation = true
 			tt := ui.NewTester(a.view, size[0], size[1])
-			focusTransportClick(t, tt, "关键词盲听")
+			chooseMethod(t, a, tt, "关键词盲听")
 			if !tt.HasText(study.ListeningHints(seg.Text)) || tt.HasText("本句暂无译文") {
 				t.Fatal("blind listening must show only sparse cues")
 			}
-			tt.Key(0, ui.KeyRight)
+			chooseMethod(t, a, tt, "完全盲听")
 			if !tt.HasText("字幕已隐藏") || tt.HasText(study.ListeningHints(seg.Text)) {
 				t.Fatal("complete blind listening exposed text")
 			}
@@ -57,20 +55,17 @@ func TestFocusListeningModes(t *testing.T) {
 			}
 
 			focusTransportClick(t, tt, "听写练习")
-			focusTransportClick(t, tt, "听写答案")
+			focusTransportClick(t, tt, "第 1 个词")
 			tt.Type("my draft")
-			firstMode, ok := tt.AccessByRole(ui.RoleRadio, "整句听写")
-			if !ok || firstMode.Bounds.W <= 0 {
-				t.Fatal("missing dictation mode radio segment")
+			method, ok := tt.AccessByRole(ui.RoleMenuButton, "听写方式：整句听写")
+			rate, rateOK := tt.AccessByRole(ui.RoleMenuButton, "播放速度 1×")
+			if !ok || !rateOK || method.Bounds.H != rate.Bounds.H || method.Bounds.Y != rate.Bounds.Y {
+				t.Fatalf("the method choice must be one button, as tall as the speed button and in its row: %+v %+v", method.Bounds, rate.Bounds)
 			}
-			for _, name := range []string{"听音填空", "听音选词"} {
-				segment, ok := tt.AccessByRole(ui.RoleRadio, name)
-				if !ok {
-					t.Fatalf("missing mode %q", name)
-				}
-				focusPageNear(t, name+" segment width", segment.Bounds.W, firstMode.Bounds.W)
+			if _, ok := tt.AccessByRole(ui.RoleRadio, "听音选词"); ok {
+				t.Fatal("the methods are listed in a menu, not as segments")
 			}
-			focusTransportClick(t, tt, "听音填空")
+			chooseMethod(t, a, tt, "听音填空")
 			if _, ok := tt.AccessByRole(ui.RoleButton, "重听本句"); ok {
 				t.Fatal("fill-in displays a second sentence playback control")
 			}
@@ -114,7 +109,7 @@ func TestFocusListeningModes(t *testing.T) {
 			focusPageControlRow(t, tt, center, space2, "播放原句", "听下一句")
 			tt.Advance(200 * time.Millisecond)
 			focusVideoScreenshot(t, tt, "fill-listening-feedback", size)
-			focusTransportClick(t, tt, "听音选词")
+			chooseMethod(t, a, tt, "听音选词")
 			tt.Advance(200 * time.Millisecond)
 			focusVideoScreenshot(t, tt, "word-choice", size)
 			first := seg.Text[blanks[0][0]:blanks[0][1]]
@@ -131,11 +126,11 @@ func TestFocusListeningModes(t *testing.T) {
 			if saved.FillAttempts[seg.ID] == nil || saved.WordAttempts[seg.ID] == nil || !saved.WordAttempts[seg.ID].Submitted {
 				t.Fatal("assisted attempts were not saved separately")
 			}
-			focusTransportClick(t, tt, "整句听写")
+			chooseMethod(t, a, tt, "整句听写")
 			if a.answer != "my draft" || a.grade != nil || !tt.HasText("听原声，写下你听到的句子。") {
 				t.Fatal("assisted practice altered the full dictation draft or grade")
 			}
-			focusTransportClick(t, tt, "听音填空")
+			chooseMethod(t, a, tt, "听音填空")
 			if !tt.HasText(fmt.Sprintf("✕ %s（你填了 wrong）", first)) {
 				t.Fatal("switching modes lost the typed attempt")
 			}
@@ -156,11 +151,11 @@ func TestStudyAndFocusShareListeningPractice(t *testing.T) {
 			a.item().Episode.Segments[a.index()].Translation = "当前原句的译文"
 			a.query = seg.Text
 			tt := ui.NewTester(a.view, size[0], size[1])
-			focusTransportClick(t, tt, "关键词盲听")
+			chooseMethod(t, a, tt, "关键词盲听")
 			if !tt.HasText(study.ListeningHints(seg.Text)) {
 				t.Fatal("missing blind listening hint")
 			}
-			focusTransportClick(t, tt, "完全盲听")
+			chooseMethod(t, a, tt, "完全盲听")
 			if !tt.HasText("字幕已隐藏") || tt.HasText(seg.Text) || tt.HasText("当前原句的译文") || tt.HasText("字幕搜索") {
 				t.Fatal("whole-episode sidebar or caption exposed the answer")
 			}
@@ -182,7 +177,7 @@ func TestStudyAndFocusShareListeningPractice(t *testing.T) {
 			if !studyReviewOK || !studyCheckOK || studyReview.H != studyCheck.H {
 				t.Fatalf("review button must match the action row height: %+v / %+v", studyReview, studyCheck)
 			}
-			focusTransportClick(t, tt, "听音选词")
+			chooseMethod(t, a, tt, "听音选词")
 			for _, blank := range study.FillBlanks(seg.Text) {
 				focusTransportClick(t, tt, seg.Text[blank[0]:blank[1]])
 			}
@@ -192,7 +187,7 @@ func TestStudyAndFocusShareListeningPractice(t *testing.T) {
 			if !tt.HasText("听下一句") || !tt.HasText("重做本句") {
 				t.Fatal("submitted word bank attempt was lost when entering focus")
 			}
-			focusTransportClick(t, tt, "听音填空")
+			chooseMethod(t, a, tt, "听音填空")
 			focusTransportClick(t, tt, "第 1 空")
 			tt.Type("draft")
 			focusTransportClick(t, tt, "普通")
@@ -202,12 +197,12 @@ func TestStudyAndFocusShareListeningPractice(t *testing.T) {
 			tt.Advance(200 * time.Millisecond)
 			focusVideoScreenshot(t, tt, "study-fill-shared", size)
 			focusTransportClick(t, tt, "专注")
-			focusTransportClick(t, tt, "整句听写")
+			chooseMethod(t, a, tt, "整句听写")
 			tt.Advance(200 * time.Millisecond)
-			answer, answerOK := tt.Find("听写答案")
+			answer, answerOK := tt.Find("第 1 个词")
 			review, reviewOK := tt.Find("加入复习")
 			play, playOK := tt.Find("播放原句")
-			if !answerOK || !reviewOK || !playOK || !studyReviewOK || review.W >= answer.W/3 {
+			if !answerOK || !reviewOK || !playOK || !studyReviewOK || review.W >= 2*answer.W {
 				t.Fatalf("review button should stay compact: %+v / %+v", review, answer)
 			}
 			focusPageNear(t, "review width across pages", review.W, studyReview.W)
@@ -217,4 +212,17 @@ func TestStudyAndFocusShareListeningPractice(t *testing.T) {
 			focusVideoScreenshot(t, tt, "focus-review-compact", size)
 		})
 	}
+}
+
+// chooseMethod picks a practice method from the menu of the method button.
+func chooseMethod(t *testing.T, a *app, tt *ui.Tester, option string) {
+	t.Helper()
+	method, ok := a.practiceMethod()
+	if !ok {
+		t.Fatalf("the open mode offers no method to choose %q from", option)
+	}
+	focusPageClick(t, tt, method.name+"："+method.options[*method.selected])
+	tt.Frame()
+	focusPageClick(t, tt, option)
+	tt.Frame()
 }

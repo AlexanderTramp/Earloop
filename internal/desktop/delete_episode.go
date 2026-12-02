@@ -21,14 +21,45 @@ func (a *app) deleteControl(c *ui.Context, ep study.Episode) {
 		}
 		return
 	}
-	ui.Row(c.Key("confirm-" + ep.ID)).Gap(space1).AlignItems(ui.Center).Children(func() {
-		if button(c, "confirm-delete-"+ep.ID, "确认删除", "", secondaryButton).Height(28).Clicked() {
-			a.deleting = ep.ID
-		}
-		if button(c, "cancel-delete-"+ep.ID, "取消", "", secondaryButton).Height(28).Clicked() {
-			a.confirmDelete = ""
-		}
+	cancelled, confirmed := confirmButtons(c.Key("confirm-"+ep.ID), "cancel-delete-"+ep.ID, "confirm-delete-"+ep.ID, "确认删除", 28)
+	if cancelled {
+		a.confirmDelete = ""
+	}
+	if confirmed {
+		a.deleting = ep.ID
+	}
+}
+
+// deleteVeil is the confirmation laid over an episode's card: the card fades
+// behind a veil that asks once, with the way out beside the one way through.
+// The veil takes the clicks, so the card underneath cannot open meanwhile.
+func (a *app) deleteVeil(c *ui.Context, ep study.Episode) {
+	ui.ButtonBase(c.Key("delete-veil-" + ep.ID)).Label("删除《" + ep.Title + "》？").Absolute().Top(0).Right(0).Bottom(0).Left(0).Radius(radiusCard).Background(veil).Children(func() {
+		ui.Column(c).FillWidth().Padding(space3).Gap(space3).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, "删除这一集？").FontSize(fontTitle).Bold().SingleLine()
+			caption(c, deleteHint).SingleLine()
+			cancelled, confirmed := confirmButtons(c, "cancel-delete-"+ep.ID, "confirm-delete-"+ep.ID, "确认删除", heightLarge)
+			if cancelled {
+				a.confirmDelete = ""
+			}
+			if confirmed {
+				a.deleting = ep.ID
+			}
+		})
 	})
+}
+
+// deleteHint is the reassurance under every deletion question.
+const deleteHint = "订阅里仍可重新下载"
+
+// confirmButtons is the answer to a deletion question, the same wherever it is
+// asked: the way out outlined and the way through filled, in that order.
+func confirmButtons(c *ui.Context, cancelKey, confirmKey, confirmLabel string, height float32) (cancelled, confirmed bool) {
+	ui.Row(c).Gap(space2).Children(func() {
+		cancelled = button(c, cancelKey, "取消", "", secondaryButton).Height(height).Clicked()
+		confirmed = button(c, confirmKey, confirmLabel, "", primaryButton).Height(height).Clicked()
+	})
+	return cancelled, confirmed
 }
 
 // finishDeletion carries out the deletion chosen during the last frame.
@@ -66,7 +97,7 @@ func (a *app) deleteEpisode(id string) {
 // afterDeletion brings the subscription pages up to date with the library.
 func (a *app) afterDeletion() {
 	a.reloadShows()
-	if a.page == pageShows && a.showID != "" {
+	if a.showID != "" {
 		a.reloadShowItems()
 	}
 }
@@ -94,6 +125,7 @@ func (a *app) dropEpisode(id string) (gone study.Episode, ok bool) {
 		current = item.Episode.ID
 	}
 	a.stopRecognition(id)
+	a.stopPicture(id)
 	if err := a.store.DeleteEpisode(id); err != nil {
 		a.reportError("删除失败：" + err.Error())
 		return gone, false
@@ -138,6 +170,8 @@ func (a *app) removeDownloadedMedia(path string) {
 	}
 	os.Remove(path)
 	stem := strings.TrimSuffix(path, filepath.Ext(path))
+	// An episode that began as sound alone leaves it behind its video.
+	os.Remove(stem + ".m4a")
 	os.Remove(stem + ".info.json")
 	for _, pattern := range []string{stem + ".en*.vtt", stem + ".en*.srt", stem + ".en*.ttml"} {
 		found, _ := filepath.Glob(pattern)

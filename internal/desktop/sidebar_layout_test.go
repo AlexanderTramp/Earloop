@@ -19,10 +19,11 @@ func TestSidebarHeaderAndFooterStayAvailableWhileSourcesScroll(t *testing.T) {
 			a.page = pageLibrary
 			for i := range 20 {
 				feed := fmt.Sprintf("https://example.com/layout-%02d.xml", i)
+				title := fmt.Sprintf("English listening %02d", i+1)
 				if i < 8 {
-					feed = fmt.Sprintf("https://www.youtube.com/feeds/videos.xml?channel_id=layout-%02d", i)
+					title = fmt.Sprintf("Up First %02d", i+1)
 				}
-				show := library.Show{ID: fmt.Sprintf("layout-%02d", i), FeedURL: feed, Title: fmt.Sprintf("English listening %02d", i+1)}
+				show := library.Show{ID: fmt.Sprintf("layout-%02d", i), FeedURL: feed, Title: title}
 				items := []library.ShowItem{{GUID: "one", Title: "One", AudioURL: "https://example.com/one.mp3"}, {GUID: "two", Title: "Two", AudioURL: "https://example.com/two.mp3"}}
 				if _, err := a.store.SaveShow(show, items); err != nil {
 					t.Fatal(err)
@@ -36,7 +37,7 @@ func TestSidebarHeaderAndFooterStayAvailableWhileSourcesScroll(t *testing.T) {
 			if !addOK || !foldOK || !settingsOK || add.Bounds.Y+add.Bounds.H > 80 || fold.Bounds.Y+fold.Bounds.H > 80 || settings.Bounds.Y < float32(size[1])/2 {
 				t.Fatal("sidebar header/footer actions are not anchored")
 			}
-			if !tt.HasText("YouTube  8") || !tt.HasText("播客  12") {
+			if !tt.HasText("实时新闻  8") || !tt.HasText("其他  12") {
 				t.Fatal("source groups did not retain their category counts")
 			}
 			libraryNav, libraryOK := tt.AccessByRole(ui.RoleButton, "已下载")
@@ -56,7 +57,7 @@ func TestSidebarHeaderAndFooterStayAvailableWhileSourcesScroll(t *testing.T) {
 			}
 			tt.Advance(time.Second)
 			tt.Frame()
-			if tt.HasText("YouTube  8") || tt.HasText("English listening 01") {
+			if tt.HasText("实时新闻  8") || tt.HasText("Up First 01") {
 				t.Fatal("collapsed subscriptions remain visible")
 			}
 			sidebarLayoutScreenshot(t, tt, "sidebar-collapsed", size)
@@ -65,7 +66,7 @@ func TestSidebarHeaderAndFooterStayAvailableWhileSourcesScroll(t *testing.T) {
 			}
 			tt.Advance(time.Second)
 			tt.Frame()
-			if !tt.HasText("YouTube  8") {
+			if !tt.HasText("实时新闻  8") {
 				t.Fatal("reopening subscriptions lost the source groups")
 			}
 			if err := tt.Click("订阅总览"); err != nil || a.page != pageShows || a.showID != "" {
@@ -87,7 +88,7 @@ func TestSidebarHeaderAndFooterStayAvailableWhileSourcesScroll(t *testing.T) {
 					t.Fatalf("scrolling sources moved %q", control.label)
 				}
 			}
-			groups := groupByChannel(a.shows)
+			groups := groupByKind(a.shows)
 			last := groups[len(groups)-1]
 			show := a.shows[last.shows[len(last.shows)-1]]
 			if err := tt.Click("打开订阅 " + show.Title); err != nil || a.showID != show.ID || a.page != pageShows {

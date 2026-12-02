@@ -81,7 +81,7 @@ jobs:
 
           The macOS builds are ad hoc signed and not notarized by Apple, and the
           Windows installer is not code signed, so the system may warn on first
-          launch. Speaking practice (recording) works on macOS only. No build
+          launch. Speaking practice (recording) works on macOS and Windows. No build
           enables in-app automatic updates.
           NOTES
 

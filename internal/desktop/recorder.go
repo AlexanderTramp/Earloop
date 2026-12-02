@@ -15,7 +15,7 @@ type recorder interface {
 var (
 	errMicrophone       = errors.New("请检查麦克风")
 	errNoMicrophone     = fmt.Errorf("没有可用的麦克风输入：%w", errMicrophone)
-	errMicrophoneDenied = fmt.Errorf("macOS 未允许使用麦克风：%w", errMicrophone)
+	errMicrophoneDenied = fmt.Errorf("系统未允许使用麦克风：%w", errMicrophone)
 )
 
 // A 16-bit mono WAV at 16 kHz needs 3200 bytes for 100 ms of sound.

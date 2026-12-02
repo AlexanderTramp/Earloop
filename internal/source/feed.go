@@ -15,6 +15,7 @@ import (
 	"net/url"
 	"path"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -54,6 +55,8 @@ type FeedItem struct {
 	Thumb     string
 	Published time.Time
 	Views     int64 // how often the video was watched, when the feed says so
+	// Duration is the length in seconds, 0 when the listing does not say.
+	Duration float64
 }
 
 type rssImage struct {
@@ -66,25 +69,97 @@ type rssLink struct {
 	Type string `xml:"type,attr"`
 }
 
-type rssDocument struct {
-	Channel struct {
-		Title  string     `xml:"title"`
-		Link   string     `xml:"link"`
-		Author string     `xml:"author"`
-		Images []rssImage `xml:"image"`
-		Items  []struct {
-			Title       string     `xml:"title"`
-			GUID        string     `xml:"guid"`
-			Link        string     `xml:"link"`
-			Description string     `xml:"description"`
-			Summary     string     `xml:"summary"`
-			PubDate     string     `xml:"pubDate"`
-			Images      []rssImage `xml:"image"`
-			Thumbnails  []rssLink  `xml:"thumbnail"`
-			Enclosures  []rssLink  `xml:"enclosure"`
-			Transcripts []rssLink  `xml:"transcript"`
-		} `xml:"item"`
-	} `xml:"channel"`
+// rssItem is one <item> of an RSS feed.
+type rssItem struct {
+	Title       string     `xml:"title"`
+	GUID        string     `xml:"guid"`
+	Link        string     `xml:"link"`
+	Description string     `xml:"description"`
+	Summary     string     `xml:"summary"`
+	PubDate     string     `xml:"pubDate"`
+	Images      []rssImage `xml:"image"`
+	Thumbnails  []rssLink  `xml:"thumbnail"`
+	Enclosures  []rssLink  `xml:"enclosure"`
+	Transcripts []rssLink  `xml:"transcript"`
+	Duration    string     `xml:"duration"`
+}
+
+// rssField is a channel child read as text, with the attributes a cover
+// picture may carry.
+type rssField struct {
+	Text string `xml:",chardata"`
+	URL  string `xml:"url"`
+	Href string `xml:"href,attr"`
+}
+
+// rssChannel is the show's own data and its newest episodes.
+type rssChannel struct {
+	Title, Link, Author string
+	Images              []rssImage
+	Items               []rssItem
+}
+
+// maxFeedItems bounds how many episodes are read from a listing. Publishers
+// list the newest first, and some (CD Voice has two thousand) are larger than
+// is worth downloading.
+const maxFeedItems = 300
+
+// readRSSChannel reads the channel of an RSS document, stopping after
+// maxFeedItems episodes so that the rest of a huge listing is never parsed.
+func readRSSChannel(data []byte) (rssChannel, error) {
+	decoder := xml.NewDecoder(bytes.NewReader(data))
+	decoder.Strict = false
+	var ch rssChannel
+	inChannel := false
+	for {
+		tok, err := decoder.Token()
+		if err != nil {
+			if inChannel && len(ch.Items) > 0 {
+				return ch, nil // a listing cut short still has its first episodes
+			}
+			return rssChannel{}, err
+		}
+		start, ok := tok.(xml.StartElement)
+		if !ok {
+			continue
+		}
+		if !inChannel {
+			inChannel = start.Name.Local == "channel"
+			continue
+		}
+		if start.Name.Local == "item" {
+			var item rssItem
+			if err := decoder.DecodeElement(&item, &start); err != nil {
+				return ch, nil
+			}
+			ch.Items = append(ch.Items, item)
+			if len(ch.Items) >= maxFeedItems {
+				return ch, nil
+			}
+			continue
+		}
+		var field rssField
+		if err := decoder.DecodeElement(&field, &start); err != nil {
+			return ch, nil
+		}
+		text := strings.TrimSpace(field.Text)
+		switch start.Name.Local {
+		case "title":
+			if ch.Title == "" {
+				ch.Title = text
+			}
+		case "link":
+			if ch.Link == "" {
+				ch.Link = text
+			}
+		case "author":
+			if ch.Author == "" {
+				ch.Author = text
+			}
+		case "image":
+			ch.Images = append(ch.Images, rssImage{URL: field.URL, Href: field.Href})
+		}
+	}
 }
 
 var htmlTags = regexp.MustCompile(`<[^>]*>`)
@@ -109,13 +184,10 @@ func ParseFeed(r io.Reader) (Feed, error) {
 // parseRSS reads an RSS 2.0 feed. Namespaced elements such as itunes:author
 // and podcast:transcript are matched by local name.
 func parseRSS(data []byte) (Feed, error) {
-	var doc rssDocument
-	decoder := xml.NewDecoder(bytes.NewReader(data))
-	decoder.Strict = false
-	if err := decoder.Decode(&doc); err != nil {
+	ch, err := readRSSChannel(data)
+	if err != nil {
 		return Feed{}, errors.New("不是有效的 RSS 节目源")
 	}
-	ch := doc.Channel
 	feed := Feed{Title: strings.TrimSpace(ch.Title), Author: strings.TrimSpace(ch.Author)}
 	for _, img := range ch.Images {
 		if cover := strings.TrimSpace(img.Href + img.URL); cover != "" {
@@ -153,6 +225,7 @@ func parseRSS(data []byte) (Feed, error) {
 		if item.Title == "" {
 			item.Title = item.GUID
 		}
+		item.Duration = parseClock(it.Duration)
 		item.Description = plainText(it.Description + it.Summary)
 		item.Thumb = itemPicture(it.Images, it.Thumbnails)
 		for _, tr := range it.Transcripts {
@@ -310,4 +383,19 @@ func FetchFeed(ctx context.Context, client *http.Client, feedURL string) (Feed, 
 	}
 	defer resp.Body.Close()
 	return ParseFeed(resp.Body)
+}
+
+// parseClock reads a length as itunes:duration writes it: seconds ("402"),
+// minutes and seconds ("6:42") or hours too ("1:02:03"). It is 0 when the text
+// is none of these.
+func parseClock(text string) float64 {
+	var total float64
+	for _, part := range strings.Split(strings.TrimSpace(text), ":") {
+		n, err := strconv.ParseFloat(strings.TrimSpace(part), 64)
+		if err != nil || n < 0 {
+			return 0
+		}
+		total = total*60 + n
+	}
+	return total
 }

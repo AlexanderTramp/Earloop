@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -17,10 +18,7 @@ import (
 func shadowTestApp(t *testing.T) *app {
 	t.Helper()
 	a := newImportTestApp(t, podcastServer(t))
-	installFakeTools(t, a)
-	a.openRecorder = openFixtureRecording
-	a.prefs = a.jobPrefs
-	a.afplay = "true"
+	useShadowFixtures(t, a)
 	ep := study.Episode{ID: "e", Title: "Practice", TranscriptVersion: "1", Segments: []study.Segment{{ID: "a", Text: "Spoken line.", Start: 0, End: 2}, {ID: "b", Text: "Another one.", Start: 2, End: 4}}}
 	if err := a.store.SaveEpisode(ep); err != nil {
 		t.Fatal(err)
@@ -30,6 +28,29 @@ func shadowTestApp(t *testing.T) *app {
 	unlockAll(t, a)
 	t.Cleanup(a.resetShadow)
 	return a
+}
+
+func useShadowFixtures(t *testing.T, a *app) {
+	t.Helper()
+	a.openRecorder = openFixtureRecording
+	a.recordingPlayback = func(string) *exec.Cmd {
+		if runtime.GOOS == "windows" {
+			return exec.Command("cmd.exe", "/d", "/c", "exit", "0")
+		}
+		return exec.Command("true")
+	}
+	if runtime.GOOS == "windows" {
+		// The CLI fixtures used on Unix are POSIX shell scripts.
+		a.recordingRecognition = func(_ context.Context, path string) ([]study.TimedWord, error) {
+			if err := checkRecording(path); err != nil {
+				return nil, err
+			}
+			return []study.TimedWord{{Text: "Spoken", End: 1}, {Text: "line.", Start: 1, End: 2}}, nil
+		}
+		return
+	}
+	installFakeTools(t, a)
+	a.prefs.Model = a.jobPrefs.Model
 }
 
 func TestShadowingScoresTheRecordingAgainstTheSentence(t *testing.T) {
@@ -95,7 +116,7 @@ func (r fixtureRecording) Stop() error {
 
 func TestShadowMicrophoneDialogOpensSettingsAndDismisses(t *testing.T) {
 	if !shadowSupported {
-		t.Skip("macOS microphone settings")
+		t.Skip("native shadowing is not supported on this platform")
 	}
 	for _, size := range [][2]int{{1120, 760}, {1340, 900}} {
 		a := focusTransportApp(t)
@@ -172,7 +193,7 @@ func TestRealMicrophone(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "take.wav")
 	rec, err := startRecording(t.Context(), path)
 	if errors.Is(err, errNoMicrophone) {
-		t.Skipf("macOS reports no input device: %v", err)
+		t.Skipf("system reports no input device: %v", err)
 	}
 	if err != nil {
 		t.Fatal(err)

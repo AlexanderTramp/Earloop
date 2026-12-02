@@ -63,6 +63,21 @@ func TestRestOfARecordingIsAppendedInTheBackground(t *testing.T) {
 	if a.recognizing(got.ID) || a.err != "" {
 		t.Fatalf("recognising = %v, err = %q", a.recognizing(got.ID), a.err)
 	}
+	resumed, finished, piece := false, false, false
+	for _, entry := range performanceEntries(t, a.dataDir) {
+		if entry.Event == "transcription" && entry.Status == "resumed" {
+			resumed = true
+		}
+		if entry.Event == "transcription" && entry.Status == "completed" {
+			finished = true
+		}
+		if entry.Event == "transcription_piece" && entry.FromSeconds == 55 && entry.Final {
+			piece = true
+		}
+	}
+	if !resumed || !finished || !piece {
+		t.Fatalf("background transcription was not fully logged: resumed=%t finished=%t piece=%t", resumed, finished, piece)
+	}
 }
 
 func TestUnfinishedTranscriptResumesWhenTheAppStarts(t *testing.T) {

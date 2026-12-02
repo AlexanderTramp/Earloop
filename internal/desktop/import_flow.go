@@ -42,6 +42,12 @@ type importedEpisode struct {
 	episode study.Episode
 	showID  string
 	guid    string
+	// picture is the video whose picture is still to be downloaded in the
+	// background, for an episode that began as its sound alone.
+	picture *source.Video
+	// rest is the unfinished download of an episode that began as the start
+	// of its audio; recognition goes on once it is whole.
+	rest *source.Partial
 }
 
 type fetchedShow struct {
@@ -112,9 +118,33 @@ func (a *app) cancelImport() {
 	}
 }
 
+// refreshOpenShowItems re-reads the episodes of the subscription page that was
+// last open when one of them has just been imported, so that its "已下载" tag
+// is right when the page is shown again, not only after it is reopened.
+func (a *app) refreshOpenShowItems(imported []importedEpisode) {
+	if a.showID == "" {
+		return
+	}
+	for _, ep := range imported {
+		if ep.showID == a.showID {
+			a.reloadShowItems()
+			return
+		}
+	}
+}
+
 // applyOutcome stores an import result on the UI thread and moves to the most
 // relevant page: the study page for new episodes, otherwise the show.
 func (a *app) applyOutcome(out outcome) {
+	// The UI thread builds no frames while this runs, so its length is logged,
+	// with where it went.
+	started := time.Now()
+	marks := map[string]int64{}
+	mark := func(step string) { marks[step] = time.Since(started).Milliseconds() }
+	defer func() {
+		a.logPerformance(performanceLogEntry{Event: "apply_outcome", Status: "completed", Source: "ui_thread",
+			ElapsedMS: time.Since(started).Milliseconds(), Steps: marks})
+	}()
 	if err := a.save(); err != nil {
 		a.reportError(err.Error())
 		return
@@ -169,7 +199,7 @@ func (a *app) applyOutcome(out outcome) {
 			return
 		}
 		if !ok {
-			if err := a.store.SaveSession(imported.episode.ID, initialPracticeSession(imported.episode)); err != nil {
+			if err := a.store.SaveSession(imported.episode.ID, initialSession(imported.episode)); err != nil {
 				a.reportError("练习进度未保存：" + err.Error())
 				return
 			}
@@ -185,11 +215,13 @@ func (a *app) applyOutcome(out outcome) {
 	if len(out.episodes) > 0 {
 		summary = append(summary, fmt.Sprintf("已添加 %d 份素材", len(out.episodes)))
 	}
+	mark("saved")
 	items, err := a.store.List()
 	if err != nil {
 		a.reportError(err.Error())
 		return
 	}
+	mark("listed")
 	// Retire the current selection before replacing the slice, so a late
 	// save cannot write one episode's session into another. The episode the
 	// user was studying stays selected unless the import brought a new one.
@@ -221,14 +253,26 @@ func (a *app) applyOutcome(out outcome) {
 			a.showStudy()
 		}
 	}
+	mark("selected")
 	a.reloadShows()
+	a.refreshOpenShowItems(out.episodes)
+	mark("shows_reloaded")
 	for _, imported := range out.episodes {
 		if a.prefs.AutoTranslate {
 			a.queueTranslation(imported.episode.ID)
 		}
+		mark("translation_queued")
+		if imported.rest != nil {
+			a.queueRest(imported.episode.ID, imported.episode.SourceURL, imported.rest)
+		}
 		if imported.episode.Pending != nil {
 			a.queueRecognition(imported.episode.ID)
 		}
+		mark("recognition_queued")
+		if imported.picture != nil {
+			a.queuePicture(imported.episode.ID, *imported.picture)
+		}
+		mark("picture_queued")
 	}
 	if lastEpisode == "" && len(out.shows) > 0 && !out.stay {
 		a.page = pageShows
@@ -540,11 +584,12 @@ func (a *app) workLink(ctx context.Context, report func(string), input string) (
 		}
 		return a.workAudio(ctx, report, resolved)
 	default:
-		ep, err := a.fetchVideo(ctx, report, resolved.Video(), true)
+		video := resolved.Video()
+		ep, err := a.fetchVideo(ctx, report, video, true)
 		if err != nil {
 			return outcome{}, err
 		}
-		return outcome{episodes: []importedEpisode{{episode: ep}}}, nil
+		return outcome{episodes: []importedEpisode{{episode: ep, picture: pictureOwed(ep, video)}}}, nil
 	}
 }
 
@@ -571,8 +616,20 @@ func findShowItem(items []library.ShowItem, guid string) (library.ShowItem, bool
 }
 
 // workAudio downloads a single media link and finds subtitles for it.
-func (a *app) workAudio(ctx context.Context, report func(string), resolved source.Resolved) (outcome, error) {
-	path, err := source.Download(ctx, a.resolver.HTTP, resolved.URL, filepath.Join(a.dataDir, "media"), downloadReporter(report, "正在下载媒体"))
+func (a *app) workAudio(ctx context.Context, report func(string), resolved source.Resolved) (out outcome, err error) {
+	started := time.Now()
+	a.logPerformance(performanceLogEntry{Event: "prepare", Status: "started", Source: "link", Title: resolved.Title})
+	defer func() {
+		entry := performanceLogEntry{Event: "prepare", Status: performanceStatus(err), Source: "link", Title: resolved.Title,
+			ElapsedMS: time.Since(started).Milliseconds(), Error: performanceError(err)}
+		if err == nil && len(out.episodes) > 0 {
+			ep := out.episodes[0].episode
+			entry.Media, entry.Sentences = filepath.Base(ep.MediaPath), len(ep.Segments)
+			entry.TranscriptSource, entry.Pending = ep.SubtitleSource, ep.Pending != nil
+		}
+		a.logPerformance(entry)
+	}()
+	path, err := a.downloadDirectMedia(ctx, report, resolved.URL, resolved.Title, "link", "正在下载媒体")
 	if err != nil {
 		return outcome{}, err
 	}
@@ -602,51 +659,83 @@ func (a *app) workAudio(ctx context.Context, report func(string), resolved sourc
 func (a *app) workShowItem(ctx context.Context, report func(string), show library.Show, item library.ShowItem) (outcome, error) {
 	var ep study.Episode
 	var err error
+	var picture *source.Video
+	var rest *source.Partial
 	if video, ok := source.VideoOf(item.AudioURL); ok {
 		ep, err = a.fetchVideo(ctx, report, video, false)
+		picture = pictureOwed(ep, video)
 		if err != nil && !video.IsYouTube() && ctx.Err() == nil {
 			// A page of a publisher's own site may have no video, only audio.
-			ep, err = a.fetchPodcastEpisode(ctx, report, show, item)
+			ep, rest, err = a.fetchPodcastEpisode(ctx, report, show, item)
 		} else if err == nil {
 			ep.Title, ep.Source = item.Title, video.Origin+" · "+show.Title
 		}
 	} else {
-		ep, err = a.fetchPodcastEpisode(ctx, report, show, item)
+		ep, rest, err = a.fetchPodcastEpisode(ctx, report, show, item)
 	}
 	if err != nil {
 		return outcome{}, err
 	}
-	return outcome{episodes: []importedEpisode{{episode: ep, showID: show.ID, guid: item.GUID}}}, nil
+	return outcome{episodes: []importedEpisode{{episode: ep, showID: show.ID, guid: item.GUID, picture: picture, rest: rest}}}, nil
 }
 
-func (a *app) fetchPodcastEpisode(ctx context.Context, report func(string), show library.Show, item library.ShowItem) (study.Episode, error) {
-	path, err := source.Download(ctx, a.resolver.HTTP, item.AudioURL, filepath.Join(a.dataDir, "media"), downloadReporter(report, "正在下载音频"))
+// fetchPodcastEpisode downloads a podcast episode and finds its transcript:
+// the publisher's when it has one, otherwise by recognising the speech. For
+// the second, only the start of the audio is downloaded at first, enough to
+// recognise the opening minutes and begin studying; rest is then the unfinished
+// download, or nil when the whole file came at once.
+func (a *app) fetchPodcastEpisode(ctx context.Context, report func(string), show library.Show, item library.ShowItem) (ep study.Episode, rest *source.Partial, err error) {
+	started := time.Now()
+	a.logPerformance(performanceLogEntry{Event: "prepare", Status: "started", Source: "podcast", Title: item.Title})
+	defer func() {
+		entry := performanceLogEntry{Event: "prepare", Status: performanceStatus(err), Source: "podcast", Title: item.Title,
+			ElapsedMS: time.Since(started).Milliseconds(), Error: performanceError(err)}
+		if err == nil {
+			entry.Media, entry.Sentences = filepath.Base(ep.MediaPath), len(ep.Segments)
+			entry.TranscriptSource, entry.Pending = ep.SubtitleSource, ep.Pending != nil
+		}
+		a.logPerformance(entry)
+	}()
+	var path string
+	if item.TranscriptURL == "" && a.prefsOf(ctx).Transcribe {
+		path, rest, err = a.downloadStart(ctx, report, item)
+	} else {
+		path, err = a.downloadDirectMedia(ctx, report, item.AudioURL, item.Title, "podcast", "正在下载音频")
+	}
 	if err != nil {
-		return study.Episode{}, err
+		return study.Episode{}, nil, err
 	}
 	var found subtitles
 	if item.TranscriptURL != "" {
 		report("正在下载字幕…")
+		subtitleStarted := time.Now()
+		a.logPerformance(performanceLogEntry{Event: "subtitle_download", Status: "started", Source: "podcast", Title: item.Title})
 		data, err := source.DownloadText(ctx, a.resolver.HTTP, item.TranscriptURL)
 		if err == nil {
 			_, _, err = study.ParseSubtitles(data)
 		}
+		a.logPerformance(performanceLogEntry{Event: "subtitle_download", Status: performanceStatus(err), Source: "podcast", Title: item.Title,
+			ElapsedMS: time.Since(subtitleStarted).Milliseconds(), Bytes: int64(len(data)), Error: performanceError(err)})
 		if err == nil {
 			found = subtitles{data: data, origin: subtitleOfficial}
 		}
 	}
 	if found.data == nil {
+		if rest != nil {
+			// The file is not whole, so how long it is has to be told.
+			ctx = withMediaTotal(ctx, a.mediaTotalOf(ctx, *rest, item))
+		}
 		if found, err = a.findSubtitles(ctx, report, path, item.Title, transcribe.Language(item.Title, show.Title, item.Description), false); err != nil {
-			return study.Episode{}, err
+			return study.Episode{}, nil, err
 		}
 	}
 	origin := "播客 · " + show.Title
 	if strings.Contains(show.FeedURL, "xiaoyuzhoufm.com") {
 		origin = "小宇宙 · " + show.Title
 	}
-	ep, err := a.episodeWith(path, item.Title, origin, found)
+	ep, err = a.episodeWith(path, item.Title, origin, found)
 	ep.SourceURL = item.AudioURL
-	return ep, err
+	return ep, rest, err
 }
 
 // askSubtitle shows a file dialog from a worker goroutine, as the native
@@ -668,6 +757,9 @@ func newShow(feedURL string, feed source.Feed) (library.Show, []library.ShowItem
 	if show.Title == "" {
 		show.Title = feedURL
 	}
+	if cover := coverOf(feedURL); cover != "" {
+		show.Cover = cover
+	}
 	return show, showItems(feed.Items)
 }
 
@@ -675,7 +767,7 @@ func newShow(feedURL string, feed source.Feed) (library.Show, []library.ShowItem
 func showItems(listed []source.FeedItem) []library.ShowItem {
 	items := make([]library.ShowItem, 0, len(listed))
 	for _, it := range listed {
-		item := library.ShowItem{GUID: it.GUID, Title: it.Title, Description: it.Description, AudioURL: it.AudioURL, TranscriptURL: it.TranscriptURL, Thumb: it.Thumb, Views: it.Views}
+		item := library.ShowItem{GUID: it.GUID, Title: it.Title, Description: it.Description, AudioURL: it.AudioURL, TranscriptURL: it.TranscriptURL, Thumb: it.Thumb, Views: it.Views, Duration: it.Duration}
 		if !it.Published.IsZero() {
 			item.Published = it.Published.Unix()
 		}

@@ -1,7 +1,6 @@
 package desktop
 
 import (
-	"context"
 	"testing"
 )
 
@@ -74,48 +73,5 @@ func TestLibraryPickIgnoresEpisodesTheSearchHides(t *testing.T) {
 	a.libraryQuery = "my own"
 	if got := a.picked(libraryRows(a.items, a.libraryQuery)); len(got) != 1 || got[0] != "own" {
 		t.Fatalf("picked = %v", got)
-	}
-}
-
-func TestRetiredSubscriptionsAreRemovedOnce(t *testing.T) {
-	srv := podcastServer(t)
-	a := newImportTestApp(t, srv)
-	saved := retiredSubscriptions
-	link := srv.URL + "/feed"
-	retiredSubscriptions = []string{link}
-	t.Cleanup(func() { retiredSubscriptions = saved })
-
-	resolved, err := a.resolver.Resolve(context.Background(), link)
-	if err != nil {
-		t.Fatal(err)
-	}
-	show, items := newShow(resolved.URL, resolved.Feed)
-	if _, err := a.store.SaveShow(show, items); err != nil {
-		t.Fatal(err)
-	}
-	a.reloadShows()
-	a.page = pageHome
-	a.enqueueImport(a.shows[0], items[0], "")
-	if len(a.items) != 1 {
-		t.Fatalf("the episode should be downloaded: %d", len(a.items))
-	}
-	file := a.items[0].Episode.MediaPath
-
-	a.retireDefaults()
-	if len(a.shows) != 0 || len(a.items) != 0 || exists(file) {
-		t.Fatalf("shows %d, items %d, file kept %v", len(a.shows), len(a.items), exists(file))
-	}
-	if a.notice == "" {
-		t.Fatal("the learner is told")
-	}
-
-	// Subscribing again by hand is the learner's choice; it stays.
-	if _, err := a.store.SaveShow(show, items); err != nil {
-		t.Fatal(err)
-	}
-	a.reloadShows()
-	a.retireDefaults()
-	if len(a.shows) != 1 {
-		t.Fatal("a retired show added again must stay")
 	}
 }

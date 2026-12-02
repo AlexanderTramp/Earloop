@@ -6,7 +6,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -73,11 +72,11 @@ func focusPageLayoutScene(t *testing.T, scene string) (*app, string, []string) {
 		}
 		return a, "跟读本句", []string{"播放原音", "回放我的录音"}
 	case "completion":
-		a.seek(3, false)
+		a.seek(4, false)
 		a.advanceSentence(false)
 		return a, "", nil
 	default:
-		return a, "开始本段", nil
+		return a, "继续练习", nil
 	}
 }
 
@@ -121,7 +120,7 @@ func TestFocusPageControlGeometry(t *testing.T) {
 				tt.Frame()
 				center := float32(size[0]) / 2
 				if scene == "completion" {
-					row := focusPageControlRow(t, tt, center, space3, "继续下一段", "再听一遍", "结束练习")
+					row := focusPageControlRow(t, tt, center, space3, "再听一遍", "结束练习")
 					focusPageNear(t, "completion action height", row.H, heightLarge)
 					return
 				}
@@ -153,7 +152,7 @@ func TestFocusPageControlGeometry(t *testing.T) {
 				}
 				toggle, toggleOK := tt.AccessByRole(ui.RoleToggleButton, "显示译文")
 				bookmark, bookmarkOK := tt.AccessByRole(ui.RoleToggleButton, "收藏本句")
-				rate, rateOK := tt.AccessByRole(ui.RoleButton, "播放速度 1.75×")
+				rate, rateOK := tt.AccessByRole(ui.RoleMenuButton, "播放速度 1.75×")
 				if !toggleOK || !bookmarkOK || !rateOK ||
 					toggle.Bounds.X+toggle.Bounds.W > primary.Bounds.X ||
 					bookmark.Bounds.X+bookmark.Bounds.W > primary.Bounds.X ||
@@ -168,6 +167,14 @@ func TestFocusPageControlGeometry(t *testing.T) {
 						break
 					}
 					control, _ := tt.AccessByRole(ui.RoleButton, label)
+					if label == "查看原句" || label == "重新听写" {
+						// Answer actions are icons: they sit with the other icons,
+						// left of the centered transport.
+						if control.Bounds.W != heightLarge || control.Bounds.X+control.Bounds.W > primary.Bounds.X {
+							t.Fatalf("%q must be a left-hand icon: %+v", label, control.Bounds)
+						}
+						continue
+					}
 					if control.Bounds.X < next.Bounds.X+next.Bounds.W {
 						t.Fatalf("%q overlaps centered transport at the widest rate label", label)
 					}
@@ -182,7 +189,7 @@ func TestFocusPageDefaultStartPauseResume(t *testing.T) {
 		t.Run(fmt.Sprintf("%dx%d", size[0], size[1]), func(t *testing.T) {
 			a := focusPageApp(t)
 			tt := ui.NewTester(a.view, size[0], size[1])
-			if !tt.HasText(a.segment().Text) || !tt.HasText("本段第 1 / 3 句") {
+			if !tt.HasText(a.segment().Text) || !tt.HasText("第 2 / 5 句") {
 				t.Fatal("focus must show its one current sentence and local count")
 			}
 			focusPageLacks(t, tt, a.segment().Translation, a.item().Episode.Segments[0].Text,
@@ -190,7 +197,7 @@ func TestFocusPageDefaultStartPauseResume(t *testing.T) {
 			for _, control := range []struct {
 				label string
 				role  ui.Role
-			}{{"开始本段", ui.RoleButton}, {"下一句", ui.RoleButton}, {"语法分析", ui.RoleButton}, {"从这里练一段", ui.RoleButton}} {
+			}{{"继续练习", ui.RoleButton}, {"下一句", ui.RoleButton}, {"语法分析", ui.RoleButton}} {
 				node, ok := tt.AccessByRole(control.role, control.label)
 				if !ok || node.Bounds.Y < 0 || node.Bounds.Y+node.Bounds.H > float32(size[1]) {
 					t.Fatalf("%q is not visible at %v: %+v", control.label, size, node)
@@ -201,15 +208,15 @@ func TestFocusPageDefaultStartPauseResume(t *testing.T) {
 					t.Fatalf("scope switch %q is not at the top right of %v: %+v", scope, size, node)
 				}
 			}
-			focusPageClick(t, tt, "开始本段")
-			if !a.player.Playing() || !persistedPracticeSession(t, a).Practice.Started {
-				t.Fatal("start must use the native transport and persist real playback")
+			focusPageClick(t, tt, "继续练习")
+			if !a.player.Playing() {
+				t.Fatal("start must use the native transport")
 			}
 			focusPageClick(t, tt, "暂停")
-			if a.player.Playing() || !tt.HasText("继续本段") {
+			if a.player.Playing() || !tt.HasText("继续练习") {
 				t.Fatal("pause must expose resume, not a second start")
 			}
-			focusPageClick(t, tt, "继续本段")
+			focusPageClick(t, tt, "继续练习")
 			if !a.player.Playing() {
 				t.Fatal("resume did not play")
 			}
@@ -232,12 +239,11 @@ func TestFocusPageExplicitEntryExitRetainsPlayerAndDraft(t *testing.T) {
 	a.seekToPosition(11.25)
 	a.answer = "a preserved synthetic draft"
 	a.saveDraft()
-	before := *a.item().Session.Practice
 	position := a.item().Session.Position
 	tt.Frame()
 	focusPageClick(t, tt, "普通")
-	if a.page != pageStudy || a.player != p || a.answer != "a preserved synthetic draft" || *a.item().Session.Practice != before || a.item().Session.Position != position {
-		t.Fatal("exit must retain the same player, position, range and draft")
+	if a.page != pageStudy || a.player != p || a.answer != "a preserved synthetic draft" || a.item().Session.Position != position {
+		t.Fatal("exit must retain the same player, position and draft")
 	}
 	focusPageClick(t, tt, "专注")
 	if a.page != pageFocus || a.player != p || a.segment().ID != "3" || a.answer != "a preserved synthetic draft" {
@@ -256,7 +262,7 @@ func TestFocusPageDictationPrivacyGradingAndPassNext(t *testing.T) {
 	tt.Frame()
 	focusPageLacks(t, tt, expected)
 	focusPageClick(t, tt, "返回练习")
-	focusPageClick(t, tt, "听写答案")
+	focusPageClick(t, tt, "第 1 个词")
 	tt.Type("a deliberately wrong answer")
 	focusPageClick(t, tt, "检查答案")
 	if a.grade == nil || a.dictationPassed() || !tt.HasText(expected) {
@@ -266,7 +272,7 @@ func TestFocusPageDictationPrivacyGradingAndPassNext(t *testing.T) {
 	focusPageClick(t, tt, "重新听写")
 	focusPageClick(t, tt, "暂停")
 	focusPageLacks(t, tt, expected)
-	focusPageClick(t, tt, "听写答案")
+	focusPageClick(t, tt, "第 1 个词")
 	tt.Type(expected)
 	focusPageClick(t, tt, "检查答案")
 	if !a.dictationPassed() || !tt.HasText("文本匹配率 100%") {
@@ -286,7 +292,6 @@ func TestFocusPageMethodsAndAuxiliariesPreserveTask(t *testing.T) {
 	a.seekToPosition(11.25)
 	a.answer = "the current synthetic draft"
 	a.saveDraft()
-	before := *a.item().Session.Practice
 	p, position := a.player, a.item().Session.Position
 	tt := ui.NewTester(a.view, 1120, 760)
 	focusPageClick(t, tt, "显示译文")
@@ -305,13 +310,13 @@ func TestFocusPageMethodsAndAuxiliariesPreserveTask(t *testing.T) {
 			t.Fatal("auxiliary must use existing task and player")
 		}
 		focusPageClick(t, tt, "返回练习")
-		if a.segment().ID != "3" || a.item().Session.Position != position || a.answer != "the current synthetic draft" || *a.item().Session.Practice != before || a.player != p || a.practiceContext {
-			t.Fatal("auxiliary return changed the sentence, position, draft or range")
+		if a.segment().ID != "3" || a.item().Session.Position != position || a.answer != "the current synthetic draft" || a.player != p {
+			t.Fatal("auxiliary return changed the sentence, position or draft")
 		}
 	}
 	for _, mode := range offeredModes() {
 		focusPageClick(t, tt, mode.name)
-		if a.item().Session.Mode != mode.value || a.answer != "the current synthetic draft" || a.segment().ID != "3" || *a.item().Session.Practice != before || a.player != p {
+		if a.item().Session.Mode != mode.value || a.answer != "the current synthetic draft" || a.segment().ID != "3" || a.player != p {
 			t.Fatalf("method %s lost shared session state", mode.name)
 		}
 		focusPageLacks(t, tt, "查看上下文", "查词")
@@ -323,11 +328,7 @@ func TestFocusPageShadowUsesRecordingAndGradingFlow(t *testing.T) {
 		t.Skip("native shadowing is not supported on this platform")
 	}
 	a := focusPageApp(t)
-	// Feed a fixture WAV through the same recognition and grading pipeline.
-	installFakeTools(t, a)
-	a.openRecorder = openFixtureRecording
-	a.prefs.Model = a.jobPrefs.Model
-	a.afplay = "true"
+	useShadowFixtures(t, a)
 	a.exitFocus()
 	a.item().Episode.Segments[1].Text = "Spoken line."
 	a.enterFocus()
@@ -407,8 +408,6 @@ func TestFocusPageVideoToggleKeepsNativePlayer(t *testing.T) {
 	a.item().Episode.Segments = []study.Segment{{ID: "video", Start: 0, End: 2, Text: "Synthetic video sentence."}}
 	a.item().Session.SegmentID = "video"
 	a.item().Session.Position = 0
-	a.item().Session.Practice = &study.PracticeRange{StartID: "video", EndID: "video"}
-	a.item().Session.FocusSpans = nil
 	a.enterFocus()
 	defaultView := ui.NewTester(a.view, 1340, 900)
 	if _, ok := defaultView.Find("英语原声媒体"); !ok || !a.focus.Video {
@@ -462,7 +461,7 @@ func TestFocusPageVideoToggleKeepsNativePlayer(t *testing.T) {
 		}
 		a.setMode(study.Watch)
 		tt.Frame()
-		focusPageClick(t, tt, "关键词盲听")
+		chooseMethod(t, a, tt, "关键词盲听")
 		if _, ok := tt.Find("英语原声媒体"); !ok || a.player != p || tt.HasText("Synthetic video sentence.") {
 			t.Fatal("keyword blind listening must retain the video and conceal the sentence")
 		}
@@ -472,19 +471,19 @@ func TestFocusPageVideoToggleKeepsNativePlayer(t *testing.T) {
 			t.Fatal("returning to playback must retain keyword blindness and video")
 		}
 		focusVideoScreenshot(t, tt, "study-keyword-video", size)
-		focusPageClick(t, tt, "完全盲听")
+		chooseMethod(t, a, tt, "完全盲听")
 		if _, ok := tt.Find("英语原声媒体"); !ok || tt.HasText("听觉空间") || tt.HasText("Synthetic video sentence.") {
 			t.Fatal("complete blind listening must keep the video and hide only the sentence")
 		}
 		focusVideoScreenshot(t, tt, "study-complete-blind-video", size)
 		a.enterFocus()
 		tt.Frame()
-		focusPageClick(t, tt, "完全盲听")
+		chooseMethod(t, a, tt, "完全盲听")
 		if _, ok := tt.Find("英语原声媒体"); !ok || tt.HasText("听觉空间") || tt.HasText("Synthetic video sentence.") {
 			t.Fatal("focus complete blind listening must keep the video")
 		}
 		focusVideoScreenshot(t, tt, "focus-complete-blind-video", size)
-		focusPageClick(t, tt, "带字幕听")
+		chooseMethod(t, a, tt, "带字幕听")
 		a.enterFocus()
 		tt.Frame()
 		if _, ok := tt.Find("英语原声媒体"); !ok {
@@ -493,17 +492,20 @@ func TestFocusPageVideoToggleKeepsNativePlayer(t *testing.T) {
 		a.setMode(study.Dictation)
 		tt.Frame()
 		for _, label := range []string{"听音填空", "听音选词", "整句听写"} {
-			focusPageClick(t, tt, label)
+			chooseMethod(t, a, tt, label)
 			if _, ok := tt.Find("英语原声媒体"); !ok || a.player != p || tt.HasText("Synthetic video sentence.") {
 				t.Fatalf("%s must retain focus video and conceal the answer", label)
 			}
 		}
 		focusPageClick(t, tt, "普通")
 		for _, label := range []string{"听音填空", "听音选词", "整句听写"} {
-			focusPageClick(t, tt, label)
+			chooseMethod(t, a, tt, label)
 			if _, ok := tt.Find("英语原声媒体"); !ok || a.player != p || tt.HasText("听觉空间") || tt.HasText("Synthetic video sentence.") {
 				t.Fatalf("%s must retain playback video and conceal the answer", label)
 			}
+		}
+		if video, ok := tt.Find("英语原声媒体"); !ok || video.H <= 0 || video.W/video.H < stageRatio-.05 || video.W/video.H > stageRatio+.05 {
+			t.Fatalf("the playback video must be as tall as its picture, with no band above or below it: %+v", video)
 		}
 		focusVideoScreenshot(t, tt, "study-dictation-video", size)
 		a.enterFocus()
@@ -516,7 +518,7 @@ func TestFocusPageVideoToggleKeepsNativePlayer(t *testing.T) {
 	}
 }
 
-func TestFocusPageCompletionReplacesTaskAndOffersExplicitNext(t *testing.T) {
+func TestFocusPageEndScreenReplacesTaskAndOffersReplay(t *testing.T) {
 	for _, mode := range []study.Mode{study.Watch, study.Dictation, study.Shadow} {
 		t.Run(string(mode), func(t *testing.T) {
 			if mode == study.Shadow && !shadowSupported {
@@ -524,58 +526,46 @@ func TestFocusPageCompletionReplacesTaskAndOffersExplicitNext(t *testing.T) {
 			}
 			a := focusPageApp(t)
 			a.setMode(mode)
-			a.seek(3, false)
+			a.seek(4, false)
 			a.advanceSentence(false)
 			tt := ui.NewTester(a.view, 1120, 760)
-			if !a.item().Session.Practice.Completed || a.player.Playing() || !tt.HasText("本段已听完") {
-				t.Fatal("range end must show completion without autoplay")
+			if !a.focus.Finished || a.player.Playing() || !tt.HasText("整集已听完") {
+				t.Fatal("the end must show the end screen without autoplay")
 			}
-			focusPageLacks(t, tt, a.segment().Text, "听写答案", "跟读本句", "语音纠正断句", "下一句", "已掌握")
+			focusPageLacks(t, tt, a.segment().Text, "第 1 个词", "跟读本句", "语音纠正断句", "下一句", "已掌握", "继续下一段")
 			focusPageClick(t, tt, "再听一遍")
-			if a.index() != 1 || a.item().Session.Practice.Completed || !a.player.Playing() {
-				t.Fatal("replay must restart this range on the same transport")
+			if a.index() != 0 || a.focus.Finished || !a.player.Playing() {
+				t.Fatal("replay must restart the episode on the same transport")
 			}
 			a.player.Pause()
-			a.seek(3, false)
-			a.advanceSentence(false)
-			tt.Frame()
-			focusPageClick(t, tt, "继续下一段")
-			if a.segment().ID != "5" || a.item().Session.Practice.Completed || a.item().Session.Practice.Started || a.player.Playing() {
-				t.Fatal("next range must await its own explicit start")
-			}
 		})
 	}
 }
 
-func TestFocusPageCompletionPendingAndEOF(t *testing.T) {
+func TestFocusPageEndScreenAtPendingAndEOF(t *testing.T) {
 	for _, pending := range []bool{false, true} {
 		t.Run(fmt.Sprintf("pending=%t", pending), func(t *testing.T) {
 			a := focusPageApp(t)
 			if pending {
 				a.item().Episode.Pending = &study.Pending{Done: 27, Total: 60, Language: "en"}
 			}
-			a.startPractice(4)
 			a.seek(4, true)
 			a.player.Seek(seconds(27))
 			a.seekSettles = time.Time{}
 			tt := ui.NewTester(a.view, 1120, 760)
-			if !a.item().Session.Practice.Completed || a.player.Playing() || a.item().Session.Position != 27 {
-				t.Fatal("decoder EOF must end and pause the selected last range")
+			if !a.focus.Finished || a.player.Playing() || a.item().Session.Position != 27 {
+				t.Fatal("decoder EOF must end and pause the episode")
 			}
-			if _, ok := tt.AccessByRole(ui.RoleButton, "继续下一段"); ok {
-				t.Fatal("an unavailable next range cannot be offered")
-			}
-			status := "已到整集末尾，可以再听本段或回到整集。"
+			status := "可以从头再练一遍，或回到整集。"
 			if pending {
-				status = "下一段字幕准备中，可以先再听本段。"
+				status = "后面的字幕还在准备，准备好后可以继续练习。"
 			}
 			if !tt.HasText(status) {
-				t.Fatal("completion must distinguish pending recognition from episode EOF")
+				t.Fatal("the end screen must distinguish pending recognition from the episode's end")
 			}
-			before := *a.item().Session.Practice
 			focusPageClick(t, tt, "结束练习")
-			if a.page != pageStudy || !reflect.DeepEqual(*a.item().Session.Practice, before) {
-				t.Fatal("ending focus must retain completed range progress")
+			if a.page != pageStudy {
+				t.Fatal("ending focus must return to the normal page")
 			}
 		})
 	}
@@ -620,7 +610,6 @@ func TestFocusPageHeaderNavigation(t *testing.T) {
 			a.answer = "navigation draft"
 			a.saveDraft()
 			p, segment, position := a.player, a.item().Session.SegmentID, a.item().Session.Position
-			practice := *a.item().Session.Practice
 			tt := ui.NewTester(a.view, size[0], size[1])
 			checkHeader := func(backLabel, title string) {
 				t.Helper()
@@ -663,7 +652,7 @@ func TestFocusPageHeaderNavigation(t *testing.T) {
 				focusPageClick(t, tt, "返回练习")
 				tt.Frame()
 				checkHeader("", "专注练习")
-				if a.page != pageFocus || a.focus.Auxiliary != "" || a.player != p || a.item().Session.SegmentID != segment || a.item().Session.Position != position || a.answer != "navigation draft" || *a.item().Session.Practice != practice {
+				if a.page != pageFocus || a.focus.Auxiliary != "" || a.player != p || a.item().Session.SegmentID != segment || a.item().Session.Position != position || a.answer != "navigation draft" {
 					t.Fatal("tool back navigated out of practice or changed its task")
 				}
 			}

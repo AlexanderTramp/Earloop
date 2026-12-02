@@ -65,16 +65,6 @@ func (a *app) concealsPracticeAnswer() bool {
 }
 
 func (a *app) listeningPrompt(c *ui.Context, showCaptions func()) {
-	if isEnglish(a.item().Episode) && a.segment().ID != "" {
-		ui.Row(c.Key("blind-controls")).Gap(space2).Wrap().Justify(ui.Center).Children(func() {
-			practiceModeSelector(c.Key("blind-mode"), "聆听方式", &a.listening.Blind, []string{"带字幕听", "关键词盲听", "完全盲听"}).OnChange(func() {
-				a.listening.BlindReveal = false
-				if a.listening.Blind != blindOff {
-					a.clearRange()
-				}
-			})
-		})
-	}
 	content := ui.Box(c.Key(fmt.Sprintf("listening-view-%d-%t", a.listening.Blind, a.listening.BlindReveal))).FillWidth().Gap(space3).Transition(practiceSwap)
 	content.Children(func() {
 		if !a.blindListeningActive() {
@@ -107,18 +97,17 @@ func (a *app) blindRevealButton(c *ui.Context) {
 }
 
 func (a *app) dictationPrompt(c *ui.Context) {
-	a.dictationModes(c)
+	if a.listening.AnswerMode != fullDictation && !a.fillActive() {
+		note(c, "本句没有可填的词，可以听原声或练下一句。").FillWidth().TextAlign(ui.Center)
+	}
 	content := ui.Box(c.Key(fmt.Sprintf("dictation-view-%d", a.listening.AnswerMode))).FillWidth().Gap(space3).Transition(practiceSwap)
 	content.Children(func() {
 		if a.fillActive() {
 			a.fillPrompt(c)
 			return
 		}
-		note(c, "听原声，写下你听到的句子。").FontSize(fontTitle)
-		editor := a.dictationEditor(c.Key("dictation-answer-" + a.segment().ID)).FontSize(fontHeading)
-		if a.page == pageStudy {
-			editor.MaxLength(2000).AutoFocus()
-		}
+		note(c, "听原声，写下你听到的句子。").FillWidth().FontSize(fontTitle).TextAlign(ui.Center)
+		a.dictationBoxes(c)
 	})
 }
 
@@ -129,11 +118,11 @@ func (a *app) dictationFeedback(c *ui.Context) {
 	if a.grade == nil && !a.revealed {
 		return
 	}
-	feedback := ui.Column(c.Key("dictation-feedback")).FillWidth().Gap(space2).Children(func() {
+	feedback := ui.Column(c.Key("dictation-feedback")).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
 		if a.grade != nil {
-			ui.Text(c, fmt.Sprintf("文本匹配率 %d%%", a.grade.Accuracy)).FontSize(fontTitle).Bold()
+			ui.Text(c, fmt.Sprintf("文本匹配率 %d%%", a.grade.Accuracy)).FillWidth().FontSize(fontTitle).Bold().TextAlign(ui.Center)
 			if diff := gradeDiff(*a.grade); diff != "" {
-				note(c, diff).FontSize(fontTitle)
+				note(c, diff).FillWidth().FontSize(fontTitle).TextAlign(ui.Center)
 			}
 		}
 		if a.revealed {
@@ -164,9 +153,19 @@ func (a *app) retryDictation() {
 	a.seek(a.index(), true)
 }
 
-func (a *app) dictationSecondary(c *ui.Context) {
+// dictationSecondary draws the secondary actions of a dictation. With icons
+// set they are icon-only boxes, for the focus toolbar, where text buttons
+// would crowd the right-hand group; the labels stay as tooltips and names.
+func (a *app) dictationSecondary(c *ui.Context, icons bool) {
 	if a.item().Session.Mode != study.Dictation {
 		return
+	}
+	secondary := func(key, label, glyph string, run func()) {
+		if icons {
+			boxedIconAction(c, key, label, glyph).Size(heightLarge, heightLarge).OnClick(run)
+			return
+		}
+		button(c, key, label, glyph, secondaryButton).Height(heightLarge).Padding(0, space2).FontSize(fontTitle).OnClick(run)
 	}
 	if a.fillActive() {
 		attempt := a.fillAttempt(a.segment())
@@ -174,24 +173,20 @@ func (a *app) dictationSecondary(c *ui.Context) {
 		if a.listening.FillReveal {
 			label = "隐藏原句"
 		}
-		button(c, "fill-reveal", label, "eye", secondaryButton).Height(heightLarge).Padding(0, space2).FontSize(fontTitle).OnClick(func() {
-			a.listening.FillReveal = !a.listening.FillReveal
-		})
+		secondary("fill-reveal", label, "eye", func() { a.listening.FillReveal = !a.listening.FillReveal })
 		if attempt.Submitted {
-			button(c, "fill-retry", "重做本句", "replay", secondaryButton).Height(heightLarge).Padding(0, space2).FontSize(fontTitle).OnClick(func() {
+			secondary("fill-retry", "重做本句", "replay", func() {
 				attempt.Answers, attempt.Submitted, a.listening.FillReveal = [2]string{}, false, false
 				a.persistPractice()
 			})
 		}
 		return
 	}
-	button(c, "dictation-reveal", "查看原句", "eye", secondaryButton).Height(heightLarge).Padding(0, space2).FontSize(fontTitle).OnClick(func() {
+	secondary("dictation-reveal", "查看原句", "eye", func() {
 		a.revealStudyAnswer()
 		a.revealFeedback = true
 	})
-	if a.grade != nil || a.revealed || a.page == pageStudy {
-		button(c, "dictation-retry", "重新听写", "replay", secondaryButton).Height(heightLarge).Padding(0, space2).FontSize(fontTitle).OnClick(a.retryDictation)
-	}
+	secondary("dictation-retry", "重新听写", "replay", a.retryDictation)
 }
 
 func (a *app) dictationHasNextAction() bool {
@@ -204,17 +199,64 @@ func (a *app) dictationHasNextAction() bool {
 	return a.dictationPassed() && a.canAdvanceSentence()
 }
 
-func (a *app) dictationModes(c *ui.Context) {
-	practiceModeSelector(c.Key("dictation-kind"), "听写方式", &a.listening.AnswerMode, []string{"整句听写", "听音填空", "听音选词"}).AlignSelf(ui.Center).OnChange(func() {
-		a.listening.FillReveal = false
-	})
-	if a.listening.AnswerMode != fullDictation && !a.fillActive() {
-		note(c, "本句没有可填的词，可以听原声或练下一句。")
-	}
+// practiceMethod is the way of practising the open mode that the learner
+// chooses among: how to listen in watch mode, how to dictate in dictation mode.
+type practiceMethod struct {
+	name     string
+	options  []string
+	selected *int
+	changed  func()
 }
 
-func practiceModeSelector(c *ui.Context, label string, selected *int, options []string) ui.Element {
-	return segmentedChoice(c, label, selected, options, 288, fontTitle)
+// practiceMethod returns the choice the current mode offers, if it offers one.
+func (a *app) practiceMethod() (practiceMethod, bool) {
+	item := a.item()
+	if item == nil {
+		return practiceMethod{}, false
+	}
+	switch item.Session.Mode {
+	case study.Watch:
+		if !isEnglish(item.Episode) || a.segment().ID == "" {
+			return practiceMethod{}, false
+		}
+		return practiceMethod{"聆听方式", []string{"带字幕听", "关键词盲听", "完全盲听"}, &a.listening.Blind, func() {
+			a.listening.BlindReveal = false
+			if a.listening.Blind != blindOff {
+				a.clearRange()
+			}
+		}}, true
+	case study.Dictation:
+		return practiceMethod{"听写方式", []string{"整句听写", "听音填空", "听音选词"}, &a.listening.AnswerMode, func() {
+			a.listening.FillReveal = false
+		}}, true
+	}
+	return practiceMethod{}, false
+}
+
+// practiceMethodMenu is the one button that shows the chosen method and lists
+// the others, in the control row of both practice pages. style and height are
+// those of the other buttons of the row.
+func (a *app) practiceMethodMenu(c *ui.Context, style buttonStyle, height float32) {
+	method, ok := a.practiceMethod()
+	if !ok {
+		return
+	}
+	current := method.options[*method.selected]
+	label := method.name + "：" + current
+	b := button(c, "practice-method", current, "", style).Height(height).Label(label).Tooltip(label)
+	if style == groupedButton {
+		b.Padding(0, space2)
+	} else {
+		b.FontSize(fontTitle)
+	}
+	b.PopoverMenuButton(func(m *ui.Menu) {
+		for i, option := range method.options {
+			if m.Item(option).Radio(*method.selected == i).Chosen() {
+				*method.selected = i
+				method.changed()
+			}
+		}
+	})
 }
 
 // segmentedChoice is the app's boxed segmented control: a hairline-outlined
@@ -261,8 +303,8 @@ func (a *app) fillPrompt(c *ui.Context) {
 	if choice {
 		instruction = "听原声，从词库选词填空。"
 	}
-	note(c, instruction).FontSize(fontTitle)
-	ui.Row(c.Key(fmt.Sprintf("fill-line-%d-%s", a.listening.AnswerMode, seg.ID))).Wrap().Gap(space1).AlignItems(ui.Center).Children(func() {
+	note(c, instruction).FillWidth().FontSize(fontTitle).TextAlign(ui.Center)
+	ui.Row(c.Key(fmt.Sprintf("fill-line-%d-%s", a.listening.AnswerMode, seg.ID))).FillWidth().Wrap().Justify(ui.Center).Gap(space1).AlignItems(ui.Center).Children(func() {
 		end := 0
 		for i, blank := range blanks {
 			fillContext(c, seg.Text[end:blank[0]])
@@ -317,7 +359,7 @@ func (a *app) wordBank(c *ui.Context, text string, blanks [][2]int, attempt *stu
 		}
 	}
 	next := slices.Index(attempt.Answers[:len(blanks)], "")
-	ui.Row(c.Key("word-bank")).Wrap().Gap(space2).Children(func() {
+	ui.Row(c.Key("word-bank")).FillWidth().Wrap().Justify(ui.Center).Gap(space2).Children(func() {
 		for _, word := range slices.Sorted(maps.Keys(remaining)) {
 			button(c, "word-choice-"+word, word, "", secondaryButton).Height(heightLarge).FontSize(fontHeading).Disabled(remaining[word] < 1 || next < 0).OnClick(func() {
 				attempt.Answers[next] = word

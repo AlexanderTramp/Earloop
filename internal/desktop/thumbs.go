@@ -22,6 +22,7 @@ import (
 
 const (
 	thumbMaxSide  = 256     // pictures are decoded at most this large
+	bannerMaxSide = 2560    // a channel banner, shown across the whole page
 	thumbMaxBytes = 4 << 20 // and downloaded at most this large
 	thumbWorkers  = 4       // pictures fetched at the same time
 )
@@ -93,7 +94,12 @@ func (a *app) thumbFile(url string) string {
 
 // thumbImage returns the decoded picture for url, or nil while it is being
 // fetched. The first call for an address starts the fetch.
-func (a *app) thumbImage(url string) *ui.Bitmap {
+func (a *app) thumbImage(url string) *ui.Bitmap { return a.thumbImageAt(url, thumbMaxSide) }
+
+// thumbImageAt is thumbImage decoded at most maxSide pixels on its longest
+// side: a channel banner is shown a thousand pixels wide, far above the size a
+// list picture needs.
+func (a *app) thumbImageAt(url string, maxSide int) *ui.Bitmap {
 	if url == "" {
 		return nil
 	}
@@ -114,7 +120,7 @@ func (a *app) thumbImage(url string) *ui.Bitmap {
 	a.background(func() {
 		t.slots <- struct{}{}
 		defer func() { <-t.slots }()
-		bmp = a.loadThumb(url)
+		bmp = a.loadThumb(url, maxSide)
 	}, func() {
 		if bmp != nil {
 			t.images[url] = bmp
@@ -125,11 +131,11 @@ func (a *app) thumbImage(url string) *ui.Bitmap {
 
 // loadThumb reads a picture from the disk cache or the network and decodes
 // it. A picture that cannot be decoded is not kept.
-func (a *app) loadThumb(url string) *ui.Bitmap {
+func (a *app) loadThumb(url string, maxSide int) *ui.Bitmap {
 	file := a.thumbFile(url)
 	if file != "" {
 		if data, err := os.ReadFile(file); err == nil {
-			if bmp, err := ui.DecodeBitmapScaled(data, thumbMaxSide); err == nil {
+			if bmp, err := ui.DecodeBitmapScaled(data, maxSide); err == nil {
 				return bmp
 			}
 		}
@@ -142,7 +148,7 @@ func (a *app) loadThumb(url string) *ui.Bitmap {
 	if err != nil {
 		return nil
 	}
-	bmp, err := ui.DecodeBitmapScaled(data, thumbMaxSide)
+	bmp, err := ui.DecodeBitmapScaled(data, maxSide)
 	if err != nil {
 		return nil
 	}
@@ -161,13 +167,20 @@ func (a *app) thumb(c *ui.Context, url, iconName string, w, h float32) {
 
 // coverThumb is the picture at url across the full width of its parent, 16:9
 // and cropped to fill; a neutral tile with an icon stands in until it arrives.
-func (a *app) coverThumb(c *ui.Context, url, iconName string) {
+// length, when given, is laid over its foot.
+func (a *app) coverThumb(c *ui.Context, url, iconName, length string) {
 	frame := ui.Box(c).FillWidth().AspectRatio(stageRatio).Radius(radiusControl).Background(well).Clip().Center()
 	if bmp := a.thumbImage(url); bmp != nil {
-		frame.Children(func() { ui.Image(c, bmp).Fill().Fit(ui.Cover) })
+		frame.Children(func() {
+			ui.Image(c, bmp).Fill().Fit(ui.Cover)
+			durationBadge(c, length)
+		})
 		return
 	}
-	frame.Children(func() { ui.Icon(c, icons[iconName]).Size(24, 24).TextColor(muted) })
+	frame.Children(func() {
+		ui.Icon(c, icons[iconName]).Size(24, 24).TextColor(muted)
+		durationBadge(c, length)
+	})
 }
 
 // avatar is a show's picture cut to a circle.

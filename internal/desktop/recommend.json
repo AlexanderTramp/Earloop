@@ -1,0 +1,278 @@
+[
+  {
+    "name": "6 Minute English",
+    "link": "https://feeds.bbci.co.uk/learningenglish/english/features/6-minute-english/rss",
+    "region": "global",
+    "group": "learning",
+    "about": "BBC 学英语：每期 6 分钟，两个人聊一个话题，有视频和字幕。",
+    "default": true,
+    "cover": "https://ichef.bbci.co.uk/images/ic/640x640/p0hxqkd0.jpg"
+  },
+  {
+    "name": "Real Easy English",
+    "link": "https://feeds.bbci.co.uk/learningenglish/english/features/real-easy-english/rss",
+    "region": "global",
+    "group": "learning",
+    "about": "BBC 学英语：用慢而清楚的英语讲日常生活，适合入门。",
+    "default": true,
+    "cover": "https://ichef.bbci.co.uk/images/ic/640x640/p0hsrvhm.jpg"
+  },
+  {
+    "name": "The English We Speak",
+    "link": "https://feeds.bbci.co.uk/learningenglish/english/features/the-english-we-speak/rss",
+    "region": "global",
+    "group": "learning",
+    "about": "BBC 学英语：每期学一个地道说法，只有几分钟。",
+    "default": true,
+    "cover": "https://ichef.bbci.co.uk/images/ic/640x640/p0hxqknd.jpg"
+  },
+  {
+    "name": "Learning English from the News",
+    "link": "https://feeds.bbci.co.uk/learningenglish/english/features/learning-english-from-the-news_2026/rss",
+    "region": "global",
+    "group": "learning",
+    "about": "BBC 学英语：用简单的英语讲一条新闻，地址每年 1 月要换。",
+    "default": true,
+    "cover": "https://ichef.bbci.co.uk/images/ic/640x640/p0hvw5fz.jpg"
+  },
+  {
+    "name": "All Ears English",
+    "link": "https://www.youtube.com/channel/UCajKaiBJSwYcDFbfMICpSpA",
+    "region": "global",
+    "group": "learning",
+    "about": "两位美国老师聊日常英语和地道表达。",
+    "default": true
+  },
+  {
+    "name": "English with Evie",
+    "link": "https://www.youtube.com/channel/UC0y5KsJPqgkH-yeuJBJQOKg",
+    "region": "global",
+    "group": "learning",
+    "about": "英国老师 Evie 讲词汇、语法和日常表达的短视频。",
+    "default": true
+  },
+  {
+    "name": "English by Jay",
+    "link": "https://www.youtube.com/channel/UCXtj403nEjWU073xESSMi9w",
+    "region": "global",
+    "group": "learning",
+    "about": "用日常场景讲口语和发音的英语课。",
+    "default": true
+  },
+  {
+    "name": "Volka English",
+    "link": "https://www.youtube.com/channel/UCcvjK35lDPZTlkIrrwxpepg",
+    "region": "global",
+    "group": "learning",
+    "about": "用故事和对话练听力的英语频道。",
+    "default": true
+  },
+  {
+    "name": "6 Minute English",
+    "link": "https://www.xiaoyuzhoufm.com/podcast/5e4b906a418a84a046e36af6",
+    "region": "china",
+    "group": "learning",
+    "about": "BBC 学英语：每期 6 分钟，两个人聊一个话题。",
+    "default": true
+  },
+  {
+    "name": "Learning English Conversations",
+    "link": "https://www.xiaoyuzhoufm.com/podcast/5e650e6d418a84a0461c403b",
+    "region": "china",
+    "group": "learning",
+    "about": "BBC 学英语：日常对话，语速适中。",
+    "default": true
+  },
+  {
+    "name": "All Ears English",
+    "link": "https://www.xiaoyuzhoufm.com/podcast/5e2946c5418a84a0463972a4",
+    "region": "china",
+    "group": "learning",
+    "about": "两位美国老师聊日常英语和地道表达。",
+    "default": true
+  },
+  {
+    "name": "Luke's English Podcast",
+    "link": "https://www.xiaoyuzhoufm.com/podcast/5e32801c418a84a046120206",
+    "region": "china",
+    "group": "learning",
+    "about": "英国老师 Luke 聊天式的长节目，适合进阶。",
+    "default": true
+  },
+  {
+    "name": "TED Talks Daily",
+    "link": "https://www.xiaoyuzhoufm.com/podcast/5e4b9067418a84a046e35aef",
+    "region": "china",
+    "group": "podcast",
+    "about": "每天一场 TED 演讲，主题不限。",
+    "default": true
+  },
+  {
+    "name": "The Intelligence",
+    "link": "https://access.acast.com/rss/d556eb54-6160-4c85-95f4-47d9f5216c49",
+    "region": "global",
+    "group": "podcast",
+    "about": "《经济学人》每天一期的国际时政与财经，每期约 22 到 25 分钟。",
+    "default": true
+  },
+  {
+    "name": "FT News Briefing",
+    "link": "https://feeds.acast.com/public/shows/73fe3ede-5c5c-4850-96a8-30db8dbae8bf",
+    "region": "global",
+    "group": "news",
+    "about": "《金融时报》每天一期的新闻快讯，每期约 11 到 14 分钟。",
+    "default": true
+  },
+  {
+    "name": "CNN 10",
+    "link": "https://www.youtube.com/channel/UCTOoRgpHTjAQPk6Ak70u-pA",
+    "region": "global",
+    "group": "news",
+    "about": "每天约 10 分钟的国际新闻，语速清楚，有画面。",
+    "default": false
+  },
+  {
+    "name": "BBC Global News Podcast",
+    "link": "https://podcasts.files.bbci.co.uk/p02nq0gn.rss",
+    "region": "global",
+    "group": "news",
+    "about": "BBC 每天两期的国际新闻，覆盖面广，每期约 30 分钟。",
+    "default": false
+  },
+  {
+    "name": "Up First",
+    "link": "https://feeds.npr.org/510318/podcast.xml",
+    "region": "global",
+    "group": "news",
+    "about": "NPR 工作日早间新闻，美国视角，每期约 15 到 25 分钟。",
+    "default": false
+  },
+  {
+    "name": "The Daily",
+    "link": "https://feeds.simplecast.com/54nAGcIl",
+    "region": "global",
+    "group": "podcast",
+    "about": "《纽约时报》工作日每天拆解一条主新闻，每期约 35 分钟。",
+    "default": false
+  },
+  {
+    "name": "CGTN Headline News",
+    "link": "https://cgtn-radio-data.cgtn.com/rss/programother/159",
+    "region": "china",
+    "group": "news",
+    "about": "CGTN 一天多期的中国英文新闻快报，每期约 5 分钟。",
+    "default": true
+  },
+  {
+    "name": "CD Voice",
+    "link": "https://www.ximalaya.com/album/3987311.xml",
+    "region": "china",
+    "group": "news",
+    "about": "《中国日报》每天更新的英语新闻音频，每期约 2 到 6 分钟；部分标题是中文。",
+    "default": true
+  },
+  {
+    "name": "TED Talks Daily",
+    "link": "https://feeds.feedburner.com/TEDTalks_audio",
+    "region": "global",
+    "group": "podcast",
+    "about": "每天一场 TED 演讲，主题不限，时长从 15 分钟到近一小时。",
+    "default": false
+  },
+  {
+    "name": "Sinica Podcast",
+    "link": "https://www.sinicapodcast.com/feed",
+    "region": "global",
+    "group": "podcast",
+    "about": "每周一期的中国时政、经济与社会访谈，篇幅长，适合进阶。",
+    "default": false
+  },
+  {
+    "name": "CNN 5 Things",
+    "link": "https://feeds.megaphone.fm/WMHY2007701094",
+    "region": "global",
+    "group": "news",
+    "about": "CNN 工作日日更，每期约 7 到 9 分钟，速览当天 5 条头条。",
+    "default": false
+  },
+  {
+    "name": "Reuters World News",
+    "link": "https://feeds.megaphone.fm/reutersworldnews",
+    "region": "global",
+    "group": "news",
+    "about": "路透记者的全球快报，工作日日更，每期约 13 分钟，语气克制。",
+    "default": false
+  },
+  {
+    "name": "WSJ What's News",
+    "link": "https://feeds.simplecast.com/BA5QWI2p",
+    "region": "global",
+    "group": "news",
+    "about": "《华尔街日报》一天两更的头条快讯，每期约 9 到 15 分钟，偏财经。",
+    "default": false
+  },
+  {
+    "name": "Bloomberg Daybreak: Asia",
+    "link": "https://www.omnycontent.com/d/playlist/e73c998e-6e60-432f-8610-ae210140c5b1/58e85be7-dbb5-4043-afed-af80014dc0b3/27143354-63aa-4ac5-965d-af80014dc0d3/podcast.rss",
+    "region": "global",
+    "group": "news",
+    "about": "彭博亚太开盘前后的市场、公司与政策简报，每期约 15 到 25 分钟。",
+    "default": false
+  },
+  {
+    "name": "Today in Focus",
+    "link": "https://www.theguardian.com/news/series/todayinfocus/podcast.xml",
+    "region": "global",
+    "group": "podcast",
+    "about": "《卫报》每天深挖一条新闻，每期约 12 到 33 分钟，英国视角。",
+    "default": false
+  },
+  {
+    "name": "Today, Explained",
+    "link": "https://feeds.megaphone.fm/VMP5705694065",
+    "region": "global",
+    "group": "podcast",
+    "about": "Vox 工作日日更，每期约 26 分钟，把一条核心新闻的来龙去脉讲清楚。",
+    "default": false
+  },
+  {
+    "name": "Big Take",
+    "link": "https://www.omnycontent.com/d/playlist/e73c998e-6e60-432f-8610-ae210140c5b1/825d4e29-b616-46f4-afd7-ae2b0013005c/8b1dd624-a026-43e9-8b57-ae2b00130066/podcast.rss",
+    "region": "global",
+    "group": "podcast",
+    "about": "彭博接近日更的商业与市场特稿，每期约 15 到 60 分钟。",
+    "default": false
+  },
+  {
+    "name": "The AI Daily Brief",
+    "link": "https://anchor.fm/s/f7cac464/podcast/rss",
+    "region": "global",
+    "group": "podcast",
+    "about": "工作日日更的 AI 行业评论，每期约 22 到 30 分钟，信息密度高。",
+    "default": false
+  },
+  {
+    "name": "Daily Tech News Show",
+    "link": "https://feeds.acast.com/public/shows/69874998-717b-4db3-9857-c07cf9597f55",
+    "region": "global",
+    "group": "podcast",
+    "about": "工作日日更的科技新闻对谈，每期约 26 到 36 分钟，语气轻松。",
+    "default": false
+  },
+  {
+    "name": "The World Today",
+    "link": "https://cgtn-radio-data.cgtn.com/rss/programother/673",
+    "region": "china",
+    "group": "news",
+    "about": "CGTN Radio 工作日日更的国内外要闻综述与演播室讨论，每期约 50 分钟。",
+    "default": false
+  },
+  {
+    "name": "The Beijing Hour",
+    "link": "https://aezfm.meldingcloud.com/rss/program/5",
+    "region": "china",
+    "group": "news",
+    "about": "CGTN Radio 工作日傍晚更新的新闻杂志，每期约 1 小时，适合完整回顾当天。",
+    "default": false
+  }
+]

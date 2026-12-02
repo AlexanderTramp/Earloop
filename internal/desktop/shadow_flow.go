@@ -252,12 +252,21 @@ func (a *app) finishRecording() {
 	var heard []study.TimedWord
 	var speech study.Speech
 	var err error
+	recognize := a.recordingRecognition
+	if recognize == nil {
+		recognize = a.recognizeRecording
+	}
 	a.background(func() {
 		defer cancel()
+		defer func() {
+			if ctx.Err() != nil {
+				os.Remove(path)
+			}
+		}()
 		if err = rec.Stop(); err != nil {
 			return
 		}
-		heard, err = a.recognizeRecording(ctx, path)
+		heard, err = recognize(ctx, path)
 		speech = study.GradeSpeech(s.Text, heard, s.End-s.Start)
 	}, func() {
 		if a.shadow.file != path || a.shadow.stage != shadowScoring {
@@ -318,11 +327,11 @@ func (a *app) playRecording() {
 	if sh.file == "" {
 		return
 	}
-	player := a.afplay
-	if player == "" {
-		player = "afplay"
+	play := a.recordingPlayback
+	if play == nil {
+		play = recordingPlaybackCommand
 	}
-	cmd := exec.Command(player, sh.file)
+	cmd := play(sh.file)
 	if err := cmd.Start(); err != nil {
 		a.reportError("无法播放录音：" + err.Error())
 		sh.stage = shadowDone
@@ -330,18 +339,20 @@ func (a *app) playRecording() {
 	}
 	sh.play, sh.stage = cmd, shadowDone
 	id := sh.segmentID
-	finished := func() {
+	finished := func(err error) {
 		if a.shadow.segmentID == id && a.shadow.play == cmd {
 			a.shadow.play = nil
+			if err != nil {
+				a.reportError("无法播放录音：" + err.Error())
+			}
 		}
 	}
 	if a.win == nil {
-		cmd.Wait()
-		finished()
+		finished(cmd.Wait())
 		return
 	}
 	go func() {
-		cmd.Wait()
-		a.post(finished)
+		err := cmd.Wait()
+		a.post(func() { finished(err) })
 	}()
 }

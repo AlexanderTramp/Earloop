@@ -58,3 +58,5 @@ go test ./... -count=1
 ## 许可
 
 Earloop 采用 [MIT License](LICENSE)，第三方组件遵循各自的许可。
+
+听写时的按键声录音取自 [Battuta](https://github.com/wormforce/battuta)（MIT License），其源头是 Thomas Lai 的 [kbsim](https://github.com/tplai/kbsim)（MIT License）。许可全文见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。

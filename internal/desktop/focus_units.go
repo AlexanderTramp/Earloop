@@ -7,9 +7,9 @@ import (
 )
 
 // Focus keeps a source cursor, not a second transcript. Every exercise consumer
-// gets its prompt/audio span here; raw context browsing deliberately bypasses it.
+// gets its prompt/audio span here.
 func (a *app) focusUnit(index int) (study.PracticeUnit, bool) {
-	if !a.practiceActive() || a.practiceContext {
+	if !a.practiceActive() {
 		return study.PracticeUnit{}, false
 	}
 	for _, unit := range a.focus.units {
@@ -28,74 +28,37 @@ func (a *app) sentenceBounds() (int, int) {
 	return index, index
 }
 
-func (a *app) focusSpans(units []study.PracticeUnit) {
-	item := a.item()
-	a.focus.units = units
-	item.Session.FocusSpans = make([]study.PracticeSpan, len(units))
-	for i, unit := range units {
-		item.Session.FocusSpans[i] = study.PracticeSpan{
-			StartID: item.Episode.Segments[unit.First].ID,
-			EndID:   item.Episode.Segments[unit.Last].ID,
-		}
-	}
-}
-
-// Called only on explicit entry, never in a playback tick or an ASR callback.
-// Legacy range ends expand to complete available sentences without moving the
-// saved raw cursor, erasing drafts or changing any Episode identity.
-func (a *app) prepareFocusUnits() {
-	item := a.item()
-	start, end, ok := a.practiceBounds()
-	if !ok {
-		return
-	}
-	source := item.Episode.Segments
-	if units, valid := study.ResolvePracticeSpans(source, item.Session.FocusSpans); valid && units[0].First == start && units[len(units)-1].Last == end {
-		a.focus.units = units
-		return
-	}
-	all := study.PracticeUnits(source)
-	var units []study.PracticeUnit
-	for _, unit := range all {
-		if unit.Last >= start && unit.First <= end {
-			units = append(units, unit)
-		}
-	}
-	if len(units) == 0 {
-		return
-	}
-	item.Session.Practice.StartID = source[units[0].First].ID
-	item.Session.Practice.EndID = source[units[len(units)-1].Last].ID
-	a.focusSpans(units)
-	if last := units[len(units)-1]; item.Episode.Pending != nil && last.Last == len(source)-1 && !study.PracticeTailReady(last) {
-		a.notice = "本句转写尚未结束，暂时保留已有原文；后续字幕准备好后可重新选段。"
-	}
-}
-
-// selectFocusRange chooses the duration using complete derived units, then
-// stores only their existing raw bounds and explicit source-span references.
-func selectFocusRange(ep study.Episode, from int) (*study.PracticeRange, []study.PracticeUnit) {
+// focusUnitsOf derives the sentences of the focus page from a whole
+// transcript. A last sentence that a transcription still being written has
+// not ended is left out until it has. The source transcript, its identities
+// and the saved cursor are never changed.
+func focusUnitsOf(ep study.Episode) []study.PracticeUnit {
 	units := study.PracticeUnits(ep.Segments)
 	if ep.Pending != nil && len(units) > 0 && !study.PracticeTailReady(units[len(units)-1]) {
 		units = units[:len(units)-1]
 	}
-	first := -1
-	prompts := make([]study.Segment, len(units))
-	for i, unit := range units {
-		prompts[i] = unit.Segment
-		if from >= unit.First && from <= unit.Last {
-			first = i
+	return units
+}
+
+// prepareFocusUnits sets the sentences of the focus page on entering it. It
+// reports whether there is a sentence to practise.
+func (a *app) prepareFocusUnits() bool {
+	a.focus.units = focusUnitsOf(a.item().Episode)
+	if len(a.focus.units) == 0 {
+		a.notice = "本句转写尚未结束，字幕准备好后即可练习；已有原文保留在整集字幕中。"
+		return false
+	}
+	return true
+}
+
+// refreshFocusUnits lets sentences that a transcription has just delivered
+// join the page that is open on that episode.
+func (a *app) refreshFocusUnits(id string) {
+	if item := a.item(); a.practiceActive() && item != nil && item.Episode.ID == id {
+		if units := focusUnitsOf(item.Episode); len(units) > 0 {
+			a.focus.units = units
 		}
 	}
-	practice := study.SelectPracticeRange(prompts, first)
-	start, end, ok := study.PracticeIndices(prompts, practice)
-	if practice == nil || !ok {
-		return nil, nil
-	}
-	selected := units[start : end+1]
-	practice.StartID = ep.Segments[selected[0].First].ID
-	practice.EndID = ep.Segments[selected[len(selected)-1].Last].ID
-	return practice, selected
 }
 
 func (a *app) exerciseSourceIDs(id string) []string {

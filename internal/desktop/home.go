@@ -43,15 +43,6 @@ func (a *app) suggestedPractice() homePractice {
 			if a.pendingSeek == nil && time.Now().After(a.seekSettles) {
 				candidate.position = a.player.Position().Seconds()
 				candidate.segment = max(0, study.SegmentAt(a.items[i].Episode.Segments, candidate.position))
-				segments, practice := a.items[i].Episode.Segments, a.items[i].Session.Practice
-				if len(segments) > 0 && practice != nil {
-					if practice.Completed {
-						candidate.position = segments[candidate.segment].Start
-					} else if start, end, valid := study.PracticeIndices(segments, practice); valid &&
-						(candidate.segment < start || candidate.segment > end || candidate.position < segments[start].Start || candidate.position > segments[end].End) {
-						candidate.segment, candidate.position = start, segments[start].Start
-					}
-				}
 			}
 		}
 		if best.index >= 0 && !playing &&
@@ -82,24 +73,8 @@ func practiceSuggestion(item library.Item) homePractice {
 		}
 	}
 	suggestion.position = max(segments[suggestion.segment].Start, session.Position)
-	start, end, valid := study.PracticeIndices(segments, session.Practice)
-	if session.Practice != nil && session.Practice.Completed {
-		suggestion.segment = 0
-		if valid && end+1 < len(segments) {
-			suggestion.segment = end + 1
-		}
-		suggestion.position = segments[suggestion.segment].Start
-		return suggestion
-	}
-	if valid {
-		suggestion.resume = session.Practice != nil && session.Practice.Started ||
-			suggestion.segment > start || suggestion.position > segments[start].Start ||
-			session.Drafts[session.SegmentID] != ""
-		if session.Practice != nil && (suggestion.segment < start || suggestion.segment > end ||
-			suggestion.position > segments[end].End) {
-			suggestion.segment, suggestion.position = start, segments[start].Start
-		}
-	}
+	suggestion.resume = suggestion.segment > 0 || suggestion.position > segments[0].Start ||
+		session.Drafts[session.SegmentID] != ""
 	return suggestion
 }
 
@@ -134,23 +109,12 @@ func (a *app) openHomePractice(suggestion homePractice) {
 		a.notice = "媒体仍在准备，准备好后再开始练习。"
 		return
 	}
-	if !suggestion.resume && a.item().Session.Practice == nil {
+	if !suggestion.resume {
 		// Nothing has been practised yet: open the normal playback page at the
 		// suggested sentence. The 普通 / 专注 switch leads on into focus.
 		a.seek(suggestion.segment, false)
 		a.showStudy()
 		return
-	}
-	item := a.item()
-	if practice := item.Session.Practice; practice != nil && practice.Completed {
-		if !a.startPractice(suggestion.segment) {
-			return
-		}
-	} else if _, _, valid := study.PracticeIndices(item.Episode.Segments, practice); practice == nil || !valid {
-		// Legacy sessions have a real sentence, timestamp and draft, but no
-		// frozen range yet. Entering focus must not seek away from that place.
-		item.Session.Practice = study.SelectPracticeRange(item.Episode.Segments, suggestion.segment)
-		item.Session.Practice.Started = suggestion.resume
 	}
 	a.enterFocus()
 }
@@ -166,7 +130,7 @@ func (a *app) homePracticeCard(c *ui.Context) {
 	panel(c.Key("home-practice")).FillWidth().Padding(space5).Gap(space3).Children(func() {
 		if suggestion.index >= 0 {
 			item := a.items[suggestion.index]
-			label := "开始练一段"
+			label := "开始练习"
 			if suggestion.resume {
 				label = "继续上次练习"
 			}

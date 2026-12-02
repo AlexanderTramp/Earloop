@@ -1,0 +1,137 @@
+package desktop
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/egoist/mygo/ui"
+)
+
+// slotWidth returns the width of the line for a word: it fits the word the
+// sentence has there, and grows with what is typed if that is longer.
+func slotWidth(target, typed string) float32 {
+	n := max(len([]rune(target)), len([]rune(typed)), 2)
+	return float32(n)*10 + 20
+}
+
+// dictationSlots is the answer of a dictation split into one box per word of
+// the sentence. a.answer stays the draft; the boxes keep the empty ones, so a
+// word typed after a gap does not slide into it.
+type dictationSlots struct {
+	segment string
+	words   []string
+	// focus is the box that takes the keyboard focus when it is next built, or
+	// -1.
+	focus int
+	// typed is how many characters the boxes held, to tell typing from the
+	// other changes of a draft.
+	typed int
+}
+
+// joinWords is the answer the boxes spell: the words that were typed, in order.
+func joinWords(words []string) string {
+	typed := words[:0:0]
+	for _, w := range words {
+		if w != "" {
+			typed = append(typed, w)
+		}
+	}
+	return strings.Join(typed, " ")
+}
+
+// slotsFor returns the boxes of the sentence, one per word. They are rebuilt
+// from the draft whenever it changed other than by typing in them: another
+// sentence, a retry, a restored draft.
+func (a *app) slotsFor(segmentID, text string) []string {
+	fields := strings.Fields(a.answer)
+	n := max(len(strings.Fields(text)), len(fields), 1)
+	s := &a.slots
+	if s.segment != segmentID || joinWords(s.words) != strings.Join(fields, " ") {
+		*s = dictationSlots{segment: segmentID, words: make([]string, n), focus: -1}
+		copy(s.words, fields)
+	}
+	for len(s.words) < n {
+		s.words = append(s.words, "")
+	}
+	return s.words
+}
+
+// dictationBoxes draws one box per word of the sentence. Space moves on to the
+// next box, Enter checks the answer.
+func (a *app) dictationBoxes(c *ui.Context) {
+	seg := a.segment()
+	words := a.slotsFor(seg.ID, seg.Text)
+	targets := strings.Fields(seg.Text)
+	ui.Row(c.Key("dictation-answer-" + seg.ID)).FillWidth().Wrap().Justify(ui.Center).Gap(space3).AlignItems(ui.Start).Children(func() {
+		for i := range words {
+			target := ""
+			if i < len(targets) {
+				target = targets[i]
+			}
+			ui.Column(c.Key(fmt.Sprintf("dictation-slot-%d", i))).Width(slotWidth(target, words[i])).Shrink(0).Children(func() {
+				input := ui.TextInput(c.Key(fmt.Sprintf("dictation-word-%d", i)), &words[i]).Label(fmt.Sprintf("第 %d 个词", i+1)).
+					FillWidth().Height(heightLarge).Padding(0, space1).Background(ui.Transparent).Border(0, ui.Transparent).
+					FontSize(fontTitle).TextAlign(ui.Center).MaxLength(2500)
+				if a.slots.focus == i {
+					input.Focus()
+					a.slots.focus = -1
+				} else if i == 0 && a.page == pageStudy {
+					input.AutoFocus()
+				}
+				input.OnChange(func() { a.wordTyped(i) }).OnSubmit(func() {
+					if strings.TrimSpace(a.answer) != "" {
+						a.gradeAnswer()
+					}
+				})
+				underline := muted
+				if input.Focused() {
+					underline = ink
+				}
+				ui.Box(c.Key(fmt.Sprintf("dictation-line-%d", i))).FillWidth().Height(2).Radius(1).Background(underline).Transition(practiceColors)
+			})
+		}
+	})
+}
+
+// wordTyped follows a change of box i: a space ends the word and moves to the
+// next box; the draft and the grade follow the boxes.
+func (a *app) wordTyped(i int) {
+	s := &a.slots
+	if i >= len(s.words) {
+		return
+	}
+	// A space ends the word: what follows it, typed or pasted, goes on into the
+	// next boxes, and the keyboard follows.
+	if parts := strings.Fields(strings.ReplaceAll(s.words[i], "\t", " ")); strings.ContainsAny(s.words[i], " \t") {
+		trailing := strings.HasSuffix(s.words[i], " ") || strings.HasSuffix(s.words[i], "\t")
+		if len(parts) == 0 {
+			parts = []string{""}
+		}
+		s.words[i] = parts[0]
+		at := i
+		for _, w := range parts[1:] {
+			at++
+			if at >= len(s.words) {
+				s.words = append(s.words, "")
+			}
+			s.words[at] = w
+		}
+		if trailing || len(parts) > 1 {
+			if trailing {
+				at++
+			}
+			s.focus = min(at, len(s.words)-1)
+		}
+	}
+	chars := 0
+	for _, w := range s.words {
+		chars += len([]rune(w))
+	}
+	if chars != s.typed || s.focus >= 0 {
+		a.typingClick(chars == s.typed)
+	}
+	s.typed = chars
+	a.answer = joinWords(s.words)
+	a.grade, a.revealed = nil, false
+	a.saveDraft()
+}

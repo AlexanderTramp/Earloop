@@ -146,15 +146,27 @@ func TestBackgroundImportReportsWhySubtitlesAreMissing(t *testing.T) {
 	}
 }
 
-func TestImportingAnEpisodeKeepsTheEpisodeBeingStudied(t *testing.T) {
+func TestAnEpisodeTheUserAskedForOpensWhenReady(t *testing.T) {
 	a, show, item := episodeApp(t)
 	a.page = pageHome
 	a.importItem(show, item)
 	if len(a.items) != 1 || len(a.jobs) != 0 {
 		t.Fatalf("items = %d, jobs = %d", len(a.items), len(a.jobs))
 	}
+	if a.page != pageStudy || a.item() == nil || a.item().Episode.ID != a.items[0].Episode.ID {
+		t.Fatalf("the episode must open on the study page: page %v", a.page)
+	}
+}
+
+func TestAnEpisodeFetchedOnItsOwnDoesNotMoveTheUser(t *testing.T) {
+	a, show, item := episodeApp(t)
+	a.page = pageHome
+	a.enqueueImport(show, item, "https://example.com/feed")
+	if len(a.items) != 1 || len(a.jobs) != 0 {
+		t.Fatalf("items = %d, jobs = %d", len(a.items), len(a.jobs))
+	}
 	if a.page != pageHome {
-		t.Fatal("an import never moves the user to another page")
+		t.Fatal("an unattended import never moves the user to another page")
 	}
 	if !strings.Contains(a.notice, "素材已添加：《"+item.Title+"》") {
 		t.Fatalf("notice = %q", a.notice)

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"earloop/internal/playback"
+	"earloop/internal/source"
 	"earloop/internal/study"
 	"github.com/egoist/mygo/ui"
 )
@@ -22,6 +23,10 @@ func (a *app) mediaStage(c *ui.Context) {
 		} else {
 			videoPicture(c, p.Video(), "英语原声媒体")
 		}
+	} else if poster := a.posterOf(a.item().Episode); poster != nil {
+		a.posterStage(c, poster, p != nil && p.Ready(), p != nil && p.Playing())
+	} else if a.page == pageStudy {
+		a.studyAudio(c, p != nil && p.Ready(), p != nil && p.Playing())
 	} else {
 		a.audioArtwork(c)
 	}
@@ -42,6 +47,60 @@ func (a *app) studyVideo(c *ui.Context, picture *ui.VideoPlayer, ready, playing 
 	}
 	ui.ButtonBase(c.Key("stage-video-play")).Fill().Label(label).Disabled(!ready).Children(func() {
 		videoPicture(c, picture, "英语原声媒体")
+	}).OnClick(a.togglePlay)
+}
+
+// posterMaxSide is the longest side a poster is decoded at.
+const posterMaxSide = 1280
+
+// posterOf is the video's own picture, for an episode whose video is still
+// being downloaded behind its sound, or nil. The stage shows it so that the
+// learner meets the video, not a black or audio-only screen.
+func (a *app) posterOf(ep study.Episode) *ui.Bitmap {
+	if _, waiting := a.pictures.status[ep.ID]; !waiting && a.pictures.ready[ep.ID].path == "" {
+		return nil
+	}
+	id := source.YouTubeVideoID(ep.SourceURL)
+	if id == "" {
+		return nil
+	}
+	if bmp := a.thumbImageAt("https://i.ytimg.com/vi/"+id+"/maxresdefault.jpg", posterMaxSide); bmp != nil {
+		return bmp
+	}
+	return a.thumbImageAt("https://i.ytimg.com/vi/"+id+"/mqdefault.jpg", posterMaxSide)
+}
+
+// posterStage is the stage of a video that is still arriving: its picture,
+// with how far the download is, and playing and pausing the sound it began
+// with, as on a video that has loaded.
+func (a *app) posterStage(c *ui.Context, poster *ui.Bitmap, ready, playing bool) {
+	label := "点击播放"
+	if playing {
+		label = "点击暂停"
+	}
+	frame := func() {
+		ui.Image(c, poster).Fill().Fit(ui.Contain)
+		if status := a.pictures.status[a.item().Episode.ID]; status != "" {
+			ui.Text(c, "视频画面下载中 · "+status).FontSize(fontCaption).TextColor(onInk).SingleLine().Padding(space1, space3).
+				Absolute().Left(space3).Bottom(space3).Background(ui.RGBA(0, 0, 0, .6)).Radius(radiusControl)
+		}
+	}
+	if a.page != pageStudy {
+		ui.Box(c).Fill().Children(frame)
+		return
+	}
+	ui.ButtonBase(c.Key("stage-poster-play")).Fill().Label(label).Disabled(!ready).Children(frame).OnClick(a.togglePlay)
+}
+
+// studyAudio is the stage of an audio episode on the study page: like a
+// video, the whole picture plays and pauses.
+func (a *app) studyAudio(c *ui.Context, ready, playing bool) {
+	label := "点击音频播放"
+	if playing {
+		label = "点击音频暂停"
+	}
+	ui.ButtonBase(c.Key("stage-audio-play")).Fill().Label(label).Disabled(!ready).Children(func() {
+		a.audioArtwork(c)
 	}).OnClick(a.togglePlay)
 }
 
@@ -71,6 +130,9 @@ func (a *app) audioArtwork(c *ui.Context) {
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(space3).Children(func() {
 			ui.Text(c, "听觉空间").FontSize(fontTitle).TextColor(onInk)
 			ui.Box(c).Grow(1)
+			if status := a.pictures.status[a.item().Episode.ID]; status != "" {
+				ui.Text(c, status).FontSize(fontCaption).TextColor(onInkMuted).SingleLine()
+			}
 			ui.Text(c, a.practicePositionLabel()).Font("monospace").FontSize(fontCaption).TextColor(onInkMuted)
 		})
 	})
@@ -162,9 +224,14 @@ func (a *app) studyCard(c *ui.Context) {
 		taskMinHeight = 260
 	}
 	ui.Column(c).Grow(1).MinWidth(0).FillHeight().Gap(space3).Children(func() {
-		stage := ui.Box(c.Key("stage")).Height(height / 2).MinHeight(0).Shrink(1).FillWidth().Radius(radiusCard).Background(ink).Clip()
+		stage := ui.Box(c.Key("stage")).Radius(radiusCard).Clip()
 		if a.player != nil && a.player.Video() != nil {
-			stage.Background(canvas)
+			// The stage is the picture's own size, as on the focus page, so
+			// no empty band is left above or below it.
+			ratio := videoRatio(a.player.Video())
+			stage.FillWidth().MaxWidth(height / 2 * ratio).AspectRatio(ratio).AlignSelf(ui.Center).MinHeight(0).Background(canvas)
+		} else {
+			stage.Height(height / 2).MinHeight(0).Shrink(1).FillWidth().Background(ink)
 		}
 		hovered := stage.Hovered()
 		stage.Children(func() {
@@ -179,15 +246,15 @@ func (a *app) studyCard(c *ui.Context) {
 			a.optionPills(c)
 		})
 		ui.Scroll(c.Key("study-task")).Grow(1).MinHeight(taskMinHeight).FillWidth().Children(func() {
-			ui.Column(c).FillWidth().Padding(space3, space2).Gap(space3).AlignItems(ui.Center).Children(func() {
+			ui.Column(c).FillWidth().FillHeight().MinHeight(taskMinHeight).Padding(0, space2, space3, space2).Gap(space3).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
 				view := ui.Box(c.Key("study-task-view-" + string(mode))).FillWidth().Gap(space3).Transition(practiceSwap)
 				view.Children(func() {
 					switch mode {
 					case study.Dictation:
 						a.dictationPrompt(c)
-						ui.Row(c).FillWidth().Wrap().Gap(space2).AlignItems(ui.Center).Children(func() {
+						ui.Row(c).FillWidth().Wrap().Justify(ui.Center).Gap(space2).AlignItems(ui.Center).Children(func() {
 							a.dictationPrimary(c)
-							a.dictationSecondary(c)
+							a.dictationSecondary(c, false)
 							a.studyReviewAction(c)
 						})
 						a.dictationFeedback(c)
@@ -273,20 +340,15 @@ func (a *app) stageControls(c *ui.Context) {
 	if drag := a.audioSeek; drag.player != nil && drag.player == p {
 		pos = drag.position
 	}
-	from, until := 0., dur
-	if start, end, active := a.practiceBounds(); a.practiceActive() && active && !a.practiceOutside() {
-		from, until = a.practiceTimes(start, end)
-	}
 	end := "—"
-	if until > 0 {
-		end = clock(until - from)
+	if dur > 0 {
+		end = clock(dur)
 	}
-	// Focus time is relative to the task; context retains the episode timeline.
-	width := timecodeWidth(clock(max(until-from, pos-from)))
+	width := timecodeWidth(clock(max(dur, pos)))
 	ui.Row(c).FillWidth().Padding(space2, space3).Gap(space3).AlignItems(ui.Center).Background(surface).Border(1, line).Radius(radiusCard).Children(func() {
 		a.stagePlayAction(c, ready)
-		timecode(c, clock(max(0, pos-from))).Width(width)
-		slider := ui.Slider(c.Key("seek"), &pos, from, max(until, from+.001)).Grow(1).Label("播放位置").Disabled(!ready)
+		timecode(c, clock(max(0, pos))).Width(width)
+		slider := ui.Slider(c.Key("seek"), &pos, 0, max(dur, .001)).Grow(1).Label("播放位置").Disabled(!ready)
 		changed := slider.Changed()
 		if ready && p.Video() == nil {
 			a.updateAudioSeek(c, slider, pos, changed)
@@ -297,50 +359,17 @@ func (a *app) stageControls(c *ui.Context) {
 	})
 }
 
-// The transport is the only primary playback action. Once a range has ended,
-// it offers the next task instead of starting that task automatically.
+// stagePlayAction is the play button of the bar under the video.
 func (a *app) stagePlayAction(c *ui.Context, ready bool) {
-	item, p := a.item(), a.player
+	p := a.player
 	label, name := "播放", "play"
 	if a.blindListeningActive() {
 		label = "听本句"
 	}
-	playing := p != nil && p.Playing()
-	if playing {
+	if p != nil && p.Playing() {
 		label, name = "暂停", "pause"
 	}
-	_, end, active := a.practiceBounds()
-	if !a.practiceActive() || !active {
-		if ui.ButtonBase(c.Key("play")).Label(label).Size(32, 32).Radius(16).Background(ink).TextColor(onInk).Disabled(!ready).KeyShortcuts(0, ui.KeySpace).Children(func() { icon(c, name, 14) }).Clicked() {
-			a.togglePlay()
-		}
-		return
-	}
-	if !playing && !a.practiceOutside() && item.Session.Practice.Completed {
-		nextReady := end+1 < len(item.Episode.Segments)
-		if nextReady {
-			if button(c, "practice-next", "继续下一段", "next", primaryButton).Clicked() {
-				a.nextPractice()
-			}
-			if button(c, "practice-replay", "再听一遍", "replay", secondaryButton).Disabled(!ready).Clicked() {
-				a.replayPractice()
-			}
-		} else if button(c, "practice-replay", "再听一遍", "replay", primaryButton).Disabled(!ready).Clicked() {
-			a.replayPractice()
-		}
-		return
-	}
-	if !playing {
-		switch {
-		case a.practiceOutside():
-			label = "播放上下文"
-		case a.practiceStarted():
-			label = "继续本段"
-		default:
-			label = "开始本段"
-		}
-	}
-	if button(c, "play", label, name, primaryButton).Disabled(!ready).Clicked() {
+	if ui.ButtonBase(c.Key("play")).Label(label).Size(32, 32).Radius(16).Background(ink).TextColor(onInk).Disabled(!ready).KeyShortcuts(0, ui.KeySpace).Children(func() { icon(c, name, 14) }).Clicked() {
 		a.togglePlay()
 	}
 }
@@ -390,49 +419,53 @@ func (a *app) finishAudioSeek(commit bool) {
 // next, replay and the range loop.
 func (a *app) playbackButtons(c *ui.Context) {
 	item, p := a.item(), a.player
-	if a.blindListeningActive() {
-		loop := toneIconAction(c, "blind-loop", "循环本句", "repeat", onCanvas())
-		if a.listening.BlindLoop {
-			loop.Background(ink).TextColor(onInk)
-		}
-		if loop.Clicked() {
-			a.listening.BlindLoop = !a.listening.BlindLoop
-		}
-	} else {
-		loop := toneIconAction(c, "loop", "单句循环", "repeat", onCanvas())
-		if item.Session.Loop {
-			loop.Background(ink).TextColor(onInk)
-		}
-		if loop.Clicked() {
-			item.Session.Loop = !item.Session.Loop
+	// One outlined group, as optionPills on the right is.
+	ui.Row(c).Shrink(0).MinHeight(heightControl).Padding(2, space1).Gap(space1).AlignItems(ui.Center).Border(1, line).Radius(heightControl / 2).Children(func() {
+		if a.blindListeningActive() {
+			loop := toneIconAction(c, "blind-loop", "循环本句", "repeat", onCanvas()).Size(28, 28).Radius(14)
+			if a.listening.BlindLoop {
+				loop.Background(ink).TextColor(onInk)
+			}
+			if loop.Clicked() {
+				a.listening.BlindLoop = !a.listening.BlindLoop
+			}
+		} else {
+			loop := toneIconAction(c, "loop", "单句循环", "repeat", onCanvas()).Size(28, 28).Radius(14)
 			if item.Session.Loop {
-				a.clearRange()
+				loop.Background(ink).TextColor(onInk)
+			}
+			if loop.Clicked() {
+				item.Session.Loop = !item.Session.Loop
+				if item.Session.Loop {
+					a.clearRange()
+				}
 			}
 		}
-	}
-	first, _ := a.sentenceBounds()
-	if iconAction(c, "previous", "上一句", "previous").Disabled(first <= 0).Clicked() {
-		a.seek(first-1, false)
-	}
-	if !a.dictationHasNextAction() && iconAction(c, "next", "下一句", "next").Disabled(!a.canAdvanceSentence()).Clicked() {
-		a.advanceSentence(false)
-	}
-	if !a.blindListeningActive() && item.Session.Mode != study.Dictation && iconAction(c, "replay", "重听本句", "replay").Disabled(p == nil).Clicked() {
-		a.seek(a.index(), true)
-	}
-	if a.blindListeningActive() {
-		label := "查看原句"
-		if a.listening.BlindReveal {
-			label = "重新隐藏原句"
+		first, _ := a.sentenceBounds()
+		if iconAction(c, "previous", "上一句", "previous").Size(28, 28).Radius(14).Disabled(first <= 0).Clicked() {
+			a.seek(first-1, false)
 		}
-		if iconAction(c, "blind-reveal", label, "eye").Clicked() {
-			a.listening.BlindReveal = !a.listening.BlindReveal
+		if !a.dictationHasNextAction() && iconAction(c, "next", "下一句", "next").Size(28, 28).Radius(14).Disabled(!a.canAdvanceSentence()).Clicked() {
+			a.advanceSentence(false)
 		}
-	}
-	timecode(c, a.practicePositionLabel()).Padding(2, space2).Background(well).Radius(radiusControl)
-	if item.Session.Mode == study.Watch && !a.blindListeningActive() {
-		a.rangeButton(c)
-	}
+		if !a.blindListeningActive() && item.Session.Mode != study.Dictation && iconAction(c, "replay", "重听本句", "replay").Size(28, 28).Radius(14).Disabled(p == nil).Clicked() {
+			a.seek(a.index(), true)
+		}
+		if a.blindListeningActive() {
+			label := "查看原句"
+			if a.listening.BlindReveal {
+				label = "重新隐藏原句"
+			}
+			if iconAction(c, "blind-reveal", label, "eye").Size(28, 28).Radius(14).Clicked() {
+				a.listening.BlindReveal = !a.listening.BlindReveal
+			}
+		}
+		timecode(c, a.practicePositionLabel()).Padding(2, space2).Background(well).Radius(radiusControl)
+		if item.Session.Mode == study.Watch && !a.blindListeningActive() {
+			a.rangeButton(c)
+		}
+		a.practiceMethodMenu(c, groupedButton, 28)
+	})
 }
 
 // togglePlay pauses, or plays from the sentence start when the practice mode
@@ -455,7 +488,7 @@ func (a *app) togglePlay() {
 	current := p.Position()
 	if (a.blindListeningActive() || item.Session.Mode != study.Watch || item.Session.Loop) && (current < seconds(s.Start) || current >= seconds(s.End)) {
 		a.seek(a.index(), true)
-	} else if _, _, active := a.practiceBounds(); a.practiceActive() && active && !a.practiceOutside() && item.Session.Practice.Completed {
+	} else if a.practiceActive() && a.focus.Finished {
 		a.replayPractice()
 	} else {
 		a.playMedia()
@@ -466,9 +499,7 @@ func (a *app) togglePlay() {
 func (a *app) optionPills(c *ui.Context) {
 	item := a.item()
 	ui.Row(c).Shrink(0).MinHeight(heightControl).Padding(2, space1).Gap(space1).AlignItems(ui.Center).Border(1, line).Radius(heightControl / 2).Children(func() {
-		if button(c, "speed", fmt.Sprintf("%.2g×", item.Session.Rate), "", groupedButton).Height(28).Padding(0, space2).Disabled(a.player == nil).Clicked() {
-			a.cycleRate()
-		}
+		button(c, "speed", fmt.Sprintf("%g×", item.Session.Rate), "", groupedButton).Height(28).Padding(0, space2).Disabled(a.player == nil).PopoverMenuButton(a.rateMenu)
 		if label := recognitionLabel(item.Episode, a.recognizing(item.Episode.ID)); label != "" {
 			busy := a.recognizing(item.Episode.ID)
 			if button(c, "recognize-rest", label, "", groupedButton).Height(28).Padding(0, space2).Disabled(busy).Clicked() {
@@ -520,19 +551,25 @@ func (a *app) toggleBookmark(segmentID string) {
 	}
 }
 
-// cycleRate steps through the playback speeds and wraps around.
-func (a *app) cycleRate() {
-	rates := []float64{.75, 1, 1.25, 1.5}
-	current := a.item().Session.Rate
-	next := 1.
-	for i, r := range rates {
-		if r == current {
-			next = rates[(i+1)%len(rates)]
-			break
+// playbackRates are the speeds offered, slowest first.
+var playbackRates = []float64{.75, 1, 1.25, 1.5}
+
+// rateMenu lists the playback speeds, the current one marked, so that a speed
+// is chosen with one click instead of stepping through the others.
+func (a *app) rateMenu(m *ui.Menu) {
+	for _, rate := range playbackRates {
+		if m.Item(fmt.Sprintf("%g×", rate)).Radio(a.item().Session.Rate == rate).Chosen() {
+			a.setRate(rate)
 		}
 	}
-	a.item().Session.Rate = next
-	a.player.SetRate(next)
+}
+
+// setRate changes the playback speed of the episode.
+func (a *app) setRate(rate float64) {
+	a.item().Session.Rate = rate
+	if a.player != nil {
+		a.player.SetRate(rate)
+	}
 }
 
 // seekToPosition moves playback to pos in seconds, following the sentence it
@@ -547,31 +584,13 @@ func (a *app) seekToPosition(pos float64) {
 		a.seek(i, false)
 		return
 	}
-	if start, end, active := a.practiceBounds(); a.practiceActive() && active && !a.practiceOutside() {
-		_, until := a.practiceTimes(start, end)
-		if pos == until {
-			i = end
-		}
-	}
 	a.saveDraft()
-	a.updatePracticeContext(i, pos)
 	item.Session.SegmentID = item.Episode.Segments[i].ID
 	a.loadDraft()
 	a.grade = nil
 	a.revealed = false
 	a.player.Seek(seconds(pos))
 	item.Session.Position = pos
-}
-
-// Keep the draft, visible text and caret in the same native editor.
-func (a *app) dictationEditor(c *ui.Context) ui.Element {
-	return ui.TextAreaBase(c, &a.answer).FillWidth().MinHeight(100).
-		Label("听写答案").Placeholder("在这里输入听到的英文…").
-		FontSize(fontTitle).LineHeight(lineHeight).Padding(space3).Background(canvas).Border(1, line).Radius(radiusControl).
-		OnChange(func() {
-			a.grade, a.revealed = nil, false
-			a.saveDraft()
-		})
 }
 
 // dictationPassed reports whether the graded answer got every word right.

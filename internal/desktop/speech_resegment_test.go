@@ -54,7 +54,7 @@ func speechResegmentApp(t *testing.T) *app {
 		{ID: "x2", Start: 1, End: 3, Text: "park today. It rained."},
 	}
 	item.Episode.TranscriptVersion = "speech-v1"
-	item.Session.SegmentID, item.Session.Practice = "x1", nil
+	item.Session.SegmentID = "x1"
 	if err := a.store.SaveEpisode(item.Episode); err != nil {
 		t.Fatal(err)
 	}

@@ -88,7 +88,7 @@ func (a *app) keepMedia(ep study.Episode) {
 func (a *app) redownloadMedia(ep study.Episode) {
 	url := a.mediaURL(ep)
 	a.runImport("正在重新下载《"+ep.Title+"》…", func(ctx context.Context, report func(string)) (outcome, error) {
-		path, err := a.downloadMedia(ctx, report, url)
+		path, err := a.downloadMedia(ctx, report, url, ep.Title)
 		if err != nil {
 			return outcome{}, err
 		}
@@ -101,7 +101,7 @@ func (a *app) redownloadMedia(ep study.Episode) {
 }
 
 // downloadMedia saves the media behind a link into the app's media folder.
-func (a *app) downloadMedia(ctx context.Context, report func(string), url string) (string, error) {
+func (a *app) downloadMedia(ctx context.Context, report func(string), url, title string) (string, error) {
 	if video, ok := source.VideoOf(url); ok {
 		downloaded, err := a.downloadVideo(ctx, report, video)
 		if err == nil || video.IsYouTube() || ctx.Err() != nil {
@@ -109,7 +109,7 @@ func (a *app) downloadMedia(ctx context.Context, report func(string), url string
 		}
 		// A page of a publisher's own site may have no video, only audio.
 	}
-	return source.Download(ctx, a.resolver.HTTP, url, filepath.Join(a.dataDir, "media"), downloadReporter(report, "正在下载媒体"))
+	return a.downloadDirectMedia(ctx, report, url, title, "recovery", "正在下载媒体")
 }
 
 // pickMedia lets the user point at the media file themselves. A file whose

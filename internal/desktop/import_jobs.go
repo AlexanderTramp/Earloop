@@ -135,7 +135,10 @@ func (a *app) finishJob(j *importJob, out outcome, err error) {
 	case err != nil:
 		a.reportError(fmt.Sprintf("准备《%s》失败：%s", title, err.Error()))
 	default:
-		out.stay = true
+		// An episode the user asked for opens when it is ready, unless
+		// something else is playing; one fetched on its own (a recommended
+		// show's newest) must not interrupt.
+		out.stay = j.link != "" || a.player != nil && a.player.Playing()
 		before := a.err
 		a.applyOutcome(out)
 		if a.err == before {

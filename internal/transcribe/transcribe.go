@@ -11,11 +11,12 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
+
+	"earloop/internal/subprocess"
 )
 
 // ErrNoSubtitles means the media has no usable embedded text subtitle track.
@@ -35,7 +36,7 @@ var englishCodes = map[string]bool{"eng": true, "en": true, "en-us": true, "en-g
 func Embedded(ctx context.Context, ffmpeg, media string) ([]byte, error) {
 	// ffmpeg lists the streams and then complains that no output was given;
 	// that exit status is expected.
-	listing, _ := exec.CommandContext(ctx, ffmpeg, "-hide_banner", "-i", media).CombinedOutput()
+	listing, _ := subprocess.CommandContext(ctx, ffmpeg, "-hide_banner", "-i", media).CombinedOutput()
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -49,7 +50,7 @@ func Embedded(ctx context.Context, ffmpeg, media string) ([]byte, error) {
 	}
 	defer os.RemoveAll(dir)
 	out := filepath.Join(dir, "embedded.srt")
-	if msg, err := exec.CommandContext(ctx, ffmpeg, "-y", "-loglevel", "error", "-i", media, "-map", "0:"+strconv.Itoa(stream), "-f", "srt", out).CombinedOutput(); err != nil {
+	if msg, err := subprocess.CommandContext(ctx, ffmpeg, "-y", "-loglevel", "error", "-i", media, "-map", "0:"+strconv.Itoa(stream), "-f", "srt", out).CombinedOutput(); err != nil {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
@@ -106,7 +107,7 @@ var mediaDuration = regexp.MustCompile(`Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)`
 
 // Duration is the length of media in seconds, or 0 when ffmpeg does not say.
 func Duration(ctx context.Context, ffmpeg, media string) float64 {
-	listing, _ := exec.CommandContext(ctx, ffmpeg, "-hide_banner", "-i", media).CombinedOutput()
+	listing, _ := subprocess.CommandContext(ctx, ffmpeg, "-hide_banner", "-i", media).CombinedOutput()
 	m := mediaDuration.FindSubmatch(listing)
 	if m == nil {
 		return 0
@@ -139,7 +140,7 @@ func (e Engine) Step(ctx context.Context, media string, from, window float64, pr
 	wav := filepath.Join(dir, "audio.wav")
 	progress("正在转换音频", -1)
 	args := []string{"-y", "-loglevel", "error", "-ss", strconv.FormatFloat(from, 'f', 3, 64), "-t", strconv.FormatFloat(window, 'f', 3, 64), "-i", media, "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", wav}
-	if out, err := exec.CommandContext(ctx, e.FFmpeg, args...).CombinedOutput(); err != nil {
+	if out, err := subprocess.CommandContext(ctx, e.FFmpeg, args...).CombinedOutput(); err != nil {
 		if ctx.Err() != nil {
 			return nil, 0, false, ctx.Err()
 		}
@@ -189,7 +190,7 @@ func (e Engine) recognize(ctx context.Context, wav, dir string, progress func(st
 	if e.Words {
 		args = append(args, "-ml", "1", "-sow")
 	}
-	cmd := exec.CommandContext(ctx, e.CrispASR, args...)
+	cmd := subprocess.CommandContext(ctx, e.CrispASR, args...)
 	stderr, err := cmd.StderrPipe()
 	if err != nil {
 		return nil, err

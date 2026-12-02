@@ -82,9 +82,6 @@ func shadowRecordingStatus(c *ui.Context, sh *shadow) {
 	})
 }
 
-const microphoneSettingsURL = "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"
-const soundInputURL = "x-apple.systempreferences:com.apple.Sound-Settings.extension?input"
-
 func (a *app) microphoneDialog(c *ui.Context) {
 	sh := &a.shadow
 	if sh.micError == nil {
@@ -92,7 +89,7 @@ func (a *app) microphoneDialog(c *ui.Context) {
 	}
 	title := "无法使用麦克风"
 	msg := "请检查麦克风权限和声音输入，再点「跟读本句」重试。"
-	label, url, settings := "打开麦克风设置", microphoneSettingsURL, "隐私与安全性 → 麦克风"
+	label, url, settings := "打开麦克风设置", microphoneSettingsURL, microphoneSettingsName
 	switch {
 	case errors.Is(sh.micError, errNoMicrophone):
 		title = "未检测到麦克风"
@@ -100,7 +97,7 @@ func (a *app) microphoneDialog(c *ui.Context) {
 		label, url, settings = "打开声音输入设置", soundInputURL, "声音 → 输入"
 	case errors.Is(sh.micError, errMicrophoneDenied):
 		title = "需要麦克风权限"
-		msg = "请在麦克风设置中允许 Earloop 使用麦克风，再回来点「跟读本句」。"
+		msg = "请在麦克风设置中允许应用使用麦克风，再回来点「跟读本句」。"
 	}
 	open := true
 	ui.Modal(c.Key("microphone-dialog"), &open, func() {
@@ -171,11 +168,10 @@ func (a *app) shadowNext(c *ui.Context, sh *shadow, style buttonStyle) {
 	if sh.stage != shadowDone || sh.speech == nil || !gradePassed(&sh.speech.Grade) {
 		return
 	}
-	_, end, bounded := a.practiceBounds()
 	_, last := a.sentenceBounds()
-	finishingRange := a.practiceActive() && bounded && !a.practiceOutside() && last >= end
+	finishing := a.practiceActive() && len(a.focus.units) > 0 && last >= a.focus.units[len(a.focus.units)-1].Last
 	button(c, "shadow-next", "读对了，跟读下一句", "next", style).AlignSelf(ui.Center).
-		Disabled(!a.canAdvanceSentence() || a.practiceActive() && !finishingRange && !a.focusReady()).OnClick(func() {
+		Disabled(!a.canAdvanceSentence() || a.practiceActive() && !finishing && !a.focusReady()).OnClick(func() {
 		if a.advanceSentence(false) {
 			a.startShadow()
 		}
@@ -223,7 +219,7 @@ func scoreTile(c *ui.Context, name string, value int) {
 // pronunciation under it.
 func (a *app) spokenWords(c *ui.Context, sp *study.Speech) {
 	d := a.dictionary()
-	ui.Row(c.Key("spoken-words")).FillWidth().Wrap().Gap(space3).Children(func() {
+	ui.Row(c.Key("spoken-words")).FillWidth().Wrap().Justify(ui.Center).Gap(space3).Children(func() {
 		for i, mark := range sp.Marks {
 			ui.Column(c.Key(fmt.Sprintf("spoken-%d", i))).AlignItems(ui.Center).Margin(0, 0, space2, 0).Children(func() {
 				word := ui.Text(c, mark.Text).FontSize(fontHeading).TextColor(ink)

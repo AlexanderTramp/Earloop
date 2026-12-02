@@ -232,7 +232,7 @@ func TestImportedSubtitleGroupsRoundTripAndStudyUI(t *testing.T) {
 	if tt.HasText("We need to finish this sentence.") || tt.HasText("Another sentence stays separate.") {
 		t.Fatal("dictation leaked imported answers")
 	}
-	if err := tt.Click("听写答案"); err != nil {
+	if err := tt.Click("第 1 个词"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Type("We need to finish this sentence.")

@@ -48,7 +48,9 @@ type ShowItem struct {
 	Thumb         string `json:"thumb,omitempty"`
 	Published     int64  `json:"published,omitempty"`
 	Views         int64  `json:"views,omitempty"`
-	EpisodeID     string `json:"-"`
+	// Duration is the length in seconds when the listing says it.
+	Duration  float64 `json:"duration,omitempty"`
+	EpisodeID string  `json:"-"`
 }
 
 // SaveShow inserts or updates a show and merges its episodes by GUID. It

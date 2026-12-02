@@ -5,7 +5,6 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
-	"reflect"
 	"testing"
 	"time"
 
@@ -62,7 +61,7 @@ func TestHomeActionEmptyImportsThenReturnsWithoutConfiguration(t *testing.T) {
 	}
 	tt.Frame()
 	homeAction(t, tt, "添加第一份素材")
-	if _, ok := tt.AccessByRole(ui.RoleButton, "开始练一段"); ok {
+	if _, ok := tt.AccessByRole(ui.RoleButton, "开始练习"); ok {
 		t.Fatal("an empty library must not offer a fake practice")
 	}
 }
@@ -72,7 +71,7 @@ func TestHomeActionReadyStartsSuggestedMediaAndOffersLibrary(t *testing.T) {
 		t.Run(fmt.Sprintf("%dx%d", size[0], size[1]), func(t *testing.T) {
 			a := homeActionApp(t)
 			tt := ui.NewTester(a.view, size[0], size[1])
-			action := homeAction(t, tt, "开始练一段")
+			action := homeAction(t, tt, "开始练习")
 			if !tt.HasText(a.items[0].Episode.Title) || !tt.HasText(a.items[0].Episode.Source) || !tt.HasText("第 1 / 5 句 · 00:00") {
 				t.Fatal("the suggestion must identify its actual media and starting position")
 			}
@@ -86,13 +85,13 @@ func TestHomeActionReadyStartsSuggestedMediaAndOffersLibrary(t *testing.T) {
 			if err := tt.Click("首页"); err != nil {
 				t.Fatal(err)
 			}
-			if err := tt.Click("开始练一段"); err != nil {
+			if err := tt.Click("开始练习"); err != nil {
 				t.Fatal(err)
 			}
 			if a.page != pageStudy || a.item() == nil || a.item().Episode.ID != "synthetic-focus" || a.player == nil || a.player.Playing() || a.playWhenReady {
 				t.Fatalf("a first start must select real media and open the normal page, paused: page=%d current=%d", a.page, a.current)
 			}
-			if a.item().Session.Practice != nil || a.segment().ID != "1" {
+			if a.segment().ID != "1" {
 				t.Fatal("a first start opens normal playback at the suggested sentence, with no practice range")
 			}
 		})
@@ -103,8 +102,7 @@ func TestHomeActionRestoresUnfinishedSavedEpisodeInsteadOfCurrentSelection(t *te
 	a := homeActionApp(t)
 	unfinished := a.items[0]
 	unfinished.Session = study.Session{Mode: study.Dictation, Rate: .75, SegmentID: "3", Position: 11.25,
-		Drafts:   map[string]string{"3": "a saved unfinished answer"},
-		Practice: &study.PracticeRange{StartID: "2", EndID: "4", Started: true}}
+		Drafts: map[string]string{"3": "a saved unfinished answer"}}
 	saveHomeItem(t, a, unfinished)
 	other := a.items[0]
 	other.Episode.ID, other.Episode.Title = "new-import", "A newer unstarted import"
@@ -130,7 +128,7 @@ func TestHomeActionRestoresUnfinishedSavedEpisodeInsteadOfCurrentSelection(t *te
 		t.Fatal(err)
 	}
 	if a.page != pageFocus || a.item().Episode.ID != unfinished.Episode.ID || a.answer != unfinished.Session.Drafts["3"] ||
-		a.item().Session.Position != 11.25 || !reflect.DeepEqual(a.item().Session.Practice, unfinished.Session.Practice) || a.item().Session.Mode != study.Dictation {
+		a.item().Session.Position != 11.25 || a.item().Session.Mode != study.Dictation {
 		t.Fatalf("resume lost the actual task: current=%d session=%+v answer=%q", a.current, a.item().Session, a.answer)
 	}
 	if a.player == nil || a.player.Playing() || a.playWhenReady {
@@ -143,16 +141,14 @@ func TestHomeActionPlayingEpisodeKeepsPlayerDraftAndRange(t *testing.T) {
 	a.exitFocus()
 	a.seek(2, false)
 	a.item().Session.Position = 11.25
-	a.item().Session.Practice.Started = true
 	a.answer = "the current unsaved answer"
 	a.seekSettles = time.Now().Add(time.Hour)
 	other := a.items[0]
 	other.Episode.ID, other.Episode.Title = "other-task", "A newer unfinished task"
-	other.Session.Practice = &study.PracticeRange{StartID: "1", EndID: "2", Started: true}
 	other.Updated += 100
 	saveHomeItem(t, a, other)
 	a.items = append(a.items, other)
-	player, practice := a.player, *a.item().Session.Practice
+	player := a.player
 	player.Seek(seconds(11.25))
 	player.Play()
 	if !player.Playing() {
@@ -163,7 +159,7 @@ func TestHomeActionPlayingEpisodeKeepsPlayerDraftAndRange(t *testing.T) {
 	if err := tt.Click("继续上次练习"); err != nil {
 		t.Fatal(err)
 	}
-	if a.page != pageFocus || a.current != 0 || a.player != player || player.Playing() || a.answer != "the current unsaved answer" || *a.item().Session.Practice != practice || a.item().Session.Position != 11.25 {
+	if a.page != pageFocus || a.current != 0 || a.player != player || player.Playing() || a.answer != "the current unsaved answer" || a.item().Session.Position != 11.25 {
 		t.Fatal("opening current playback in focus must preserve player, task, position and draft, then pause")
 	}
 }
@@ -187,7 +183,7 @@ func TestHomeActionUnavailableMediaNeverBecomesAReadyTask(t *testing.T) {
 				a.items[0].Episode.MediaModified = 1
 			}
 			tt := ui.NewTester(a.view, 1120, 760)
-			if _, ok := tt.AccessByRole(ui.RoleButton, "开始练一段"); ok {
+			if _, ok := tt.AccessByRole(ui.RoleButton, "开始练习"); ok {
 				t.Fatal("unavailable media was offered as ready")
 			}
 			if err := tt.Click("查看已下载"); err != nil || a.page != pageLibrary || a.current != -1 || a.player != nil {
@@ -201,12 +197,11 @@ func TestHomeActionAvailableMediaWinsOverMissingRecentTaskAndPendingJobs(t *test
 	a := homeActionApp(t)
 	missing := a.items[0]
 	missing.Episode.ID, missing.Episode.Title, missing.Episode.MediaPath = "missing", "Missing task", filepath.Join(t.TempDir(), "missing.wav")
-	missing.Session.Practice = &study.PracticeRange{StartID: "1", EndID: "4", Started: true}
 	missing.Updated += 100
 	a.items = append(a.items, missing)
 	a.jobs = []*importJob{{item: library.ShowItem{GUID: "waiting", Title: "Downloading episode"}, status: "排队中"}}
 	tt := ui.NewTester(a.view, 1120, 760)
-	if err := tt.Click("开始练一段"); err != nil || a.page != pageStudy || a.item().Episode.ID != "synthetic-focus" {
+	if err := tt.Click("开始练习"); err != nil || a.page != pageStudy || a.item().Episode.ID != "synthetic-focus" {
 		t.Fatalf("available media must win over missing task and pending download: %v", err)
 	}
 	if len(a.jobs) != 1 {
@@ -235,7 +230,7 @@ func TestHomeActionPendingOnlyShowsRealPreparationStatus(t *testing.T) {
 			if status != "" && !tt.HasText(status) {
 				t.Fatalf("actual preparation status %q is hidden", status)
 			}
-			for _, label := range []string{"开始练一段", "继续上次练习", "添加第一份素材"} {
+			for _, label := range []string{"开始练习", "继续上次练习", "添加第一份素材"} {
 				if _, ok := tt.AccessByRole(ui.RoleButton, label); ok {
 					t.Fatalf("pending content must not offer %q", label)
 				}
@@ -289,8 +284,7 @@ func TestHomeActionNativeScreenshots(t *testing.T) {
 				case "empty":
 					a.items = nil
 				case "unfinished", "rail":
-					a.items[0].Session = study.Session{Mode: study.Watch, Rate: 1, SegmentID: "3", Position: 11.25,
-						Practice: &study.PracticeRange{StartID: "2", EndID: "4", Started: true}}
+					a.items[0].Session = study.Session{Mode: study.Watch, Rate: 1, SegmentID: "3", Position: 11.25}
 					a.prefs.CompactSidebar = scene == "rail"
 				case "pending":
 					a.items = nil
@@ -326,26 +320,8 @@ func TestHomeActionLegacySessionKeepsItsActualPositionAndDraft(t *testing.T) {
 		t.Fatal(err)
 	}
 	if a.page != pageFocus || a.item().Session.Position != 11.25 || a.segment().ID != "3" || a.answer != "legacy saved answer" ||
-		a.item().Session.Practice == nil || !a.item().Session.Practice.Started || a.player == nil || a.player.Playing() {
+		a.player == nil || a.player.Playing() {
 		t.Fatalf("legacy resume lost its actual place: session=%+v answer=%q", a.item().Session, a.answer)
-	}
-}
-
-func TestHomeActionCompletedPracticeStartsAtAdvertisedNextPosition(t *testing.T) {
-	a := homeActionApp(t)
-	a.items[0].Session = study.Session{Mode: study.Watch, Rate: 1, SegmentID: "3", Position: 14,
-		Practice: &study.PracticeRange{StartID: "2", EndID: "3", Started: true, Completed: true}}
-	saveHomeItem(t, a, a.items[0])
-	tt := ui.NewTester(a.view, 1120, 760)
-	if !tt.HasText("第 4 / 5 句 · 00:14") {
-		t.Fatal("a new practice must advertise the next available sentence")
-	}
-	if err := tt.Click("开始练一段"); err != nil {
-		t.Fatal(err)
-	}
-	if a.page != pageFocus || a.segment().ID != "4" || a.item().Session.Position != 14 ||
-		a.item().Session.Practice.Completed || a.item().Session.Practice.Started {
-		t.Fatalf("completed task was not replaced by the advertised next range: %+v", a.item().Session)
 	}
 }
 
@@ -364,7 +340,7 @@ func TestHomeActionMediaDisappearingBeforeStartDoesNotSelectIt(t *testing.T) {
 	}
 }
 
-func TestHomeActionPlaybackOutsideSavedRangeAdvertisesFocusReturnPosition(t *testing.T) {
+func TestHomeActionPlayingEpisodeAdvertisesWhereItIsPlaying(t *testing.T) {
 	a := focusTransportApp(t)
 	a.exitFocus()
 	a.seek(4, false)
@@ -375,13 +351,13 @@ func TestHomeActionPlaybackOutsideSavedRangeAdvertisesFocusReturnPosition(t *tes
 	player.Play()
 	a.page = pageHome
 	tt := ui.NewTester(a.view, 1340, 900)
-	if !tt.HasText("第 2 / 5 句 · 00:04") {
-		t.Fatal("the homepage must describe the frozen task's return position, not out-of-range playback")
+	if !tt.HasText("第 5 / 5 句 · 00:22") {
+		t.Fatal("the homepage must describe the sentence being played")
 	}
 	if err := tt.Click("继续上次练习"); err != nil {
 		t.Fatal(err)
 	}
-	if a.page != pageFocus || a.player != player || a.segment().ID != "2" || a.item().Session.Position != 4 {
-		t.Fatalf("focus return did not match the advertised position: %+v", a.item().Session)
+	if a.page != pageFocus || a.player != player || a.segment().ID != "5" {
+		t.Fatalf("focus did not open where it was advertised: %+v", a.item().Session)
 	}
 }
