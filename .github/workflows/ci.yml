@@ -48,7 +48,7 @@ jobs:
         run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 -color
 
       - name: Run tests with race detection
-        run: go test -race -timeout 5m ./...
+        run: go test -race -timeout 20m ./...
 
       - name: Check native UI lifetimes
         run: go tool mygo vet

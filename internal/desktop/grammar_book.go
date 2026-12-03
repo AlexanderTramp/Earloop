@@ -179,7 +179,7 @@ func (a *app) grammarDetailPage(c *ui.Context, e grammarEntry) {
 					}
 					caption(c, e.episode.Title).SingleLine()
 					divider(c)
-					a.grammarAnalysisBody(c, e.segment, e.analysis, nil)
+					a.grammarAnalysisBody(c, e.episode, e.segment, e.analysis, nil)
 				})
 			})
 		})

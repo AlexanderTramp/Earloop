@@ -44,6 +44,13 @@ func (a *app) expireNotice(now time.Time) {
 	}
 }
 
+// toastText returns text as the toast shows it. A URL loses its query and
+// fragment: it carries credentials, and its unbreakable length would otherwise
+// push the close button out of the card.
+func toastText(text string) string {
+	return logURL.ReplaceAllStringFunc(text, redactLogURL)
+}
+
 // toastBox draws the card. An error is inverted (white on black) to keep its
 // rank in a grayscale interface; a notice is a white card.
 func (a *app) toastBox(c *ui.Context, text string, isError bool) {
@@ -55,7 +62,7 @@ func (a *app) toastBox(c *ui.Context, text string, isError bool) {
 	}
 	ui.Row(c.Key("toast")).Absolute().Right(space4).Bottom(playerBarHeight+space4).MinWidth(toastMinWidth).MaxWidth(toastMaxWidth).Padding(space2, space2, space2, space4).Gap(space3).
 		Background(bg).Border(1, line).Radius(radiusCard).Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, .16)).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, text).Grow(1).FontSize(fontSmall).LineHeight(lineHeight).TextColor(fg).MaxLines(3)
+		ui.Text(c, toastText(text)).Grow(1).Basis(0).MinWidth(0).FontSize(fontSmall).LineHeight(lineHeight).TextColor(fg).MaxLines(3)
 		label := "知道了"
 		if isError {
 			label = "关闭"

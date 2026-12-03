@@ -86,3 +86,40 @@ func TestReviewPromptRequiresTheExactSourceSpan(t *testing.T) {
 		t.Fatal("another transcript version must not resolve")
 	}
 }
+
+func TestSentenceReviewBucketsAndSummary(t *testing.T) {
+	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
+	day := ReviewDay(now)
+	scheduled := func(offset int) SentenceReview {
+		var r SentenceReview
+		r.Schedule(now.AddDate(0, 0, offset))
+		return r
+	}
+	due := scheduled(-1)
+	tomorrow := scheduled(0)
+	later := scheduled(2)
+	heard := scheduled(-1)
+	heard.Seen = day
+	hard := SentenceReview{Status: ReviewHard}
+	archived := scheduled(-20)
+	mastered := SentenceReview{Status: ReviewDone}
+	removed := SentenceReview{Status: ReviewRemoved}
+	want := map[*SentenceReview]ReviewBucket{
+		&due: BucketDue, &tomorrow: BucketWaiting, &later: BucketWaiting, &heard: BucketWaiting,
+		&hard: BucketHard, &archived: BucketArchived, &mastered: BucketMastered, &removed: BucketGone,
+	}
+	for card, bucket := range want {
+		if got := card.Bucket(day); got != bucket {
+			t.Errorf("bucket of %+v = %d, want %d", *card, got, bucket)
+		}
+	}
+	var summary ReviewSummary
+	for _, card := range []SentenceReview{due, tomorrow, later, heard, hard, archived, mastered, removed} {
+		summary.Add(card, day)
+	}
+	// A sentence heard today comes back tomorrow, like one scheduled for it.
+	want3 := ReviewSummary{Due: 1, Waiting: 3, Hard: 1, Archived: 1, Mastered: 1, NextDay: day + 1, NextCount: 2}
+	if summary != want3 {
+		t.Fatalf("summary = %+v, want %+v", summary, want3)
+	}
+}

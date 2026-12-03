@@ -36,6 +36,13 @@ type app struct {
 	tr     translation
 	rec    recognition
 	shadow shadow
+	// difficulty is how hard the episodes are, estimated and as the learner
+	// judged.
+	difficulty difficultyBook
+	// suggestion is the question the app has for the learner, if any, and
+	// steps what the latest sentences of practice say about how hard it is.
+	suggestion *suggestion
+	steps      stepLog
 	// celebration is when a high-scoring dictation or shadowing last ended.
 	celebration             time.Time
 	openRecorder            func(context.Context, string) (recorder, error)
@@ -109,7 +116,8 @@ type app struct {
 	searching, searched      bool
 	importURL, importStatus  string
 	importCancel             context.CancelFunc
-	shows                    []library.Show
+	shows                    []library.Show // the learner's subscriptions
+	course                   library.Show   // the built-in 新概念英语, empty until stored
 	updates                  []library.RecentItem
 	thumbs                   thumbCache
 	showsList                ui.ListState
@@ -147,6 +155,11 @@ type app struct {
 	dark                   bool // the interface is in the dark appearance this frame
 	systemDark             bool // the system is in dark mode
 	reduceMotion           bool // the desktop asks for less motion
+	vinyl                  vinylSpin
+	studyTools             ui.Handle // the page bar controls of the study page
+	studyTask              ui.Handle // the scrolling area of the study page task
+	studyTaskUsed          float32   // its height the task was last centred in
+	studyToolsUsed         float32   // their width the sentence list was last sized by
 	wave                   appearanceWave
 	subscriptionsCollapsed bool
 	studyFrom              page // the page the study page was opened from
@@ -188,6 +201,7 @@ func Run(dataDir, media, subtitle string) (runErr error) {
 	a.loadPreferences()
 	a.loadReviews()
 	a.needsSetup = a.prefs.Region == ""
+	a.seedNCE()
 	a.reloadShows()
 	if last, e := store.Get(autoUpdateKey); e == nil && last != "" {
 		if unix, e := strconv.ParseInt(last, 10, 64); e == nil {

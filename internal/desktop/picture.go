@@ -3,6 +3,8 @@ package desktop
 import (
 	"context"
 	"errors"
+	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,6 +14,7 @@ import (
 	"earloop/internal/source"
 	"earloop/internal/study"
 	"earloop/internal/tools"
+	"earloop/internal/transcribe"
 )
 
 // pictureState is the video pictures being fetched after their episodes began
@@ -35,6 +38,26 @@ func pictureOwed(ep study.Episode, video source.Video) *source.Video {
 	return nil
 }
 
+// videoOwed reports the video an episode should have, when its page is a
+// video's and its media came as sound alone: a YouTube video fetched sound
+// first, or a publisher's video page that could not be reached when the
+// episode was imported.
+func (a *app) videoOwed(ep study.Episode) (source.Video, bool) {
+	if episodeHasVideo(ep) {
+		return source.Video{}, false
+	}
+	return source.VideoOf(ep.SourceURL)
+}
+
+// retryPicture fetches the video of the episode on the stage again.
+func (a *app) retryPicture() {
+	if item := a.item(); item != nil {
+		if video, owed := a.videoOwed(item.Episode); owed {
+			a.queuePicture(item.Episode.ID, video)
+		}
+	}
+}
+
 // queuePicture downloads the video of an episode in the background and, once
 // whole, puts it in place of the sound the episode began with.
 func (a *app) queuePicture(episodeID string, video source.Video) {
@@ -44,6 +67,11 @@ func (a *app) queuePicture(episodeID string, video source.Video) {
 	if _, busy := a.pictures.cancels[episodeID]; busy {
 		return
 	}
+	item, ok := a.itemByID(episodeID)
+	if !ok {
+		return
+	}
+	episode := item.Episode
 	ctx, cancel := context.WithCancel(withPrefs(context.Background(), a.prefs))
 	a.pictures.cancels[episodeID] = cancel
 	a.pictures.status[episodeID] = "正在准备视频画面"
@@ -56,7 +84,7 @@ func (a *app) queuePicture(episodeID string, video source.Video) {
 	var err error
 	a.background(func() {
 		defer cancel()
-		file, err = a.downloadPicture(ctx, report, video)
+		file, err = a.downloadPicture(ctx, report, video, episode)
 	}, func() {
 		delete(a.pictures.cancels, episodeID)
 		delete(a.pictures.status, episodeID)
@@ -72,9 +100,9 @@ func (a *app) queuePicture(episodeID string, video source.Video) {
 	})
 }
 
-// downloadPicture fetches the video of a YouTube video whose sound is already
-// here, and measures the file.
-func (a *app) downloadPicture(ctx context.Context, report func(string), video source.Video) (file fingerprint, err error) {
+// downloadPicture fetches the video whose sound ep already has, and measures
+// the file.
+func (a *app) downloadPicture(ctx context.Context, report func(string), video source.Video, ep study.Episode) (file fingerprint, err error) {
 	started := time.Now()
 	a.logPerformance(performanceLogEntry{Event: "picture", Status: "started", Source: "youtube", Media: video.ID})
 	defer func() {
@@ -86,6 +114,9 @@ func (a *app) downloadPicture(ctx context.Context, report func(string), video so
 		}
 		a.logPerformance(entry)
 	}()
+	if !video.IsYouTube() {
+		return a.downloadPageVideo(ctx, report, video, ep)
+	}
 	// With the details the sound's download read, only the media servers are
 	// asked, not YouTube's pages; the pause between YouTube requests (5 s) is
 	// then waited for nothing.
@@ -115,6 +146,35 @@ func (a *app) downloadPicture(ctx context.Context, report func(string), video so
 		return fingerprint{}, err
 	}
 	return fingerprint{path: path, size: info.Size(), modified: info.ModTime().UnixNano()}, nil
+}
+
+// pictureLengthSlack is how far a publisher's video may differ in length from
+// the sound the episode was transcribed from and still carry its subtitles.
+const pictureLengthSlack = 3.0
+
+// downloadPageVideo fetches the video of a publisher's page. The page's video
+// is not known to be the sound the episode was transcribed from, so it takes
+// that sound's place only when both run for the same time: the subtitles stay
+// aligned with the picture.
+func (a *app) downloadPageVideo(ctx context.Context, report func(string), video source.Video, ep study.Episode) (fingerprint, error) {
+	got, err := a.download(ctx, report, video, false)
+	if err != nil {
+		return fingerprint{}, err
+	}
+	ffmpeg, err := a.ensureTool(ctx, report, tools.FFmpeg)
+	if err != nil {
+		return fingerprint{}, err
+	}
+	have, now := transcribe.Duration(ctx, ffmpeg, ep.MediaPath), transcribe.Duration(ctx, ffmpeg, got.MediaPath)
+	if have > 0 && now > 0 && math.Abs(have-now) > pictureLengthSlack {
+		_ = os.Remove(got.MediaPath)
+		return fingerprint{}, fmt.Errorf("页面里的视频长 %.0f 秒，与已有音频（%.0f 秒）对不上，没有替换，以免字幕错位", now, have)
+	}
+	info, err := os.Stat(got.MediaPath)
+	if err != nil {
+		return fingerprint{}, err
+	}
+	return fingerprint{path: got.MediaPath, size: info.Size(), modified: info.ModTime().UnixNano()}, nil
 }
 
 // applyPictures puts each finished video in place of its episode's sound. The

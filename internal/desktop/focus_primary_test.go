@@ -97,7 +97,7 @@ func TestFocusStartPauseResumeAndReopen(t *testing.T) {
 			if control := focusTransportAction(t, tt, "继续练习"); control.Disabled {
 				t.Fatal("ready focus start is disabled")
 			}
-			if !tt.HasText("专注练习") || !tt.HasText("第 2 / 5 句") {
+			if !tt.HasText("第 2 / 5 句") {
 				t.Fatal("the page must show the sentence among the whole episode's")
 			}
 			focusTransportClick(t, tt, "继续练习")
@@ -142,7 +142,7 @@ func TestFocusCountsAndTimelineCoverTheWholeEpisodeAcrossModes(t *testing.T) {
 			a := focusTransportApp(t)
 			a.item().Session.Mode = mode
 			a.seek(2, false)
-			for name, view := range map[string]func(*ui.Context){"artwork": a.audioArtwork, "sentence-controls": a.playbackButtons} {
+			for name, view := range map[string]func(*ui.Context){"sentence-controls": a.playbackButtons} {
 				tt := ui.NewTester(view, 800, 400)
 				if !tt.HasText("第 3 / 5 句") {
 					t.Fatalf("%s did not show the sentence count", name)
@@ -155,7 +155,7 @@ func TestFocusCountsAndTimelineCoverTheWholeEpisodeAcrossModes(t *testing.T) {
 			}
 			a.seek(0, false)
 			a.exitFocus()
-			for name, view := range map[string]func(*ui.Context){"artwork": a.audioArtwork, "sentence-controls": a.playbackButtons} {
+			for name, view := range map[string]func(*ui.Context){"sentence-controls": a.playbackButtons} {
 				tt := ui.NewTester(view, 800, 400)
 				if !tt.HasText("1 / 5") {
 					t.Fatalf("%s did not restore the subtitle count", name)

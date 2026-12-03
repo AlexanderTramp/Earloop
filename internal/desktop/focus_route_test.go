@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -72,7 +73,7 @@ func TestFocusRouteStudyEntryIsExplicitAndRestoresFullLayout(t *testing.T) {
 		}
 	}
 	for _, text := range tt.Texts() {
-		if text == "专注练习" {
+		if strings.HasPrefix(text, "第 ") && strings.HasSuffix(text, " 句") {
 			t.Fatalf("ordinary study leaked a focus-only label: %q", text)
 		}
 	}

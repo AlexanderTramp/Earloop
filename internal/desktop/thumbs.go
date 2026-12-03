@@ -28,6 +28,10 @@ const (
 	thumbWorkers  = 4       // pictures fetched at the same time
 )
 
+// thumbFade brings a picture in from nothing as it arrives, in place of the
+// tile that stood in for it.
+var thumbFade = ui.ElementTransition{Duration: 240 * time.Millisecond, Enter: &ui.Motion{}}
+
 // thumbCache keeps the pictures shown in lists. Each address is fetched once,
 // kept on disk under the data directory, and decoded small. Everything here
 // is touched on the UI thread only; fetching runs in the background.
@@ -35,6 +39,9 @@ type thumbCache struct {
 	images    map[string]*ui.Bitmap
 	requested map[string]bool // fetch started; a failure is not retried
 	slots     chan struct{}
+	// tail is closed when the last picture asked for in order has been
+	// loaded, or has failed: the next one waits for it.
+	tail chan struct{}
 	// fetch downloads a picture; nil means over HTTP. Tests replace it.
 	fetch func(url string) ([]byte, error)
 }
@@ -101,6 +108,17 @@ func (a *app) thumbImage(url string) *ui.Bitmap { return a.thumbImageAt(url, thu
 // side: a channel banner is shown a thousand pixels wide, far above the size a
 // list picture needs.
 func (a *app) thumbImageAt(url string, maxSide int) *ui.Bitmap {
+	return a.requestThumb(url, maxSide, false)
+}
+
+// orderedThumbImage is thumbImage for a page of pictures that should come in
+// one by one, in the order they are first asked for (the order they are laid
+// out in), rather than a few at a time in whatever order they finish.
+func (a *app) orderedThumbImage(url string) *ui.Bitmap {
+	return a.requestThumb(url, thumbMaxSide, true)
+}
+
+func (a *app) requestThumb(url string, maxSide int, ordered bool) *ui.Bitmap {
 	if url == "" {
 		return nil
 	}
@@ -117,8 +135,19 @@ func (a *app) thumbImageAt(url string, maxSide int) *ui.Bitmap {
 		return nil
 	}
 	t.requested[url] = true
+	var before, done chan struct{}
+	if ordered {
+		before, done = t.tail, make(chan struct{})
+		t.tail = done
+	}
 	var bmp *ui.Bitmap
 	a.background(func() {
+		if before != nil {
+			<-before
+		}
+		if done != nil {
+			defer close(done)
+		}
 		t.slots <- struct{}{}
 		defer func() { <-t.slots }()
 		bmp = a.loadThumb(url, maxSide)

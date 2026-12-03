@@ -48,18 +48,17 @@ func TestReviewFromFocusToIndependentRetest(t *testing.T) {
 			tt.Frame()
 			focusTransportClick(t, tt, "今日复习 · 1 句")
 			reviewText(t, tt, prompt.Text, false)
-			if answer, ok := tt.Find("复习听写答案"); !ok || answer.Y+answer.H >= float32(size[1]) {
+			if answer, ok := tt.Find("第 1 个词"); !ok || answer.Y+answer.H >= float32(size[1]) {
 				t.Fatalf("answer box = %v, present = %v", answer, ok)
 			}
 			reviewScreenshot(t, tt, fmt.Sprintf("question-%dx%d", size[0], size[1]))
-			focusTransportClick(t, tt, "复习听写答案")
+			focusTransportClick(t, tt, "第 1 个词")
 			tt.Type(prompt.Text)
 			focusTransportClick(t, tt, "返回")
 			focusTransportClick(t, tt, "继续复习 · 1 句")
-			reviewText(t, tt, "这次独立听写通过。", false)
+			reviewText(t, tt, "独立听写通过", false)
 			focusTransportClick(t, tt, "检查答案")
-			reviewText(t, tt, "上次漏写的词，这次写出来了：one", true)
-			reviewText(t, tt, "这次独立听写通过。", true)
+			reviewText(t, tt, "独立听写通过 · 上次漏写的 one 这次写出来了 · 已掌握，不再出现在复习里", true)
 			reviewScreenshot(t, tt, fmt.Sprintf("feedback-%dx%d", size[0], size[1]))
 			focusTransportClick(t, tt, "继续")
 			focusTransportClick(t, tt, "返回原页面")
@@ -93,10 +92,12 @@ func TestReviewHardSentenceAndArchiveRoutes(t *testing.T) {
 	reviewScreenshot(t, tt, "hard-1120x760")
 	focusTransportClick(t, tt, "关字幕再听写")
 	reviewText(t, tt, card.Prompt.Text, false)
-	focusTransportClick(t, tt, "复习听写答案")
+	focusTransportClick(t, tt, "第 1 个词")
 	tt.Type(card.Prompt.Text)
 	focusTransportClick(t, tt, "检查答案")
-	reviewText(t, tt, "这次重练答对了。", true)
+	if !tt.HasText("重练答对了 · 上次漏写的 6 个词这次写出来了 · 难句练习不计入进度，可安排明天复测") {
+		t.Fatalf("feedback = %q", tt.Texts())
+	}
 	focusTransportClick(t, tt, "明天再测一次")
 	focusTransportClick(t, tt, "返回原页面")
 	got, _ := a.reviewCard(card.ReviewKey)
@@ -181,6 +182,8 @@ func reviewText(t *testing.T, tt *ui.Tester, text string, visible bool) {
 func reviewScreenshot(t *testing.T, tt *ui.Tester, name string) {
 	t.Helper()
 	if dir := os.Getenv("EARLOOP_REVIEW_SCREENSHOTS"); dir != "" {
+		tt.Advance(time.Second) // let the page and list entry transitions settle
+		tt.Frame()
 		file, err := os.Create(filepath.Join(dir, name+".png"))
 		if err != nil {
 			t.Fatal(err)

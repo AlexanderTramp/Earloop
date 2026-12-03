@@ -2,6 +2,7 @@ package desktop
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -9,6 +10,7 @@ import (
 
 	"earloop/internal/library"
 	"earloop/internal/source"
+	"earloop/internal/study"
 	"earloop/internal/tools"
 )
 
@@ -125,7 +127,7 @@ printf sound > "$out/ZUk7GSNqLmQ.m4a"
 
 // While the video is still arriving, the stage shows the video's own picture
 // with the download's progress, and the sound still plays and pauses from it;
-// once the video is in place the poster goes.
+// once the video is in place the poster goes, and until then it stays.
 func TestStageShowsThePosterWhileTheVideoArrives(t *testing.T) {
 	a := docsApp(t)
 	a.thumbs.fetch = func(string) ([]byte, error) { return solidPNG(t, 90), nil }
@@ -151,7 +153,10 @@ func TestStageShowsThePosterWhileTheVideoArrives(t *testing.T) {
 	tt := newTester(a, 1340, 900)
 	tt.Frame()
 	if tt.HasText("视频画面下载中") {
-		t.Fatal("the poster must go once nothing is pending")
+		t.Fatal("the progress must go once nothing is pending")
+	}
+	if _, ok := tt.Find("重新获取视频画面"); !ok {
+		t.Fatal("a video that is still owed offers to be fetched again")
 	}
 }
 
@@ -218,5 +223,107 @@ func TestPictureTakesOverAPlayingEpisodeWithoutStopping(t *testing.T) {
 	}
 	if a.pendingSeek == nil || *a.pendingSeek < .2 || !a.playWhenReady {
 		t.Fatalf("playback must resume where it was: seek %v, resume %t", *a.pendingSeek, a.playWhenReady)
+	}
+}
+
+// An episode of a publisher's video page that came as sound alone (its page
+// could not be reached) shows the listing's picture, never the record, on both
+// the playback page and the focus page, and offers to fetch the video again.
+func TestUnreachedVideoShowsItsPosterAndRetries(t *testing.T) {
+	const page = "https://www.bbc.co.uk/learningenglish/english/features/real-easy-english/261202"
+	for _, mode := range []string{"playback", "focus"} {
+		a := docsApp(t)
+		a.thumbs.fetch = func(string) ([]byte, error) { return solidPNG(t, 90), nil }
+		ep := &a.items[0].Episode
+		ep.SourceURL = page
+		a.imported = map[string]library.RecentItem{ep.ID: {Item: library.ShowItem{AudioURL: page, Thumb: "https://ichef.bbci.co.uk/images/ic/144xn/p0.jpg"}}}
+		a.media = mediaUsable
+		if mode == "playback" {
+			a.showStudy()
+		} else {
+			a.enterFocus()
+		}
+		if a.vinylStage() || !a.focus.Video && mode == "focus" {
+			t.Fatalf("%s: a video's episode must not fall back to the record", mode)
+		}
+		for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
+			tt := newTester(a, size[0], size[1])
+			for range 5 {
+				tt.Frame()
+				time.Sleep(20 * time.Millisecond)
+			}
+			if _, ok := tt.Find("重新获取视频画面"); !ok {
+				t.Fatalf("%s %v: no way to fetch the video again: %v", mode, size, tt.Texts())
+			}
+		}
+	}
+}
+
+// A page's video takes the sound's place only when it is as long, so the
+// subtitles stay on the picture.
+func TestPageVideoReplacesTheSoundOnlyWhenAsLong(t *testing.T) {
+	const page = "https://www.bbc.co.uk/learningenglish/english/features/real-easy-english/261202"
+	video, _ := source.VideoOf(page)
+	for _, test := range []struct {
+		name, seconds string
+		ok            bool
+	}{{"same length", "10.50", true}, {"much longer", "40.00", false}} {
+		t.Run(test.name, func(t *testing.T) {
+			a := newImportTestApp(t, podcastServer(t))
+			installFakeTools(t, a)
+			ytdlp, _ := a.toolbox().Find(tools.YtDlp)
+			script := "#!/bin/sh\nprintf video > \"" + a.dataDir + "/media/" + video.ID + ".mp4\"\n"
+			ffmpeg, _ := a.toolbox().Find(tools.FFmpeg)
+			listing := "#!/bin/sh\ncase \"$*\" in *.mp4*) echo 'Duration: 00:00:" + test.seconds + ", start' >&2;; *) echo 'Duration: 00:00:10.00, start' >&2;; esac\nexit 1\n"
+			if err := os.WriteFile(ytdlp, []byte(script), 0700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(ffmpeg, []byte(listing), 0700); err != nil {
+				t.Fatal(err)
+			}
+			sound := filepath.Join(a.dataDir, "media", video.ID+".mp3")
+			if err := os.MkdirAll(filepath.Dir(sound), 0700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(sound, []byte("sound"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			_, err := a.downloadPageVideo(t.Context(), func(string) {}, video, study.Episode{MediaPath: sound})
+			if (err == nil) != test.ok {
+				t.Fatalf("err = %v, want success %t", err, test.ok)
+			}
+		})
+	}
+}
+
+// Failing to reach a site is told from a page that has no video.
+func TestUnreachableTellsOfflineFromNoVideo(t *testing.T) {
+	if !unreachable(errors.New("[bbc] 261202: Unable to download webpage: Connection to www.bbc.co.uk timed out")) {
+		t.Fatal("a timeout is a failure to reach the site")
+	}
+	if unreachable(errors.New("There is no video in this page")) {
+		t.Fatal("a page without a video is not an outage")
+	}
+}
+
+// A video's episode whose listing has no picture shows no record either, and
+// still offers to fetch the video.
+func TestUnreachedVideoWithoutPosterStillOffersRetry(t *testing.T) {
+	const page = "https://www.bbc.co.uk/learningenglish/english/features/learning-english-from-the-news_2026/261202"
+	a := docsApp(t)
+	ep := &a.items[0].Episode
+	ep.SourceURL = page
+	a.imported = nil
+	a.media = mediaUsable
+	a.showStudy()
+	if a.vinylStage() {
+		t.Fatal("a video's episode must not fall back to the record")
+	}
+	tt := newTester(a, 1120, 760)
+	for range 3 {
+		tt.Frame()
+	}
+	if _, ok := tt.Find("重新获取视频画面"); !ok {
+		t.Fatalf("no way to fetch the video: %v", tt.Texts())
 	}
 }

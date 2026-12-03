@@ -45,7 +45,7 @@ func mainTopBand(c *ui.Context, gap float32) ui.Element {
 	return dragBand(c, "main-top-band", max(height-gap, 0))
 }
 
-// headerTopBand is mainTopBand for a page without a sidebar. Where the window
+// headerTopBand is mainTopBand for the review page, which has no sidebar. Where the window
 // controls sit at the left (macOS) the page's header takes their band, to
 // their right and on their centre line, so it needs no band of its own.
 func headerTopBand(c *ui.Context, gap float32) {
@@ -53,10 +53,4 @@ func headerTopBand(c *ui.Context, gap float32) {
 		return
 	}
 	mainTopBand(c, gap)
-}
-
-// headerInset is how far a sidebar-less page's header starts from the page's
-// own left padding, so that it clears the window controls with room to spare.
-func headerInset(c *ui.Context) float32 {
-	return max(c.TitleBar().Left+space2-space5, 0)
 }

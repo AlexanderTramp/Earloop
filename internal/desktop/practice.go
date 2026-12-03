@@ -47,7 +47,8 @@ func (a *app) openFocus(fromPlayback bool) {
 	}
 	a.clearRange()
 	item.Session.Loop = false
-	a.focus = focusViewState{Video: episodeHasVideo(item.Episode) || a.player != nil && a.player.Video() != nil}
+	_, owed := a.videoOwed(item.Episode)
+	a.focus = focusViewState{Video: episodeHasVideo(item.Episode) || owed || a.player != nil && a.player.Video() != nil || a.hasIllustration(item.Episode)}
 	a.listening.hideRevealedAnswers()
 	a.page = pageFocus
 	if !a.prepareFocusUnits() {

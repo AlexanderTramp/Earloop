@@ -31,6 +31,9 @@ type preferences struct {
 	// Level is how much English the learner knows, one of dict.Levels; words
 	// above it are marked as new.
 	Level string `json:"level"`
+	// StepHints lets the app suggest an easier or harder way of practising from
+	// how the latest sentences went.
+	StepHints bool `json:"stepHints"`
 	// MarkNew underlines the words above Level.
 	MarkNew bool `json:"markNew"`
 	// WordAI asks the model what a word means in the sentence it was met in.
@@ -65,7 +68,7 @@ type preferences struct {
 	Region string `json:"region,omitempty"`
 }
 
-var defaultPreferences = preferences{AutoUpdateHours: 6, Transcribe: true, AutoTranslate: true, Model: "small.en", Lookup: true, Level: string(dict.CET4), MarkNew: true, WordAI: true, EdgeSpeech: true}
+var defaultPreferences = preferences{AutoUpdateHours: 6, Transcribe: true, AutoTranslate: true, Model: "small.en", Lookup: true, Level: string(dict.CET4), MarkNew: true, StepHints: true, WordAI: true, EdgeSpeech: true}
 
 var asrModels = []struct{ id, name, size string }{
 	{"base.en", "快速", "约 60 MB"},

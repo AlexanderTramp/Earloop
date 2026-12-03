@@ -3,8 +3,10 @@ package desktop
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"earloop/internal/dict"
+	"earloop/internal/study"
 	"earloop/internal/wordbook"
 	"github.com/egoist/mygo/ui"
 )
@@ -14,7 +16,13 @@ import (
 func (a *app) wordsPage(c *ui.Context) {
 	book := a.words()
 	words := book.Newest()
-	caption(c, fmt.Sprintf("%d 个生词 · %d 个已认识", len(words), len(book.Known)))
+	_, due := a.wordProgress(study.ReviewDay(time.Now()))
+	ui.Row(c.Key("words-heading")).FillWidth().Gap(space3).AlignItems(ui.Center).Children(func() {
+		caption(c, fmt.Sprintf("%d 个生词 · %d 个已认识", len(words), len(book.Known))).Grow(1)
+		if len(due) > 0 {
+			button(c, "words-review-start", fmt.Sprintf("复习生词 · %d 个", len(due)), "headphones", secondaryButton).Height(heightLarge).OnClick(func() { a.startWordReview(due) })
+		}
+	})
 	if len(words) == 0 {
 		note(c, "在字幕里点一个单词，选「加入生词本」，它会出现在这里。")
 		return
@@ -122,6 +130,11 @@ func (a *app) learnSettings(c *ui.Context) {
 			a.savePreferences()
 		}
 		if settingCheck(c, "edge-speech", "Edge 在线朗读", "朗读时将要读的文字发送给微软；不可用时改用本机语音。", &a.prefs.EdgeSpeech) {
+			a.savePreferences()
+		}
+	})
+	settingsSection(c, "练习建议", func() {
+		if settingCheck(c, "step-hints", "建议调整练习难度", "连续几句都很顺利，或都吃力时，在角落提示换一种听写或聆听方式，由你决定换不换。不会自动切换。", &a.prefs.StepHints) {
 			a.savePreferences()
 		}
 	})

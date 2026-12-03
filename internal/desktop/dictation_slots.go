@@ -39,13 +39,12 @@ func joinWords(words []string) string {
 	return strings.Join(typed, " ")
 }
 
-// slotsFor returns the boxes of the sentence, one per word. They are rebuilt
+// boxesFor returns the boxes of the sentence, one per word. They are rebuilt
 // from the draft whenever it changed other than by typing in them: another
 // sentence, a retry, a restored draft.
-func (a *app) slotsFor(segmentID, text string) []string {
-	fields := strings.Fields(a.answer)
+func (s *dictationSlots) boxesFor(answer, segmentID, text string) []string {
+	fields := strings.Fields(answer)
 	n := max(len(strings.Fields(text)), len(fields), 1)
-	s := &a.slots
 	if s.segment != segmentID || joinWords(s.words) != strings.Join(fields, " ") {
 		*s = dictationSlots{segment: segmentID, words: make([]string, n), focus: -1}
 		copy(s.words, fields)
@@ -56,13 +55,24 @@ func (a *app) slotsFor(segmentID, text string) []string {
 	return s.words
 }
 
-// dictationBoxes draws one box per word of the sentence. Space moves on to the
-// next box, Enter checks the answer.
-func (a *app) dictationBoxes(c *ui.Context) {
-	seg := a.segment()
-	words := a.slotsFor(seg.ID, seg.Text)
-	targets := strings.Fields(seg.Text)
-	ui.Row(c.Key("dictation-answer-" + seg.ID)).FillWidth().Wrap().Justify(ui.Center).Gap(space3).AlignItems(ui.Start).Children(func() {
+// slotBoxes is what a page needs to draw the boxes of one dictation: whose
+// boxes they are, the sentence and draft they follow, and what to do as the
+// learner types or presses Enter.
+type slotBoxes struct {
+	key, text, answer string
+	state             *dictationSlots
+	autoFocus         bool
+	change            func(i int) // box i changed
+	submit            func()      // Enter was pressed
+}
+
+// draw puts one box per word of the sentence. Space moves on to the next box,
+// Enter submits. The dictation and the review of a sentence share it, so a
+// sentence is written the same way everywhere.
+func (b slotBoxes) draw(c *ui.Context) {
+	words := b.state.boxesFor(b.answer, b.key, b.text)
+	targets := strings.Fields(b.text)
+	ui.Row(c.Key("dictation-answer-" + b.key)).FillWidth().Wrap().Justify(ui.Center).Gap(space3).AlignItems(ui.Start).Children(func() {
 		for i := range words {
 			target := ""
 			if i < len(targets) {
@@ -72,17 +82,13 @@ func (a *app) dictationBoxes(c *ui.Context) {
 				input := ui.TextInput(c.Key(fmt.Sprintf("dictation-word-%d", i)), &words[i]).Label(fmt.Sprintf("第 %d 个词", i+1)).
 					FillWidth().Height(heightLarge).Padding(0, space1).Background(ui.Transparent).Border(0, ui.Transparent).
 					FontSize(fontTitle).TextAlign(ui.Center).MaxLength(2500)
-				if a.slots.focus == i {
+				if b.state.focus == i {
 					input.Focus()
-					a.slots.focus = -1
-				} else if i == 0 && a.page == pageStudy {
+					b.state.focus = -1
+				} else if i == 0 && b.autoFocus {
 					input.AutoFocus()
 				}
-				input.OnChange(func() { a.wordTyped(i) }).OnSubmit(func() {
-					if strings.TrimSpace(a.answer) != "" {
-						a.gradeAnswer()
-					}
-				})
+				input.OnChange(func() { b.change(i) }).OnSubmit(b.submit)
 				underline := muted
 				if input.Focused() {
 					underline = ink
@@ -93,15 +99,28 @@ func (a *app) dictationBoxes(c *ui.Context) {
 	})
 }
 
-// wordTyped follows a change of box i: a space ends the word and moves to the
-// next box; the draft and the grade follow the boxes.
-func (a *app) wordTyped(i int) {
-	s := &a.slots
+// dictationBoxes draws the boxes of the open sentence's dictation.
+func (a *app) dictationBoxes(c *ui.Context) {
+	seg := a.segment()
+	slotBoxes{
+		key: seg.ID, text: seg.Text, answer: a.answer, state: &a.slots, autoFocus: a.page == pageStudy,
+		change: a.wordTyped,
+		submit: func() {
+			if strings.TrimSpace(a.answer) != "" {
+				a.gradeAnswer()
+			}
+		},
+	}.draw(c)
+}
+
+// edit follows a change of box i: a space ends the word and what follows it,
+// typed or pasted, goes on into the next boxes, and the keyboard follows. It
+// returns the answer the boxes now spell, whether the change deserves a key
+// sound, and whether it was only a space.
+func (s *dictationSlots) edit(i int) (answer string, sound, space bool) {
 	if i >= len(s.words) {
-		return
+		return joinWords(s.words), false, false
 	}
-	// A space ends the word: what follows it, typed or pasted, goes on into the
-	// next boxes, and the keyboard follows.
 	if parts := strings.Fields(strings.ReplaceAll(s.words[i], "\t", " ")); strings.ContainsAny(s.words[i], " \t") {
 		trailing := strings.HasSuffix(s.words[i], " ") || strings.HasSuffix(s.words[i], "\t")
 		if len(parts) == 0 {
@@ -127,11 +146,22 @@ func (a *app) wordTyped(i int) {
 	for _, w := range s.words {
 		chars += len([]rune(w))
 	}
-	if chars != s.typed || s.focus >= 0 {
-		a.typingClick(chars == s.typed)
-	}
+	sound, space = chars != s.typed || s.focus >= 0, chars == s.typed
 	s.typed = chars
-	a.answer = joinWords(s.words)
+	return joinWords(s.words), sound, space
+}
+
+// wordTyped follows a change of box i of the dictation: the draft and the
+// grade follow the boxes.
+func (a *app) wordTyped(i int) {
+	if i >= len(a.slots.words) {
+		return
+	}
+	answer, sound, space := a.slots.edit(i)
+	if sound {
+		a.typingClick(space)
+	}
+	a.answer = answer
 	a.grade, a.revealed = nil, false
 	a.saveDraft()
 }

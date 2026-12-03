@@ -28,6 +28,22 @@ func TestLookupFoldsInflectionsIntoTheHeadword(t *testing.T) {
 	}
 }
 
+func TestAFormGoesToTheMoreCommonHeadword(t *testing.T) {
+	d := load(t)
+	// ECDICT also lists "does" as the plural of the deer "doe".
+	for token, want := range map[string]string{"does": "do", "Does": "do", "routed": "route", "programmed": "program"} {
+		e, ok := d.Lookup(token)
+		if !ok || e.Lemma != want {
+			t.Fatalf("Lookup(%q) = %+v, %v; want %s", token, e, ok, want)
+		}
+	}
+	for _, p := range Tokenize(d, "Does it work? She does.", CET4) {
+		if p.Word && p.New {
+			t.Fatalf("%q was marked as a new word", p.Text)
+		}
+	}
+}
+
 func TestLabelNamesTheEasiestList(t *testing.T) {
 	d := load(t)
 	if e, _ := d.Lookup("image"); e.Label() == "" {

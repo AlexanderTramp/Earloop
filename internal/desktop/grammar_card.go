@@ -181,14 +181,14 @@ func (a *app) grammarBody(c *ui.Context, s study.Segment) {
 			}
 		}
 	}
-	a.grammarAnalysisBody(c, s, n.analysis, enrich)
+	a.grammarAnalysisBody(c, a.item().Episode, s, n.analysis, enrich)
 }
 
 // grammarAnalysisBody draws one analysis: the marked sentence, its translation,
 // the switches, the expressions and the list of marks. enrich, when set, draws
 // the button that asks the model for the expressions of an old analysis; the
 // collection's detail page has no model request behind it, so it passes nil.
-func (a *app) grammarAnalysisBody(c *ui.Context, s study.Segment, analysis grammar.Analysis, enrich func()) {
+func (a *app) grammarAnalysisBody(c *ui.Context, ep study.Episode, s study.Segment, analysis grammar.Analysis, enrich func()) {
 	marks := analysis.Annotations
 	a.drawSentence(c, s.Text, marks)
 	translation := strings.TrimSpace(s.Translation)
@@ -198,6 +198,7 @@ func (a *app) grammarAnalysisBody(c *ui.Context, s study.Segment, analysis gramm
 	if translation != "" {
 		ui.Text(c, translation).FillWidth().FontSize(fontTitle).LineHeight(lineHeight).TextColor(muted).TextAlign(ui.Center)
 	}
+	a.grammarReviewAction(c, ep, s)
 	if len(marks) > 0 {
 		ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Wrap().Children(func() {
 			grammarToggle(c, "grammar-trunk", "只看主干", &a.grammar.trunkOnly)
@@ -226,6 +227,19 @@ func (a *app) grammarAnalysisBody(c *ui.Context, s study.Segment, analysis gramm
 			}
 		})
 	}
+}
+
+// grammarReviewAction adds the analysed sentence to the sentence review, where
+// it is dictated again after a day, or takes it out.
+func (a *app) grammarReviewAction(c *ui.Context, ep study.Episode, s study.Segment) {
+	key := study.ReviewKey{EpisodeID: ep.ID, Version: ep.TranscriptVersion, SegmentID: s.ID}
+	ui.Row(c.Key("grammar-review")).FillWidth().Justify(ui.Center).Children(func() {
+		if a.reviewing(key) {
+			button(c, "grammar-review-remove", "移出复习", "", secondaryButton).Height(28).OnClick(func() { a.removeSentenceReview(key) })
+			return
+		}
+		button(c, "grammar-review-add", "加入复习", "headphones", secondaryButton).Height(28).Tooltip("明天起听写这句，写对就毕业").OnClick(func() { a.addSentenceReview(ep, s) })
+	})
 }
 
 func (a *app) grammarExpressions(c *ui.Context, s study.Segment, expressions []grammar.Expression) {

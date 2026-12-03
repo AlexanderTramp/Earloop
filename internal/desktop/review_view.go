@@ -19,10 +19,13 @@ func (a *app) homeReviews(c *ui.Context) {
 	keys := a.dailyReviewKeys(study.ReviewDay(now))
 	if len(keys) > 0 {
 		label := fmt.Sprintf("今日复习 · %d 句", len(keys))
-		if a.review.daily != nil && a.review.daily.day == study.ReviewDay(now) && !a.review.daily.finished() {
+		if a.reviewResuming(study.ReviewDay(now)) {
 			label = fmt.Sprintf("继续复习 · %d 句", len(keys))
 		}
 		button(c, "home-review-start", label, "headphones", secondaryButton).Height(heightLarge).OnClick(func() { a.startReview(keys, true, false) })
+	}
+	if _, words := a.wordProgress(study.ReviewDay(now)); len(words) > 0 {
+		button(c, "home-word-review-start", fmt.Sprintf("复习生词 · %d 个", len(words)), "book", secondaryButton).Height(heightLarge).OnClick(func() { a.startWordReview(words) })
 	}
 }
 
@@ -66,28 +69,43 @@ func (a *app) reviewPage(c *ui.Context) {
 // grammar page shows one analysis: a centred card with its way back, the kind
 // of round and how far it is, so no page of its own opens.
 func (a *app) reviewPanel(c *ui.Context) {
+	if w := a.review.words; w != nil {
+		a.reviewFrame(c, "生词复习", w.position(), w.progress(), func() { a.wordRoundView(c, w) })
+		return
+	}
 	r := a.review.round
 	if p := r.audio.player; p != nil && p.Video() != nil {
 		coveredVideo(c.Key("review-hidden-video"), p.Video(), "复习原声载入")
 	}
+	position, progress := "", 0.0
+	if !r.finished() {
+		position, progress = fmt.Sprintf("第 %d / %d 句", r.index+1, len(r.keys)), float64(r.index)/float64(max(len(r.keys), 1))
+	}
+	a.reviewFrame(c, reviewHeading(r), position, progress, func() { a.reviewRoundView(c, r) })
+}
+
+// reviewFrame is the card every round is shown in: its way back, the kind of
+// round, how far it is (nothing once finished, when position is empty) and
+// the body.
+func (a *app) reviewFrame(c *ui.Context, heading, position string, progress float64, body func()) {
 	ui.Scroll(c.Key("review-scroll")).Grow(1).FillWidth().Children(func() {
 		ui.Row(c).FillWidth().Justify(ui.Center).Children(func() {
 			ui.Column(c).Width(grammarDetailWidth).Padding(space1, 0, space5, 0).Children(func() {
 				panel(c.Key("review-card")).FillWidth().Gap(space4).Children(func() {
 					ui.Row(c.Key("review-header")).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
 						iconAction(c, "review-leave", "返回", "back").OnClick(a.closeReview)
-						ui.Text(c, reviewHeading(r)).FontSize(fontTitle).Bold()
+						ui.Text(c, heading).FontSize(fontTitle).Bold()
 						ui.Box(c).Grow(1)
-						if !r.finished() {
-							timecode(c, fmt.Sprintf("第 %d / %d 句", r.index+1, len(r.keys)))
+						if position != "" {
+							timecode(c, position)
 						}
 					})
-					if !r.finished() {
+					if position != "" {
 						ui.Box(c.Key("review-progress")).FillWidth().Height(3).Shrink(0).Radius(2).Clip().Children(func() {
-							ui.Progress(c, float64(r.index)/float64(max(len(r.keys), 1))).FillWidth().Height(3).Label("本轮进度")
+							ui.Progress(c, progress).FillWidth().Height(3).Label("本轮进度")
 						})
 					}
-					a.reviewRoundView(c, r)
+					body()
 				})
 			})
 		})
@@ -105,106 +123,24 @@ func reviewHeading(r *reviewRound) string {
 	return "错句重练"
 }
 
-func (a *app) reviewList(c *ui.Context) {
-	day := study.ReviewDay(time.Now())
-	var cards []study.SentenceReview
-	for _, card := range a.review.cards {
-		if card.Status != study.ReviewDone && card.Status != study.ReviewRemoved {
-			if i, _ := a.reviewEpisode(card.ReviewKey); i >= 0 {
-				cards = append(cards, card)
-			}
-		}
-	}
-	due := a.dailyReviewKeys(day)
-	ui.Row(c).FillWidth().Gap(space3).AlignItems(ui.Center).Children(func() {
-		ui.Column(c).Grow(1).Gap(space1).Children(func() {
-			ui.Text(c, "复习清单").FontSize(fontHeading).Bold()
-			caption(c, fmt.Sprintf("共 %d 句 · 今天要听 %d 句", len(cards), len(due)))
-		})
-		button(c, "review-import", "从过去的听写找错句", "", secondaryButton).Height(heightLarge).OnClick(a.importReviewMistakes)
-		if len(due) > 0 {
-			button(c, "review-list-start", fmt.Sprintf("开始今日复习 · %d 句", len(due)), "headphones", primaryButton).Height(heightLarge).OnClick(func() { a.startReview(due, true, false) })
-		}
-	})
-	if len(cards) == 0 {
-		note(c, "还没有待复习的句子。练习中出现的错句会收录到这里。")
-		return
-	}
-	cols := a.cardColumns(c, reviewCardMinWidth, 3)
-	rows := cardRows(len(cards), cols)
-	a.review.list.Key = func(i int) any { return cards[rows[i][0]].ReviewKey }
-	staggeredList(c, "review-list", &a.review.list, len(rows), 0, func(i int, entry listEntry) {
-		first := cards[rows[i][0]]
-		cardGrid(c, "review-cards-"+reviewCardID(first), cols).Children(func() {
-			for column, card := range cards[rows[i][0]:rows[i][1]] {
-				el := entry.apply(listCard(c, "review-card-"+reviewCardID(card)), i, column, cols)
-				a.reviewListRow(c, el, card, day)
-			}
-		})
-	}).Grow(1).FillWidth()
-}
-
-// reviewCardMinWidth keeps a sentence and where it comes from readable on a
-// card: narrower windows get fewer columns.
-const reviewCardMinWidth float32 = 420
-
-// reviewCardID names a card by the sentence it holds.
-func reviewCardID(card study.SentenceReview) string {
-	return card.EpisodeID + "/" + card.Version + "/" + card.SegmentID
-}
-
-// reviewListRow is one sentence to review: the sentence itself, where it comes
-// from and when it is due, with the ways to act on it in one row.
-func (a *app) reviewListRow(c *ui.Context, el ui.Element, card study.SentenceReview, day int) {
-	i, valid := a.reviewEpisode(card.ReviewKey)
-	status := "待复习"
-	switch {
-	case !valid:
-		status = "原句已变更"
-	case card.Status == study.ReviewHard:
-		status = "难句"
-	case card.Archived(day):
-		status = "以前的错句"
-	case card.Ready(day):
-		status = "今日到期"
-	case card.Due == day+1:
-		status = "明天复测"
-	}
-	ep := a.items[i].Episode
-	el.Gap(space3).Children(func() {
-		ui.Row(c).FillWidth().Gap(space3).AlignItems(ui.Center).Children(func() {
-			a.thumb(c, a.episodeThumb(ep), "headphones", libraryThumbWidth, libraryThumbHeight)
-			ui.Column(c).Grow(1).MinWidth(0).Gap(space1).Children(func() {
-				ui.Text(c, card.Prompt.Text).FontSize(fontTitle).Bold().FillWidth().MaxLines(2)
-				caption(c, fmt.Sprintf("%s · %s · %s", status, ep.Title, clock(card.Prompt.Start))).SingleLine()
-			})
-		})
-		ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Wrap().Children(func() {
-			key := []study.ReviewKey{card.ReviewKey}
-			if valid && card.Status == study.ReviewHard {
-				button(c, "review-list-coach", "练这句难句", "", primaryButton).Height(heightLarge).OnClick(func() { a.startReview(key, false, true) })
-			} else if valid {
-				button(c, "review-list-rehear", "重听原句", "play", secondaryButton).Height(heightLarge).OnClick(func() { a.startReview(key, false, false) })
-			}
-			if valid && card.Archived(day) {
-				button(c, "review-list-restore", "重新加入", "", secondaryButton).Height(heightLarge).OnClick(func() {
-					card.Manual = true
-					card.Schedule(time.Now())
-					a.saveReviews([]study.SentenceReview{card}, nil)
-				})
-			}
-			button(c, "review-list-remove", "移出复习", "", secondaryButton).Height(heightLarge).OnClick(func() {
-				card.Status = study.ReviewRemoved
-				a.saveReviews([]study.SentenceReview{card}, nil)
-			})
-		})
-	})
-}
-
 func (a *app) reviewRoundView(c *ui.Context, r *reviewRound) {
 	if r.finished() {
 		ui.Text(c, "本轮已结束").FontSize(fontHeading).Bold()
-		button(c, "review-round-done", "返回原页面", "", primaryButton).OnClick(a.closeReview)
+		note(c, reviewRoundSummary(r)).FontSize(fontTitle)
+		_, words := a.wordProgress(study.ReviewDay(time.Now()))
+		style := primaryButton
+		if len(words) > 0 {
+			style = secondaryButton
+		}
+		ui.Row(c.Key("review-round-actions")).Gap(space2).Children(func() {
+			if len(words) > 0 {
+				button(c, "review-round-words", fmt.Sprintf("接着复习 %d 个生词", len(words)), "", primaryButton).OnClick(func() {
+					a.closeReview()
+					a.startWordReview(words)
+				})
+			}
+			button(c, "review-round-done", "返回原页面", "", style).OnClick(a.closeReview)
+		})
 		return
 	}
 	card, found := a.reviewCard(r.key())
@@ -232,32 +168,133 @@ func (a *app) reviewRoundView(c *ui.Context, r *reviewRound) {
 	})
 }
 
+// reviewRoundSummary tells what a finished round led to.
+func reviewRoundSummary(r *reviewRound) string {
+	t := r.outcome
+	var parts []string
+	if t.mastered > 0 {
+		parts = append(parts, fmt.Sprintf("%d 句独立写对，已掌握", t.mastered))
+	}
+	if t.retest > 0 {
+		parts = append(parts, fmt.Sprintf("%d 句明天再测", t.retest))
+	}
+	if t.hard > 0 {
+		parts = append(parts, fmt.Sprintf("%d 句转入难句", t.hard))
+	}
+	if len(parts) == 0 {
+		return "这一轮没有计入复习进度。"
+	}
+	summary := strings.Join(parts, "，") + "。"
+	if t.hard > 0 {
+		summary += "难句可以在复习清单里随时练。"
+	}
+	return summary
+}
+
+// reviewInstruction says what to do with the sentence now, so a round never
+// starts from a bare text box. A revealed sentence needs none: its outcome
+// says what happens next.
+func reviewInstruction(r *reviewRound) string {
+	switch {
+	case r.coaching && !r.hidePrompt:
+		return "带着字幕多听几遍，可以听前后文或放慢速度；听懂了再关字幕写一遍。"
+	case r.revealed:
+		return ""
+	case r.coaching:
+		return "字幕已关，凭耳朵写下这句。"
+	case r.daily:
+		return "听原声，写下听到的英文。独立写对，这句就毕业；没写对，明天再测一次。"
+	}
+	return "听原声，写下听到的英文。这是自由重练，不影响复习安排。"
+}
+
+// reviewOutcome tells what this answer did to the sentence's schedule, so the
+// learner knows whether it comes back.
+func reviewOutcome(r *reviewRound, card study.SentenceReview) string {
+	switch {
+	case r.coaching:
+		return "难句练习不计入进度，可安排明天复测"
+	case !r.independent:
+		return "自由重练，不计入复习进度"
+	case card.Status == study.ReviewDone:
+		return "已掌握，不再出现在复习里"
+	case card.Status == study.ReviewHard:
+		return "多次没独立写对，已转入难句"
+	}
+	return "还没独立写对，明天再测一次"
+}
+
+// reviewFeedback is the one line under a revealed sentence: how this answer
+// went, what the learner fixed since last time, and what happens to the
+// sentence next.
+func reviewFeedback(r *reviewRound, card study.SentenceReview) string {
+	var parts []string
+	if r.grade != nil {
+		switch diff := gradeDiff(*r.grade); {
+		case diff != "":
+			parts = append(parts, "差异 · "+diff)
+		case r.independent:
+			parts = append(parts, "独立听写通过")
+		default:
+			parts = append(parts, "重练答对了")
+		}
+		if recovered := recoveredReviewText(r.before, r.grade); recovered != "" {
+			parts = append(parts, recovered)
+		}
+	}
+	if r.revealed && !(r.coaching && !r.hidePrompt) {
+		parts = append(parts, reviewOutcome(r, card))
+	} else if r.coaching && card.Baseline != nil {
+		parts = append(parts, "上次 · "+gradeDiff(*card.Baseline))
+	}
+	return strings.Join(parts, " · ")
+}
+
+// reviewOrigin names where the sentence comes from and how it has gone.
+func reviewOrigin(title string, card study.SentenceReview) string {
+	origin := title + " · " + clock(card.Prompt.Start)
+	if card.StuckDays > 0 {
+		origin += fmt.Sprintf(" · 已有 %d 个复习日没写对", card.StuckDays)
+	}
+	return origin
+}
+
+// reviewTyped follows a change of box i of the answer, as in the dictation.
+func (a *app) reviewTyped(r *reviewRound, i int) {
+	answer, sound, space := r.slots.edit(i)
+	if sound {
+		a.typingClick(space)
+	}
+	r.answer = answer
+}
+
 func (a *app) reviewQuestion(c *ui.Context, r *reviewRound, card study.SentenceReview) {
 	showPrompt := r.revealed || r.coaching && !r.hidePrompt
 	ready := r.audio.player != nil && r.audio.player.Ready()
+	if i, _ := a.reviewEpisode(r.key()); i >= 0 && !showPrompt {
+		caption(c, reviewOrigin(a.items[i].Episode.Title, card)).MaxLines(2).FillWidth().TextAlign(ui.Center)
+	}
+	if instruction := reviewInstruction(r); instruction != "" {
+		note(c, instruction).FontSize(fontTitle).FillWidth().TextAlign(ui.Center)
+	}
 	if !ready {
-		caption(c, "正在准备原声…")
+		caption(c, "正在准备原声…").FillWidth().TextAlign(ui.Center)
 	}
 	if showPrompt {
-		if r.grade != nil {
-			if recovered := recoveredReviewText(r.before, r.grade); recovered != "" {
-				note(c, recovered)
-			}
-			if diff := gradeDiff(*r.grade); diff != "" {
-				note(c, "这次的差异 · "+diff)
-			} else if r.independent {
-				note(c, "这次独立听写通过。")
-			} else {
-				note(c, "这次重练答对了。")
-			}
-		} else if r.coaching && card.Baseline != nil {
-			note(c, gradeDiff(*card.Baseline))
+		ui.Text(c, card.Prompt.Text).FontSize(fontTitle).Bold().FillWidth().TextAlign(ui.Center)
+		if feedback := reviewFeedback(r, card); feedback != "" {
+			note(c, feedback).FillWidth().TextAlign(ui.Center)
 		}
-		ui.Text(c, card.Prompt.Text).FontSize(fontTitle).Bold().FillWidth()
 	} else {
-		ui.TextAreaBase(c.Key("review-answer"), &r.answer).FillWidth().MinHeight(100).MaxLength(2000).AutoFocus().
-			Label("复习听写答案").Placeholder("写下听到的英文…").FontSize(fontTitle).LineHeight(lineHeight).
-			Padding(space3).Background(canvas).Border(1, line).Radius(radiusControl)
+		slotBoxes{
+			key: reviewCardID(card), text: card.Prompt.Text, answer: r.answer, state: &r.slots, autoFocus: true,
+			change: func(i int) { a.reviewTyped(r, i) },
+			submit: func() {
+				if ready && strings.TrimSpace(r.answer) != "" {
+					a.finishReviewAnswer(card, false)
+				}
+			},
+		}.draw(c)
 	}
 	// Every button of the task is in this one row: listening on the left, what
 	// to do with the sentence on the right.

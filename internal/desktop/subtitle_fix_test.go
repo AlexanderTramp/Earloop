@@ -1,6 +1,7 @@
 package desktop
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -31,6 +32,28 @@ func TestSubtitleCorrectionEntryMovedToPlayback(t *testing.T) {
 	tt.Frame()
 	if _, ok := tt.AccessByRole(ui.RoleButton, "语音纠正断句"); ok {
 		t.Fatal("focus practice must no longer host subtitle correction")
+	}
+}
+
+func TestSubtitleCorrectionSharesTabRow(t *testing.T) {
+	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
+		a := focusTransportApp(t)
+		a.exitFocus()
+		a.setMode(study.Watch)
+		tt := ui.NewTester(a.view, size[0], size[1])
+		tt.Frame()
+		fix, ok := tt.AccessByRole(ui.RoleButton, "语音纠正断句")
+		if !ok {
+			t.Fatalf("%v: the correction button is missing", size)
+		}
+		tab, ok := tt.AccessByRole(ui.RoleButton, "字幕  "+fmt.Sprint(len(a.item().Episode.Segments)))
+		if !ok {
+			t.Fatalf("%v: the subtitle tab is missing", size)
+		}
+		if fix.Bounds.Y+fix.Bounds.H/2 != tab.Bounds.Y+tab.Bounds.H/2 {
+			t.Fatalf("%v: correction %+v is not in the tab row %+v", size, fix.Bounds, tab.Bounds)
+		}
+		focusVideoScreenshot(t, tt, "subtitle-fix-tab-row", size)
 	}
 }
 

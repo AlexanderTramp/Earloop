@@ -666,7 +666,13 @@ func (a *app) workShowItem(ctx context.Context, report func(string), show librar
 		picture = pictureOwed(ep, video)
 		if err != nil && !video.IsYouTube() && ctx.Err() == nil {
 			// A page of a publisher's own site may have no video, only audio.
+			videoErr := err
 			ep, rest, err = a.fetchPodcastEpisode(ctx, report, show, item)
+			if err == nil && unreachable(videoErr) {
+				// The page was not reached, so its video may exist: fetch it
+				// behind the sound, and keep the poster meanwhile.
+				picture = &video
+			}
 		} else if err == nil {
 			ep.Title, ep.Source = item.Title, video.Origin+" · "+show.Title
 		}
@@ -787,4 +793,16 @@ func keepKnown(updated *library.Show, old library.Show) {
 	if updated.Handle == "" {
 		updated.Banner, updated.Handle, updated.About, updated.Stats = old.Banner, old.Handle, old.About, old.Stats
 	}
+}
+
+// unreachable reports whether a download failed for not reaching the site,
+// which a later try may mend, rather than for the page having no video.
+func unreachable(err error) bool {
+	text := strings.ToLower(err.Error())
+	for _, sign := range []string{"timed out", "connection", "unable to download webpage", "no such host", "network is unreachable"} {
+		if strings.Contains(text, sign) {
+			return true
+		}
+	}
+	return false
 }

@@ -39,11 +39,15 @@ func (a *app) sentencePanel(c *ui.Context) {
 		}
 	}
 	ui.Column(c).FillWidth().Grow(1).MinHeight(sentenceListMinHeight).Padding(space3).Gap(space3).Background(surface).Border(1, line).Radius(radiusCard).Children(func() {
-		ui.Row(c).FillWidth().Wrap().Gap(space2).Children(func() {
+		ui.Row(c).FillWidth().Wrap().Gap(space1).AlignItems(ui.Center).Children(func() {
 			a.panelTab(c, tabSentences, transcriptLabel)
 			a.panelTab(c, tabBookmarks, fmt.Sprintf("收藏  %d", marked))
 			if !concealed && isEnglish(a.item().Episode) {
 				a.panelTab(c, tabGrammar, fmt.Sprintf("语法  %d", analysed))
+			}
+			if !concealed && a.sidebarTab == tabSentences {
+				ui.Spacer(c).Grow(1)
+				a.subtitleFixEntry(c)
 			}
 		})
 		if !concealed && a.sidebarTab == tabGrammar && a.grammar.open {
@@ -52,9 +56,6 @@ func (a *app) sentencePanel(c *ui.Context) {
 		}
 		if a.picking() {
 			pickHint(c)
-		}
-		if !concealed && a.sidebarTab == tabSentences {
-			a.subtitleFixEntry(c)
 		}
 		if !concealed {
 			ui.TextInput(c.Key("transcript-query"), &a.query).FillWidth().Height(heightControl).Placeholder("搜索字幕或译文").Label("字幕搜索").FontSize(fontSmall)
@@ -84,7 +85,7 @@ func (a *app) sentencePanel(c *ui.Context) {
 
 func (a *app) panelTab(c *ui.Context, tab int, label string) {
 	active := a.sidebarTab == tab
-	b := ui.ButtonBase(c.Key("sentence-tab-"+label)).Label(label).Height(heightControl).Padding(0, space3).Radius(radiusControl).TextColor(muted)
+	b := ui.ButtonBase(c.Key("sentence-tab-"+label)).Label(label).Height(heightControl).Padding(0, space2).Radius(radiusControl).TextColor(muted)
 	if active {
 		b.Background(well).TextColor(ink)
 	} else if b.Hovered() {

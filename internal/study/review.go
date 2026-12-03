@@ -43,6 +43,78 @@ func ReviewDay(t time.Time) int {
 	return int(time.Date(year, month, day, 0, 0, 0, 0, time.UTC).Unix() / 86400)
 }
 
+// ReviewBucket is the one thing a sentence asks of the learner on a given day.
+type ReviewBucket int
+
+const (
+	// BucketGone is a sentence that is removed or was never scheduled.
+	BucketGone ReviewBucket = iota
+	// BucketDue is a sentence to be heard in today's review.
+	BucketDue
+	// BucketWaiting is scheduled for a later day, or already heard today.
+	BucketWaiting
+	// BucketHard is a sentence that failed several review days.
+	BucketHard
+	// BucketArchived is an automatic sentence left unreviewed for too long.
+	BucketArchived
+	// BucketMastered is a sentence written independently and finished.
+	BucketMastered
+)
+
+// Bucket sorts the sentence by what it asks of the learner on day.
+func (r SentenceReview) Bucket(day int) ReviewBucket {
+	switch {
+	case r.Status == ReviewDone:
+		return BucketMastered
+	case r.Status == ReviewHard:
+		return BucketHard
+	case r.Status != ReviewPending:
+		return BucketGone
+	case r.Archived(day):
+		return BucketArchived
+	case r.Ready(day):
+		return BucketDue
+	}
+	return BucketWaiting
+}
+
+// NextDay is the first day after day on which the sentence can be reviewed.
+func (r SentenceReview) NextDay(day int) int {
+	return max(r.Due, day+1)
+}
+
+// ReviewSummary counts a set of sentences by bucket and tells when the next
+// ones come due, so the review page can say what today and tomorrow hold.
+type ReviewSummary struct {
+	Due, Waiting, Hard, Archived, Mastered int
+	// NextDay is the earliest day a waiting sentence is reviewed again and
+	// NextCount how many sentences share it; both are zero with none waiting.
+	NextDay, NextCount int
+}
+
+// Add counts one sentence of the set.
+func (s *ReviewSummary) Add(card SentenceReview, day int) {
+	switch card.Bucket(day) {
+	case BucketDue:
+		s.Due++
+	case BucketHard:
+		s.Hard++
+	case BucketArchived:
+		s.Archived++
+	case BucketMastered:
+		s.Mastered++
+	case BucketWaiting:
+		s.Waiting++
+		next := card.NextDay(day)
+		switch {
+		case s.NextDay == 0 || next < s.NextDay:
+			s.NextDay, s.NextCount = next, 1
+		case next == s.NextDay:
+			s.NextCount++
+		}
+	}
+}
+
 func (r SentenceReview) Archived(day int) bool {
 	return r.Status == ReviewPending && !r.Manual && day >= r.Due+ReviewArchiveDays
 }

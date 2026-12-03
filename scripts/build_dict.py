@@ -59,11 +59,11 @@ def main(src: str) -> None:
                 return part[2:].lower()
         return None
 
-    entries, inflections = {}, {}
+    entries, claims = {}, {}
     for word, r in by_word.items():
         lemma = lemma_of(r)
         if lemma and lemma != word and lemma in by_word:
-            inflections[word] = lemma  # "emerging" is a form of "emerge"
+            claims.setdefault(word, []).append(lemma)  # "emerging" is a form of "emerge"
             continue
         bits, freq = tag_bits(r["tag"]), rank(r)
         text = meaning(r["translation"])
@@ -78,8 +78,19 @@ def main(src: str) -> None:
             kind, _, form = part.partition(":")
             form = form.lower()
             if kind in ("p", "d", "i", "3", "s", "r", "t") and form != word and form not in entries and WORD.match(form):
-                inflections.setdefault(form, word)
-    inflections = {f: l for f, l in inflections.items() if l in entries and f not in entries}
+                claims.setdefault(form, []).append(word)
+
+    # Two headwords can claim one form: ECDICT says "does" is a form of the
+    # deer "doe" as well as of "do". The more frequent headword wins; on a tie
+    # the first claim stays.
+    def commonness(lemma: str) -> int:
+        return entries[lemma][3] or sys.maxsize
+
+    inflections = {}
+    for form, lemmas in claims.items():
+        candidates = [l for l in lemmas if l in entries]
+        if candidates and form not in entries:
+            inflections[form] = min(candidates, key=commonness)
 
     out = pathlib.Path(__file__).resolve().parents[1] / "internal" / "dict" / "en.json.gz"
     payload = json.dumps({"v": 2, "entries": entries, "inflections": inflections}, ensure_ascii=False, separators=(",", ":"))

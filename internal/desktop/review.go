@@ -19,7 +19,10 @@ type reviewState struct {
 	open         bool
 	from         page // the page the round was opened in
 	round, daily *reviewRound
+	words        *wordRound // a round of word review, instead of round
 	list         ui.ListState
+	filter       int  // index into reviewFilters
+	rulesOpen    bool // the schedule rules on the list are unfolded
 }
 
 type reviewRound struct {
@@ -30,6 +33,24 @@ type reviewRound struct {
 	before, grade                         *study.Grade
 	revealed, independent                 bool
 	audio                                 reviewAudio
+	outcome                               reviewTally
+	slots                                 dictationSlots // the boxes of the answer
+}
+
+// reviewTally counts what the independent answers of a round led to.
+type reviewTally struct {
+	mastered, retest, hard int
+}
+
+func (t *reviewTally) add(status study.ReviewStatus) {
+	switch status {
+	case study.ReviewDone:
+		t.mastered++
+	case study.ReviewHard:
+		t.hard++
+	default:
+		t.retest++
+	}
 }
 
 func (r *reviewRound) key() study.ReviewKey {
@@ -204,6 +225,38 @@ func (a *app) importReviewMistakes() {
 	}
 }
 
+// reviewing reports whether the sentence is in the review queue, waiting or hard.
+func (a *app) reviewing(key study.ReviewKey) bool {
+	card, found := a.reviewCard(key)
+	return found && (card.Status == study.ReviewPending || card.Status == study.ReviewHard)
+}
+
+// addSentenceReview puts a sentence of the episode in the review queue, to be
+// heard tomorrow, as when the learner adds it from the study page.
+func (a *app) addSentenceReview(ep study.Episode, seg study.Segment) {
+	key := study.ReviewKey{EpisodeID: ep.ID, Version: ep.TranscriptVersion, SegmentID: seg.ID}
+	prompt, ok := study.ReviewPrompt(ep, key, nil)
+	if !ok {
+		a.notice = "这一句现在不能加入复习。"
+		return
+	}
+	card, _ := a.reviewCard(key)
+	card.ReviewKey, card.Prompt = key, reviewPromptSnapshot(prompt)
+	card.Manual, card.HardRetest, card.StuckDays = true, false, 0
+	card.Schedule(time.Now())
+	if a.saveReviews([]study.SentenceReview{card}, nil) {
+		a.notice = "已加入复习，明天听写这句。"
+	}
+}
+
+// removeSentenceReview takes a sentence out of the review queue.
+func (a *app) removeSentenceReview(key study.ReviewKey) {
+	if card, found := a.reviewCard(key); found {
+		card.Status = study.ReviewRemoved
+		a.saveReviews([]study.SentenceReview{card}, nil)
+	}
+}
+
 func (a *app) showReview() {
 	a.finishAudioSeek(false)
 	a.stopWordAudio()
@@ -226,7 +279,10 @@ func (a *app) closeReview() {
 			r.advance()
 		}
 	}
-	a.review.round = nil
+	if a.review.words != nil {
+		a.stopWordAudio()
+	}
+	a.review.round, a.review.words = nil, nil
 	a.review.open = false
 }
 
@@ -291,6 +347,7 @@ func (a *app) finishReviewAnswer(card study.SentenceReview, reveal bool) {
 	}
 	if isDaily {
 		card.FinishDaily(now, grade)
+		r.outcome.add(card.Status)
 	} else {
 		card.Seen = day
 	}
@@ -302,12 +359,18 @@ func (a *app) finishReviewAnswer(card study.SentenceReview, reveal bool) {
 	r.assisted, r.independent = true, isDaily
 }
 
+// recoveredWordsShown is how many recovered words are named; more are counted.
+const recoveredWordsShown = 3
+
 func recoveredReviewText(before, after *study.Grade) string {
 	if before == nil || after == nil {
 		return ""
 	}
 	if words := study.RecoveredWords(*before, *after); len(words) > 0 {
-		return "上次漏写的词，这次写出来了：" + strings.Join(words, "、")
+		if len(words) > recoveredWordsShown {
+			return fmt.Sprintf("上次漏写的 %d 个词这次写出来了", len(words))
+		}
+		return "上次漏写的 " + strings.Join(words, "、") + " 这次写出来了"
 	}
 	return ""
 }

@@ -109,7 +109,7 @@ func (a *app) forgetEverything() {
 	a.lookup.book = nil
 	a.grammar.book.loaded = false
 	a.review.cards, a.review.daily = nil, nil
-	a.shows, a.updates, a.imported = nil, nil, nil
+	a.shows, a.course, a.updates, a.imported = nil, library.Show{}, nil, nil
 	a.showID, a.showItems, a.showFocus = "", nil, ""
 	a.discover.mu.Lock()
 	a.discover.latest = nil
@@ -121,6 +121,7 @@ func (a *app) forgetEverything() {
 	a.loadPreferences()
 	a.loadReviews()
 	a.loadProviders()
+	a.seedNCE()
 	a.reloadShows()
 	a.needsSetup = a.prefs.Region == ""
 }

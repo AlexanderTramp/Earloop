@@ -187,9 +187,15 @@ type RecentItem struct {
 }
 
 // RecentShowItems lists the newest episodes across all subscriptions that are
-// not in the library yet.
-func (s *Store) RecentShowItems(limit int) ([]RecentItem, error) {
-	r, err := s.db.Query(context.Background(), `SELECT show_id,document FROM show_items WHERE episode_id='' ORDER BY published DESC, rowid LIMIT ?`, limit)
+// not in the library yet, leaving out the shows named in skip.
+func (s *Store) RecentShowItems(limit int, skip ...string) ([]RecentItem, error) {
+	query := `SELECT show_id,document FROM show_items WHERE episode_id=''`
+	var args []any
+	for _, id := range skip {
+		query += ` AND show_id<>?`
+		args = append(args, id)
+	}
+	r, err := s.db.Query(context.Background(), query+` ORDER BY published DESC, rowid LIMIT ?`, append(args, limit)...)
 	if err != nil {
 		return nil, err
 	}

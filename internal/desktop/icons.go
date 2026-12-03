@@ -47,6 +47,7 @@ func init() {
 		"history":    `<path d="M3.5 12a8.5 8.5 0 1 0 2.5-6L3.5 8.5M3.5 3.5v5h5M12 8v4.5l3 1.5"/>`,
 		"headphones": `<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="13" width="4.5" height="7" rx="2.25"/><rect x="16.5" y="13" width="4.5" height="7" rx="2.25"/>`,
 		"book":       `<path d="M5 4.5h11a3 3 0 0 1 3 3V20H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11"/>`,
+		"course":     `<path d="M12 6.5C10 5 7 4.5 4 4.5V18c3 0 6 .5 8 2 2-1.5 5-2 8-2V4.5c-3 0-6 .5-8 2zM12 6.5V20"/>`,
 		"star":       `<path d="M12 3.5 14.6 9l6 .8-4.4 4.1 1.2 5.9L12 16.8 6.6 19.8l1.2-5.9L3.4 9.8l6-.8z"/>`,
 		"compass":    `<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>`,
 		"rss":        `<path d="M5 11a8 8 0 0 1 8 8M5 5a14 14 0 0 1 14 14"/><circle cx="6" cy="18" r="1.25" fill="currentColor"/>`,
@@ -83,6 +84,12 @@ func init() {
 		"split":       `<path d="M3 8h6.5m5 0H21M3 16h6.5m5 0H21M12 3.5v17"/>`,
 		"bookmark":    `<path d="M6.5 4h11v16.5L12 17l-5.5 3.5z"/>`,
 		"bookmark-on": `<path d="M6.5 4h11v16.5L12 17l-5.5 3.5z" fill="currentColor"/>`,
+
+		// Difficulty: three bars that rise, one more lit for each level. Lit bars
+		// are the "on" state, so they are solid.
+		"level-easy": `<rect x="4" y="14" width="4" height="6" rx="1" fill="currentColor"/><rect x="10" y="10" width="4" height="10" rx="1"/><rect x="16" y="6" width="4" height="14" rx="1"/>`,
+		"level-fit":  `<rect x="4" y="14" width="4" height="6" rx="1" fill="currentColor"/><rect x="10" y="10" width="4" height="10" rx="1" fill="currentColor"/><rect x="16" y="6" width="4" height="14" rx="1"/>`,
+		"level-hard": `<rect x="4" y="14" width="4" height="6" rx="1" fill="currentColor"/><rect x="10" y="10" width="4" height="10" rx="1" fill="currentColor"/><rect x="16" y="6" width="4" height="14" rx="1" fill="currentColor"/>`,
 
 		// Files and sharing.
 		"download": `<path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 20h14"/>`,

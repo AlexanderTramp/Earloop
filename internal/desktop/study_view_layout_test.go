@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"testing"
+	"time"
 
 	"earloop/internal/study"
 	"github.com/egoist/mygo/ui"
@@ -42,17 +43,64 @@ func TestStudyTasksAreCentredInTheirArea(t *testing.T) {
 			a.setMode(study.Watch)
 			a.listening.Blind = blindHidden
 			tt.Frame()
+			// The switch between tasks fades and lifts; wait for it to settle.
+			tt.Advance(time.Second)
+			tt.Frame()
 			hidden, hiddenOK := tt.Find("字幕已隐藏")
 			speed, speedOK := tt.Find("1×")
 			if !hiddenOK || !speedOK || hidden.Y+hidden.H/2 < speed.Y+speed.H+60 {
 				t.Fatalf("a short task must sit in the middle of its area, not under the controls: %+v %+v", hidden, speed)
 			}
+			// Exactly in the middle of the area under the controls, which
+			// reaches down to the card's end.
+			var area ui.Rect
+			for _, node := range tt.AccessAll() {
+				if node.Role == ui.RoleScroll && node.Bounds.Y > speed.Y && node.Bounds.W > 300 {
+					area = node.Bounds
+				}
+			}
+			if area.H == 0 {
+				t.Fatal("the task's area was not found")
+			}
+			// The task has more room below than above by its bottom padding.
+			focusPageNear(t, "a short task's middle", hidden.Y+hidden.H/2, area.Y+(area.H-space3)/2)
 			a.setMode(study.Dictation)
 			tt.Frame()
 			actions, _ := tt.Find("加入复习")
 			if row := (centre(check) + centre(actions)) / 2; math.Abs(float64(row-centre(editor))) > 40 {
 				t.Fatalf("the action row must be centred under the editor: %v %v", row, centre(editor))
 			}
+		})
+	}
+}
+
+// The sentence list is as wide as the page bar's controls above it, and their
+// outer edges line up.
+func TestStudySideListMatchesThePageBarWidth(t *testing.T) {
+	// The smallest window keeps the task's width instead.
+	for _, size := range [][2]int{{1340, 900}, {1280, 800}} {
+		t.Run(fmt.Sprintf("%dx%d", size[0], size[1]), func(t *testing.T) {
+			a := docsApp(t)
+			a.media = mediaUsable
+			a.showStudy()
+			tt := ui.NewTester(a.view, size[0], size[1])
+			tt.SetTitleBar(macBar)
+			tt.Frame()
+			toggle, ok := tt.AccessByRole(ui.RoleButton, "收起句子列表")
+			scopeRight, scopeOK := float32(0), false
+			for _, node := range tt.AccessAll() {
+				if node.Name == "界面模式" {
+					scopeRight, scopeOK = node.Bounds.X+node.Bounds.W, true
+				}
+			}
+			search, searchOK := tt.AccessByRole(ui.RoleTextField, "字幕搜索")
+			if !ok || !scopeOK || !searchOK {
+				t.Fatalf("missing controls: %v %v %v", ok, scopeOK, searchOK)
+			}
+			// The panel's border and padding stand between its edge and the field.
+			inset := space3 + 1
+			focusPageNear(t, "left edges", search.Bounds.X-inset, toggle.Bounds.X)
+			focusPageNear(t, "right edges", search.Bounds.X+search.Bounds.W+inset, scopeRight)
 		})
 	}
 }

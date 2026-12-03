@@ -104,9 +104,6 @@ func TestWindowControlsShareTheTopBandWithoutOverlap(t *testing.T) {
 						t.Fatalf("focus page: %q sits under the window controls: %+v", node.Name, b)
 					}
 				}
-				if title, ok := tt.Find("专注练习"); !ok || title.X < macBar.Left {
-					t.Fatalf("focus title is not to the right of the window controls: %+v", title)
-				}
 				focusVideoScreenshot(t, tt, "chrome-focus", size)
 			})
 		}

@@ -118,7 +118,7 @@ func TestPracticeSentencesArrivingDuringTheEndScreenJoinTheEpisode(t *testing.T)
 	}
 	tt := ui.NewTester(a.view, 1340, 900)
 	tt.Frame()
-	for _, text := range []string{"专注练习", "第 3 / 3 句", "整集已听完", "后面的字幕还在准备，准备好后可以继续练习。"} {
+	for _, text := range []string{"第 3 / 3 句", "整集已听完", "后面的字幕还在准备，准备好后可以继续练习。"} {
 		if !tt.HasText(text) {
 			t.Fatalf("missing %q", text)
 		}

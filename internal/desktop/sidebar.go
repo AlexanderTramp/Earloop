@@ -96,6 +96,9 @@ func (a *app) sidebar(c *ui.Context) {
 				if navItem(c, "open-discover", "推荐订阅", a.page == pageDiscover, func() { sidebarIcon(c, "compass") }).Clicked() {
 					a.openDiscover()
 				}
+				if navItem(c, "open-nce", "新概念英语", a.nceOpen(), func() { sidebarIcon(c, "course") }).Clicked() {
+					a.openNCE()
+				}
 				if navItem(c, "open-library", "已下载", a.page == pageLibrary, func() { sidebarIcon(c, "library") }).Clicked() {
 					a.page = pageLibrary
 				}
@@ -230,6 +233,9 @@ func (a *app) sidebarRail(c *ui.Context) {
 		}
 		if railItem(c, "open-discover", "推荐订阅", "compass", a.page == pageDiscover).Clicked() {
 			a.openDiscover()
+		}
+		if railItem(c, "open-nce", "新概念英语", "course", a.nceOpen()).Clicked() {
+			a.openNCE()
 		}
 		if railItem(c, "open-library", "已下载", "library", a.page == pageLibrary).Clicked() {
 			a.page = pageLibrary

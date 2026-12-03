@@ -25,6 +25,9 @@ var filterNames = []string{"全部", "未看完", "已看", "有字幕"}
 type showFilter struct {
 	kind  episodeFilter
 	query string
+	// book is the book of the course shown, as an index into the four books;
+	// the course lists one book at a time.
+	book  int
 	year  int // the year the calendar shows
 	month int // 1-12 narrows the list to that month; 0 means the whole year
 	// calendar is whether the month calendar is open.
@@ -89,6 +92,9 @@ func (a *app) hasSubtitles(item library.ShowItem) bool {
 }
 
 func (a *app) matches(item library.ShowItem, f showFilter) bool {
+	if book, ok := source.NCEBookOf(item.GUID); ok && book != f.book {
+		return false
+	}
 	switch f.kind {
 	case filterUnfinished:
 		if a.watched(item) {
@@ -181,6 +187,16 @@ func yearSpan(items []library.ShowItem, now time.Time) (first, last int) {
 		first, last = min(first, t.Year()), max(last, t.Year())
 	}
 	return first, last
+}
+
+// anyDated reports whether any episode says when it was published.
+func anyDated(items []library.ShowItem) bool {
+	for _, item := range items {
+		if _, ok := published(item); ok {
+			return true
+		}
+	}
+	return false
 }
 
 // monthCounts counts the episodes published in each month of a year.

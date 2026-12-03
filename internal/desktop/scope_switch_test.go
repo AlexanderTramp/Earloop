@@ -30,7 +30,7 @@ func TestScopeSwitchMovesBetweenNormalAndFocusAtTheSamePlace(t *testing.T) {
 			}
 			tt.Frame()
 			tt.Advance(300 * time.Millisecond)
-			if !a.practiceActive() || a.page != pageFocus || !tt.HasText("专注练习") {
+			if !a.practiceActive() || a.page != pageFocus || !tt.HasText(a.practicePositionLabel()) {
 				t.Fatal("the switch did not open focus practice")
 			}
 			if focus, _ := tt.Find("专注"); focus.X != normal.X || focus.Y != normal.Y {

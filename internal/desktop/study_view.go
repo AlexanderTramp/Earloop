@@ -2,15 +2,17 @@ package desktop
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 
 	"earloop/internal/playback"
-	"earloop/internal/source"
 	"earloop/internal/study"
 	"github.com/egoist/mygo/ui"
 )
 
+// mediaStage fills the box of a picture: a video, or the poster of one still
+// arriving. An episode without a picture has no box; see vinylStage.
 func (a *app) mediaStage(c *ui.Context) {
 	if a.media != mediaUsable {
 		a.mediaProblemCard(c)
@@ -25,10 +27,12 @@ func (a *app) mediaStage(c *ui.Context) {
 		}
 	} else if poster := a.posterOf(a.item().Episode); poster != nil {
 		a.posterStage(c, poster, p != nil && p.Ready(), p != nil && p.Playing())
-	} else if a.page == pageStudy {
-		a.studyAudio(c, p != nil && p.Ready(), p != nil && p.Playing())
+	} else if a.hasIllustration(a.item().Episode) {
+		pic, scene := a.illustrationOf(a.item().Episode)
+		a.illustrationStage(c, pic, scene, p != nil && p.Ready(), p != nil && p.Playing())
 	} else {
-		a.audioArtwork(c)
+		// A video's episode with no picture to show yet still offers to fetch it.
+		a.posterNotice(c)
 	}
 	if p != nil && p.Err() != nil {
 		ui.Text(c, p.Err().Error()).Absolute().Left(space4).Right(space4).Bottom(space4).TextColor(ink)
@@ -53,22 +57,39 @@ func (a *app) studyVideo(c *ui.Context, picture *ui.VideoPlayer, ready, playing 
 // posterMaxSide is the longest side a poster is decoded at.
 const posterMaxSide = 1280
 
-// posterOf is the video's own picture, for an episode whose video is still
-// being downloaded behind its sound, or nil. The stage shows it so that the
-// learner meets the video, not a black or audio-only screen.
+// posterOf is the video's own picture, for an episode that has only the sound
+// of a video (see videoOwed), or nil: the video is still being downloaded, or
+// could not be and waits for a retry. The stage shows it so that the learner
+// meets the video, never the audio artwork.
 func (a *app) posterOf(ep study.Episode) *ui.Bitmap {
-	if _, waiting := a.pictures.status[ep.ID]; !waiting && a.pictures.ready[ep.ID].path == "" {
+	video, owed := a.videoOwed(ep)
+	if !owed {
 		return nil
 	}
-	id := source.YouTubeVideoID(ep.SourceURL)
-	if id == "" {
+	if video.IsYouTube() {
+		id := video.ID
+		if bmp := a.thumbImageAt("https://i.ytimg.com/vi/"+id+"/maxresdefault.jpg", posterMaxSide); bmp != nil {
+			return bmp
+		}
+		return a.thumbImageAt("https://i.ytimg.com/vi/"+id+"/mqdefault.jpg", posterMaxSide)
+	}
+	thumb := a.imported[ep.ID].Item.Thumb
+	if thumb == "" {
 		return nil
 	}
-	if bmp := a.thumbImageAt("https://i.ytimg.com/vi/"+id+"/maxresdefault.jpg", posterMaxSide); bmp != nil {
+	if bmp := a.thumbImageAt(largerListingThumb(thumb), posterMaxSide); bmp != nil {
 		return bmp
 	}
-	return a.thumbImageAt("https://i.ytimg.com/vi/"+id+"/mqdefault.jpg", posterMaxSide)
+	return a.thumbImageAt(thumb, posterMaxSide)
 }
+
+// largerListingThumb asks BBC's image server for the large size of a listing's
+// small picture; any other address stays as it is.
+func largerListingThumb(thumb string) string {
+	return bbcSmallThumb.ReplaceAllString(thumb, "/ic/976xn/")
+}
+
+var bbcSmallThumb = regexp.MustCompile(`/ic/\d+xn/`)
 
 // posterStage is the stage of a video that is still arriving: its picture,
 // with how far the download is, and playing and pausing the sound it began
@@ -80,10 +101,7 @@ func (a *app) posterStage(c *ui.Context, poster *ui.Bitmap, ready, playing bool)
 	}
 	frame := func() {
 		ui.Image(c, poster).Fill().Fit(ui.Contain)
-		if status := a.pictures.status[a.item().Episode.ID]; status != "" {
-			ui.Text(c, "视频画面下载中 · "+status).FontSize(fontCaption).TextColor(onInk).SingleLine().Padding(space1, space3).
-				Absolute().Left(space3).Bottom(space3).Background(ui.RGBA(0, 0, 0, .6)).Radius(radiusControl)
-		}
+		a.posterNotice(c)
 	}
 	if a.page != pageStudy {
 		ui.Box(c).Fill().Children(frame)
@@ -92,49 +110,22 @@ func (a *app) posterStage(c *ui.Context, poster *ui.Bitmap, ready, playing bool)
 	ui.ButtonBase(c.Key("stage-poster-play")).Fill().Label(label).Disabled(!ready).Children(frame).OnClick(a.togglePlay)
 }
 
-// studyAudio is the stage of an audio episode on the study page: like a
-// video, the whole picture plays and pauses.
-func (a *app) studyAudio(c *ui.Context, ready, playing bool) {
-	label := "点击音频播放"
-	if playing {
-		label = "点击音频暂停"
+// posterNotice tells how the video of a poster stands: how far its download
+// is or, once it failed, a button to fetch it again.
+func (a *app) posterNotice(c *ui.Context) {
+	ep := a.item().Episode
+	if status := a.pictures.status[ep.ID]; status != "" {
+		ui.Text(c, "视频画面下载中 · "+status).FontSize(fontCaption).TextColor(onInk).SingleLine().Padding(space1, space3).
+			Absolute().Left(space3).Bottom(space3).Background(ui.RGBA(0, 0, 0, .6)).Radius(radiusControl)
+		return
 	}
-	ui.ButtonBase(c.Key("stage-audio-play")).Fill().Label(label).Disabled(!ready).Children(func() {
-		a.audioArtwork(c)
-	}).OnClick(a.togglePlay)
-}
-
-// artworkSize is the side of the cover shown on the stage of an audio episode.
-const artworkSize float32 = 176
-
-func (a *app) audioArtwork(c *ui.Context) {
-	ui.Column(c).Fill().Padding(space5).Gap(space4).Children(func() {
-		// The right margin leaves room for the zoom button.
-		ui.Row(c).FillWidth().Padding(0, 40, 0, 0).Gap(space2).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, "音频").FontSize(fontCaption).TextColor(onInkMuted)
-			ui.Box(c).Grow(1)
-			ui.Text(c, "原声").FontSize(fontCaption).TextColor(onInkMuted)
-		})
-		ui.Box(c).Grow(1).FillWidth().Center().Children(func() {
-			// The episode's own cover when it has one; headphones otherwise.
-			if bmp := a.thumbImage(a.episodeThumb(a.item().Episode)); bmp != nil {
-				ui.Box(c).Size(artworkSize, artworkSize).Radius(radiusCard).Background(inkHover).Clip().Children(func() {
-					ui.Image(c, bmp).Fill().Fit(ui.Cover)
-				})
-				return
-			}
-			ui.Box(c).Size(96, 96).Radius(48).Background(inkHover).Center().Children(func() {
-				ui.Icon(c, icons["headphones"]).Size(36, 36).TextColor(onInk)
-			})
-		})
-		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(space3).Children(func() {
-			ui.Text(c, "听觉空间").FontSize(fontTitle).TextColor(onInk)
-			ui.Box(c).Grow(1)
-			if status := a.pictures.status[a.item().Episode.ID]; status != "" {
-				ui.Text(c, status).FontSize(fontCaption).TextColor(onInkMuted).SingleLine()
-			}
-			ui.Text(c, a.practicePositionLabel()).Font("monospace").FontSize(fontCaption).TextColor(onInkMuted)
-		})
+	if _, owed := a.videoOwed(ep); !owed || a.pictures.ready[ep.ID].path != "" {
+		return
+	}
+	ui.Box(c.Key("poster-retry")).Absolute().Left(space3).Bottom(space3).Background(surface).Radius(radiusControl).Children(func() {
+		if button(c, "retry-picture", "重新获取视频画面", "download", secondaryButton).Clicked() {
+			a.retryPicture()
+		}
 	})
 }
 
@@ -176,17 +167,21 @@ func (a *app) studyBar(c *ui.Context) {
 				a.episodeStarRow(c, "study-stars", ep.ID, 14)
 			})
 		})
-		toggle := "收起句子列表"
-		if a.hideSidebar {
-			toggle = "展开句子列表"
-		}
-		if topBarAction(c, "toggle-sentences", toggle, "sidebar").Clicked() {
-			a.hideSidebar = !a.hideSidebar
-		}
-		if isEnglish(ep) {
-			a.modeSwitch(c)
-		}
-		a.scopeSwitch(c)
+		// The controls are one group: the sentence list below is as wide as
+		// the group, so that its edges are the group's (see studySide).
+		ui.Row(c.Key("study-tools")).Bind(&a.studyTools).Shrink(0).Gap(space3).AlignItems(ui.Center).Children(func() {
+			toggle := "收起句子列表"
+			if a.hideSidebar {
+				toggle = "展开句子列表"
+			}
+			if topBarAction(c, "toggle-sentences", toggle, "sidebar").Clicked() {
+				a.hideSidebar = !a.hideSidebar
+			}
+			if isEnglish(ep) {
+				a.modeSwitch(c)
+			}
+			a.scopeSwitch(c)
+		})
 	})
 }
 
@@ -224,20 +219,12 @@ func (a *app) studyCard(c *ui.Context) {
 		taskMinHeight = 260
 	}
 	ui.Column(c).Grow(1).MinWidth(0).FillHeight().Gap(space3).Children(func() {
-		stage := ui.Box(c.Key("stage")).Radius(radiusCard).Clip()
-		if a.player != nil && a.player.Video() != nil {
-			// The stage is the picture's own size, as on the focus page, so
-			// no empty band is left above or below it.
-			ratio := videoRatio(a.player.Video())
-			stage.FillWidth().MaxWidth(height / 2 * ratio).AspectRatio(ratio).AlignSelf(ui.Center).MinHeight(0).Background(canvas)
+		if a.vinylStage() {
+			// The record sits on the page, with no box of its own.
+			ui.Box(c.Key("stage")).FillWidth().Shrink(0).Padding(space3, 0).Center().Children(func() { a.audioStage(c) })
 		} else {
-			stage.Height(height / 2).MinHeight(0).Shrink(1).FillWidth().Background(ink)
+			a.pictureStage(c, height)
 		}
-		hovered := stage.Hovered()
-		stage.Children(func() {
-			a.mediaStage(c)
-			a.collapseButton(c, hovered)
-		})
 		a.stageControls(c)
 		ui.Row(c).FillWidth().Shrink(0).Wrap().Justify(ui.SpaceBetween).Gap(space2).AlignItems(ui.Center).Children(func() {
 			ui.Row(c).Shrink(0).Gap(space2).AlignItems(ui.Center).Children(func() {
@@ -245,8 +232,16 @@ func (a *app) studyCard(c *ui.Context) {
 			})
 			a.optionPills(c)
 		})
-		ui.Scroll(c.Key("study-task")).Grow(1).MinHeight(taskMinHeight).FillWidth().Children(func() {
-			ui.Column(c).FillWidth().FillHeight().MinHeight(taskMinHeight).Padding(0, space2, space3, space2).Gap(space3).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
+		// The task fills the area under the controls, so a task that fits sits
+		// in the middle of it; a taller one scrolls as before. The area's
+		// height is the committed one, a frame behind the layout.
+		area := a.studyTask.Bounds(c).H
+		if area != a.studyTaskUsed || area == 0 {
+			a.studyTaskUsed = area
+			c.Invalidate()
+		}
+		ui.Scroll(c.Key("study-task")).Bind(&a.studyTask).Grow(1).MinHeight(taskMinHeight).FillWidth().Children(func() {
+			ui.Column(c).FillWidth().MinHeight(max(taskMinHeight, area)).Padding(0, space2, space3, space2).Gap(space3).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
 				view := ui.Box(c.Key("study-task-view-" + string(mode))).FillWidth().Gap(space3).Transition(practiceSwap)
 				view.Children(func() {
 					switch mode {
@@ -267,6 +262,28 @@ func (a *app) studyCard(c *ui.Context) {
 				})
 			})
 		})
+	})
+}
+
+// pictureStage is the box of a video, or of the stage that stands in for one
+// while it loads or cannot play, with the corner button that leaves the page.
+func (a *app) pictureStage(c *ui.Context, height float32) {
+	stage := ui.Box(c.Key("stage")).Radius(radiusCard).Clip()
+	if a.player != nil && a.player.Video() != nil {
+		// The stage is the picture's own size, as on the focus page, so
+		// no empty band is left above or below it.
+		ratio := videoRatio(a.player.Video())
+		stage.FillWidth().MaxWidth(height / 2 * ratio).AspectRatio(ratio).AlignSelf(ui.Center).MinHeight(0).Background(canvas)
+	} else if a.hasIllustration(a.item().Episode) {
+		// An illustration has its own ratio as well, and no band either.
+		stage.FillWidth().MaxWidth(height / 2 * sceneRatio).AspectRatio(sceneRatio).AlignSelf(ui.Center).MinHeight(0).Background(canvas)
+	} else {
+		stage.Height(height / 2).MinHeight(0).Shrink(1).FillWidth().Background(ink)
+	}
+	hovered := stage.Hovered()
+	stage.Children(func() {
+		a.mediaStage(c)
+		a.collapseButton(c, hovered)
 	})
 }
 
@@ -307,17 +324,45 @@ func (a *app) captionArea(c *ui.Context) {
 	}
 }
 
-// studySide holds the independently scrollable sentence list.
+// studyToolsGuess is the width of the page bar's controls at the default
+// fonts, used until they have been laid out once.
+const studyToolsGuess float32 = 413
+
+// studyCardMinWidth is the width the video, its controls and the task keep
+// beside the sentence list; the controls above the list stay the longer of
+// the two only while there is room for it.
+const studyCardMinWidth float32 = 484
+
+// studySide holds the independently scrollable sentence list. It is as wide
+// as the page bar's controls above it, which are the longer of the two, so
+// that the list and the controls share their edges. In a window too narrow
+// to give the task its width it keeps its own.
 func (a *app) studySide(c *ui.Context) {
 	if a.hideSidebar {
 		return
 	}
-	width := sentencePanelWidth
+	tools := a.studyTools.Bounds(c).W
+	if tools == 0 {
+		// Not laid out yet. A wrong first guess leaves the text of the page
+		// beside it laid out too wide, so the guess is the usual width.
+		tools = studyToolsGuess
+	}
+	if tools != a.studyToolsUsed {
+		// The group's committed width is one frame behind the layout.
+		a.studyToolsUsed = tools
+		c.Invalidate()
+	}
+	viewport, _ := c.Size()
+	rail := sidebarWidth
+	if a.prefs.CompactSidebar {
+		rail = railWidth
+	}
+	room := viewport - rail - 2*space5 - space4 - studyCardMinWidth
+	width := max(sentencePanelWidth, min(tools, room))
 	if a.sidebarTab == tabGrammar && a.grammarPossible() {
-		viewport, _ := c.Size()
 		// At the minimum window size, leave the playback options the same
 		// width as on the subtitle tab. Give wider windows to the analysis.
-		width = min(grammarPanelWidth, max(sentencePanelWidth, viewport*0.30))
+		width = max(width, min(grammarPanelWidth, max(sentencePanelWidth, viewport*0.30)))
 	}
 	ui.Column(c).Width(width).FillHeight().Children(func() { a.sentencePanel(c) })
 }
@@ -457,7 +502,7 @@ func (a *app) playbackButtons(c *ui.Context) {
 				label = "重新隐藏原句"
 			}
 			if iconAction(c, "blind-reveal", label, "eye").Size(28, 28).Radius(14).Clicked() {
-				a.listening.BlindReveal = !a.listening.BlindReveal
+				a.toggleBlindReveal()
 			}
 		}
 		timecode(c, a.practicePositionLabel()).Padding(2, space2).Background(well).Radius(radiusControl)
@@ -519,6 +564,7 @@ func (a *app) optionPills(c *ui.Context) {
 			}
 		}
 		a.grammarSwitch(c)
+		a.difficultyButton(c, item.Episode)
 		if !a.concealsPracticeAnswer() && button(c, "subtitle-display", []string{"双语", "原文", "译文", "隐藏"}[a.subtitleView], "captions", groupedButton).Height(28).Padding(0, space2).Clicked() {
 			a.subtitleView = (a.subtitleView + 1) % 4
 		}
@@ -613,6 +659,7 @@ func (a *app) gradeAnswer() {
 		return
 	}
 	a.noteSentence(study.Dictation, s.ID, g.Accuracy)
+	a.noteOutcome(s.ID, study.OutcomeOfAccuracy(g.Accuracy))
 	if celebrated(study.Speech{Accuracy: g.Accuracy, Completeness: g.Accuracy}) {
 		a.celebration = time.Now()
 	}

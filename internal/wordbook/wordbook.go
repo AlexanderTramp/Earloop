@@ -27,6 +27,11 @@ type Word struct {
 	Start        float64 `json:"start"`
 	End          float64 `json:"end"`
 	Added        int64   `json:"added"`
+	// Step, Due and Mastered are the review schedule (review.go). A word saved
+	// before reviews existed has none and is scheduled from the day it was added.
+	Step     int  `json:"step,omitempty"`
+	Due      int  `json:"due,omitempty"`
+	Mastered bool `json:"mastered,omitempty"`
 }
 
 // Book is the saved words and the known words, keyed by headword.

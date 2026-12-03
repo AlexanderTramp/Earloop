@@ -1,5 +1,23 @@
 # Third-party notices
 
+## 新概念英语
+
+侧栏的「新概念英语」使用 [iChochy/NCE](https://github.com/iChochy/NCE) 整理并托管的课文音频和
+中英对照 LRC 字幕。Earloop 只内置课文目录（`internal/source/nce.json`），音频和字幕在用户点开
+课文时从 `nce.mleo.site` 下载，不随安装包分发。
+
+- iChochy/NCE — Copyright (c) 2025 iChochy, MIT License（许可文本与下文相同）
+- 美音音频来自 [tangx/New-Concept-English](https://github.com/tangx/New-Concept-English)
+- 中文字幕由原项目用 Gemini AI 生成，可能有少量错误
+
+每课的封面和插图（吉卜力风格，AI 绘制）来自 [xiao2shiqi/visual-nce](https://github.com/xiao2shiqi/visual-nce)
+（MIT License，许可文本与下文相同）。Earloop 只内置每课用到哪些图、从第几秒起切换的清单
+（`internal/source/nce_scenes.json`），图片在打开课文时经 jsDelivr 下载，固定到提交
+`d8b980b604a8ff453dda3f980c3ffd04e63ff218`，不随安装包分发。
+
+按原项目的说明，这些内容来自互联网，仅供个人学习研究、非商业用途，Earloop 不拥有其版权。
+请支持正版教材与音频；如有侵权，请联系原项目（qim.dev@icloud.com）处理。
+
 ## 听写按键声
 
 听写时的按键声（`internal/desktop/keysounds`）取自 [Battuta](https://github.com/wormforce/battuta)

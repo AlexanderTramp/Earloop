@@ -140,6 +140,7 @@ func (s *Store) DeleteEpisode(id string) error {
 		{SQL: `DELETE FROM bookmarks WHERE episode_id=?`, Args: []any{id}},
 		{SQL: `DELETE FROM grammar_notes WHERE episode_id=?`, Args: []any{id}},
 		{SQL: `DELETE FROM learning WHERE episode_id=?`, Args: []any{id}},
+		{SQL: `DELETE FROM settings WHERE key=?`, Args: []any{difficultyKey(id)}},
 		{SQL: `DELETE FROM transcript_versions WHERE episode_id=?`, Args: []any{id}},
 		{SQL: `UPDATE show_items SET episode_id='' WHERE episode_id=?`, Args: []any{id}},
 		{SQL: `DELETE FROM episodes WHERE id=?`, Args: []any{id}},

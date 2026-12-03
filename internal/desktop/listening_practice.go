@@ -92,7 +92,7 @@ func (a *app) blindRevealButton(c *ui.Context) {
 		label = "重新隐藏原句"
 	}
 	button(c, "blind-reveal", label, "eye", secondaryButton).Height(heightLarge).Padding(0, space2).FontSize(fontTitle).OnClick(func() {
-		a.listening.BlindReveal = !a.listening.BlindReveal
+		a.toggleBlindReveal()
 	})
 }
 
@@ -381,6 +381,7 @@ func (a *app) submitFill(attempt *study.FillAttempt, count int) {
 	if fillReady(attempt, count) {
 		attempt.Submitted = true
 		a.persistPractice()
+		a.noteOutcome(a.segment().ID, study.OutcomeOfAccuracy(fillAccuracy(attempt.Prompt, attempt)))
 	}
 }
 

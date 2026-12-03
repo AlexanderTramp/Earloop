@@ -378,5 +378,8 @@ func (a *app) showByID(id string) *library.Show {
 			return &a.shows[i]
 		}
 	}
+	if id != "" && a.course.ID == id {
+		return &a.course
+	}
 	return nil
 }

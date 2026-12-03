@@ -327,10 +327,11 @@ func TestPlayerBarPreviewShowsExpandIconOnHover(t *testing.T) {
 	}
 }
 
-// TestStudyVideoCollapsesToThePlayerBar checks the video's corner button: it
-// shows under the pointer only, and leads back to the page the study page was
-// opened from, where the player bar shows the episode.
-func TestStudyVideoCollapsesToThePlayerBar(t *testing.T) {
+// TestStudyAudioShowsABareRecordAndLeavesToThePlayerBar checks that an audio
+// episode's stage is the record alone, with no box or corner button around it,
+// and that the back button leads to the page the study page was opened from,
+// where the player bar shows the episode.
+func TestStudyAudioShowsABareRecordAndLeavesToThePlayerBar(t *testing.T) {
 	s, err := library.Open(filepath.Join(t.TempDir(), "library.sqlite"))
 	if err != nil {
 		t.Fatal(err)
@@ -343,20 +344,14 @@ func TestStudyVideoCollapsesToThePlayerBar(t *testing.T) {
 	a := &app{store: s, current: 0, page: pageLibrary, media: mediaUsable, items: []library.Item{{Episode: ep, Session: study.Session{Mode: study.Watch, SegmentID: "a", Rate: 1}}}, bookmarks: map[string]bool{}}
 	a.showStudy()
 	tt := newTester(a, 1280, 900)
-	r, ok := tt.Find("听觉空间")
-	if !ok {
-		t.Fatal("stage not found")
+	record, ok := tt.Find("点击音频播放")
+	if !ok || record.W < vinylWidth-1 || record.W > vinylWidth+1 || record.H < vinylHeight-1 || record.H > vinylHeight+1 {
+		t.Fatalf("an audio episode shows a bare record, with its tonearm, and no box: %+v", record)
 	}
-	if _, ok = tt.Find("收起到播放栏"); ok {
-		t.Fatal("the button belongs to the hovered video only")
-	}
-	tt.Move(r.X+r.W/2, r.Y+r.H/2)
+	tt.Move(record.X+record.W/2, record.Y+record.H/2)
 	tt.Frame()
-	if err = tt.Click("收起到播放栏"); err != nil || a.page != pageLibrary {
-		t.Fatalf("collapse: %v, page %d", err, a.page)
-	}
-	if _, ok = newTester(a, 1280, 900).Find("继续学习 Practice"); !ok {
-		t.Fatal("the player bar must show the episode after collapsing")
+	if _, ok = tt.Find("收起到播放栏"); ok {
+		t.Fatal("the record has no box to collapse; the back button leaves the page")
 	}
 	a.showStudy()
 	tt = newTester(a, 1280, 900)

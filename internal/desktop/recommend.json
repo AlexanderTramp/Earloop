@@ -148,6 +148,30 @@
     "default": false
   },
   {
+    "name": "ABC News: Start Here",
+    "link": "https://feeds.megaphone.fm/ESP8447327256",
+    "region": "global",
+    "group": "news",
+    "about": "ABC News 工作日新闻播客，约 20 分钟梳理当天美国与国际头条。",
+    "default": false
+  },
+  {
+    "name": "ABC News",
+    "link": "https://www.youtube.com/channel/UCBi2mrWuNuyYy4gbM6fU18Q",
+    "region": "global",
+    "group": "news",
+    "about": "ABC News 官方频道：全国新闻视频和 World News Tonight 片段，免费观看。",
+    "default": false
+  },
+  {
+    "name": "Eyewitness News ABC7NY",
+    "link": "https://www.youtube.com/channel/UCrlIS7z20CnVaCrMvdkig_g",
+    "region": "global",
+    "group": "news",
+    "about": "纽约本地台 ABC7（WABC）官方频道：纽约突发、交通和天气报道。",
+    "default": false
+  },
+  {
     "name": "The Daily",
     "link": "https://feeds.simplecast.com/54nAGcIl",
     "region": "global",

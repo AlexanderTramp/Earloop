@@ -113,10 +113,7 @@ func (a *app) saveWords() {
 // buttons; scope tells apart the places one sentence is shown at once. style
 // gives the line its size, weight and alignment.
 func (a *app) englishLine(c *ui.Context, scope string, seg study.Segment, style func(ui.Element)) {
-	karaoke := -1
-	if scope == "caption" || scope == "practice" {
-		karaoke = a.karaokeWordIndex(seg)
-	}
+	karaoke := a.karaokeWordIndex(seg)
 	lookup := a.lookupOn()
 	if !lookup && karaoke < 0 {
 		style(ui.Text(c, seg.Text))
@@ -130,7 +127,11 @@ func (a *app) englishLine(c *ui.Context, scope string, seg study.Segment, style 
 		wordIndex := 0
 		for i, part := range parts {
 			if !part.Word {
-				ui.Text(c, part.Text)
+				// Punctuation goes with the word before it.
+				gap := ui.Text(c, part.Text)
+				if karaoke >= 0 && wordIndex-1 >= karaoke {
+					gap.TextColor(withAlpha(ink, karaokeUpcoming))
+				}
 				continue
 			}
 			index := wordIndex
@@ -168,33 +169,49 @@ func (a *app) englishLine(c *ui.Context, scope string, seg study.Segment, style 
 	})
 }
 
+// karaokeUpcoming is how much of the text colour a word still to come keeps.
+// The muted colour was too close to the text colour to tell the two apart at a
+// glance; this fades the word towards the page instead, in any palette.
+const karaokeUpcoming float32 = .4
+
 // karaokeWord colours a word by how far the sentence has been read: words
 // already said keep the text colour, the one being said is highlighted, and
-// those still to come are muted.
+// those still to come are faded. The colour eases over a moment, so the voice
+// seems to sweep across the line.
 func karaokeWord(word ui.Element, index, current int) {
 	if current < 0 {
 		return
 	}
+	word.Transition(practiceColors)
 	switch {
 	case index == current:
 		word.Background(well).TextColor(ink)
 	case index < current:
 		word.TextColor(ink)
 	default:
-		word.TextColor(muted)
+		word.TextColor(withAlpha(ink, karaokeUpcoming))
 	}
 }
 
-// karaokeWordIndex is the word of the playing sentence being read, or -1 when
-// seg is not the sentence now playing. Only the caption and focus prompt
-// follow the voice; the sentence list stays plain.
+// karaokeWordIndex is the word of the current sentence being read, or -1 when
+// seg is not the current sentence or none of it has been read yet. Every place
+// that shows the sentence follows the voice: the caption, the focus prompt and
+// the sentence list. A paused sentence keeps how far it was read.
 func (a *app) karaokeWordIndex(seg study.Segment) int {
 	cur := a.segment()
-	if seg.ID != cur.ID || a.player == nil || !a.player.Ready() || !a.player.Playing() {
+	if seg.ID != cur.ID || a.player == nil || !a.player.Ready() {
 		return -1
 	}
-	return study.SpokenWordIndex(seg.Text, seg.Start, seg.End, a.player.Position().Seconds())
+	pos := a.player.Position().Seconds()
+	if !a.player.Playing() && pos <= seg.Start+karaokeStartSlack {
+		return -1
+	}
+	return study.SpokenWordIndex(seg.Text, seg.Start, seg.End, pos)
 }
+
+// karaokeStartSlack is how close to a sentence's start, in seconds, a paused
+// player still counts as not having read anything of it.
+const karaokeStartSlack = .05
 
 // openWord shows the card of a clicked word. The video pauses, or the line
 // would change under the card.

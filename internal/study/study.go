@@ -138,8 +138,11 @@ func parseCues(data []byte, version string, firstIndex int, repair bool) ([]Segm
 	}
 	text := strings.TrimPrefix(string(data), "\ufeff")
 	text = strings.ReplaceAll(strings.ReplaceAll(text, "\r\n", "\n"), "\r", "\n")
-	if isTTML(text) {
+	switch {
+	case isTTML(text):
 		text = ttmlToSRT(text)
+	case isLRC(text):
+		text = lrcToSRT(text)
 	}
 	var segments []Segment
 	for _, block := range blankLines.Split(strings.TrimSpace(text), -1) {

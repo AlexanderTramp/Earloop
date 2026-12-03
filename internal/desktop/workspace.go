@@ -33,6 +33,7 @@ func (a *app) view(c *ui.Context) {
 		}
 		a.windowBody(c)
 		a.toast(c)
+		a.suggestionCard(c)
 		if !a.review.open {
 			a.wordCard(c)
 			a.microphoneDialog(c)
@@ -59,7 +60,7 @@ func (a *app) windowBody(c *ui.Context) {
 				a.reviewPage(c)
 				return
 			}
-			headerTopBand(c, space4)
+			mainTopBand(c, space4)
 			a.focusPage(c)
 		})
 	} else {
@@ -179,6 +180,8 @@ func (a *app) libraryPage(c *ui.Context) {
 	ui.TextInput(c.Key("library-search"), &a.libraryQuery).Placeholder("搜索标题").Label("已下载搜索").FillWidth().Height(heightLarge)
 	if len(rows) == 0 {
 		note(c, "没有匹配的内容。可以在左侧点击「添加素材」添加。")
+	} else if a.startingOut() {
+		note(c, startHint)
 	}
 	cols := a.libraryColumns(c)
 	grid := libraryGridRows(rows, cols)
@@ -371,6 +374,12 @@ func (a *app) libraryCard(c *ui.Context, el ui.Element, i int) {
 				ui.Column(c).FillWidth().Gap(space1).Padding(0, space1, space1, space1).Children(func() {
 					ui.Text(c, ep.Title).FillWidth().FontSize(fontBody).Bold().LineHeight(lineHeight).MaxLines(2).MinHeight(fontBody * lineHeight * 2).TextAlign(ui.Start)
 					caption(c, fmt.Sprintf("%02d 句 / %s", len(ep.Segments), sourceLabel(ep))).SingleLine()
+					if v, ok := a.difficultyOf(ep); ok {
+						ui.Row(c).FillWidth().Gap(space1).AlignItems(ui.Center).Children(func() {
+							icon(c, iconName(v.level), 14)
+							caption(c, v.text()).SingleLine()
+						})
+					}
 					a.episodeStarRow(c, "stars-"+ep.ID, ep.ID, 14)
 				})
 			})

@@ -42,20 +42,24 @@ func (a *app) focusPage(c *ui.Context) {
 		coveredVideo(c.Key("focus-hidden-video"), p.Video(), "专注媒体载入")
 	}
 	auxiliary := a.focus.Auxiliary
-	title := "专注练习"
-	if auxiliary != "" {
-		switch auxiliary {
-		case "grammar":
-			title = "语法分析"
-		}
+	// The practice itself needs no title: the scope switch already says where
+	// the learner is. An auxiliary view is named, as it replaces the task.
+	title := ""
+	switch auxiliary {
+	case "grammar":
+		title = "语法分析"
 	}
-	ui.Row(c.Key("focus-header")).FillWidth().Height(topBarHeight).Shrink(0).Gap(space4).Padding(0, 0, 0, headerInset(c)).AlignItems(ui.Center).DragWindow().Children(func() {
+	// The header has the playback page's band above it and the same gap below,
+	// so the scope switch does not move between the two pages.
+	ui.Row(c.Key("focus-header")).FillWidth().Height(topBarHeight).Shrink(0).Gap(space4).AlignItems(ui.Center).DragWindow().Children(func() {
 		// The scope switch is the way out of focus practice; only an open
 		// auxiliary view needs a way back of its own.
 		if auxiliary != "" && button(c, "focus-back", "返回练习", "back", secondaryButton).Clicked() {
 			a.closeFocusAuxiliary()
 		}
-		ui.Text(c, title).FontSize(fontTitle).Bold()
+		if title != "" {
+			ui.Text(c, title).FontSize(fontTitle).Bold()
+		}
 		ui.Box(c).Grow(1)
 		if auxiliary == "" {
 			a.focusMethods(c)
@@ -63,15 +67,10 @@ func (a *app) focusPage(c *ui.Context) {
 		timecode(c, a.practicePositionLabel())
 		a.scopeSwitch(c)
 	})
-	if auxiliary == "" && !completed {
-		ui.Box(c.Key("focus-progress")).FillWidth().Height(3).Shrink(0).Radius(2).Clip().Children(func() {
-			ui.Progress(c, a.focusProgress()).FillWidth().Height(3).Label("整集进度")
-		})
-	}
 	_, viewport := c.Size()
 	ui.Scroll(c.Key("focus-scroll")).FillWidth().Grow(1).Children(func() {
 		ui.Column(c).FillWidth().MinHeight(viewport-topBarHeight-space5*3).Padding(space5, space4).Gap(space4).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-			ui.Column(c.Key("focus-task")).FillWidth().MaxWidth(focusTaskMaxWidth).Gap(space4).Padding(space5).Background(surface).Border(1, line).Radius(radiusCard).Clip().Children(func() {
+			ui.Column(c.Key("focus-task")).FillWidth().MaxWidth(focusTaskMaxWidth).Gap(space5).Padding(space5).Background(surface).Border(1, line).Radius(radiusCard).Clip().Children(func() {
 				if a.focus.Finished {
 					a.focusCompletion(c)
 					return
@@ -124,6 +123,10 @@ func (a *app) focusVideo(c *ui.Context) {
 	var picture *ui.VideoPlayer
 	if a.player != nil {
 		picture = a.player.Video()
+	}
+	if a.vinylStage() {
+		ui.Box(c.Key("focus-video")).AlignSelf(ui.Center).Children(func() { a.audioStage(c) })
+		return
 	}
 	focusVideoFrame(c, picture).Children(func() { a.mediaStage(c) })
 }
@@ -275,7 +278,9 @@ func (a *app) shadowControl(c *ui.Context, id, label, glyph, hint string, key ui
 func (a *app) focusControls(c *ui.Context) {
 	busy := a.focusShadowBusy()
 	concealed := a.concealsPracticeAnswer()
-	ui.Row(c.Key("focus-controls")).FillWidth().Gap(space2).Height(heightLarge).Role(ui.RoleToolbar).Label("练习控制").Children(func() {
+	// The controls stand apart from the task above them, which is the page's
+	// subject; the gap is the card's own plus this margin.
+	ui.Row(c.Key("focus-controls")).FillWidth().Gap(space2).Height(heightLarge).Margin(space4, 0, 0, 0).Role(ui.RoleToolbar).Label("练习控制").Children(func() {
 		ui.Row(c.Key("focus-tools-start")).Grow(1).Basis(0).MinWidth(0).Gap(space2).AlignItems(ui.Center).Children(func() {
 			if !concealed {
 				ui.Toggle(c.Key("focus-translation"), &a.focus.Translation, "").Size(heightLarge, heightLarge).Border(1, line).
@@ -387,21 +392,4 @@ func (a *app) focusCompletion(c *ui.Context) {
 			a.exitFocus()
 		}
 	})
-}
-
-// focusProgress is how far through the episode the current sentence is.
-func (a *app) focusProgress() float64 {
-	units := a.focus.units
-	if len(units) == 0 {
-		return 0
-	}
-	index := a.index()
-	done := 0
-	for i, unit := range units {
-		if index >= unit.First && index <= unit.Last {
-			done = i + 1
-			break
-		}
-	}
-	return float64(done) / float64(len(units))
 }

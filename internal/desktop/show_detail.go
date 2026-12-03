@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"earloop/internal/library"
+	"earloop/internal/source"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -24,16 +25,35 @@ func (a *app) showDetail(c *ui.Context, show library.Show) {
 	}
 	a.prepareBlurbs(show.ID, a.showItems)
 	now := time.Now()
-	rows := a.showRows(a.showItems, a.showFilter, columnsOf(show), a.canLoadMore(show))
+	columns := a.columnsFor(c, show)
+	rows := a.showRows(a.showItems, a.showFilter, columns, a.canLoadMore(show))
 	a.showList.Key = func(i int) any { return rows[i].key() }
 	a.scrollToFocus(rows)
-	staggeredRows(c, "show-items-"+show.ID, a.showList, len(rows), 0, func(i int) {
-		ui.Box(c.Key("show-row-" + rows[i].key())).FillWidth().Children(func() {
+	// The course's cards enter again whenever another book is chosen.
+	var run uint64
+	if isNCE(show) {
+		run = uint64(a.showFilter.book) + 1
+	}
+	staggeredList(c, "show-items-"+show.ID, a.showList, len(rows), run, func(i int, entry listEntry) {
+		box := ui.Box(c.Key("show-row-" + rows[i].key())).FillWidth()
+		// Cards of a grid enter one by one; any other row enters as a whole,
+		// except the course's heading and filters, which stay as they are
+		// while its books are switched.
+		if !a.rowEntersByCard(rows[i], columns) && !(isNCE(show) && rows[i].kind <= rowFilters) {
+			entry.apply(box, i, 0, 1)
+		}
+		box.Children(func() {
 			ui.Column(c).FillWidth().MaxWidth(showPageWidth).Children(func() {
-				a.showRow(c, show, rows[i], now)
+				a.showRow(c, show, rows[i], now, columns, entry, i)
 			})
 		})
 	}).Grow(1).FillWidth()
+}
+
+// rowEntersByCard says that a row is a line of cards in a grid, each of which
+// enters on its own.
+func (a *app) rowEntersByCard(row showRow, columns int) bool {
+	return row.kind == rowEpisodes && columns > 1
 }
 
 // scrollToFocus brings the row of the pointed-at episode into view, and stops
@@ -64,7 +84,7 @@ func (a *app) rowHasFocus(row showRow) bool {
 	return false
 }
 
-func (a *app) showRow(c *ui.Context, show library.Show, row showRow, now time.Time) {
+func (a *app) showRow(c *ui.Context, show library.Show, row showRow, now time.Time, columns int, entry listEntry, index int) {
 	switch row.kind {
 	case rowHead:
 		a.showHead(c, show)
@@ -73,7 +93,7 @@ func (a *app) showRow(c *ui.Context, show library.Show, row showRow, now time.Ti
 	case rowFilters:
 		a.episodeFilters(c)
 	case rowEpisodes:
-		a.episodeRow(c, show, row.items, now)
+		a.episodeRow(c, show, row.items, now, columns, entry, index)
 	case rowMore:
 		a.loadMore(c, show)
 	case rowNothing:
@@ -104,9 +124,12 @@ func (a *app) showHead(c *ui.Context, show library.Show) {
 				if show.Error != "" {
 					ui.Text(c, "上次更新失败："+show.Error).FontSize(fontSmall).Bold()
 				}
-				ui.Row(c).Gap(space2).Padding(space1, 0, 0, 0).AlignItems(ui.Center).Children(func() {
-					a.showActions(c, show)
-				})
+				// The course has nothing to refresh or to unsubscribe from.
+				if !isNCE(show) {
+					ui.Row(c).Gap(space2).Padding(space1, 0, 0, 0).AlignItems(ui.Center).Children(func() {
+						a.showActions(c, show)
+					})
+				}
 			})
 		})
 	})
@@ -138,9 +161,12 @@ func showMeta(show library.Show) string {
 	} else if show.Author != "" {
 		parts = append(parts, show.Author)
 	}
-	if show.Stats != "" {
+	switch {
+	case show.Stats != "":
 		parts = append(parts, show.Stats)
-	} else {
+	case isNCE(show):
+		parts = append(parts, fmt.Sprintf("%d 篇课文 / 已下载 %d", show.Total, show.Imported))
+	default:
 		parts = append(parts, fmt.Sprintf("%d 集 / 已下载 %d", show.Total, show.Imported))
 	}
 	return strings.Join(parts, " · ")
@@ -269,19 +295,25 @@ func (a *app) episodeFilters(c *ui.Context) {
 	f := &a.showFilter
 	ui.Column(c).FillWidth().Gap(space3).Children(func() {
 		ui.Row(c).FillWidth().Gap(space3).AlignItems(ui.Center).Children(func() {
+			if a.nceOpen() {
+				a.bookSwitch(c)
+			}
 			if i := segmented(c, "episode-filter", filterNames, int(f.kind)); i >= 0 {
 				f.kind = episodeFilter(i)
 			}
 			ui.Box(c).Grow(1)
 			ui.TextInput(c.Key("episode-query"), &f.query).Width(220).Height(heightControl).Placeholder("搜索本节目").Label("搜索单集").FontSize(fontSmall)
-			cal := toneIconAction(c, "calendar-toggle", "按月份查看", "calendar", onCanvas())
-			if f.calendar {
-				cal.Background(well).TextColor(ink)
-			}
-			if cal.Clicked() {
-				f.calendar = !f.calendar
-				if !f.calendar {
-					f.month = 0
+			// A listing with no dates, the course's, has no months to pick.
+			if anyDated(a.showItems) {
+				cal := toneIconAction(c, "calendar-toggle", "按月份查看", "calendar", onCanvas())
+				if f.calendar {
+					cal.Background(well).TextColor(ink)
+				}
+				if cal.Clicked() {
+					f.calendar = !f.calendar
+					if !f.calendar {
+						f.month = 0
+					}
 				}
 			}
 		})
@@ -291,15 +323,14 @@ func (a *app) episodeFilters(c *ui.Context) {
 
 // episodeRow is one row of episodes: cards side by side for a video channel,
 // a single list entry for a podcast.
-func (a *app) episodeRow(c *ui.Context, show library.Show, items []int, now time.Time) {
-	columns := columnsOf(show)
+func (a *app) episodeRow(c *ui.Context, show library.Show, items []int, now time.Time, columns int, entry listEntry, row int) {
 	if columns == 1 {
 		a.episodeListItem(c, show, a.showItems[items[0]], now)
 		return
 	}
 	ui.Row(c).FillWidth().Gap(space4).Padding(space3, 0, space3, 0).Children(func() {
-		for _, i := range items {
-			a.episodeCard(c, show, a.showItems[i], now)
+		for column, i := range items {
+			a.episodeCard(c, show, a.showItems[i], now, entry, row, column, columns)
 		}
 		// Short rows keep their cells as wide as the others.
 		for range columns - len(items) {
@@ -354,10 +385,10 @@ func (a *app) episodeListItem(c *ui.Context, show library.Show, item library.Sho
 
 // episodeCard is one episode: its picture with progress, title, and how often
 // and when it was published. Clicking imports it, or opens it once imported.
-func (a *app) episodeCard(c *ui.Context, show library.Show, item library.ShowItem, now time.Time) {
+func (a *app) episodeCard(c *ui.Context, show library.Show, item library.ShowItem, now time.Time, entry listEntry, row, column, columns int) {
 	idx := a.libraryIndexOf(item)
 	imported := idx >= 0
-	box := ui.Box(c.Key("show-item-" + item.GUID)).Grow(1).Basis(0)
+	box := entry.apply(ui.Box(c.Key("show-item-"+item.GUID)).Grow(1).Basis(0), row, column, columns)
 	if item.GUID == a.showFocus {
 		box.Border(2, ink).Radius(radiusCard).Background(well)
 	}
@@ -372,7 +403,9 @@ func (a *app) episodeCard(c *ui.Context, show library.Show, item library.ShowIte
 			ui.Column(c).FillWidth().Gap(space2).Children(func() {
 				a.wideThumb(c, itemThumb(&show, item), "headphones", a.progressFraction(idx), durationText(a.itemSeconds(item)))
 				ui.Text(c, item.Title).FontSize(fontBody).Bold().LineHeight(lineHeight).MaxLines(2).TextAlign(ui.Start)
-				ui.Text(c, a.episodeLine(item, now, false)).FontSize(fontCaption).TextColor(muted).MaxLines(1)
+				if line := a.episodeLine(item, now, false); line != "" {
+					ui.Text(c, line).FontSize(fontCaption).TextColor(muted).MaxLines(1)
+				}
 				ui.Row(c).Gap(space1).Children(func() {
 					a.focusTag(c, item)
 					for _, tag := range a.episodeTags(item, imported) {
@@ -410,9 +443,15 @@ func (a *app) progressFraction(libraryIdx int) float32 {
 // length over its corner when known.
 func (a *app) wideThumb(c *ui.Context, url, iconName string, progress float32, length string) {
 	frame := ui.Box(c).FillWidth().AspectRatio(stageRatio).Radius(radiusCard).Background(well).Clip().Center()
+	load := a.thumbImage
+	if source.IsNCEImage(url) {
+		load = a.orderedThumbImage // the course's pictures arrive one by one
+	}
 	frame.Children(func() {
-		if bmp := a.thumbImage(url); bmp != nil {
-			ui.Image(c, bmp).Fill().Fit(ui.Cover)
+		if bmp := load(url); bmp != nil {
+			ui.Box(c.Key("thumb-image")).Fill().Transition(thumbFade).Children(func() {
+				ui.Image(c, bmp).Fill().Fit(ui.Cover)
+			})
 		} else {
 			ui.Icon(c, icons[iconName]).Size(20, 20).TextColor(muted)
 		}

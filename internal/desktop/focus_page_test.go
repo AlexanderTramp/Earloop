@@ -601,6 +601,34 @@ func TestFocusPageNativeScreenshots(t *testing.T) {
 	}
 }
 
+// The scope switch sits at the same place on the playback page and the focus
+// page, so the header does not jump when the learner changes scope.
+func TestFocusPageHeaderMatchesPlaybackPage(t *testing.T) {
+	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
+		for _, bar := range []ui.TitleBar{{}, macBar} {
+			t.Run(fmt.Sprintf("%dx%d/left=%v", size[0], size[1], bar.Left), func(t *testing.T) {
+				a := focusPageApp(t)
+				tt := ui.NewTester(a.view, size[0], size[1])
+				tt.SetTitleBar(bar)
+				tt.Frame()
+				focus, ok := tt.Find("专注")
+				if !ok {
+					t.Fatal("missing scope switch on the focus page")
+				}
+				focusPageClick(t, tt, "普通")
+				tt.Frame()
+				tt.Advance(300 * time.Millisecond)
+				playback, ok := tt.Find("专注")
+				if !ok {
+					t.Fatal("missing scope switch on the playback page")
+				}
+				focusPageNear(t, "scope switch Y", focus.Y, playback.Y)
+				focusPageNear(t, "scope switch height", focus.H, playback.H)
+			})
+		}
+	}
+}
+
 func TestFocusPageHeaderNavigation(t *testing.T) {
 	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
 		t.Run(fmt.Sprintf("%dx%d", size[0], size[1]), func(t *testing.T) {
@@ -615,8 +643,9 @@ func TestFocusPageHeaderNavigation(t *testing.T) {
 				t.Helper()
 				heading, titleOK := tt.Find(title)
 				if backLabel == "" {
-					if !titleOK || heading.X >= float32(size[0])/4 || heading.Y < 0 || heading.Y+heading.H > 80 {
-						t.Fatalf("title not in the top-left navigation row: %+v", heading)
+					// The practice itself carries no title.
+					if titleOK {
+						t.Fatalf("the practice header must have no title: %+v", heading)
 					}
 					return
 				}
