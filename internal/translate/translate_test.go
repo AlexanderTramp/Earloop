@@ -2,9 +2,8 @@ package translate
 
 import (
 	"context"
-	"errors"
+	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -71,6 +70,42 @@ func sse(text string) string {
 	return fmt.Sprintf("data: {\"choices\":[{\"delta\":{\"content\":%q}}]}\n\ndata: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":7,\"completion_tokens\":3}}\n\ndata: [DONE]\n\n", text)
 }
 
+func TestBundledTranslatorKeepsPlainTextAligned(t *testing.T) {
+	input := []string{"The deal fell through.", "Shares dropped 5%."}
+	want := []string{"交易告吹了。", "股价下跌了 5%。"}
+	request := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Messages []struct {
+				Role, Content string
+			}
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Error(err)
+			http.Error(w, "bad request", http.StatusBadRequest)
+			return
+		}
+		i := request
+		request++
+		if i >= len(input) || len(body.Messages) != 1 || body.Messages[0].Role != "user" ||
+			!strings.HasSuffix(body.Messages[0].Content, "\n\n"+input[i]) {
+			t.Errorf("unexpected translation request: %+v", body)
+			http.Error(w, "bad request", http.StatusBadRequest)
+			return
+		}
+		fmt.Fprint(w, sse(" "+want[i]+"\n"))
+	}))
+	defer server.Close()
+
+	translator := bundledTranslator{client: assistant.Client{
+		Config: assistant.Config{BaseURL: server.URL, Model: "local"},
+	}}
+	got, err := translator.Translate(context.Background(), input)
+	if err != nil || strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Fatalf("got %q, %v, want %q", got, err, want)
+	}
+}
+
 func TestLLMReadsAJSONArrayEvenInsideACodeFence(t *testing.T) {
 	var sent string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -103,87 +138,5 @@ func TestLLMReportsAMiscountSoRunCanSplit(t *testing.T) {
 	}
 	if _, err := parseLines("not json"); err == nil {
 		t.Fatal("garbage must be an error")
-	}
-}
-
-func TestGoogleSendsEveryLineAndReadsBothAnswerShapes(t *testing.T) {
-	var queries []string
-	reply := `["你好","再见"]`
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		queries = r.URL.Query()["q"]
-		fmt.Fprint(w, reply)
-	}))
-	defer srv.Close()
-	g := Google{HTTP: srv.Client(), Endpoint: srv.URL}
-	got, err := g.Translate(context.Background(), []string{"hello", "bye\nbye"})
-	if err != nil || strings.Join(got, "|") != "你好|再见" || len(queries) != 2 || queries[1] != "bye\nbye" {
-		t.Fatalf("got %v, %v, queries %q", got, err, queries)
-	}
-	reply = `[["你好","en"],["再见","en"]]`
-	if got, err = g.Translate(context.Background(), []string{"hello", "bye"}); err != nil || got[1] != "再见" {
-		t.Fatalf("pairs: %v, %v", got, err)
-	}
-	reply = `["只有一句"]`
-	if _, err = g.Translate(context.Background(), []string{"a", "b"}); err != errCount {
-		t.Fatalf("miscount: %v", err)
-	}
-}
-
-func TestGoogleExplainsAnHTTPRefusal(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(429) }))
-	defer srv.Close()
-	_, err := Google{HTTP: srv.Client(), Endpoint: srv.URL}.Translate(context.Background(), []string{"a"})
-	if err == nil || !strings.Contains(err.Error(), "429") {
-		t.Fatalf("err = %v", err)
-	}
-}
-
-type googleTransport func(*http.Request) (*http.Response, error)
-
-func (transport googleTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	return transport(req)
-}
-
-func TestGoogleRetriesATimeoutWithoutResendingOtherBatches(t *testing.T) {
-	var attempts []string
-	g := Google{HTTP: &http.Client{Transport: googleTransport(func(req *http.Request) (*http.Response, error) {
-		line := req.URL.Query().Get("q")
-		attempts = append(attempts, line)
-		if len(attempts) == 2 {
-			return nil, context.DeadlineExceeded
-		}
-		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(fmt.Sprintf("[%q]", strings.ToUpper(line))))}, nil
-	})}}
-	if got := collect(t, g, []string{"first", "second"}, 1); strings.Join(got, ",") != "FIRST,SECOND" {
-		t.Fatalf("translations = %v", got)
-	}
-	if got := strings.Join(attempts, ","); got != "first,second,second" {
-		t.Fatalf("attempts = %s", got)
-	}
-}
-
-func TestGoogleStopsAfterTheSecondTimeoutAndKeepsSubtitlesOutOfErrors(t *testing.T) {
-	calls := 0
-	g := Google{HTTP: &http.Client{Transport: googleTransport(func(*http.Request) (*http.Response, error) {
-		calls++
-		return nil, context.DeadlineExceeded
-	})}}
-	_, err := g.Translate(t.Context(), []string{"sensitive subtitle"})
-	if calls != 2 || !errors.Is(err, context.DeadlineExceeded) || !strings.Contains(err.Error(), "翻译成中文") || strings.Contains(err.Error(), "sensitive") {
-		t.Fatalf("attempts = %d, error = %v", calls, err)
-	}
-}
-
-func TestGoogleSkipsTheRetryWhenCancelled(t *testing.T) {
-	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
-	calls := 0
-	g := Google{HTTP: &http.Client{Transport: googleTransport(func(*http.Request) (*http.Response, error) {
-		calls++
-		cancel()
-		return nil, context.DeadlineExceeded
-	})}}
-	if _, err := g.Translate(ctx, []string{"hello"}); calls != 1 || !errors.Is(err, context.Canceled) {
-		t.Fatalf("attempts = %d, error = %v", calls, err)
 	}
 }

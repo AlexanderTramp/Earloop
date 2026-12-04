@@ -80,6 +80,11 @@ func (a *app) windowBody(c *ui.Context) {
 			})
 		})
 		if !a.review.open {
+			if a.page != pageStudy && a.tr.running {
+				ui.Box(c.Key("browse-translation-progress")).FillWidth().Shrink(0).Padding(space2, space4).Background(surface).Children(func() {
+					a.translationProgress(c, a.tr.episode)
+				})
+			}
 			a.playerBar(c)
 		}
 	}

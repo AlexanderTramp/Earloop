@@ -67,6 +67,7 @@ func (a *app) focusPage(c *ui.Context) {
 		timecode(c, a.practicePositionLabel())
 		a.scopeSwitch(c)
 	})
+	a.translationProgress(c, item.Episode.ID)
 	_, viewport := c.Size()
 	ui.Scroll(c.Key("focus-scroll")).FillWidth().Grow(1).Children(func() {
 		ui.Column(c).FillWidth().MinHeight(viewport-topBarHeight-space5*3).Padding(space5, space4).Gap(space4).AlignItems(ui.Center).Justify(ui.Center).Children(func() {

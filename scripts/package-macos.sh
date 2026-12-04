@@ -21,12 +21,14 @@ case "$arch" in
 esac
 
 version=$(./scripts/version.sh)
+source ./scripts/package-translation.sh
+stage_translation "darwin-$arch" llama-server
 
 go tool mygo build -platform "darwin/$arch" -sign=-
 
 codesign --verify --deep --strict "build/darwin-$arch/Earloop.app"
 
-image="Earloop-${version}-macos-${label}.dmg"
+image="Earloop-${version}${edition_suffix}-macos-${label}.dmg"
 mv "build/darwin-$arch/earloop-${version}-${arch}.dmg" "build/$image"
 hdiutil verify "build/$image" > /dev/null
 

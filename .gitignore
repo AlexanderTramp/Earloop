@@ -8,6 +8,7 @@ build/
 coverage/
 node_modules/
 .local-data/
+/resources/*/offline-translation/
 *.sqlite
 *.sqlite-shm
 *.sqlite-wal

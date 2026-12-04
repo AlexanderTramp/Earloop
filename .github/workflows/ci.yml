@@ -18,7 +18,7 @@ jobs:
   check:
     name: Test and package
     runs-on: macos-15
-    timeout-minutes: 30
+    timeout-minutes: 60
     defaults:
       run:
         shell: bash
@@ -58,16 +58,26 @@ jobs:
           GOOS=windows GOARCH=amd64 go vet ./...
           GOOS=darwin GOARCH=amd64 go vet ./...
 
-      - name: Build and package the Apple silicon app
+      - name: Cache offline translation assets
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: |
+            build/translation-assets/Hy-MT2-1.8B-Q4_K_M.gguf
+            build/translation-assets/HY-MT2-LICENSE.txt
+            build/translation-assets/llama-*.tar.gz
+            build/translation-assets/llama-*.zip
+          key: earloop-offline-translation-${{ hashFiles('scripts/package-translation.sh') }}
+
+      - name: Package Apple silicon with offline translation
         run: ./scripts/package-macos.sh arm64
 
-      - name: Build and package the Intel app
+      - name: Package Intel Mac with offline translation
         run: ./scripts/package-macos.sh amd64
 
       - name: Install NSIS for the Windows installer
         run: HOMEBREW_NO_AUTO_UPDATE=1 brew install makensis
 
-      - name: Build and package the Windows installer
+      - name: Package Windows with offline translation
         run: ./scripts/package-windows.sh
 
       - name: Check dependency files stayed unchanged
@@ -77,7 +87,7 @@ jobs:
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: earloop-macos-arm64
-          path: build/Earloop-*-macos-arm64.dmg*
+          path: build/Earloop-*-offline-macos-arm64.dmg*
           if-no-files-found: error
           retention-days: 7
 
@@ -85,7 +95,7 @@ jobs:
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: earloop-macos-x86_64
-          path: build/Earloop-*-macos-x86_64.dmg*
+          path: build/Earloop-*-offline-macos-x86_64.dmg*
           if-no-files-found: error
           retention-days: 7
 
@@ -93,6 +103,6 @@ jobs:
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: earloop-windows-x86_64
-          path: build/Earloop-*-windows-x86_64-setup.exe*
+          path: build/Earloop-*-offline-windows-x86_64-setup.exe*
           if-no-files-found: error
           retention-days: 7
