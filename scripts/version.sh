@@ -4,7 +4,12 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-python3 - <<'PY'
+case "$(uname -s)" in
+  MINGW* | MSYS* | CYGWIN*) python_command=python ;;
+  *) python_command=python3 ;;
+esac
+
+"${EARLOOP_PYTHON:-$python_command}" - <<'PY'
 import json
 import re
 

@@ -58,7 +58,7 @@ func (a *app) toolSettings(c *ui.Context) {
 		})
 	})
 	settingsSection(c, "中文翻译", func() {
-		if settingCheck(c, "auto-translate", "添加素材后自动翻译成中文", "把英语字幕逐句翻译成中文，双语和译文模式才有内容。翻译用「设置 → AI 服务」里为翻译选的模型；没有设置时用免费的网页翻译，免费服务偶尔会拒绝请求，稳定使用建议配置自己的模型。", &a.prefs.AutoTranslate) {
+		if settingCheck(c, "auto-translate", "添加素材后自动翻译成中文", "把英语字幕翻译成中文。优先使用「设置 → AI 服务」中选择的翻译模型，否则使用随应用安装的离线模型。", &a.prefs.AutoTranslate) {
 			a.savePreferences()
 		}
 	})

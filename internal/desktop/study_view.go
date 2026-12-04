@@ -144,6 +144,7 @@ func (a *app) studyPage(c *ui.Context) {
 		a.togglePlay()
 	}
 	a.studyBar(c)
+	a.translationProgress(c, a.item().Episode.ID)
 	ui.Row(c).Grow(1).FillWidth().Gap(space4).Children(func() {
 		a.studyCard(c)
 		a.studySide(c)
@@ -551,15 +552,8 @@ func (a *app) optionPills(c *ui.Context) {
 				a.queueRecognition(item.Episode.ID)
 			}
 		}
-		if untranslated(item.Episode) > 0 || a.translating(item.Episode.ID) {
-			label, busy := "翻译成中文", a.translating(item.Episode.ID)
-			if busy {
-				label = "翻译中"
-				if a.tr.running && a.tr.episode == item.Episode.ID && a.tr.total > 0 {
-					label = fmt.Sprintf("翻译中 %d/%d", a.tr.done, a.tr.total)
-				}
-			}
-			if button(c, "translate-episode", label, "", groupedButton).Height(28).Padding(0, space2).Disabled(busy).Clicked() {
+		if busy := a.translating(item.Episode.ID); busy || untranslated(item.Episode) > 0 {
+			if button(c, "translate-episode", "翻译成中文", "", groupedButton).Height(28).Padding(0, space2).Disabled(busy).Clicked() {
 				a.queueTranslation(item.Episode.ID)
 			}
 		}

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"earloop/internal/library"
 	"earloop/internal/study"
@@ -131,5 +132,53 @@ func TestStudyPageOffersToTranslateAnEpisodeWithoutChinese(t *testing.T) {
 	}
 	if tt = newTester(a, 1340, 900); tt.HasText("翻译成中文") {
 		t.Fatal("nothing is left to translate")
+	}
+}
+
+func TestTranslationProgressFollowsTheEpisodeAcrossPracticePages(t *testing.T) {
+	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
+		t.Run(fmt.Sprintf("%dx%d", size[0], size[1]), func(t *testing.T) {
+			a := lookupApp(t)
+			id := a.item().Episode.ID
+			a.tr = translation{running: true, loading: true, episode: id, total: 5}
+			tt := newTester(a, size[0], size[1])
+			if !tt.HasText("正在加载离线翻译模型") {
+				t.Fatal("the playback page should show model loading")
+			}
+			a.tr.loading, a.tr.done = false, 2
+			tt.Frame()
+			const progress = "正在翻译 · 2 / 5 句"
+			if !tt.HasText(progress) {
+				t.Fatal("translation progress should replace loading once inference starts")
+			}
+			focusVideoScreenshot(t, tt, "translation-progress-study", size)
+
+			a.page = pageHome
+			tt.Frame()
+			tt.Advance(200 * time.Millisecond)
+			if !tt.HasText(progress) {
+				t.Fatal("background translation progress should be visible while browsing")
+			}
+
+			a.page = pageFocus
+			tt.Frame()
+			tt.Advance(200 * time.Millisecond)
+			if !tt.HasText(progress) {
+				t.Fatal("translation progress should follow the episode into focus")
+			}
+			focusVideoScreenshot(t, tt, "translation-progress-focus", size)
+			a.tr.running = false
+			tt.Frame()
+			tt.Advance(200 * time.Millisecond)
+			if tt.HasText(progress) {
+				t.Fatal("finished progress should disappear")
+			}
+			a.tr = translation{queue: []string{id}}
+			tt.Frame()
+			tt.Advance(200 * time.Millisecond)
+			if !tt.HasText("等待翻译") {
+				t.Fatal("a later job should show its queued state")
+			}
+		})
 	}
 }

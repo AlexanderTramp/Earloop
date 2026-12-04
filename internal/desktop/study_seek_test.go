@@ -30,7 +30,7 @@ func TestStudyControlsAndCaptionsFitTheWindow(t *testing.T) {
 			if !found {
 				t.Fatal("the subtitle toggle is missing")
 			}
-			for _, label := range []string{"继续转写 1:13:03 / 2:00:04", "翻译中 140/395", "语法分析", "双语"} {
+			for _, label := range []string{"继续转写 1:13:03 / 2:00:04", "翻译成中文", "语法分析", "双语"} {
 				control, found := tt.Find(label)
 				if !found || control.W <= 0 || control.X+control.W > search.X-space3*2 || control.Y >= subtitles.Y+subtitles.H || control.Y+control.H <= subtitles.Y {
 					t.Fatalf("%q must fit in the subtitle control row: %+v, subtitles %+v, sidebar %+v", label, control, subtitles, search)

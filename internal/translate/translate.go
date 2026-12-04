@@ -1,6 +1,5 @@
 // Package translate turns English subtitle lines into Chinese, a batch at a
-// time, with either a language model the user configured or a free web
-// service that needs no key.
+// time, with a configured language model.
 package translate
 
 import (
@@ -8,14 +7,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net"
-	"net/http"
-	"net/url"
 	"strings"
-	"time"
 
 	"earloop/internal/assistant"
-	"earloop/internal/netx"
 )
 
 // Translator turns English lines into Chinese, one result per line in the
@@ -100,98 +94,4 @@ func parseLines(text string) ([]string, error) {
 		return nil, fmt.Errorf("模型没有按要求返回 JSON 数组：%w", err)
 	}
 	return out, nil
-}
-
-// Google translates with the free endpoint the Chrome dictionary extension
-// uses. It needs no key but is not a supported API: it may refuse a client
-// that asks too much, so a model of the user's own is the better choice.
-type Google struct {
-	HTTP *http.Client
-	// Endpoint defaults to the public service; tests point it elsewhere.
-	Endpoint string
-}
-
-const googleEndpoint = "https://clients5.google.com/translate_a/t"
-
-// Share the transport so separate batches can reuse an existing TLS connection.
-var googleHTTP = func() *http.Client {
-	client := netx.NewClient()
-	client.Timeout = 30 * time.Second
-	return client
-}()
-
-// Translate implements Translator.
-func (g Google) Translate(ctx context.Context, lines []string) ([]string, error) {
-	endpoint := g.Endpoint
-	if endpoint == "" {
-		endpoint = googleEndpoint
-	}
-	client := g.HTTP
-	if client == nil {
-		client = googleHTTP
-	}
-	form := url.Values{"client": {"dict-chrome-ex"}, "sl": {"en"}, "tl": {"zh-CN"}, "q": lines}
-	// The service answers a GET; it refuses a POST of the same form.
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint+"?"+form.Encode(), nil)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("User-Agent", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36")
-	resp, err := client.Do(req)
-	// A transient handshake timeout can clear on a fresh connection. Retry
-	// this read-only batch once, while still respecting caller cancellation.
-	if requestTimedOut(err) && ctx.Err() == nil {
-		resp, err = client.Do(req.Clone(ctx))
-	}
-	if err != nil {
-		if ctx.Err() != nil {
-			return nil, ctx.Err()
-		}
-		// http.Client's URL error includes the subtitles in the query string.
-		var urlErr *url.Error
-		if errors.As(err, &urlErr) {
-			err = urlErr.Err
-		}
-		if requestTimedOut(err) {
-			return nil, fmt.Errorf("连接免费翻译服务超时（%w）。请检查网络后点击「翻译成中文」继续，或在「设置 → AI 服务」配置翻译模型", err)
-		}
-		return nil, fmt.Errorf("无法连接免费翻译服务：%w", err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("免费翻译服务返回 HTTP %d，请稍后重试，或在「设置 → AI 服务」添加自己的模型", resp.StatusCode)
-	}
-	var raw json.RawMessage
-	if err := json.NewDecoder(resp.Body).Decode(&raw); err != nil {
-		return nil, fmt.Errorf("免费翻译服务返回了无法识别的内容：%w", err)
-	}
-	return parseGoogle(raw, len(lines))
-}
-
-func requestTimedOut(err error) bool {
-	var networkErr net.Error
-	return errors.As(err, &networkErr) && networkErr.Timeout()
-}
-
-// parseGoogle reads the answer, a list of strings, or of [text, language]
-// pairs when the service detects the language itself.
-func parseGoogle(raw json.RawMessage, want int) ([]string, error) {
-	var plain []string
-	if json.Unmarshal(raw, &plain) != nil {
-		plain = nil
-		var pairs [][]string
-		if err := json.Unmarshal(raw, &pairs); err != nil {
-			return nil, errors.New("免费翻译服务返回了无法识别的内容")
-		}
-		for _, p := range pairs {
-			if len(p) == 0 {
-				return nil, errCount
-			}
-			plain = append(plain, p[0])
-		}
-	}
-	if len(plain) != want {
-		return nil, errCount
-	}
-	return plain, nil
 }

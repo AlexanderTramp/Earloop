@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/egoist/mygo"
+
 	"earloop/internal/assistant"
 	"earloop/internal/providers"
 	"earloop/internal/study"
@@ -19,6 +21,7 @@ const translateBatch = 20
 type translation struct {
 	queue    []string
 	running  bool
+	loading  bool
 	episode  string
 	done     int
 	total    int
@@ -46,15 +49,14 @@ func untranslated(ep study.Episode) int {
 	return n
 }
 
-// translatorFor picks the model the user chose for translation and falls back
-// to the free web service when none is set up. label names it for messages.
-func (a *app) translatorFor() (tr translate.Translator, label string) {
+// translatorFor picks the model configured for subtitle translation.
+func (a *app) translatorFor() (translate.Translator, string, error) {
 	if a.fakeTranslator != nil {
-		return a.fakeTranslator, "测试翻译"
+		return a.fakeTranslator, "测试翻译", nil
 	}
 	provider, model, err := a.prov.settings.Resolve(providers.TaskTranslate)
 	if err != nil {
-		return translate.Google{}, "免费翻译服务"
+		return nil, "", fmt.Errorf("请在「设置 → AI 服务」配置字幕翻译模型：%w", err)
 	}
 	llm := translate.LLM{
 		Client: assistant.Client{Config: assistant.Config{BaseURL: provider.BaseURL, Model: model}, Key: a.providerKey(provider.ID)},
@@ -62,7 +64,7 @@ func (a *app) translatorFor() (tr translate.Translator, label string) {
 			a.post(func() { a.recordUsage(provider, model, providers.TaskTranslate, u.Prompt, u.Completion) })
 		},
 	}
-	return llm, provider.Name + " · " + model
+	return llm, provider.Name + " · " + model, nil
 }
 
 // queueTranslation adds an episode to the translation queue unless it is
@@ -104,14 +106,37 @@ func (a *app) translateEpisode(id string) {
 	if len(lines) == 0 {
 		return
 	}
-	translator, label := a.translatorFor()
+	translator, label, setupErr := a.translatorFor()
+	var bundled translate.Bundled
+	var useBundled bool
+	if setupErr != nil {
+		if resources, err := mygo.App.Path(mygo.PathResources); err == nil {
+			bundled, useBundled = translate.FindBundled(resources)
+		}
+		if !useBundled {
+			a.reportError(setupErr.Error())
+			return
+		}
+		label = "离线翻译"
+	}
 	ctx, cancel := context.WithCancel(context.Background())
-	a.tr = translation{queue: a.tr.queue, running: true, episode: id, total: len(lines), cancel: cancel, provider: label}
+	a.tr = translation{queue: a.tr.queue, running: true, loading: useBundled, episode: id, total: len(lines), cancel: cancel, provider: label}
 	version := ep.TranscriptVersion
 	var err error
 	a.background(func() {
 		defer cancel()
-		err = translate.Run(ctx, translator, lines, translateBatch, func(start int, out []string) {
+		batchSize := translateBatch
+		if useBundled {
+			var stop func()
+			translator, stop, err = bundled.Start(ctx)
+			if err != nil {
+				return
+			}
+			defer stop()
+			batchSize = 1
+			a.post(func() { a.tr.loading = false })
+		}
+		err = translate.Run(ctx, translator, lines, batchSize, func(start int, out []string) {
 			a.post(func() {
 				a.applyTranslations(id, version, ids[start:start+len(out)], out)
 				a.tr.done += len(out)
@@ -119,7 +144,7 @@ func (a *app) translateEpisode(id string) {
 		})
 	}, func() {
 		again := a.tr.again && err == nil
-		a.tr.running, a.tr.cancel, a.tr.again = false, nil, false
+		a.tr.running, a.tr.loading, a.tr.cancel, a.tr.again = false, false, nil, false
 		if err != nil && !errors.Is(err, context.Canceled) {
 			a.reportError(fmt.Sprintf("中文翻译中断（%s）：%s", label, err.Error()))
 		}
