@@ -35,6 +35,10 @@ The playback page and the focus practice share these rules; change them through 
 - **Keep breathing room.** Separate the switch, instruction, prompt/editor, feedback and action row with the theme's `space3` via `Gap(space3)` on the wrapping boxes; the editor must not touch the buttons.
 - Verify every practice UI change on both the playback page and the focus page at 1340×900 and 1120×760.
 
+## 文档与官网文案
+
+文档和官网使用客观、书面化的产品说明。标题直接说明功能，正文明确操作对象、操作方式和结果；避免过于口语化、拟人化、含糊或仅用于营造氛围的描述。引用应用控件时保留实际控件名称。
+
 ## Local conventions and verification
 
 - Resolve the framework with `go list -m -f '{{.Dir}}' github.com/egoist/mygo`; read its `ui/doc.go`, `docs/ui/README.md` and the pages for components being changed.
