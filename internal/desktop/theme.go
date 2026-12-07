@@ -61,7 +61,7 @@ const (
 	stageRatio    float32 = 16.0 / 9 // the video stage
 
 	settingsNavWidth     float32 = 168 // category list on the settings page
-	settingsContentWidth float32 = 640 // the settings form never gets wider
+	settingsContentWidth float32 = 720 // the settings form never gets wider
 )
 
 // appTheme maps the tokens onto MyGo's themed controls (sliders, check boxes,

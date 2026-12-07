@@ -70,11 +70,11 @@ func (a *app) appUpdateSettings(c *ui.Context) {
 		if state.checking {
 			label = "正在检查…"
 		}
-		hint := "检查正式发布的版本；下载后退出 Earloop，再安装新版本。学习记录保存在独立的数据目录中。"
+		hint := "检查正式发布的版本；下载后退出 Earloop，再安装新版本。"
 		if inPlace {
-			hint = "检查正式发布的版本，点一下就能在应用里更新并重启。学习记录保存在独立的数据目录中。"
+			hint = "检查正式发布的版本，点一下就能在应用里更新并重启。"
 		}
-		settingBlock(c, "检查新版本", hint, func() {
+		settingRow(c, "检查新版本", hint, func() {
 			ui.Row(c).Gap(space2).Children(func() {
 				if button(c, "check-app-update", label, "refresh", primaryButton).Height(heightControl).Disabled(state.checking || state.installing).Clicked() {
 					a.checkAppUpdate()
@@ -85,39 +85,39 @@ func (a *app) appUpdateSettings(c *ui.Context) {
 			})
 		})
 		if state.checking {
-			note(c, "正在连接 GitHub…")
+			settingsNote(c, "正在连接 GitHub…")
 			return
 		}
 		if state.err != "" {
-			note(c, state.err)
+			settingsNote(c, state.err)
 		}
 		release := state.release
 		switch {
 		case state.checked && release.Newer:
 			a.appUpdateOffer(c, release, inPlace)
 		case state.checked && state.err == "":
-			note(c, "当前已是最新版本（v"+appVersion+"）。")
+			settingsNote(c, "当前已是最新版本（v"+appVersion+"）。")
 		}
 	})
 }
 
-// appUpdateOffer 渲染找到新版本之后的一块：状态一行，操作按钮在下面靠左，和上面的检查更新对齐。
+// appUpdateOffer 渲染找到新版本之后的一项：状态在左，操作按钮在右，和上面的检查更新对齐。
 func (a *app) appUpdateOffer(c *ui.Context, release appupdate.Release, inPlace bool) {
 	state := &a.appUpdate
 	version := "v" + release.Version
 	switch {
 	case state.installed:
-		settingBlock(c, "新版本 "+version+" 已就绪", "重启后生效。", func() {
+		settingRow(c, "新版本 "+version+" 已就绪", "重启后生效。", func() {
 			if button(c, "restart-app-update", "重启并更新", "", primaryButton).Height(heightControl).Clicked() {
 				state.installerOrDefault().Relaunch()
 			}
 		})
 	case state.installing:
-		settingBlock(c, "正在下载新版本 "+version, fmt.Sprintf("已完成 %d%%，请不要关闭应用。", state.percent.Load()), func() {
+		settingRow(c, "正在下载新版本 "+version, fmt.Sprintf("已完成 %d%%，请不要关闭应用。", state.percent.Load()), func() {
 			button(c, "install-app-update", "正在更新…", "", primaryButton).Height(heightControl).Disabled(true)
 		})
 	default:
-		settingBlock(c, "发现新版本 "+version, "当前版本 v"+appVersion, func() {
+		settingRow(c, "发现新版本 "+version, "当前版本 v"+appVersion, func() {
 			ui.Row(c).Gap(space2).Children(func() {
 				if button(c, "app-update-notes", "更新说明", "", secondaryButton).Clicked() {
 					a.openAppRelease(release.URL)

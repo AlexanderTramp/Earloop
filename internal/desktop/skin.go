@@ -239,7 +239,7 @@ func (a *app) appearanceSetting(c *ui.Context) {
 			selected = i
 		}
 	}
-	settingBlock(c, "外观模式", "跟随系统时，浅色和深色随 macOS、Windows 的设置自动切换。切换时以水波纹从按钮处扩散。", func() {
+	settingRow(c, "外观模式", "跟随系统时，浅色和深色随 macOS、Windows 的设置自动切换。", func() {
 		track := segmentedChoice(c.Key("appearance-mode"), "外观模式", &selected, names, 288, fontBody)
 		track.OnChange(func() {
 			b := track.Bounds()

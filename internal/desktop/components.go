@@ -157,36 +157,41 @@ func (a *app) componentSetupOverlay(c *ui.Context) {
 
 func (a *app) componentRows(c *ui.Context) {
 	for _, step := range a.components.steps {
-		ui.Column(c.Key("component-" + step.name)).FillWidth().Gap(space2).Children(func() {
-			status := "等待下载"
-			switch {
-			case step.ready:
-				status = "已就绪"
-			case step.err != nil:
-				status = "准备失败"
-			case step.status != "":
-				status = step.status
-			}
-			ui.Row(c).FillWidth().Gap(space3).AlignItems(ui.Center).Children(func() {
-				ui.Column(c).Grow(1).Gap(space1).Children(func() {
-					ui.Text(c, step.label).FontSize(fontBody).Bold()
-					caption(c, step.hint)
-					if step.source != "" && !step.ready {
-						caption(c, step.source)
-					}
-				})
-				if !step.ready && step.err == nil && step.status != "" && a.components.busy {
-					ui.Spinner(c)
-				}
-				caption(c, status)
-			})
-			if step.err != nil {
-				ui.Text(c, step.err.Error()).FillWidth().FontSize(fontCaption).TextColor(muted).MaxLines(3)
-			} else if !step.ready && step.fraction > 0 {
-				progressBar(c, step.fraction)
-			}
-		})
+		settingsItem(c, func() { a.componentRow(c, step) })
 	}
+}
+
+// componentRow shows one learning component with its status and progress.
+func (a *app) componentRow(c *ui.Context, step learningComponent) {
+	ui.Column(c.Key("component-" + step.name)).FillWidth().Gap(space2).Children(func() {
+		status := "等待下载"
+		switch {
+		case step.ready:
+			status = "已就绪"
+		case step.err != nil:
+			status = "准备失败"
+		case step.status != "":
+			status = step.status
+		}
+		ui.Row(c).FillWidth().Gap(space3).AlignItems(ui.Center).Children(func() {
+			ui.Column(c).Grow(1).Gap(space1).Children(func() {
+				ui.Text(c, step.label).FontSize(fontBody).Bold()
+				caption(c, step.hint)
+				if step.source != "" && !step.ready {
+					caption(c, step.source)
+				}
+			})
+			if !step.ready && step.err == nil && step.status != "" && a.components.busy {
+				ui.Spinner(c)
+			}
+			caption(c, status)
+		})
+		if step.err != nil {
+			ui.Text(c, step.err.Error()).FillWidth().FontSize(fontCaption).TextColor(muted).MaxLines(3)
+		} else if !step.ready && step.fraction > 0 {
+			progressBar(c, step.fraction)
+		}
+	})
 }
 
 func (a *app) componentSettings(c *ui.Context) {
@@ -196,14 +201,16 @@ func (a *app) componentSettings(c *ui.Context) {
 	settingsSection(c, "学习组件", func() {
 		a.componentRows(c)
 		if a.components.busy {
-			note(c, "正在准备，完成后即可添加素材。")
+			settingsNote(c, "正在准备，完成后即可添加素材。")
 			return
 		}
 		if missing := a.components.missing(); len(missing) > 0 {
-			note(c, "尚未就绪："+strings.Join(missing, "、"))
-			if button(c, "prepare-components", "准备学习组件", "download", primaryButton).Clicked() {
-				a.prepareComponents()
-			}
+			settingsItem(c, func() {
+				note(c, "尚未就绪："+strings.Join(missing, "、"))
+				if button(c, "prepare-components", "准备学习组件", "download", primaryButton).Clicked() {
+					a.prepareComponents()
+				}
+			})
 		}
 	})
 }

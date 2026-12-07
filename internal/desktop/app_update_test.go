@@ -176,10 +176,11 @@ func TestSettingsLabelAndHintShareALine(t *testing.T) {
 	foundUpdate(a, &fakeInstaller{enabled: true})
 	tt := newTester(a, 1340, 900)
 	tt.Frame()
-	label, ok1 := tt.Find("检查新版本  检查正式发布的版本，点一下就能在应用里更新并重启。学习记录保存在独立的数据目录中。")
+	label, ok1 := tt.Find("检查新版本  检查正式发布的版本，点一下就能在应用里更新并重启。")
 	check, ok2 := tt.Find("检查更新")
-	if !ok1 || !ok2 || check.Y < label.Y {
-		t.Fatalf("buttons must follow the label: %+v %+v", label, check)
+	open, ok3 := tt.Find("打开下载页")
+	if !ok1 || !ok2 || !ok3 || check.X < label.X+label.W || open.X < check.X+check.W {
+		t.Fatalf("the buttons sit at the right of the label: %+v %+v %+v", label, check, open)
 	}
 	found, ok := tt.Find("发现新版本 v0.9.0  当前版本 v" + appVersion)
 	if !ok {
@@ -187,13 +188,45 @@ func TestSettingsLabelAndHintShareALine(t *testing.T) {
 	}
 	notes, _ := tt.Find("更新说明")
 	install, _ := tt.Find("立即更新")
-	if notes.Y < found.Y+found.H || install.Y != notes.Y {
-		t.Fatalf("the update buttons must share a row under the line: %+v %+v %+v", found, notes, install)
+	if notes.X < found.X+found.W || install.X < notes.X+notes.W || install.Y != notes.Y {
+		t.Fatalf("the update buttons must share the row of the line, on its right: %+v %+v %+v", found, notes, install)
 	}
-	if notes.X != check.X {
-		t.Fatalf("the buttons of both rows must start at the same left edge: %v and %v", notes.X, check.X)
+	if install.X+install.W != open.X+open.W {
+		t.Fatalf("the buttons of both rows must end at the same right edge: %v and %v", install.X+install.W, open.X+open.W)
 	}
 	if install.H != notes.H || install.H != check.H {
 		t.Fatalf("every button of the update section needs one height: %v %v %v", install.H, notes.H, check.H)
+	}
+}
+
+// TestSettingsRowsAreCardRowsWithControlsOnTheRight guards the card layout of
+// the settings sections: the switch and segmented control of a row sit at the
+// right edge, the second row is below the first, and a switch turns over on
+// each click.
+func TestSettingsRowsAreCardRowsWithControlsOnTheRight(t *testing.T) {
+	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
+		a, _ := newProviderApp(t)
+		a.openSettings(settingsTools)
+		tt := newTester(a, size[0], size[1])
+		tt.Frame()
+		heading, ok1 := tt.Find("自动转写")
+		high, ok2 := tt.Find("高精度")
+		fast, ok3 := tt.Find("快速")
+		if !ok1 || !ok2 || !ok3 || high.Y <= heading.Y || fast.X >= high.X {
+			t.Fatalf("%v: the model choice sits in a row below the section title: %+v %+v %+v", size, heading, fast, high)
+		}
+		if right := high.X + high.W; right < float32(size[0])*0.6 {
+			t.Fatalf("%v: the segmented control belongs at the right edge of the card, got %v", size, right)
+		}
+		before := a.prefs.Transcribe
+		for i := 0; i < 2; i++ {
+			if err := tt.Click("没有字幕时自动转写"); err != nil {
+				t.Fatal(err)
+			}
+			tt.Frame()
+			if want := before != (i == 0); a.prefs.Transcribe != want {
+				t.Fatalf("%v: click %d left Transcribe=%v, want %v", size, i+1, a.prefs.Transcribe, want)
+			}
+		}
 	}
 }

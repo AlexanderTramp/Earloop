@@ -79,8 +79,8 @@ func (a *app) aboutSettings(c *ui.Context) {
 	settingsSection(c, "版本", func() {
 		settingRow(c, "应用版本", "", func() { ui.Text(c, appVersion).Font("monospace").FontSize(fontSmall) })
 		settingRow(c, "MyGo", "", func() { ui.Text(c, mygoVersion()).Font("monospace").FontSize(fontSmall) })
+		settingsNote(c, "基于 MyGo 的英语内容学习桌面应用：本地内容、点词查词、听写练习与口语跟读。")
 	})
-	note(c, "基于 MyGo 的英语内容学习桌面应用：本地内容、点词查词、听写练习与口语跟读。")
 	a.appUpdateSettings(c)
 }
 

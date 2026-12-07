@@ -17,7 +17,7 @@ func (a *app) updateSettings(c *ui.Context) {
 				selected = i
 			}
 		}
-		settingBlock(c, "检查间隔", "应用打开期间按设定的间隔重新读取所有订阅，发现新剧集时在窗口里提示。只更新节目列表，不会自动下载或转写，新剧集在订阅页点一下即可下载。", func() {
+		settingRow(c, "检查间隔", "应用打开期间按间隔重新读取所有订阅，发现新剧集时提示。只更新节目列表，不会自动下载或转写。", func() {
 			if i := segmented(c, "auto-update", names, selected); i >= 0 {
 				a.prefs.AutoUpdateHours = updateIntervals[i].hours
 				a.savePreferences()
@@ -64,7 +64,7 @@ func (a *app) toolSettings(c *ui.Context) {
 		a.offlineModelRow(c)
 	})
 	settingsSection(c, "工具", func() {
-		note(c, "需要的工具会在首次使用时自动下载到应用的数据目录，也会优先使用你电脑上已安装的版本。")
+		settingsNote(c, "需要的工具会在首次使用时自动下载到应用的数据目录，也会优先使用你电脑上已安装的版本。")
 		a.toolRow(c, tools.YtDlp, "yt-dlp", "下载 YouTube 视频")
 		a.toolRow(c, tools.FFmpeg, "ffmpeg", "转换音频、读取内嵌字幕")
 		a.toolRow(c, tools.CrispASR, "语音识别引擎", "CrispASR / whisper.cpp")
@@ -99,28 +99,32 @@ func (a *app) toolSettings(c *ui.Context) {
 			}
 		}
 		settingBlock(c, "借用浏览器的登录状态", "未在应用内登录时才会用到。macOS 常不允许其他应用读取 Chrome 的数据文件夹，此时 yt-dlp 会提示找不到 Chrome 的 cookies 数据库，应用会自动改为不带登录下载；遇到这种情况请用上面的应用内登录。", func() {
-			if i := segmented(c, "browser", names, selected); i >= 0 {
-				a.prefs.Browser = browsers[i].id
-				a.savePreferences()
-			}
+			ui.Row(c).Children(func() {
+				if i := segmented(c, "browser", names, selected); i >= 0 {
+					a.prefs.Browser = browsers[i].id
+					a.savePreferences()
+				}
+			})
 		})
 	})
 }
 
 // toolRow shows whether one tool is ready and offers to install or update it.
 func (a *app) toolRow(c *ui.Context, name, label, detail string) {
-	ui.Row(c.Key("tool-" + name)).FillWidth().Gap(space4).AlignItems(ui.Center).Children(func() {
-		ui.Column(c).Grow(1).Gap(space1).Children(func() { settingLabel(c, label, detail+" · "+a.toolStatus(name)) })
-		switch {
-		case a.toolbox().Managed(name) && name == tools.YtDlp:
-			if button(c, "update-"+name, "检查更新", "refresh", secondaryButton).Disabled(a.importing).Clicked() {
-				a.updateYtDlp()
+	settingsItem(c, func() {
+		ui.Row(c.Key("tool-" + name)).FillWidth().Gap(space4).AlignItems(ui.Center).Children(func() {
+			ui.Column(c).Grow(1).Gap(space1).Children(func() { settingLabel(c, label, detail+" · "+a.toolStatus(name)) })
+			switch {
+			case a.toolbox().Managed(name) && name == tools.YtDlp:
+				if button(c, "update-"+name, "检查更新", "refresh", secondaryButton).Disabled(a.importing).Clicked() {
+					a.updateYtDlp()
+				}
+			case a.toolMissing(name):
+				if button(c, "install-"+name, "立即下载", "download", secondaryButton).Disabled(a.importing).Clicked() {
+					a.installTool(name, label)
+				}
 			}
-		case a.toolMissing(name):
-			if button(c, "install-"+name, "立即下载", "download", secondaryButton).Disabled(a.importing).Clicked() {
-				a.installTool(name, label)
-			}
-		}
+		})
 	})
 }
 
