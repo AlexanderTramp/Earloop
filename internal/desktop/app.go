@@ -173,6 +173,10 @@ type app struct {
 	lockHint               study.Mode   // the locked ability whose hint is open
 	egg                    eggState     // the prize animation for the Golden Loop
 	profile                profileState // the page of stars
+	// worksheet is the practice tab of the open BBC episode; worksheetGet
+	// replaces the download of its page and PDF in tests.
+	worksheet    worksheetState
+	worksheetGet func(context.Context, string) ([]byte, error)
 }
 
 func Run(dataDir, media, subtitle string) (runErr error) {
@@ -390,6 +394,7 @@ func (a *app) selectEpisode(i int) {
 		a.reportError(err.Error())
 	}
 	a.loadGrammarNotes(item.Episode)
+	a.openWorksheet(item)
 	info, err := os.Stat(item.Episode.MediaPath)
 	if err != nil {
 		a.media = mediaMissing

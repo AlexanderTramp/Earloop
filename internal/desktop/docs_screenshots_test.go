@@ -18,6 +18,7 @@ import (
 	"earloop/internal/providers"
 	"earloop/internal/study"
 	"earloop/internal/wordbook"
+	"earloop/internal/worksheet"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -169,6 +170,29 @@ func TestReadmeScreenshots(t *testing.T) {
 			}
 			a.prefs.WordAI = true
 			a.lookup.notes = map[string]*wordNote{noteKey("joke", a.segment()): {state: noteReady, text: "这里的 joke 指大家在笑的那个具体笑话，不是泛指“玩笑”。"}}
+		}},
+		{"worksheet", func(a *app, tt func() *ui.Tester) {
+			a.items[0].Episode.SourceURL = bbcEpisodeURL
+			sheet := &worksheet.Sheet{
+				Version: worksheet.Version, Show: worksheet.SixMinute, PageURL: bbcEpisodeURL,
+				PDFURL: "https://downloads.bbc.co.uk/learningenglish/features/6min/worksheet.pdf",
+				Gist:   &worksheet.Gist{Question: "What kinds of moments do the presenters say are the hardest to laugh off?", Options: []string{"mistakes at work", "mistakes in public", "mistakes with friends"}},
+				Terms: []worksheet.Term{
+					{Phrase: "fill someone in", Meaning: "tell someone what they missed"},
+					{Phrase: "get the joke", Meaning: "understand why something is funny"},
+					{Phrase: "in context", Meaning: "together with the words and situation around it"},
+				},
+				Quiz: []worksheet.Choice{
+					{Prompt: "Which phrase means 'tell someone what they missed'?", Options: []string{"fill me in", "take it one at a time", "get the joke"}, Answer: 0},
+					{Prompt: "\"It makes more sense ________.\"", Options: []string{"in context", "in a hurry", "in my path"}, Answer: 0},
+				},
+			}
+			a.worksheet = worksheetState{episode: a.items[0].Episode.ID}
+			a.useWorksheet(sheet)
+			a.worksheet.progress.See(0)
+			a.worksheet.progress.See(1)
+			a.worksheet.progress.PickQuiz(0, 0)
+			a.page, a.sidebarTab = pageStudy, tabWorksheet
 		}},
 		{"dictation", func(a *app, tt func() *ui.Tester) {
 			unlockAll(t, a)

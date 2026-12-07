@@ -19,6 +19,7 @@ const (
 	tabSentences = iota
 	tabBookmarks
 	tabGrammar
+	tabWorksheet
 )
 
 // sentencePanel follows the playing sentence and exposes the full episode.
@@ -28,6 +29,12 @@ func (a *app) sentencePanel(c *ui.Context) {
 	}
 	segments := a.item().Episode.Segments
 	concealed := a.concealsPracticeAnswer()
+	// The practice tab shows vocabulary and answers: it goes away while an
+	// answer is being kept from the learner, and the list is shown instead.
+	worksheetTab := !concealed && a.worksheetOffered()
+	if a.sidebarTab == tabWorksheet && !worksheetTab {
+		a.sidebarTab = tabSentences
+	}
 	transcriptLabel := fmt.Sprintf("字幕  %d", len(segments))
 	marked, analysed := 0, 0
 	for _, s := range segments {
@@ -45,6 +52,9 @@ func (a *app) sentencePanel(c *ui.Context) {
 			if !concealed && isEnglish(a.item().Episode) {
 				a.panelTab(c, tabGrammar, fmt.Sprintf("语法  %d", analysed))
 			}
+			if worksheetTab {
+				a.panelTab(c, tabWorksheet, a.worksheetLabel())
+			}
 			if !concealed && a.sidebarTab == tabSentences {
 				ui.Spacer(c).Grow(1)
 				a.subtitleFixEntry(c)
@@ -52,6 +62,10 @@ func (a *app) sentencePanel(c *ui.Context) {
 		})
 		if !concealed && a.sidebarTab == tabGrammar && a.grammar.open {
 			a.grammarPane(c)
+			return
+		}
+		if a.sidebarTab == tabWorksheet {
+			a.worksheetPane(c)
 			return
 		}
 		if a.picking() {
