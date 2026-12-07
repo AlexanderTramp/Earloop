@@ -45,6 +45,26 @@ var recommendGroups = []struct{ key, name string }{
 // recommendations is the embedded list.
 var recommendations = mustLoadRecommendations(recommendJSON)
 
+// recommendationsMu guards recommendations, which a background subscription
+// reads while a test swaps the list.
+var recommendationsMu sync.RWMutex
+
+// recommendationList returns the current list of recommendations.
+func recommendationList() []recommendation {
+	recommendationsMu.RLock()
+	defer recommendationsMu.RUnlock()
+	return recommendations
+}
+
+// setRecommendationList replaces the list and returns the previous one.
+func setRecommendationList(list []recommendation) []recommendation {
+	recommendationsMu.Lock()
+	defer recommendationsMu.Unlock()
+	previous := recommendations
+	recommendations = list
+	return previous
+}
+
 func mustLoadRecommendations(data []byte) []recommendation {
 	list, err := parseRecommendations(data)
 	if err != nil {
@@ -145,7 +165,7 @@ func (a *app) offeredRecommendations() []recommendation {
 		region = regionGlobal
 	}
 	var offered []recommendation
-	for _, r := range recommendations {
+	for _, r := range recommendationList() {
 		if (r.Region == "" || r.Region == region) && !a.subscribedTo(r) {
 			offered = append(offered, r)
 		}
@@ -175,7 +195,7 @@ func isRecommendation(show library.Show, r recommendation) bool {
 // groupOf names the group of a subscription: the one of the recommendation it
 // follows, or "" for a show the learner added themselves.
 func groupOf(show library.Show) string {
-	for _, r := range recommendations {
+	for _, r := range recommendationList() {
 		if isRecommendation(show, r) {
 			return groupName(r.Group)
 		}
@@ -351,7 +371,7 @@ func (a *app) discoverCard(c *ui.Context, r recommendation) {
 
 // coverOf is the fixed cover the list gives a feed, if any.
 func coverOf(feedURL string) string {
-	for _, r := range recommendations {
+	for _, r := range recommendationList() {
 		if r.Link == feedURL {
 			return r.Cover
 		}

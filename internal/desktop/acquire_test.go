@@ -325,13 +325,13 @@ func recommend(t *testing.T, a *app, shows ...recommendation) {
 // default of the region.
 func setRecommendations(t *testing.T, shows []recommendation, region string) {
 	t.Helper()
-	saved := recommendations
-	recommendations = nil
+	var list []recommendation
 	for _, s := range shows {
 		s.Region, s.Default, s.Group = region, true, "learning"
-		recommendations = append(recommendations, s)
+		list = append(list, s)
 	}
-	t.Cleanup(func() { recommendations = saved })
+	saved := setRecommendationList(list)
+	t.Cleanup(func() { setRecommendationList(saved) })
 }
 
 func TestDefaultSubscriptionsAreSeededOnceAndSurviveUnsubscribe(t *testing.T) {

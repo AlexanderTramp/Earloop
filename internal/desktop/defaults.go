@@ -24,7 +24,7 @@ func (a *app) defaultShows() []recommendation { return defaultShowsOf(a.prefs.Re
 // defaultShowsOf lists the default subscriptions of a region.
 func defaultShowsOf(region string) []recommendation {
 	var shows []recommendation
-	for _, r := range recommendations {
+	for _, r := range recommendationList() {
 		if r.Default && r.Region == region {
 			shows = append(shows, r)
 		}
