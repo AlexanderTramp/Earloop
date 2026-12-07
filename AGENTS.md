@@ -1,6 +1,6 @@
 # Earloop project guidance
 
-Earloop uses Go and MyGo's native UI. Read `go.mod` for the pinned framework version; do not introduce web UI or change dependencies merely to follow a newer example.
+Earloop uses Go and MyGo's native UI. Read `go.mod` for the pinned framework version; do not introduce web UI. New Go dependencies are allowed when they are the better choice over hand-written code; keep the MyGo version pinned unless the task is to upgrade it.
 
 ## MyGo skills
 
@@ -13,7 +13,7 @@ Skills are installed locally in `.agents/skills/`. Read the matching `SKILL.md` 
 - **Runtime and headless test details:** use `mygo-usage`, which supplies the shared version and testing protocol referenced by the community skills.
 - **Native platform modules:** use the bundled `mygo-native-modules` only when modifying those interfaces or platform implementations.
 
-The bundled maintenance skill and pinned MyGo source take precedence over community examples for API and runtime behavior. Skills do not override the product requirements or authorize dependency upgrades, broad rewrites, new colors or unrelated features.
+The bundled maintenance skill and pinned MyGo source take precedence over community examples for API and runtime behavior. Skills do not override the product requirements or authorize MyGo upgrades, broad rewrites, new colors or unrelated features.
 
 ## Practice UI conventions
 
