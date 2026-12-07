@@ -13,7 +13,7 @@ func TestCheckVersionsAndPlatformInstallers(t *testing.T) {
 	tag := "v1.10.0"
 	var assets []asset
 	for _, platform := range []string{"macos-arm64.dmg", "macos-x86_64.dmg", "windows-x86_64-setup.exe"} {
-		name := "Earloop-1.10.0-" + platform
+		name := "Earloop-1.10.0-offline-" + platform
 		assets = append(assets, asset{Name: name, URL: ReleasesURL + "/download/v1.10.0/" + name})
 	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -82,5 +82,14 @@ func TestMissingOrExternalInstallerFallsBackToReleasePage(t *testing.T) {
 	}}}
 	if release.DownloadURL("darwin", "arm64") != "" || release.DownloadURL("windows", "amd64") != "" {
 		t.Fatal("offered an absent or unrelated installer")
+	}
+}
+
+func TestDownloadURLAcceptsBothEditions(t *testing.T) {
+	for _, name := range []string{"Earloop-1.0.0-offline-macos-arm64.dmg", "Earloop-1.0.0-macos-arm64.dmg"} {
+		release := Release{Version: "1.0.0", assets: []asset{{Name: name, URL: ReleasesURL + "/download/v1.0.0/" + name}}}
+		if got := release.DownloadURL("darwin", "arm64"); !strings.HasSuffix(got, name) {
+			t.Fatalf("%s: got %q", name, got)
+		}
 	}
 }

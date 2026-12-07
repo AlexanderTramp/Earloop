@@ -111,10 +111,14 @@ func (r Release) DownloadURL(goos, arch string) string {
 	default:
 		return ""
 	}
-	name := "Earloop-" + r.Version + "-" + platform
-	for _, a := range r.assets {
-		if a.Name == name && strings.HasPrefix(a.URL, ReleasesURL+"/download/") {
-			return a.URL
+	// The published installers carry their edition: "-offline" bundles the
+	// offline translation model; an unsuffixed name is the lightweight one.
+	for _, edition := range []string{"-offline", ""} {
+		name := "Earloop-" + r.Version + edition + "-" + platform
+		for _, a := range r.assets {
+			if a.Name == name && strings.HasPrefix(a.URL, ReleasesURL+"/download/") {
+				return a.URL
+			}
 		}
 	}
 	return ""

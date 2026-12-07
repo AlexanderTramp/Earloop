@@ -114,7 +114,7 @@ func (a *app) itemIndex(id string) int {
 // learnSettings is the learning settings page: star mode, look-up and the word book.
 func (a *app) learnSettings(c *ui.Context) {
 	settingsSection(c, "积分模式", func() {
-		if settingCheck(c, "star-mode", "开启积分模式", "按「观看聆听 → 口语跟读 → 听写练习」的顺序逐项解锁，每完成一项得一颗星星，个人页「学习星星」记录等级和月历。关闭后三种练习随时可用，不计星星，也不显示星星和个人页；已得的星星和进度保留，再次打开即恢复。", &a.prefs.StarMode) {
+		if stackedSettingCheck(c, "star-mode", "开启积分模式", "按「观看聆听 → 口语跟读 → 听写练习」的顺序逐项解锁，每完成一项得一颗星星，个人页「学习星星」记录等级和月历。关闭后三种练习随时可用，不计星星，也不显示星星和个人页；已得的星星和进度保留，再次打开即恢复。", &a.prefs.StarMode) {
 			a.prefs.StarModeOptIn = true
 			a.savePreferences()
 		}
@@ -123,34 +123,34 @@ func (a *app) learnSettings(c *ui.Context) {
 		a.keySwitchSetting(c)
 	})
 	settingsSection(c, "查词", func() {
-		if settingCheck(c, "lookup", "点字幕里的单词查词", "点击字幕里的单词可查看音标和中文释义，并加入生词本。词典内置，离线可用。", &a.prefs.Lookup) {
+		if stackedSettingCheck(c, "lookup", "点字幕里的单词查词", "点击字幕里的单词可查看音标和中文释义，并加入生词本。词典内置，离线可用。", &a.prefs.Lookup) {
 			a.savePreferences()
 		}
-		if settingCheck(c, "word-ai", "说明这个词在句中的意思", "词卡里多一栏「在这句里」，用「设置 → AI 服务」里为解释选的模型，一句话说清这个词在当前句子里的意思。没有配置模型时不显示。", &a.prefs.WordAI) {
+		if stackedSettingCheck(c, "word-ai", "说明这个词在句中的意思", "词卡里多一栏「在这句里」，用「设置 → AI 服务」里为解释选的模型，一句话说清这个词在当前句子里的意思。没有配置模型时不显示。", &a.prefs.WordAI) {
 			a.savePreferences()
 		}
-		if settingCheck(c, "edge-speech", "Edge 在线朗读", "朗读时将要读的文字发送给微软；不可用时改用本机语音。", &a.prefs.EdgeSpeech) {
+		if stackedSettingCheck(c, "edge-speech", "Edge 在线朗读", "朗读时将要读的文字发送给微软；不可用时改用本机语音。", &a.prefs.EdgeSpeech) {
 			a.savePreferences()
 		}
 	})
 	settingsSection(c, "练习建议", func() {
-		if settingCheck(c, "step-hints", "建议调整练习难度", "连续几句都很顺利，或都吃力时，在角落提示换一种听写或聆听方式，由你决定换不换。不会自动切换。", &a.prefs.StepHints) {
+		if stackedSettingCheck(c, "step-hints", "建议调整练习难度", "连续几句都很顺利，或都吃力时，在角落提示换一种听写或聆听方式，由你决定换不换。不会自动切换。", &a.prefs.StepHints) {
 			a.savePreferences()
 		}
 	})
 	settingsSection(c, "生词标注", func() {
-		if settingCheck(c, "mark-new", "在字幕里标出生词", "生词下面画一条虚线；点「认识」的词不再标出。", &a.prefs.MarkNew) {
+		if stackedSettingCheck(c, "mark-new", "在字幕里标出生词", "生词下面画一条虚线；点「认识」的词不再标出。", &a.prefs.MarkNew) {
 			a.savePreferences()
 		}
 	})
 	settingsSection(c, "生词本", func() {
 		book := a.words()
-		settingRow(c, "已保存", fmt.Sprintf("%d 个生词，%d 个标为已认识。", len(book.Words), len(book.Known)), func() {
+		stackedSettingRow(c, "已保存", fmt.Sprintf("%d 个生词，%d 个标为已认识。", len(book.Words), len(book.Known)), func() {
 			if button(c, "settings-open-words", "打开生词本", "book", secondaryButton).Clicked() {
 				a.page = pageWords
 			}
 		})
-		settingRow(c, "已认识的词", "清空后，这些词会再次被标成生词。", func() {
+		stackedSettingRow(c, "已认识的词", "清空后，这些词会再次被标成生词。", func() {
 			if button(c, "clear-known", "清空已认识", "", secondaryButton).Disabled(len(book.Known) == 0).Clicked() {
 				clear(book.Known)
 				a.saveWords()
