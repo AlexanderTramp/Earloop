@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"sort"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -74,11 +75,40 @@ func hasSignIn(cookies []mygo.Cookie) bool {
 	return false
 }
 
-func shouldFinishYouTubeSignIn(signedIn, previouslySignedIn bool, pageURL string) bool {
+// signInMark identifies the account session the cookies hold: the values of
+// the cookies Google replaces when somebody signs in. It is empty when nobody
+// is signed in.
+func signInMark(cookies []mygo.Cookie) string {
+	var marks []string
+	for _, c := range cookies {
+		if !hasSignInName(c.Name) || !strings.HasSuffix(strings.TrimPrefix(c.Domain, "."), "youtube.com") {
+			continue
+		}
+		marks = append(marks, c.Name+"="+c.Value)
+	}
+	sort.Strings(marks)
+	return strings.Join(marks, ";")
+}
+
+// hasSignInName reports whether Google replaces the cookie of that name when
+// somebody signs in.
+func hasSignInName(name string) bool {
+	switch name {
+	case "LOGIN_INFO", "SID", "__Secure-1PSID", "__Secure-3PSID":
+		return true
+	}
+	return false
+}
+
+// shouldFinishYouTubeSignIn says whether the sign-in window has done its job.
+// renewed reports that the account session in the cookies is not the one the
+// window opened with: the learner has just signed in, wherever Google's
+// redirects have left the page.
+func shouldFinishYouTubeSignIn(signedIn, previouslySignedIn, renewed bool, pageURL string) bool {
 	if !signedIn {
 		return false
 	}
-	if !previouslySignedIn {
+	if !previouslySignedIn || renewed {
 		return true
 	}
 	u, err := url.Parse(pageURL)
@@ -189,6 +219,17 @@ func (a *app) openYouTubeSignIn() {
 	})
 	l.window = win
 	previouslySignedIn := l.signedIn
+	// baseline is the account session the window opened with. Nothing is
+	// judged before it is read, or a returning learner would count as having
+	// just signed in.
+	var baseline string
+	var baselineKnown bool
+	var markAtOpen string
+	a.background(func() {
+		if cookies, err := l.cookies(); err == nil {
+			markAtOpen = signInMark(cookies)
+		}
+	}, func() { baseline, baselineKnown = markAtOpen, true })
 	var closed atomic.Bool
 	var checking atomic.Bool
 	done := make(chan struct{})
@@ -206,18 +247,21 @@ func (a *app) openYouTubeSignIn() {
 		})
 	})
 	checkSignIn := func() {
-		if closed.Load() || !checking.CompareAndSwap(false, true) {
+		if closed.Load() || !baselineKnown || !checking.CompareAndSwap(false, true) {
 			return
 		}
 		// Reading cookies waits on the web view, so keep it off its callbacks.
 		var signedIn bool
+		var mark string
 		a.background(func() {
 			cookies, err := l.cookies()
 			signedIn = err == nil && hasSignIn(cookies)
+			mark = signInMark(cookies)
 		}, func() {
 			checking.Store(false)
+			renewed := mark != baseline
 			if closed.Load() || l.window != win ||
-				!shouldFinishYouTubeSignIn(signedIn, previouslySignedIn, win.Page().URL()) {
+				!shouldFinishYouTubeSignIn(signedIn, previouslySignedIn, renewed, win.Page().URL()) {
 				return
 			}
 			l.signedIn = true

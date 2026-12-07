@@ -91,20 +91,44 @@ func TestSignInStatusIsRefreshedFromTheSession(t *testing.T) {
 
 func TestYouTubeSignInCompletesAtTheRightPage(t *testing.T) {
 	for _, tc := range []struct {
-		name, page                         string
-		signedIn, previouslySignedIn, want bool
+		name, page                                  string
+		signedIn, previouslySignedIn, renewed, want bool
 	}{
-		{"first login on a redirect", "https://accounts.google.com/redirect", true, false, true},
-		{"returning user still on Google", "https://accounts.google.com/ServiceLogin", true, true, false},
-		{"returning user at YouTube", "https://www.youtube.com/", true, true, true},
-		{"lookalike host", "https://youtube.com.attacker.test/", true, true, false},
-		{"not signed in", "https://www.youtube.com/", false, false, false},
+		{"first login on a redirect", "https://accounts.google.com/redirect", true, false, false, true},
+		{"returning user still on Google", "https://accounts.google.com/ServiceLogin", true, true, false, false},
+		{"returning user at YouTube", "https://www.youtube.com/", true, true, false, true},
+		{"returning user who signed in again, left on Google", "https://accounts.google.com/signin/continue", true, true, true, true},
+		{"lookalike host", "https://youtube.com.attacker.test/", true, true, false, false},
+		{"not signed in", "https://www.youtube.com/", false, false, false, false},
+		{"not signed in, session changed", "https://www.youtube.com/", false, true, true, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := shouldFinishYouTubeSignIn(tc.signedIn, tc.previouslySignedIn, tc.page); got != tc.want {
+			if got := shouldFinishYouTubeSignIn(tc.signedIn, tc.previouslySignedIn, tc.renewed, tc.page); got != tc.want {
 				t.Fatalf("finish = %t, want %t", got, tc.want)
 			}
 		})
+	}
+}
+
+// Signing in again replaces the session cookies; refreshing the page does not.
+func TestSignInMarkChangesOnlyWhenTheAccountSessionIsReplaced(t *testing.T) {
+	session := func(login, sid string) []mygo.Cookie {
+		return []mygo.Cookie{
+			{Name: "LOGIN_INFO", Value: login, Domain: ".youtube.com"},
+			{Name: "SID", Value: sid, Domain: ".youtube.com"},
+			{Name: "PREF", Value: "x", Domain: ".youtube.com"},
+			{Name: "SID", Value: "google", Domain: ".google.com"},
+		}
+	}
+	first := signInMark(session("a", "1"))
+	if first == "" || first != signInMark(session("a", "1")) {
+		t.Fatalf("an unchanged session keeps its mark: %q", first)
+	}
+	if first == signInMark(session("b", "1")) || first == signInMark(session("a", "2")) {
+		t.Fatal("a new session must have another mark")
+	}
+	if signInMark(nil) != "" {
+		t.Fatal("nobody signed in has no mark")
 	}
 }
 
