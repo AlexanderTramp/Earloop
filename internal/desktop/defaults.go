@@ -65,7 +65,6 @@ func (a *app) pendingDefaults() []recommendation {
 func (a *app) seedDefaults() {
 	pending := a.pendingDefaults()
 	if len(pending) == 0 {
-		a.importBacklog()
 		return
 	}
 	resolver := a.resolver
@@ -74,7 +73,6 @@ func (a *app) seedDefaults() {
 			a.post(func() {
 				if a.applyDefault(pending[i], r) {
 					a.reloadShows()
-					a.importBacklog()
 				}
 			})
 		})
@@ -151,13 +149,8 @@ func (a *app) applyDefaults(pending []recommendation, results []refreshed) {
 	a.reportDefaults(pending, results)
 	if subscribed {
 		a.reloadShows()
-		a.importBacklog()
 	}
 }
-
-// latestKey marks a recommendation whose newest episode was fetched, so an
-// episode the user deletes later is not downloaded again.
-func latestKey(link string) string { return "latest:" + link }
 
 // subscribedDefault finds the subscription made for a recommendation.
 func (a *app) subscribedDefault(r recommendation) (library.Show, bool) {
@@ -167,52 +160,6 @@ func (a *app) subscribedDefault(r recommendation) (library.Show, bool) {
 		}
 	}
 	return library.Show{}, false
-}
-
-// latestBacklog lists the newest episode of every recommended show the user
-// is subscribed to and has not been given yet. An unsubscribed show is left
-// alone, and a newest episode that is already in the library counts as given.
-func (a *app) latestBacklog() []latestTarget {
-	var targets []latestTarget
-	for _, r := range a.defaultShows() {
-		if done, err := a.store.Get(latestKey(r.Link)); err != nil || done != "" {
-			continue
-		}
-		show, ok := a.subscribedDefault(r)
-		if !ok {
-			continue
-		}
-		items, err := a.store.ShowItems(show.ID)
-		if err != nil {
-			continue
-		}
-		item, ok := newestItem(items)
-		if !ok {
-			continue
-		}
-		if item.EpisodeID != "" {
-			_ = a.store.Set(latestKey(r.Link), "1")
-			continue
-		}
-		targets = append(targets, latestTarget{show: show, item: item, link: r.Link})
-	}
-	return targets
-}
-
-// importBacklog queues the pending newest episodes as import jobs.
-func (a *app) importBacklog() {
-	targets := a.latestBacklog()
-	for _, t := range targets {
-		a.enqueueImport(t.show, t.item, t.link)
-	}
-}
-
-// latestTarget is a subscribed show and the episode to fetch for it.
-type latestTarget struct {
-	show library.Show
-	item library.ShowItem
-	// link is the recommendation it came from.
-	link string
 }
 
 // newestItem picks the most recently published episode. Feeds list the

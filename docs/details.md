@@ -10,7 +10,7 @@
 - **国内默认节目** 来自小宇宙，包括 6 Minute English、Learning English Conversations、All Ears English、[Luke's English Podcast](https://www.xiaoyuzhoufm.com/podcast/5e32801c418a84a046120206) 和 [TED Talks Daily](https://www.xiaoyuzhoufm.com/podcast/5e4b9067418a84a046e35aef)。
 - **国外默认节目** 包括 BBC 的 6 Minute English、Real Easy English、The English We Speak、Learning English from the News，以及 YouTube 上的 All Ears English、English with Evie、English by Jay 和 Volka English。
 - **新概念英语** 是内置的单项入口，不属于订阅，国内、国外都显示，不能取消。四册共 276 篇课文，一次只列一册；打开课文时从 [iChochy/NCE](https://github.com/iChochy/NCE) 的托管站下载美音音频和 LRC 字幕（英文与中文同行，以“|”分隔）并导入，无需转写。每课的封面和插图来自 [xiao2shiqi/visual-nce](https://github.com/xiao2shiqi/visual-nce)：列表用课程封面，学习页和专注页在媒体展示区域按当前句子的时间切换插图（数据在 `internal/source/nce_scenes.json`，图片经 jsDelivr 固定到一个提交后下载并缓存在本机）。
-- **默认内容** 会在添加推荐节目后自动下载各节目最新一集。
+- **默认内容** 添加推荐节目只订阅节目，不下载单集；需要学习的单集由用户自行选择下载。
 - **订阅更新** 会在应用打开时按设定间隔检查新单集，也可手动刷新。
 - **小宇宙旧单集** 可在节目页尝试从 Apple Podcasts 的同名节目补齐。
 - **删除与取消订阅** 会在确认后移除相应的下载内容和学习记录，添加的本地原文件会保留。
@@ -50,7 +50,7 @@
 
 - **AI 服务** 在「设置 → AI 服务」中接入兼容服务，可按任务分配模型并查看用量。
 - **密钥** 保存在系统钥匙串中。
-- **工具** 在首次启动时自动准备 yt-dlp、FFmpeg、转写引擎和所选 Whisper 模型，逐项显示进度与失败原因，支持重试。升级后会检查并补齐缺失组件；准备完成后才自动下载推荐节目的最新单集。可先浏览已有内容，在「设置 → 转写与工具」继续准备。
+- **工具** 在首次启动时自动准备 yt-dlp、FFmpeg、转写引擎和所选 Whisper 模型，逐项显示进度与失败原因，支持重试。升级后会检查并补齐缺失组件；准备完成后订阅推荐节目，不自动下载单集。可先浏览已有内容，在「设置 → 转写与工具」继续准备。
 - **下载加速** 模型源会通过短时小流量测速排序，支持 Range 时使用最多 4 路并发，部分文件保存在数据目录的 `tools/downloads/`，中断或退出后可继续下载；不支持 Range 的源回退单连接，完整文件通过 SHA-256 校验后才安装。视频使用 yt-dlp 的 4 分片并发（适用于 HLS/DASH）；界面显示下载速度、预计剩余时间和合并阶段，实际速度取决于下载源和线路。
 - **YouTube 登录** 可在「设置 → 转写与工具」完成。
 - **YouTube 限流** 出现时会暂停 YouTube 下载和旧视频列表请求一小时，之后可以手动重试。如要提前尝试，可在「设置 → 转写与工具 → YouTube 登录状态」点「提前解除暂停」，再点击视频；若仍被限流，会重新暂停。

@@ -20,11 +20,8 @@ const maxRunningImports = 2
 // side, each with its own progress, so that the rows of the episodes and the
 // sidebar can show every one of them.
 type importJob struct {
-	show library.Show
-	item library.ShowItem
-	// link names the recommended show this episode is the newest of, so
-	// that finishing it can be remembered; empty for any other episode.
-	link       string
+	show       library.Show
+	item       library.ShowItem
 	status     string
 	fraction   float64
 	running    bool
@@ -46,15 +43,15 @@ func (a *app) jobFor(showID, guid string) *importJob {
 // already queued or running is left alone, so a second click cannot import
 // it twice.
 func (a *app) importItem(show library.Show, item library.ShowItem) {
-	a.enqueueImport(show, item, "")
+	a.enqueueImport(show, item)
 }
 
 // enqueueImport queues an episode and starts it when there is room.
-func (a *app) enqueueImport(show library.Show, item library.ShowItem, link string) {
+func (a *app) enqueueImport(show library.Show, item library.ShowItem) {
 	if a.jobFor(show.ID, item.GUID) != nil {
 		return
 	}
-	a.jobs = append(a.jobs, &importJob{show: show, item: item, link: link, status: "排队中"})
+	a.jobs = append(a.jobs, &importJob{show: show, item: item, status: "排队中"})
 	a.pumpJobs()
 }
 
@@ -136,16 +133,12 @@ func (a *app) finishJob(j *importJob, out outcome, err error) {
 		a.reportError(fmt.Sprintf("准备《%s》失败：%s", title, err.Error()))
 	default:
 		// An episode the user asked for opens when it is ready, unless
-		// something else is playing; one fetched on its own (a recommended
-		// show's newest) must not interrupt.
-		out.stay = j.link != "" || a.player != nil && a.player.Playing()
+		// something else is playing.
+		out.stay = a.player != nil && a.player.Playing()
 		before := a.err
 		a.applyOutcome(out)
 		if a.err == before {
 			a.notice = "素材已添加：《" + title + "》。"
-		}
-		if j.link != "" {
-			_ = a.store.Set(latestKey(j.link), "1")
 		}
 	}
 	a.pumpJobs()

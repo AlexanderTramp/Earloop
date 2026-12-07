@@ -32,14 +32,10 @@ type app struct {
 	youtube         *youtubeLogin
 	youtubeRequests youtubeRequests
 	// media says whether the open episode's media file can be played.
-	media mediaState
-	tr    translation
-	// heldTranslation holds the episodes an import nobody asked for brought
-	// (a first-launch recommendation, a new episode of a subscription). They
-	// are translated when the learner opens them, not all at once.
-	heldTranslation map[string]bool
-	rec             recognition
-	shadow          shadow
+	media  mediaState
+	tr     translation
+	rec    recognition
+	shadow shadow
 	// difficulty is how hard the episodes are, estimated and as the learner
 	// judged.
 	difficulty difficultyBook
@@ -396,7 +392,6 @@ func (a *app) selectEpisode(i int) {
 	if item == nil {
 		return
 	}
-	a.releaseHeldTranslation(item.Episode)
 	a.loadDraft()
 	var err error
 	a.bookmarks, err = a.store.Bookmarks(item.Episode)

@@ -351,10 +351,10 @@ func TestDefaultSubscriptionsAreSeededOnceAndSurviveUnsubscribe(t *testing.T) {
 	if !strings.Contains(a.err, "Offline 暂时无法连接") {
 		t.Fatalf("an unreachable default must be reported: %q", a.err)
 	}
-	if len(a.items) != 1 || a.page != pageHome || len(a.jobs) != 0 {
-		t.Fatalf("the latest episode is downloaded without leaving the page: items=%d page=%d jobs=%d", len(a.items), a.page, len(a.jobs))
+	if len(a.items) != 0 || a.page != pageHome || len(a.jobs) != 0 {
+		t.Fatalf("subscribing downloads nothing: items=%d page=%d jobs=%d", len(a.items), a.page, len(a.jobs))
 	}
-	if !strings.Contains(a.notice, "素材已添加：《Fill Me In》") {
+	if !strings.Contains(a.notice, "已为你订阅 1 个推荐节目：Everyday English") {
 		t.Fatalf("notice = %q", a.notice)
 	}
 	if left := a.pendingDefaults(); len(left) != 1 || left[0].Name != "Offline" {
@@ -461,66 +461,6 @@ func TestNewestItemPrefersTheLatestPublishDate(t *testing.T) {
 	}
 	if _, ok := newestItem(nil); ok {
 		t.Fatal("an empty feed has no latest episode")
-	}
-}
-
-func TestAlreadySubscribedDefaultsGetTheirLatestEpisodeOnce(t *testing.T) {
-	srv := podcastServer(t)
-	a := newImportTestApp(t, srv)
-	link := srv.URL + "/feed"
-	recommend(t, a, recommendation{Name: "Everyday English", Link: link}, recommendation{Name: "Dropped Show", Link: srv.URL + "/dropped"})
-
-	// Subscribed on an earlier launch, before episodes were fetched.
-	resolved, err := a.resolver.Resolve(context.Background(), link)
-	if err != nil {
-		t.Fatal(err)
-	}
-	show, items := newShow(resolved.URL, resolved.Feed)
-	if _, err := a.store.SaveShow(show, items); err != nil {
-		t.Fatal(err)
-	}
-	a.reloadShows()
-
-	targets := a.latestBacklog()
-	if len(targets) != 1 || targets[0].show.ID != show.ID || targets[0].link != link {
-		t.Fatalf("only the subscribed recommendation is due: %+v", targets)
-	}
-
-	a.page = pageHome
-	a.importBacklog()
-	if len(a.items) != 1 {
-		t.Fatalf("the latest episode should be imported: %d", len(a.items))
-	}
-	if left := a.latestBacklog(); len(left) != 0 {
-		t.Fatalf("an imported default must not come back: %+v", left)
-	}
-
-	// Deleting the episode later must not trigger another download.
-	if err := a.store.Set(latestKey(link), "1"); err != nil {
-		t.Fatal(err)
-	}
-	if left := a.latestBacklog(); len(left) != 0 {
-		t.Fatalf("left = %+v", left)
-	}
-}
-
-func TestANewestEpisodeAlreadyInTheLibraryCountsAsGiven(t *testing.T) {
-	srv := podcastServer(t)
-	a := newImportTestApp(t, srv)
-	recommend(t, a, recommendation{Name: "Everyday English", Link: srv.URL + "/feed"})
-	link := srv.URL + "/feed"
-	resolved, _ := a.resolver.Resolve(context.Background(), link)
-	show, items := newShow(resolved.URL, resolved.Feed)
-	a.store.SaveShow(show, items)
-	if err := a.store.MarkImported(show.ID, items[0].GUID, "episode-1"); err != nil {
-		t.Fatal(err)
-	}
-	a.reloadShows()
-	if got := a.latestBacklog(); len(got) != 0 {
-		t.Fatalf("got %+v", got)
-	}
-	if done, _ := a.store.Get(latestKey(link)); done == "" {
-		t.Fatal("the episode being present must be remembered")
 	}
 }
 

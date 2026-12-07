@@ -157,18 +157,3 @@ func TestAnEpisodeTheUserAskedForOpensWhenReady(t *testing.T) {
 		t.Fatalf("the episode must open on the study page: page %v", a.page)
 	}
 }
-
-func TestAnEpisodeFetchedOnItsOwnDoesNotMoveTheUser(t *testing.T) {
-	a, show, item := episodeApp(t)
-	a.page = pageHome
-	a.enqueueImport(show, item, "https://example.com/feed")
-	if len(a.items) != 1 || len(a.jobs) != 0 {
-		t.Fatalf("items = %d, jobs = %d", len(a.items), len(a.jobs))
-	}
-	if a.page != pageHome {
-		t.Fatal("an unattended import never moves the user to another page")
-	}
-	if !strings.Contains(a.notice, "素材已添加：《"+item.Title+"》") {
-		t.Fatalf("notice = %q", a.notice)
-	}
-}

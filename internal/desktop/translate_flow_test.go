@@ -115,28 +115,6 @@ func TestImportedEpisodesAreTranslatedOnlyWhenTheSettingIsOn(t *testing.T) {
 	}
 }
 
-// An import nobody asked for, such as the newest episode of each recommended
-// show on a first launch, waits to be translated until it is opened.
-func TestUnattendedImportsAreTranslatedWhenOpened(t *testing.T) {
-	tr := &echoTranslator{}
-	a := translationApp(t, 0, tr)
-	a.items = nil
-	a.prefs.AutoTranslate = true
-	ep := study.Episode{ID: "new", Title: "New", TranscriptVersion: "v1", Segments: []study.Segment{{ID: "a", Start: 0, End: 1, Text: "Hello."}}}
-	a.applyOutcome(outcome{stay: true, episodes: []importedEpisode{{episode: ep}}})
-	if tr.calls != 0 {
-		t.Fatalf("an unattended import was translated at once: %d calls", tr.calls)
-	}
-	for i, it := range a.items {
-		if it.Episode.ID == "new" {
-			a.selectEpisode(i)
-		}
-	}
-	if tr.calls != 1 || a.heldTranslation["new"] {
-		t.Fatalf("opening the episode should translate it once: calls = %d, held = %v", tr.calls, a.heldTranslation["new"])
-	}
-}
-
 func TestStudyPageOffersToTranslateAnEpisodeWithoutChinese(t *testing.T) {
 	tr := &echoTranslator{}
 	a := translationApp(t, 3, tr)
