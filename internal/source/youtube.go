@@ -31,13 +31,19 @@ func YouTubeVideoID(raw string) string {
 
 var ErrYouTubeRateLimited = errors.New("YouTube 暂时限制了请求")
 
-// ytDlpError turns yt-dlp's output into a message the user can act on.
+// ytDlpError turns yt-dlp's output into a message the user can act on. A
+// throttled YouTube session first loses the video's links (403 while
+// downloading), then its formats ("Requested format is not available"), and
+// only then says so; all of them are reported as a rate limit so that the app
+// stops asking instead of making it worse.
 func ytDlpError(output string, youtube bool) error {
 	lines := strings.Split(strings.TrimSpace(output), "\n")
 	last := lines[len(lines)-1]
 	lower := strings.ToLower(output)
 	if youtube && (strings.Contains(lower, "rate-limited by youtube") ||
 		strings.Contains(lower, "this content isn't available, try again later") ||
+		strings.Contains(lower, "requested format is not available") ||
+		strings.Contains(lower, "http error 403") ||
 		strings.Contains(strings.ToLower(last), "http error 429")) {
 		return fmt.Errorf("%w：%s", ErrYouTubeRateLimited, last)
 	}
