@@ -49,6 +49,29 @@ func untranslated(ep study.Episode) int {
 	return n
 }
 
+// holdTranslation keeps an episode out of automatic translation until the
+// learner opens it. A first launch brings the newest episode of every
+// recommended show, and translating them all keeps the offline model busy
+// for a long time before the learner has opened any.
+func (a *app) holdTranslation(episodeID string) {
+	if a.heldTranslation == nil {
+		a.heldTranslation = map[string]bool{}
+	}
+	a.heldTranslation[episodeID] = true
+}
+
+// releaseHeldTranslation ends the hold on an episode that is being opened and
+// translates it if automatic translation is on.
+func (a *app) releaseHeldTranslation(ep study.Episode) {
+	if !a.heldTranslation[ep.ID] {
+		return
+	}
+	delete(a.heldTranslation, ep.ID)
+	if a.prefs.AutoTranslate && untranslated(ep) > 0 {
+		a.queueTranslation(ep.ID)
+	}
+}
+
 // translatorFor picks the model configured for subtitle translation.
 func (a *app) translatorFor() (translate.Translator, string, error) {
 	if a.fakeTranslator != nil {

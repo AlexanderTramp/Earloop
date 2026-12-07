@@ -159,7 +159,7 @@ func (a *app) appendRecognized(id string, srt []byte, next float64, done bool) {
 			return
 		}
 		a.refreshFocusUnits(id)
-		if len(more) > 0 && (a.prefs.AutoTranslate || a.translating(id)) {
+		if len(more) > 0 && (a.prefs.AutoTranslate && !a.heldTranslation[id] || a.translating(id)) {
 			a.queueTranslation(id)
 		}
 		return

@@ -258,7 +258,9 @@ func (a *app) applyOutcome(out outcome) {
 	a.refreshOpenShowItems(out.episodes)
 	mark("shows_reloaded")
 	for _, imported := range out.episodes {
-		if a.prefs.AutoTranslate {
+		if out.stay {
+			a.holdTranslation(imported.episode.ID)
+		} else if a.prefs.AutoTranslate {
 			a.queueTranslation(imported.episode.ID)
 		}
 		mark("translation_queued")
