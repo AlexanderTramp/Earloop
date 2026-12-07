@@ -52,10 +52,11 @@ prepare_translation_resources() {
   fi
 }
 
-# The offline translation model (about 1.1 GB) is not packaged: the app downloads
-# it once on first launch. The installer carries the inference runtime and the
-# model's license, which are small.
-stage_translation() {
+# Downloads, verifies and unpacks the model license and the inference runtime for
+# target into build/translation-assets, and sets translation_license and
+# translation_runtime to where they are. EARLOOP_TRANSLATION_LICENSE and
+# EARLOOP_TRANSLATION_RUNTIME override the downloads.
+fetch_translation_runtime() {
   local target=$1 server=$2
   local license=${EARLOOP_TRANSLATION_LICENSE:-}
   local runtime=${EARLOOP_TRANSLATION_RUNTIME:-}
@@ -100,12 +101,27 @@ stage_translation() {
     echo "Packaging requires the model license and $server with its runtime libraries and notices." >&2
     return 1
   fi
+  translation_license=$license
+  translation_runtime=$runtime
+}
 
+# Copies the license and the runtime into a fresh directory at stage.
+copy_translation_runtime() {
+  local stage=$1 server=$2
+  mkdir "$stage"
+  mkdir "$stage/runtime"
+  cp -R "$translation_runtime/." "$stage/runtime/"
+  cp "$translation_license" "$stage/MODEL-LICENSE.txt"
+  chmod +x "$stage/runtime/$server"
+}
+
+# The offline translation model (about 1.1 GB) is not packaged: the app downloads
+# it once on first launch. The installer carries the inference runtime and the
+# model's license, which are small.
+stage_translation() {
+  local target=$1 server=$2
+  fetch_translation_runtime "$target" "$server"
   prepare_translation_resources "$target"
-  mkdir "$offline_stage"
   offline_stage_created=1
-  mkdir "$offline_stage/runtime"
-  cp -R "$runtime/." "$offline_stage/runtime/"
-  cp "$license" "$offline_stage/MODEL-LICENSE.txt"
-  chmod +x "$offline_stage/runtime/$server"
+  copy_translation_runtime "$offline_stage" "$server"
 }
