@@ -11,6 +11,7 @@
   },
   "updates": {
     "publicKey": "MfpVXuK4MVhSHDMiXaOqPAcIktlJ+yG9fD8bIb9MI7A=",
-    "github": "AlexanderTramp/Earloop"
+    "github": "AlexanderTramp/Earloop",
+    "deltas": 1
   }
 }
