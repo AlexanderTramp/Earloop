@@ -75,7 +75,7 @@ func (a *app) grammarPage(c *ui.Context) {
 	entries := a.grammarCollection()
 	pageHeader(c, "语法分析", "收集所有分析过的句子，点任意一条查看分析")
 	if len(entries) == 0 {
-		note(c, "在字幕句子的右上角点分析按钮，分析过的句子会收集在这里。")
+		note(c, "还没有分析过的句子。")
 		return
 	}
 	caption(c, fmt.Sprintf("%d 句已分析", len(entries)))

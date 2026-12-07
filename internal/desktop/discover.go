@@ -266,10 +266,7 @@ const (
 
 func (a *app) discoverPage(c *ui.Context) {
 	offered := a.offeredRecommendations()
-	ui.Column(c).FillWidth().Gap(space1).Children(func() {
-		ui.Text(c, "推荐订阅").FontSize(fontHeading).Bold()
-		caption(c, "订阅后会自动下载最新一集，并在本机转写。")
-	})
+	ui.Text(c, "推荐订阅").FontSize(fontHeading).Bold()
 	if len(offered) == 0 {
 		note(c, "推荐的节目都已经订阅了。")
 		return

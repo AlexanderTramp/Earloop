@@ -75,7 +75,6 @@ func (a *app) boundaryFixModal(c *ui.Context) {
 	ui.Modal(c.Key("boundary-fix"), &fix.open, func() {
 		ui.Column(c).Width(700).Gap(space3).Children(func() {
 			ui.Text(c, "修正断句").FontSize(fontHeading).Bold()
-			note(c, "在词后拆分，或与上一句合并。导入字幕只有整句时间，拆分点按字数比例估算；拆出的句子会清空原译文。")
 			ui.Text(c, seg.Text).FillWidth().FontSize(fontTitle).LineHeight(lineHeight)
 			ui.Row(c).Gap(space2).Wrap().Children(func() {
 				if fix.index > 0 {

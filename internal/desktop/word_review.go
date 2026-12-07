@@ -172,7 +172,7 @@ func (a *app) wordRoundView(c *ui.Context, r *wordRound) {
 	}
 	ui.Column(c.Key("word-review-" + w.ID)).FillWidth().Gap(space4).Children(func() {
 		if !r.revealed {
-			note(c, "看释义和例句，写出缺的单词。写对，下次间隔更久；写不出来，明天再问一次。").FontSize(fontTitle).FillWidth().TextAlign(ui.Center)
+			note(c, "看释义和例句，写出缺的单词。").FontSize(fontTitle).FillWidth().TextAlign(ui.Center)
 		}
 		if meaning := wordMeaning(w); meaning != "" {
 			ui.Text(c, meaning).FillWidth().FontSize(fontHeading).Bold().TextAlign(ui.Center)

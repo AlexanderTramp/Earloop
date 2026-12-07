@@ -282,7 +282,7 @@ func (a *app) updatesSection(c *ui.Context) {
 		})
 		if len(a.updates) == 0 {
 			if len(a.shows) == 0 {
-				note(c, "还没有订阅。在左侧「添加素材」里添加 RSS、YouTube 频道或播放列表。")
+				note(c, "还没有订阅。")
 			} else {
 				note(c, "订阅里没有待下载的新内容。")
 			}

@@ -137,7 +137,6 @@ func (a *app) componentSetupOverlay(c *ui.Context) {
 		ui.Box(c.Key("component-setup")).Absolute().Left(0).Right(0).Top(0).Bottom(0).Background(canvas).Center().Children(func() {
 			ui.Column(c).Width(560).Gap(space4).Children(func() {
 				ui.Text(c, "准备学习组件").FontSize(fontDisplay).Bold()
-				note(c, "下载播放、视频下载和本机转写所需的组件。只需准备一次，已安装的会自动跳过；准备完成后再下载推荐节目的最新一集。")
 				a.componentRows(c)
 				ui.Row(c).Gap(space2).Children(func() {
 					if !a.components.busy {
@@ -149,7 +148,6 @@ func (a *app) componentSetupOverlay(c *ui.Context) {
 						a.components.visible = false
 					}
 				})
-				caption(c, "可在「设置 → 转写与工具」查看进度或重新准备。关闭应用后，下次启动会继续准备未完成的组件。")
 			})
 		})
 	})

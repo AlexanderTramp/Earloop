@@ -139,7 +139,7 @@ func (a *app) showHead(c *ui.Context, show library.Show) {
 func (a *app) loadMore(c *ui.Context, show library.Show) {
 	ui.Column(c).FillWidth().Gap(space2).AlignItems(ui.Center).Padding(space4, 0, space5, 0).Children(func() {
 		if len(a.showItems) == 0 {
-			note(c, "还没有单集，点「检查更新」获取")
+			note(c, "还没有单集。")
 		}
 		label, unit := "加载更多视频", "个视频"
 		if isXiaoyuzhou(show) {

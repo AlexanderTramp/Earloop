@@ -24,7 +24,7 @@ func (a *app) wordsPage(c *ui.Context) {
 		}
 	})
 	if len(words) == 0 {
-		note(c, "在字幕里点一个单词，选「加入生词本」，它会出现在这里。")
+		note(c, "还没有生词。")
 		return
 	}
 	cols := a.cardColumns(c, wordCardMinWidth, 3)

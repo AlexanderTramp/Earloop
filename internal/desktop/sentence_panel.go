@@ -80,7 +80,7 @@ func (a *app) sentencePanel(c *ui.Context) {
 		}
 		if len(indices) == 0 {
 			if a.sidebarTab == tabGrammar && a.query == "" {
-				note(c, "还没有分析过的句子。点句子右上角的分析按钮，分析过的句子会保存在这里。")
+				note(c, "还没有分析过的句子。")
 			} else {
 				note(c, "没有匹配的字幕。")
 			}

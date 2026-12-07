@@ -62,7 +62,7 @@ func TestWorksheetTypedAnswerIsKept(t *testing.T) {
 	a.sidebarTab = tabWorksheet
 	tt := ui.NewTester(a.sentencePanel, 340, 3600)
 	tt.Frame()
-	for _, text := range []string{"口头回答", "例：", "加入生词本 shipping", "添加 AI 服务后"} {
+	for _, text := range []string{"口头回答", "例：", "加入生词本 shipping", "去添加模型"} {
 		if !tt.HasText(text) {
 			t.Fatalf("speaking task has no %q: %v", text, tt.Texts())
 		}

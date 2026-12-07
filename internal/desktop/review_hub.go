@@ -99,7 +99,6 @@ func (a *app) reviewList(c *ui.Context) {
 	ui.Row(c).FillWidth().Gap(space3).AlignItems(ui.Center).Children(func() {
 		ui.Column(c).Grow(1).MinWidth(0).Gap(space1).Children(func() {
 			ui.Text(c, "复习清单").FontSize(fontHeading).Bold()
-			caption(c, "听写写错的句子，隔天再听一次；独立写对，就算掌握。").MaxLines(2)
 		})
 		button(c, "review-import", "从过去的听写找错句", "", secondaryButton).Height(heightLarge).
 			Tooltip("把以前听写出错、还没进复习的句子加进来").OnClick(a.importReviewMistakes)
@@ -114,7 +113,7 @@ func (a *app) reviewList(c *ui.Context) {
 		note(c, reviewRules).FillWidth().Margin(space1, 0, 0, 0)
 	})
 	if len(cards) == 0 {
-		note(c, "清单里暂时没有句子。练习中出现的错句会收录到这里。")
+		note(c, "清单里暂时没有句子。")
 		return
 	}
 	shown := a.reviewFilterBar(c, cards, day)

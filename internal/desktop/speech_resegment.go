@@ -188,7 +188,6 @@ func (a *app) speechResegmentSection(c *ui.Context) {
 	job := a.segmentation.speech
 	ui.Column(c.Key("speech-resegment")).FillWidth().Gap(space2).Children(func() {
 		ui.Text(c, "按语音重新断句").FontSize(fontTitle).Bold()
-		caption(c, "在本机用 Whisper 听一遍音频，按真实的停顿和句末标点合并、拆分字幕，文字和时间以听到的为准，不发送任何数据；首次使用需下载识别模型，整集耗时较长，可随时取消。拆开的句子会清空原译文。")
 		if job != nil && job.status != "" {
 			ui.Text(c, job.status).FillWidth().FontSize(fontBody).LineHeight(lineHeight)
 		}

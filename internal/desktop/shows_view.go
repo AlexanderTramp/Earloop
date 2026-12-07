@@ -88,7 +88,7 @@ func (a *app) showsPage(c *ui.Context) {
 	if len(a.shows) == 0 {
 		panel(c).FillWidth().Children(func() {
 			title(c, "还没有订阅")
-			note(c, "在「添加素材」中粘贴播客 RSS，或选择 OPML 订阅列表，节目会出现在这里。")
+			note(c, "还没有订阅。")
 			ui.Row(c).Children(func() {
 				if action(c, "shows-import", "添加素材", "plus", true).Clicked() {
 					a.page = pageImport

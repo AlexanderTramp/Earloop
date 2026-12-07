@@ -8,9 +8,9 @@ import (
 
 // regionChoices are the answers to "where are you?", in the order they are
 // offered, with the sentence that says what each one subscribes to.
-var regionChoices = []struct{ id, name, hint string }{
-	{regionChina, "国内", "订阅小宇宙上的推荐节目，在国内可直接访问。"},
-	{regionGlobal, "国外", "订阅 YouTube 频道和 BBC Learning English 的推荐节目。"},
+var regionChoices = []struct{ id, name string }{
+	{regionChina, "国内"},
+	{regionGlobal, "国外"},
 }
 
 // setupOverlay is the first-run setup. It covers the window until the learner
@@ -23,9 +23,9 @@ func (a *app) setupOverlay(c *ui.Context) {
 		ui.Box(c.Key("setup")).Absolute().Left(0).Right(0).Top(0).Bottom(0).Background(canvas).Center().Children(func() {
 			ui.Column(c.Key("setup-card")).Width(560).Gap(space4).Children(func() {
 				ui.Text(c, "欢迎使用 Earloop").FontSize(fontDisplay).Bold()
-				note(c, "你在哪里使用？Earloop 会按所在地区订阅推荐的英语学习节目，之后可以在「设置 → 订阅更新」里更改。")
+				note(c, "你在哪里使用？")
 				for _, choice := range regionChoices {
-					a.regionCard(c, choice.id, choice.name, choice.hint)
+					a.regionCard(c, choice.id, choice.name)
 				}
 			})
 		})
@@ -34,10 +34,9 @@ func (a *app) setupOverlay(c *ui.Context) {
 
 // regionCard is one answer of the setup: what it subscribes to, and the button
 // that picks it.
-func (a *app) regionCard(c *ui.Context, id, name, hint string) {
+func (a *app) regionCard(c *ui.Context, id, name string) {
 	panel(c.Key("region-" + id)).FillWidth().Children(func() {
 		title(c, name)
-		note(c, hint)
 		note(c, "推荐节目："+recommendedNames(defaultShowsOf(id)))
 		if button(c, "region-pick-"+id, "选择"+name, "check", primaryButton).Clicked() {
 			a.chooseRegion(id)

@@ -184,7 +184,7 @@ func (a *app) libraryPage(c *ui.Context) {
 	a.libraryToolbar(c, rows)
 	ui.TextInput(c.Key("library-search"), &a.libraryQuery).Placeholder("搜索标题").Label("已下载搜索").FillWidth().Height(heightLarge)
 	if len(rows) == 0 {
-		note(c, "没有匹配的内容。可以在左侧点击「添加素材」添加。")
+		note(c, "没有匹配的内容。")
 	} else if a.startingOut() {
 		note(c, startHint)
 	}
@@ -425,11 +425,9 @@ func (a *app) empty(c *ui.Context) {
 		panel(c).Width(380).Padding(space5).Gap(space4).Children(func() {
 			ui.Icon(c, icons["headphones"]).Size(32, 32)
 			ui.Text(c, "从一份真实的英语开始").FontSize(fontHeading).Bold()
-			note(c, "添加音视频和配套字幕，在原声、听写与跟读之间，找到自己的节奏。")
 			if button(c, "start-import", "添加素材", "plus", primaryButton).FillWidth().Clicked() {
 				a.page = pageImport
 			}
-			caption(c, "本地文件 / 链接 / RSS / YouTube / OPML")
 		})
 	})
 }

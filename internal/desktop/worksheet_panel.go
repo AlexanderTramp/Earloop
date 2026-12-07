@@ -377,7 +377,6 @@ func (a *app) worksheetSpeak(c *ui.Context) {
 	}
 	if !a.assessAvailable() {
 		ui.Row(c.Key("worksheet-say-no-model")).FillWidth().Gap(space3).AlignItems(ui.Center).Wrap().Children(func() {
-			note(c, "添加 AI 服务后，可以给回答打分，并指出该怎么改。")
 			if button(c, "worksheet-say-add-model", "去添加模型", "spark", secondaryButton).Clicked() {
 				a.openSettings(settingsAI)
 			}
