@@ -176,10 +176,6 @@ func (a *app) componentRow(c *ui.Context, step learningComponent) {
 		ui.Row(c).FillWidth().Gap(space3).AlignItems(ui.Center).Children(func() {
 			ui.Column(c).Grow(1).Gap(space1).Children(func() {
 				ui.Text(c, step.label).FontSize(fontBody).Bold()
-				caption(c, step.hint)
-				if step.source != "" && !step.ready {
-					caption(c, step.source)
-				}
 			})
 			if !step.ready && step.err == nil && step.status != "" && a.components.busy {
 				ui.Spinner(c)

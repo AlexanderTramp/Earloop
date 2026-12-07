@@ -158,9 +158,9 @@ func TestAppUpdateWithoutInstallerDownloads(t *testing.T) {
 	}
 }
 
-// TestSettingsLabelAndHintShareALine guards the one-line rule: a setting's name
-// and its explanation are one paragraph, so a short explanation never sits on a
-// second line of its own.
+// TestSettingsLabelAndHintShareALine guards the update rows of the about page:
+// a row's status stays on the line of its name, and the buttons of both rows
+// share one right edge. (The name predates the removal of setting descriptions.)
 func TestSettingsLabelAndHintShareALine(t *testing.T) {
 	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
 		for _, tab := range []settingsTab{settingsAbout, settingsTools, settingsLearn, settingsAppearance} {
@@ -176,7 +176,7 @@ func TestSettingsLabelAndHintShareALine(t *testing.T) {
 	foundUpdate(a, &fakeInstaller{enabled: true})
 	tt := newTester(a, 1340, 900)
 	tt.Frame()
-	label, ok1 := tt.Find("检查新版本  检查正式发布的版本，点一下就能在应用里更新并重启。")
+	label, ok1 := tt.Find("检查新版本")
 	check, ok2 := tt.Find("检查更新")
 	open, ok3 := tt.Find("打开下载页")
 	if !ok1 || !ok2 || !ok3 || check.X < label.X+label.W || open.X < check.X+check.W {

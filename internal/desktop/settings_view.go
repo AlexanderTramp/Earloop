@@ -35,11 +35,10 @@ func (a *app) settingsPage(c *ui.Context) {
 					a.dataSettings(c)
 				case settingsShortcuts:
 					settingsSection(c, "快捷键", func() {
-						settingRow(c, "播放 / 暂停", "在播放页使用，输入文字时保留空格输入。", func() {
-							caption(c, "空格键").Padding(space1, space2).Background(well).Radius(radiusControl)
-						})
+						shortcutRow(c, "播放 / 暂停", "空格键")
 						if shadowSupported {
-							settingRow(c, "专注跟读", "空格播放或暂停原音。R 开始跟读或停止录音，S 回放录音。", func() {})
+							shortcutRow(c, "专注跟读：开始 / 停止录音", "R")
+							shortcutRow(c, "专注跟读：回放录音", "S")
 						}
 					})
 				case settingsAbout:
@@ -55,10 +54,10 @@ func (a *app) settingsPage(c *ui.Context) {
 
 func (a *app) dataSettings(c *ui.Context) {
 	settingsSection(c, "本地数据", func() {
-		settingRow(c, "本地内容", fmt.Sprintf("%02d 份。本地文件以引用保存，不会复制原文件；移动或替换后请重新添加。", len(a.items)), func() {})
+		settingRow(c, "本地内容", fmt.Sprintf("%02d 份", len(a.items)), func() {})
 		if a.dataDir != "" {
 			a.dataDirSetting(c)
-			settingRow(c, "报错日志", "本地记录报错时间、应用版本和设备信息。", func() {
+			settingRow(c, "报错日志", "", func() {
 				if button(c, "show-error-log", "找到日志文件", "folder", secondaryButton).Clicked() {
 					path := errorLogPath(a.dataDir)
 					if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
@@ -79,7 +78,6 @@ func (a *app) aboutSettings(c *ui.Context) {
 	settingsSection(c, "版本", func() {
 		settingRow(c, "应用版本", "", func() { ui.Text(c, appVersion).Font("monospace").FontSize(fontSmall) })
 		settingRow(c, "MyGo", "", func() { ui.Text(c, mygoVersion()).Font("monospace").FontSize(fontSmall) })
-		settingsNote(c, "基于 MyGo 的英语内容学习桌面应用：本地内容、点词查词、听写练习与口语跟读。")
 	})
 	a.appUpdateSettings(c)
 }
@@ -110,7 +108,7 @@ func mygoVersion() string {
 
 // rainbowSetting offers the prize theme of the Golden Loop once it is won.
 func (a *app) rainbowSetting(c *ui.Context) {
-	if a.rainbowUnlocked() && settingCheck(c, "rainbow-theme", "彩虹主题", "达到 64 级获得的奖励。关闭后界面恢复为黑白灰，随时可以再打开。", &a.prefs.RainbowTheme) {
+	if a.rainbowUnlocked() && settingCheck(c, "rainbow-theme", "彩虹主题", &a.prefs.RainbowTheme) {
 		a.savePreferences()
 	}
 }
@@ -118,10 +116,17 @@ func (a *app) rainbowSetting(c *ui.Context) {
 // aiCacheSettings is the AI page's last section: the results generated so far.
 func (a *app) aiCacheSettings(c *ui.Context) {
 	settingsSection(c, "AI 生成缓存", func() {
-		settingRow(c, "清除缓存", "清除后，已生成的词义说明、节目摘要和批量翻译结果需要重新生成。学习进度、收藏、听写记录、已保存的译文及语法分析会保留。", func() {
+		settingRow(c, "清除缓存", "", func() {
 			if button(c, "clear-ai-cache", "清除 AI 生成缓存", "", secondaryButton).Clicked() {
 				a.clearAICache()
 			}
 		})
+	})
+}
+
+// shortcutRow is one shortcut of the shortcuts page: what it does, and its key.
+func shortcutRow(c *ui.Context, action, key string) {
+	settingRow(c, action, "", func() {
+		caption(c, key).Padding(space1, space2).Background(well).Radius(radiusControl)
 	})
 }

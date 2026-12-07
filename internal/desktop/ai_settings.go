@@ -155,7 +155,6 @@ func (a *app) importCandidates(c *ui.Context) {
 				}
 			})
 		}
-		caption(c, "导入只复制地址和密钥到本应用，不会改动原来的配置文件。")
 	})
 }
 
@@ -195,7 +194,6 @@ func (a *app) providerEditor(c *ui.Context) {
 				ui.Link(c.Key("provider-key-link"), preset.KeyURL, preset.KeyURL).Underline()
 			})
 		}
-		caption(c, "密钥保存在系统钥匙串，不写入数据库。")
 		ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
 			if button(c, "save-provider", "保存", "check", primaryButton).Disabled(busy != "").Clicked() {
 				if a.saveProvider() {
@@ -311,10 +309,9 @@ func (a *app) modelAssignment(c *ui.Context) {
 	pv := &a.prov
 	settingsCard(c, func() {
 		title(c, "模型分配")
-		note(c, "没有单独指定的任务使用默认模型。翻译这类量大的任务可以换成更快更便宜的模型。")
-		a.assignRow(c, taskDefault, "默认模型", "所有任务的起点", pv.settings.Default, false)
+		a.assignRow(c, taskDefault, "默认模型", pv.settings.Default, false)
 		for _, t := range providers.TaskNames {
-			a.assignRow(c, t.ID, t.Name, t.Hint, pv.settings.Tasks[t.ID], true)
+			a.assignRow(c, t.ID, t.Name, pv.settings.Tasks[t.ID], true)
 		}
 	})
 	if pv.pickTask != "" {
@@ -322,7 +319,7 @@ func (a *app) modelAssignment(c *ui.Context) {
 	}
 }
 
-func (a *app) assignRow(c *ui.Context, task, name, hint, ref string, canInherit bool) {
+func (a *app) assignRow(c *ui.Context, task, name, ref string, canInherit bool) {
 	pv := &a.prov
 	value := "未选择"
 	switch {
@@ -334,10 +331,7 @@ func (a *app) assignRow(c *ui.Context, task, name, hint, ref string, canInherit 
 		value = "跟随默认"
 	}
 	ui.Row(c.Key("assign-"+task)).FillWidth().Gap(space3).AlignItems(ui.Center).Padding(space2, 0).BorderWidth(0, 0, 1, 0).BorderColor(line).Children(func() {
-		ui.Column(c).Width(180).Gap(space1).Children(func() {
-			ui.Text(c, name).FontSize(fontBody).Bold()
-			caption(c, hint)
-		})
+		ui.Text(c, name).Width(180).FontSize(fontBody).Bold()
 		ui.Text(c, value).Grow(1).FontSize(fontSmall).Font("monospace").TextColor(muted).MaxLines(2)
 		if canInherit && ref != "" {
 			if button(c, "inherit-"+task, "跟随默认", "", secondaryButton).Clicked() {
@@ -447,7 +441,6 @@ func (a *app) usagePanel(c *ui.Context) {
 			usageLine(c, a.providerName(u.Provider)+" / "+u.Model, u.Calls, u.PromptTokens, u.Completion, false)
 		}
 		ui.Box(c).Height(space1)
-		caption(c, "token 数来自服务商返回，未返回时显示 —。费用取决于各服务商的定价，这里不估算。缓存命中的结果不会再次调用，也不计入。")
 		ui.Row(c).Children(func() {
 			if button(c, "clear-usage", "清除用量统计", "", secondaryButton).Clicked() {
 				if err := a.store.ClearUsage(); err != nil {

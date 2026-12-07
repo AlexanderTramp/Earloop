@@ -10,9 +10,9 @@ import (
 // dataDirSetting is the data folder in the settings: where it is, and a way
 // to move it. The move happens when the app starts next.
 func (a *app) dataDirSetting(c *ui.Context) {
-	hint := "学习记录、下载的音视频和自动安装的工具都在这里。"
+	hint := ""
 	if a.configBase == "" {
-		hint += "这次是用命令行参数指定的目录，不能在这里更改。"
+		hint = "由命令行参数指定，不能在这里更改"
 	}
 	settingBlock(c, "数据目录", hint, func() {
 		timecode(c, a.dataDir)

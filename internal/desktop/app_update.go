@@ -70,11 +70,7 @@ func (a *app) appUpdateSettings(c *ui.Context) {
 		if state.checking {
 			label = "正在检查…"
 		}
-		hint := "检查正式发布的版本；下载后退出 Earloop，再安装新版本。"
-		if inPlace {
-			hint = "检查正式发布的版本，点一下就能在应用里更新并重启。"
-		}
-		settingRow(c, "检查新版本", hint, func() {
+		settingRow(c, "检查新版本", "", func() {
 			ui.Row(c).Gap(space2).Children(func() {
 				if button(c, "check-app-update", label, "refresh", primaryButton).Height(heightControl).Disabled(state.checking || state.installing).Clicked() {
 					a.checkAppUpdate()
@@ -107,13 +103,13 @@ func (a *app) appUpdateOffer(c *ui.Context, release appupdate.Release, inPlace b
 	version := "v" + release.Version
 	switch {
 	case state.installed:
-		settingRow(c, "新版本 "+version+" 已就绪", "重启后生效。", func() {
+		settingRow(c, "新版本 "+version+" 已就绪", "", func() {
 			if button(c, "restart-app-update", "重启并更新", "", primaryButton).Height(heightControl).Clicked() {
 				state.installerOrDefault().Relaunch()
 			}
 		})
 	case state.installing:
-		settingRow(c, "正在下载新版本 "+version, fmt.Sprintf("已完成 %d%%，请不要关闭应用。", state.percent.Load()), func() {
+		settingRow(c, "正在下载新版本 "+version, fmt.Sprintf("已完成 %d%%", state.percent.Load()), func() {
 			button(c, "install-app-update", "正在更新…", "", primaryButton).Height(heightControl).Disabled(true)
 		})
 	default:

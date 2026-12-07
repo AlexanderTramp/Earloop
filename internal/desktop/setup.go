@@ -63,7 +63,7 @@ func (a *app) regionSettings(c *ui.Context) {
 				selected = i
 			}
 		}
-		settingRow(c, "所在地区", "按地区订阅推荐节目。切换后补订新地区的推荐节目，已有的订阅不会取消。", func() {
+		settingRow(c, "所在地区", "", func() {
 			if i := segmented(c, "region", names, selected); i >= 0 && regionChoices[i].id != a.prefs.Region {
 				a.chooseRegion(regionChoices[i].id)
 			}

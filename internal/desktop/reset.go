@@ -23,14 +23,14 @@ var downloadedFolders = []string{"media", "thumbs", "playable", "logs"}
 func (a *app) resetSettings(c *ui.Context) {
 	settingsSection(c, "初始化", func() {
 		if !a.resetting {
-			settingRow(c, "初始化 Earloop", "删除所有单集、订阅、学习记录、复习、收藏、已下载的媒体和偏好设置，回到首次启动的状态。已安装的工具与语音模型、系统钥匙串里的 AI 密钥会保留。", func() {
+			settingRow(c, "初始化 Earloop", "", func() {
 				if button(c, "reset-start", "初始化…", "", secondaryButton).Clicked() {
 					a.resetting, a.resetAnswer = true, ""
 				}
 			})
 			return
 		}
-		settingBlock(c, "要初始化吗？", "此操作无法撤销。请输入“"+resetPhrase+"”后确认。", func() {
+		settingBlock(c, "要初始化吗？", "将删除所有单集、订阅、学习记录、复习、收藏、已下载的媒体和偏好设置，回到首次启动的状态；已安装的工具与语音模型、系统钥匙串里的 AI 密钥保留。此操作无法撤销，请输入“"+resetPhrase+"”后确认。", func() {
 			ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
 				ui.TextInput(c.Key("reset-answer"), &a.resetAnswer).Placeholder(resetPhrase).Label("输入确认文字").Grow(1).Height(heightLarge)
 				if button(c, "reset-cancel", "取消", "", secondaryButton).Height(heightLarge).Clicked() {

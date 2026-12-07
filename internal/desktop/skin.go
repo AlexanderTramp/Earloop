@@ -239,7 +239,7 @@ func (a *app) appearanceSetting(c *ui.Context) {
 			selected = i
 		}
 	}
-	settingRow(c, "外观模式", "跟随系统时，浅色和深色随 macOS、Windows 的设置自动切换。", func() {
+	settingRow(c, "外观模式", "", func() {
 		track := segmentedChoice(c.Key("appearance-mode"), "外观模式", &selected, names, 288, fontBody)
 		track.OnChange(func() {
 			b := track.Bounds()
@@ -252,11 +252,7 @@ func (a *app) appearanceSetting(c *ui.Context) {
 // grid of chips, each showing its ink, paper and sidebar in the current
 // appearance.
 func (a *app) colorThemeSetting(c *ui.Context) {
-	hint := "黑白灰之外，其余配色取自中国传统色配色库，浅色和深色各有一套。"
-	if a.rainbowActive() {
-		hint += "彩虹主题开启时优先显示彩虹。"
-	}
-	settingBlock(c, "配色", hint, func() {
+	settingBlock(c, "配色", "", func() {
 		ui.Row(c.Key("color-themes")).FillWidth().Wrap().Gap(space2).Children(func() {
 			for _, theme := range colorThemes {
 				a.themeChip(c, theme)
