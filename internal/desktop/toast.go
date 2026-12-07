@@ -1,6 +1,7 @@
 package desktop
 
 import (
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -51,6 +52,53 @@ func toastText(text string) string {
 	return logURL.ReplaceAllStringFunc(text, redactLogURL)
 }
 
+// settingsPointerPrefix starts a pointer to a settings page in a message, such
+// as 「设置 → 转写与工具 → YouTube 登录状态」: the page name follows the arrow.
+const settingsPointerPrefix = "设置 → "
+
+// settingsLink returns the settings page a message points the learner to, so
+// the toast can offer to open it. Only the first pointer that names a real
+// page counts.
+func settingsLink(text string) (settingsTab, string, bool) {
+	for rest := text; ; {
+		i := strings.Index(rest, settingsPointerPrefix)
+		if i < 0 {
+			return 0, "", false
+		}
+		rest = rest[i+len(settingsPointerPrefix):]
+		for _, tab := range settingsTabs {
+			if strings.HasPrefix(rest, tab.name) {
+				return tab.value, tab.name, true
+			}
+		}
+	}
+}
+
+// toastLink is the button that opens the settings page a message names. It is
+// outlined like every secondary button, in the colours of the card it sits on.
+func (a *app) toastLink(c *ui.Context, text string, isError bool) {
+	tab, name, ok := settingsLink(text)
+	if !ok {
+		return
+	}
+	label := "前往" + name
+	b := ui.ButtonBase(c.Key("toast-open-settings")).Label(label).Height(heightControl).Padding(0, space3).Radius(radiusControl).FontSize(fontSmall)
+	hover := well
+	if isError {
+		b.TextColor(onInk).Border(1, onInkMuted)
+		hover = inkHover
+	} else {
+		b.TextColor(ink).Border(1, line)
+	}
+	if b.Hovered() {
+		b.Background(hover)
+	}
+	if b.Children(func() { ui.Text(c, label).SingleLine() }).Clicked() {
+		a.err, a.notice, a.noticeShown = "", "", ""
+		a.openSettings(tab)
+	}
+}
+
 // toastBox draws the card. An error is inverted (white on black) to keep its
 // rank in a grayscale interface; a notice is a white card.
 func (a *app) toastBox(c *ui.Context, text string, isError bool) {
@@ -63,6 +111,7 @@ func (a *app) toastBox(c *ui.Context, text string, isError bool) {
 	ui.Row(c.Key("toast")).Absolute().Right(space4).Bottom(playerBarHeight+space4).MinWidth(toastMinWidth).MaxWidth(toastMaxWidth).Padding(space2, space2, space2, space4).Gap(space3).
 		Background(bg).Border(1, line).Radius(radiusCard).Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, .16)).AlignItems(ui.Center).Children(func() {
 		ui.Text(c, toastText(text)).Grow(1).Basis(0).MinWidth(0).FontSize(fontSmall).LineHeight(lineHeight).TextColor(fg).MaxLines(3)
+		a.toastLink(c, text, isError)
 		label := "知道了"
 		if isError {
 			label = "关闭"
