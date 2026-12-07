@@ -140,6 +140,14 @@
     "default": false
   },
   {
+    "name": "BBC Business Daily",
+    "link": "https://podcasts.files.bbci.co.uk/p002vsxs.rss",
+    "region": "global",
+    "group": "news",
+    "about": "BBC World Service 的商业与经济报道，用故事讲金钱和工作，每期约 20 分钟。",
+    "default": false
+  },
+  {
     "name": "Up First",
     "link": "https://feeds.npr.org/510318/podcast.xml",
     "region": "global",
