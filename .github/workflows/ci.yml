@@ -131,3 +131,5 @@ jobs:
     needs: changes
     if: needs.changes.outputs.packaging == 'true'
     uses: ./.github/workflows/package.yml
+    secrets:
+      MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}

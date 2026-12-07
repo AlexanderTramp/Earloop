@@ -8,5 +8,9 @@
     "infoPlist": {
       "NSMicrophoneUsageDescription": "口语跟读需要麦克风权限。录音仅用于跟读练习。"
     }
+  },
+  "updates": {
+    "publicKey": "MfpVXuK4MVhSHDMiXaOqPAcIktlJ+yG9fD8bIb9MI7A=",
+    "github": "AlexanderTramp/Earloop"
   }
 }

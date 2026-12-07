@@ -75,6 +75,8 @@ jobs:
   package:
     needs: version
     uses: ./.github/workflows/package.yml
+    secrets:
+      MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
 
   draft:
     name: Upload draft release
@@ -118,8 +120,9 @@ jobs:
 
           The macOS builds are ad hoc signed and not notarized by Apple, and the
           Windows installer is not code signed, so the system may warn on first
-          launch. Speaking practice (recording) works on macOS and Windows. No build
-          enables in-app automatic updates.
+          launch. Speaking practice (recording) works on macOS and Windows. Apps
+          from this release on can update themselves: Settings > About > Check for
+          updates downloads the signed update and restarts into it.
           NOTES
 
           if draft=$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft 2>/dev/null); then

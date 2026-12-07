@@ -6,6 +6,10 @@ name: Package
 on:
   workflow_dispatch:
   workflow_call:
+    secrets:
+      MYGO_UPDATER_PRIVATE_KEY:
+        description: The key that signs updates, so installed apps can update themselves.
+        required: false
 
 permissions:
   contents: read
@@ -25,15 +29,27 @@ jobs:
           - name: Apple silicon
             command: ./scripts/package-macos.sh arm64
             artifact: earloop-macos-arm64
-            files: build/Earloop-*-offline-macos-arm64.dmg*
+            files: |
+              build/Earloop-*-offline-macos-arm64.dmg*
+              build/earloop-*-darwin-arm64.tar.gz
+              build/earloop-*-darwin-arm64.delta
+              build/update-darwin-arm64.json
           - name: Intel Mac
             command: ./scripts/package-macos.sh amd64
             artifact: earloop-macos-x86_64
-            files: build/Earloop-*-offline-macos-x86_64.dmg*
+            files: |
+              build/Earloop-*-offline-macos-x86_64.dmg*
+              build/earloop-*-darwin-amd64.tar.gz
+              build/earloop-*-darwin-amd64.delta
+              build/update-darwin-amd64.json
           - name: Windows
             command: ./scripts/package-windows.sh
             artifact: earloop-windows-x86_64
-            files: build/Earloop-*-offline-windows-x86_64-setup.exe*
+            files: |
+              build/Earloop-*-offline-windows-x86_64-setup.exe*
+              build/earloop-*-windows-amd64.tar.gz
+              build/earloop-*-windows-amd64.delta
+              build/update-windows-amd64.json
             nsis: true
     steps:
       - name: Check out source
@@ -60,8 +76,18 @@ jobs:
         if: matrix.nsis
         run: HOMEBREW_NO_AUTO_UPDATE=1 brew install makensis
 
+      # With the key, MyGo also signs the build and writes the files that
+      # installed apps update from. A release without them cannot be updated to,
+      # so a tag stops here when the key is missing.
       - name: Package ${{ matrix.name }} with offline translation
-        run: ${{ matrix.command }}
+        env:
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == "tag" && -z "$MYGO_UPDATER_PRIVATE_KEY" ]]; then
+            echo "A release needs the MYGO_UPDATER_PRIVATE_KEY secret to sign updates." >&2
+            exit 1
+          fi
+          ${{ matrix.command }}
 
       - name: Check dependency files stayed unchanged
         run: git diff --exit-code -- go.mod go.sum
