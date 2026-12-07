@@ -35,6 +35,13 @@ type worksheetState struct {
 	// pictures are the decoded gap pictures, typed the words being typed.
 	pictures []*ui.Bitmap
 	typed    []string
+	// say are the replies being typed or spoken to the questions to answer
+	// aloud; voice is the one being spoken; assessing and assessErr are where
+	// the model's assessments are.
+	say       []string
+	voice     voiceAnswer
+	assessing map[int]bool
+	assessErr map[int]string
 	// located caches the sentence each term is said in, for one version of the
 	// transcript.
 	located        map[int]int
@@ -66,6 +73,7 @@ func (a *app) worksheetLabel() string {
 // the worksheet kept from an earlier visit if it reads with the current
 // reader, otherwise one fetched from BBC in the background.
 func (a *app) openWorksheet(item *library.Item) {
+	a.cancelVoiceAnswer()
 	a.worksheet = worksheetState{episode: item.Episode.ID}
 	if !a.worksheetOffered() {
 		return
@@ -91,6 +99,10 @@ func (a *app) useWorksheet(sheet *worksheet.Sheet) {
 			w.pictures[i] = bmp
 		}
 	}
+	w.say = make([]string, 0)
+	if sheet.Speak != nil {
+		w.say = make([]string, len(sheet.Speak.Questions))
+	}
 	w.progress = worksheet.Progress{}
 	if saved, err := a.store.WorksheetProgress(w.episode); err == nil && saved != "" {
 		if json.Unmarshal([]byte(saved), &w.progress) != nil {
@@ -100,6 +112,11 @@ func (a *app) useWorksheet(sheet *worksheet.Sheet) {
 	for i, typed := range w.progress.Gaps {
 		if i >= 0 && i < len(w.typed) {
 			w.typed[i] = typed
+		}
+	}
+	for i, text := range w.progress.Say {
+		if i >= 0 && i < len(w.say) {
+			w.say[i] = text
 		}
 	}
 }
@@ -174,6 +191,11 @@ func (a *app) resetWorksheet() {
 	for i := range w.typed {
 		w.typed[i] = ""
 	}
+	for i := range w.say {
+		w.say[i] = ""
+	}
+	a.cancelVoiceAnswer()
+	w.assessErr = nil
 	a.saveWorksheetProgress()
 }
 

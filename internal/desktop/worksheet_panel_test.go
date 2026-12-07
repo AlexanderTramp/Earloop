@@ -36,6 +36,11 @@ func sampleSheet(t *testing.T) *worksheet.Sheet {
 			Replies:   []string{"I would never buy shoes.", "I bought a TV."},
 			Answers:   []int{1, 0},
 		},
+		Speak: &worksheet.Speak{
+			Questions:       []string{"What was the last thing you bought online?", "What would you never buy online?"},
+			ExampleQuestion: "What did you buy?", ExampleAnswer: "I bought some trousers.",
+			Vocabulary: []string{"shipping", "return"},
+		},
 		Gaps: []worksheet.Gap{{Before: "The price was OK because", Hint: "s_ _ _ _ _ _ _", After: "was included.", Answer: "shipping", Picture: solidPNG(t, 120)}},
 	}
 }
@@ -77,16 +82,16 @@ func TestWorksheetTabIsOnlyForBBCWorksheets(t *testing.T) {
 func TestWorksheetPracticeIsAnsweredAndKept(t *testing.T) {
 	a := worksheetApp(t)
 	// Tall enough to show every task without scrolling.
-	tt := ui.NewTester(a.sentencePanel, 340, 2400)
+	tt := ui.NewTester(a.sentencePanel, 340, 3600)
 	tt.Frame()
-	if !tt.HasText("练习  0/7") {
+	if !tt.HasText("练习  0/9") {
 		t.Fatalf("tab does not show the work to do: %v", tt.Texts())
 	}
-	if err := tt.Click("练习  0/7"); err != nil {
+	if err := tt.Click("练习  0/9"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	for _, text := range []string{"听主旨", "词汇", "小测", "配对", "补字母", "已完成 0 / 7 · 答对 0", "下载原 PDF"} {
+	for _, text := range []string{"听主旨", "词汇", "小测", "配对", "补字母", "已完成 0 / 9 · 答对 0", "下载原 PDF"} {
 		if !tt.HasText(text) {
 			t.Errorf("practice tab has no %q", text)
 		}
@@ -99,7 +104,7 @@ func TestWorksheetPracticeIsAnsweredAndKept(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if !tt.HasText("react with anger") || !tt.HasText("练习  1/7") {
+	if !tt.HasText("react with anger") || !tt.HasText("练习  1/9") {
 		t.Fatal("asking for a meaning shows it and counts it")
 	}
 	if err := tt.Click("第 2 题选项 b ghosting"); err != nil {
@@ -119,7 +124,7 @@ func TestWorksheetPracticeIsAnsweredAndKept(t *testing.T) {
 	if a.worksheet.progress.Quiz[0] != 1 {
 		t.Fatal("an answer was changed after it was given")
 	}
-	if !tt.HasText("已完成 3 / 7 · 答对 1") || !tt.HasText("听原句") {
+	if !tt.HasText("已完成 3 / 9 · 答对 1") || !tt.HasText("听原句") {
 		t.Fatalf("score or the hear-it-again button is missing: %v", tt.Texts())
 	}
 
@@ -155,10 +160,10 @@ func TestWorksheetPracticeIsAnsweredAndKept(t *testing.T) {
 	}
 	a.selectEpisode(0)
 	tt.Frame()
-	if !tt.HasText("练习  4/7") {
+	if !tt.HasText("练习  4/9") {
 		t.Fatalf("progress was lost on reopening: %v", tt.Texts())
 	}
-	if err := tt.Click("练习  4/7"); err != nil {
+	if err := tt.Click("练习  4/9"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -171,7 +176,7 @@ func TestWorksheetMatchMenu(t *testing.T) {
 	a := worksheetApp(t)
 	a.sidebarTab = tabWorksheet
 	// Tall enough to show every task without scrolling.
-	tt := ui.NewTester(a.sentencePanel, 340, 2400)
+	tt := ui.NewTester(a.sentencePanel, 340, 3600)
 	tt.Frame()
 	if err := tt.Click("问题 a 的回答：选择回答"); err != nil {
 		t.Fatal(err)
@@ -183,7 +188,7 @@ func TestWorksheetMatchMenu(t *testing.T) {
 	if got, ok := a.worksheet.progress.Match[0]; !ok || got != 1 {
 		t.Fatalf("match answers = %v", a.worksheet.progress.Match)
 	}
-	if !tt.HasText("已完成 1 / 7 · 答对 1") {
+	if !tt.HasText("已完成 1 / 9 · 答对 1") {
 		t.Fatalf("a right reply is not counted: %v", tt.Texts())
 	}
 }
@@ -199,7 +204,7 @@ func TestWorksheetRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if !tt.HasText("已完成 0 / 7 · 答对 0") || tt.HasText("重做") {
+	if !tt.HasText("已完成 0 / 9 · 答对 0") || tt.HasText("重做") {
 		t.Fatalf("restart left work behind: %v", tt.Texts())
 	}
 	if saved, _ := a.store.WorksheetProgress(a.worksheet.episode); strings.Contains(saved, "quiz") {
@@ -226,7 +231,7 @@ func TestWorksheetTabGoesWhileAnswersAreHidden(t *testing.T) {
 	}
 	a.listening.Blind = blindOff
 	tt.Frame()
-	if !tt.HasText("练习  0/7") {
+	if !tt.HasText("练习  0/9") {
 		t.Fatal("the tab does not come back")
 	}
 }
@@ -286,7 +291,7 @@ func TestWorksheetLayout(t *testing.T) {
 		tt := ui.NewTester(a.sentencePanel, size[0], size[1])
 		tt.Frame()
 		tt.Advance(400 * time.Millisecond)
-		for _, text := range []string{"听主旨", "已完成 0 / 7 · 答对 0", "下载原 PDF"} {
+		for _, text := range []string{"听主旨", "已完成 0 / 9 · 答对 0", "下载原 PDF"} {
 			rect, ok := tt.Find(text)
 			if !ok {
 				t.Fatalf("%dx%d: %q is not on screen", size[0], size[1], text)

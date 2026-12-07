@@ -3,6 +3,7 @@ package desktop
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"earloop/internal/worksheet"
 	"github.com/egoist/mygo/ui"
@@ -45,6 +46,9 @@ func (a *app) worksheetPane(c *ui.Context) {
 				}
 				if len(w.sheet.Gaps) > 0 {
 					section(func() { a.worksheetGaps(c) })
+				}
+				if w.sheet.Speak != nil {
+					section(func() { a.worksheetSpeak(c) })
 				}
 			})
 		})
@@ -347,6 +351,155 @@ func (a *app) worksheetGapInput(c *ui.Context, i int, gap worksheet.Gap) {
 		} else {
 			icon(c, "close", 14)
 			note(c, "不对，正确答案是 "+gap.Answer)
+		}
+	})
+}
+
+// worksheetSpeak is the task of answering questions in one's own words: the
+// reply is typed or spoken, and the model assesses it when one is set up.
+func (a *app) worksheetSpeak(c *ui.Context) {
+	w, speak := &a.worksheet, a.worksheet.sheet.Speak
+	answered := 0
+	for _, text := range w.say {
+		if strings.TrimSpace(text) != "" {
+			answered++
+		}
+	}
+	worksheetHeading(c, "口头回答", answered, len(speak.Questions), "打字或说话都行")
+	if speak.ExampleQuestion != "" {
+		note(c, "例：  "+speak.ExampleQuestion+"  "+speak.ExampleAnswer).FillWidth()
+	}
+	if len(speak.Vocabulary) > 0 {
+		a.worksheetSuggestedWords(c, speak.Vocabulary)
+	}
+	for i, question := range speak.Questions {
+		a.worksheetReply(c, i, question)
+	}
+	if !a.assessAvailable() {
+		ui.Row(c.Key("worksheet-say-no-model")).FillWidth().Gap(space3).AlignItems(ui.Center).Wrap().Children(func() {
+			note(c, "添加 AI 服务后，可以给回答打分，并指出该怎么改。")
+			if button(c, "worksheet-say-add-model", "去添加模型", "spark", secondaryButton).Clicked() {
+				a.openSettings(settingsAI)
+			}
+		})
+	}
+}
+
+// worksheetSuggestedWords are the words the worksheet suggests using, each a
+// button that puts it in the word book.
+func (a *app) worksheetSuggestedWords(c *ui.Context, words []string) {
+	ui.Row(c.Key("worksheet-say-words")).FillWidth().Wrap().Gap(space2).AlignItems(ui.Center).Children(func() {
+		caption(c, "常用词")
+		for i, word := range words {
+			key := fmt.Sprintf("worksheet-say-word-%d", i)
+			if a.words().HasWord(strings.ToLower(word)) {
+				button(c, key, word, "check", secondaryButton).Height(28).Label("生词本里已有 " + word).Disabled(true)
+			} else if button(c, key, word, "plus", secondaryButton).Height(28).Label("加入生词本 " + word).Clicked() {
+				a.saveSuggestedWord(word)
+			}
+		}
+	})
+}
+
+// worksheetReply is a question with its field, the buttons that speak into it
+// and ask the model about it, and the assessment.
+func (a *app) worksheetReply(c *ui.Context, i int, question string) {
+	w := &a.worksheet
+	ui.Column(c.Key(fmt.Sprintf("worksheet-say-%d", i))).FillWidth().Gap(space2).Children(func() {
+		ui.Text(c, optionLetter(i)+"  "+question).FillWidth().FontSize(fontSmall).LineHeight(lineHeight)
+		ui.TextArea(c.Key(fmt.Sprintf("worksheet-say-input-%d", i)), &w.say[i]).FillWidth().MinHeight(72).
+			Placeholder("在这里打字，或点「录音」说出来").Label(fmt.Sprintf("问题 %s 的回答", optionLetter(i))).FontSize(fontSmall).
+			OnChange(func() { a.keepAnswer(i) })
+		ui.Row(c).FillWidth().Wrap().Gap(space2).AlignItems(ui.Center).Children(func() {
+			if shadowSupported {
+				a.worksheetRecordButton(c, i)
+			}
+			a.worksheetAssessButton(c, i)
+		})
+		a.worksheetFeedback(c, i)
+	})
+}
+
+// worksheetRecordButton starts and ends the speaking of a reply. While one
+// question is spoken to, the others cannot be.
+func (a *app) worksheetRecordButton(c *ui.Context, i int) {
+	key := fmt.Sprintf("worksheet-say-record-%d", i)
+	switch a.speakingVoice(i) {
+	case voiceStarting:
+		button(c, key, "正在打开麦克风", "mic", secondaryButton).Disabled(true)
+	case voiceRecording:
+		elapsed := time.Since(a.worksheet.voice.started).Truncate(time.Second)
+		label := fmt.Sprintf("停止  %d:%02d", int(elapsed.Minutes()), int(elapsed.Seconds())%60)
+		if button(c, key, label, "stop", secondaryButton).Label("停止录音").Clicked() {
+			a.finishVoiceAnswer()
+		}
+	case voiceRecognizing:
+		button(c, key, "正在识别…", "mic", secondaryButton).Disabled(true)
+	default:
+		if button(c, key, "录音", "mic", secondaryButton).Label(fmt.Sprintf("为问题 %s 录音回答", optionLetter(i))).Disabled(a.voiceBusy()).Clicked() {
+			a.startVoiceAnswer(i)
+		}
+	}
+}
+
+// worksheetAssessButton asks the model to assess a reply.
+func (a *app) worksheetAssessButton(c *ui.Context, i int) {
+	w := &a.worksheet
+	label := "AI 点评"
+	if _, done := a.feedbackOf(i); done {
+		label = "重新点评"
+	}
+	empty := strings.TrimSpace(w.say[i]) == ""
+	if button(c, fmt.Sprintf("worksheet-say-assess-%d", i), label, "spark", secondaryButton).
+		Label(fmt.Sprintf("点评问题 %s 的回答", optionLetter(i))).Disabled(empty || w.assessing[i] || !a.assessAvailable() || a.speakingVoice(i) != voiceIdle).Clicked() {
+		a.assessAnswer(i)
+	}
+}
+
+// worksheetFeedback is what the model made of a reply: the score, a comment,
+// the corrections and an example of a good answer.
+func (a *app) worksheetFeedback(c *ui.Context, i int) {
+	w := &a.worksheet
+	if w.assessing[i] {
+		ui.Row(c).Gap(space2).AlignItems(ui.Center).Children(func() {
+			ui.Spinner(c)
+			note(c, "正在点评…")
+		})
+		return
+	}
+	if msg := w.assessErr[i]; msg != "" {
+		note(c, msg).FillWidth()
+		return
+	}
+	f, ok := a.feedbackOf(i)
+	if !ok {
+		return
+	}
+	ui.Column(c.Key(fmt.Sprintf("worksheet-say-feedback-%d", i))).FillWidth().Gap(space2).Padding(space3).Background(well).Radius(radiusControl).Children(func() {
+		ui.Text(c, fmt.Sprintf("评分 %d / 5", f.Score)).FontSize(fontBody).Bold()
+		ui.Text(c, f.Comment).FillWidth().FontSize(fontSmall).LineHeight(lineHeight)
+		for _, fix := range f.Fixes {
+			ui.Column(c).FillWidth().Gap(space1).Children(func() {
+				ui.Text(c, fix.Original+"  →  "+fix.Better).FillWidth().FontSize(fontSmall).LineHeight(lineHeight).Bold()
+				if fix.Reason != "" {
+					note(c, fix.Reason).FillWidth()
+				}
+			})
+		}
+		if f.Model != "" {
+			ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
+				ui.Column(c).Grow(1).Gap(space1).Children(func() {
+					caption(c, "参考说法")
+					ui.Text(c, f.Model).FillWidth().FontSize(fontSmall).LineHeight(lineHeight)
+				})
+				if a.canSpeak() {
+					id := fmt.Sprintf("worksheet-say-model-%d", i)
+					loading, playing := a.wordAudioState(id, false)
+					audioIconButton(c, id, "播放参考说法", heightControl, loading, playing, func() {
+						a.speakWordOver(id, f.Model)
+					}).Border(1, line)
+				}
+			})
 		}
 	})
 }

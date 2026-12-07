@@ -469,6 +469,7 @@ func (a *app) tick(c *ui.Context) {
 		a.finishAudioSeek(false)
 	}
 	a.shadowTick(c.After)
+	a.voiceTick(c.After)
 	if a.player == nil {
 		return
 	}

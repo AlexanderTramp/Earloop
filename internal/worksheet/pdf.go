@@ -354,25 +354,57 @@ func pictures(pages []pdftext.Page) [][]byte {
 	return out
 }
 
-// parseRealEasy reads the worksheet of Real Easy English: the matching task
-// and the picture gaps. Gaps are dropped, all together, when the pictures
-// cannot be told apart, since a gap without its picture cannot be solved.
-func parseRealEasy(pages []pdftext.Page) (*Match, []Gap, error) {
+// parseSpeak reads the task of answering questions aloud: the example, the
+// questions after it, and the words it suggests. A worksheet whose task is
+// not found has none; that is not a failure.
+func parseSpeak(tasks []row) *Speak {
+	var speak Speak
+	in := false
+	for i, r := range tasks {
+		switch lower := strings.ToLower(r.text); {
+		case strings.Contains(lower, "answer the questions"):
+			in = true
+		case !in:
+		case strings.HasPrefix(lower, "example") && i+2 < len(tasks):
+			speak.ExampleQuestion, speak.ExampleAnswer = clean(tasks[i+1].text), clean(tasks[i+2].text)
+		case matchLead.MatchString(r.text):
+			speak.Questions = append(speak.Questions, clean(matchLead.FindStringSubmatch(r.text)[2]))
+		case strings.Contains(lower, "useful vocabulary:"):
+			_, list, _ := strings.Cut(r.text, ":")
+			for _, word := range strings.Split(list, ",") {
+				if word = clean(word); word != "" {
+					speak.Vocabulary = append(speak.Vocabulary, word)
+				}
+			}
+		}
+	}
+	if len(speak.Questions) == 0 {
+		return nil
+	}
+	return &speak
+}
+
+// parseRealEasy reads the worksheet of Real Easy English: the matching task,
+// the picture gaps and the questions to answer aloud. Gaps are dropped, all
+// together, when the pictures cannot be told apart, since a gap without its
+// picture cannot be solved.
+func parseRealEasy(pages []pdftext.Page) (*Match, []Gap, *Speak, error) {
 	tasks, answers, err := splitAnswers(bodyRows(pages))
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	match, err := parseMatch(tasks, answers)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
+	speak := parseSpeak(tasks)
 	gaps, err := parseGaps(tasks, answers)
 	pics := pictures(pages)
 	if err != nil || len(gaps) == 0 || len(pics) != len(gaps) {
-		return match, nil, nil
+		return match, nil, speak, nil
 	}
 	for i := range gaps {
 		gaps[i].Picture = pics[i]
 	}
-	return match, gaps, nil
+	return match, gaps, speak, nil
 }

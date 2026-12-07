@@ -51,7 +51,7 @@ func (s *Sheet) ReadPDF(data []byte) error {
 	case SixMinute, News:
 		s.Terms, s.Quiz, err = parseChoiceSheet(pages)
 	case RealEasy:
-		s.Match, s.Gaps, err = parseRealEasy(pages)
+		s.Match, s.Gaps, s.Speak, err = parseRealEasy(pages)
 	default:
 		err = fmt.Errorf("worksheet: unknown programme %q", s.Show)
 	}

@@ -2,6 +2,7 @@ package assistant
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -126,5 +127,50 @@ func TestCancelledStreamPreservesReportedUsage(t *testing.T) {
 	result, err := client.Generate(ctx, Request{Kind: "blurb", Description: "{}"}, func(string) { cancel() })
 	if !errors.Is(err, context.Canceled) || result.Usage != (Usage{12, 5}) || result.Text != "" {
 		t.Fatalf("cancellation lost usage: %+v %v", result, err)
+	}
+}
+
+func TestAnswerFeedbackRequest(t *testing.T) {
+	system, user, err := prompt(Request{Kind: "answer_feedback", Question: "What did you buy?", Answer: "I buyed a TV.", Hints: []string{"shipping", "return"}})
+	if err != nil || !strings.Contains(system, "JSON") {
+		t.Fatalf("prompt = %q, %v", system, err)
+	}
+	for _, want := range []string{"Question: What did you buy?", "Suggested words: shipping, return", "Answer: I buyed a TV."} {
+		if !strings.Contains(user, want) {
+			t.Errorf("user message lacks %q: %q", want, user)
+		}
+	}
+	if _, _, err := prompt(Request{Kind: "answer_feedback", Question: "What did you buy?"}); err == nil {
+		t.Error("an empty answer was sent for assessment")
+	}
+}
+
+func TestAnswerFeedbackKeepsOtherCacheKeys(t *testing.T) {
+	// The fields added for answers must not change the key of a word request.
+	b, _ := json.Marshal(Request{Kind: "word", Word: "joke"})
+	if strings.Contains(string(b), "Question") || strings.Contains(string(b), "Hints") {
+		t.Fatalf("a word request carries answer fields: %s", b)
+	}
+}
+
+func TestParseFeedback(t *testing.T) {
+	reply := "Here you go:\n```json\n{\"score\": 9, \"comment\": \" 回答清楚。 \", \"fixes\": [{\"original\": \"buyed\", \"better\": \"bought\", \"reason\": \"不规则动词\"}, {\"original\": \"x\", \"better\": \"\"}], \"model\": \"I bought a TV.\"}\n```"
+	f, err := ParseFeedback(reply)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.Score != 5 || f.Comment != "回答清楚。" || len(f.Fixes) != 1 || f.Fixes[0].Better != "bought" || f.Model != "I bought a TV." {
+		t.Fatalf("feedback = %+v", f)
+	}
+	for _, bad := range []string{"", "not json", `{"score": 3}`, `{"score": 0, "comment": "好"}`, `{"score": "x"`} {
+		if _, err := ParseFeedback(bad); err == nil {
+			t.Errorf("%q was accepted", bad)
+		}
+	}
+	if TidyFeedback("nonsense") != "" {
+		t.Error("a reply that is not an assessment was kept for the cache")
+	}
+	if got, err := ParseFeedback(TidyFeedback(reply)); err != nil || got.Score != 5 {
+		t.Errorf("tidied reply does not parse back: %+v, %v", got, err)
 	}
 }

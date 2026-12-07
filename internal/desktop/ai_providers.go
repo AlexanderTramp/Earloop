@@ -307,7 +307,7 @@ func mergeModels(fetched, existing []string) []string {
 // testModel picks the model a connection test uses: one the provider already
 // serves, else its first.
 func (a *app) testModel(p providers.Provider) string {
-	for _, ref := range []string{a.prov.settings.Default, a.prov.settings.Tasks[providers.TaskTranslate], a.prov.settings.Tasks[providers.TaskExplain], a.prov.settings.Tasks[providers.TaskGrammar], a.prov.settings.Tasks[providers.TaskAsk]} {
+	for _, ref := range []string{a.prov.settings.Default, a.prov.settings.Tasks[providers.TaskTranslate], a.prov.settings.Tasks[providers.TaskExplain], a.prov.settings.Tasks[providers.TaskGrammar], a.prov.settings.Tasks[providers.TaskAsk], a.prov.settings.Tasks[providers.TaskFeedback]} {
 		if id, model, ok := providers.SplitRef(ref); ok && id == p.ID {
 			return model
 		}

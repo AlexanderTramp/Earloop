@@ -184,6 +184,17 @@ func easyPages(pictures int) []pdftext.Page {
 		p.Images = append(p.Images, pdftext.Image{X: float64(80 + 260*(i%2)), Y: float64(400 - 150*(i/2)), W: 130, H: 100, Data: []byte{byte(i)}})
 	}
 	p.Images = append(p.Images, pdftext.Image{X: 446, Y: 716, W: 78, H: 78, Data: []byte("logo")})
+	speaking := pageOf(
+		one(90, "3. Now answer the questions. You can use the replies in question 1 to"),
+		one(108, "help you."),
+		one(72, "Example:"),
+		one(72, "What did you buy?"),
+		one(72, "I bought some trousers."),
+		one(90, "a) What was the last thing you bought online?"),
+		one(90, "b) What do you like to buy online?"),
+		one(72, "Make notes here. Then practise saying your answers out loud."),
+		one(90, "Þ Useful vocabulary: shipping, return, bulk-buying"),
+	)
 	answers := pageOf(
 		one(72, "Answers"),
 		one(72, "1."),
@@ -191,11 +202,11 @@ func easyPages(pictures int) []pdftext.Page {
 		one(72, "2."),
 		one(72, "a. shipping, b. review, c. bulk-buying"),
 	)
-	return []pdftext.Page{p, answers}
+	return []pdftext.Page{p, speaking, answers}
 }
 
 func TestParseRealEasy(t *testing.T) {
-	match, gaps, err := parseRealEasy(easyPages(3))
+	match, gaps, speak, err := parseRealEasy(easyPages(3))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -214,6 +225,14 @@ func TestParseRealEasy(t *testing.T) {
 	if g := gaps[2]; g.Hint != "b_ _ _ - b _ _ _ _ _" || g.After != "." || g.Answer != "bulk-buying" {
 		t.Errorf("gap c = %+v", g)
 	}
+	want := &Speak{
+		Questions:       []string{"What was the last thing you bought online?", "What do you like to buy online?"},
+		ExampleQuestion: "What did you buy?", ExampleAnswer: "I bought some trousers.",
+		Vocabulary: []string{"shipping", "return", "bulk-buying"},
+	}
+	if !reflect.DeepEqual(speak, want) {
+		t.Errorf("speak = %+v, want %+v", speak, want)
+	}
 	// Pictures go to the sentences in reading order: the top row left to
 	// right, then the next row; the logo goes to none.
 	for i, g := range gaps {
@@ -223,8 +242,16 @@ func TestParseRealEasy(t *testing.T) {
 	}
 }
 
+func TestRealEasyWithoutSpeakingTask(t *testing.T) {
+	pages := easyPages(3)
+	_, _, speak, err := parseRealEasy([]pdftext.Page{pages[0], pages[2]})
+	if err != nil || speak != nil {
+		t.Errorf("speak = %+v, err = %v", speak, err)
+	}
+}
+
 func TestRealEasyDropsGapsWithoutPictures(t *testing.T) {
-	match, gaps, err := parseRealEasy(easyPages(2))
+	match, gaps, _, err := parseRealEasy(easyPages(2))
 	if err != nil || match == nil {
 		t.Fatalf("match = %v, err = %v", match, err)
 	}
@@ -278,9 +305,10 @@ func TestProgress(t *testing.T) {
 		Quiz:  []Choice{{Options: []string{"1", "2"}, Answer: 1}, {Options: []string{"1", "2"}, Answer: 0}},
 		Match: &Match{Questions: []string{"q1", "q2"}, Replies: []string{"r1", "r2"}, Answers: []int{1, 0}},
 		Gaps:  []Gap{{Answer: "shipping"}},
+		Speak: &Speak{Questions: []string{"q1", "q2"}},
 	}
-	if got := s.Total(); got != 7 {
-		t.Fatalf("Total = %d, want 7", got)
+	if got := s.Total(); got != 9 {
+		t.Fatalf("Total = %d, want 9", got)
 	}
 	var p Progress
 	p.See(0)
@@ -290,8 +318,19 @@ func TestProgress(t *testing.T) {
 	p.PickReply(0, 0)
 	p.PickReply(0, 1) // can be changed
 	p.HandIn(0, "Shipping")
-	if done, right := s.Done(p), s.Right(p); done != 5 || right != 3 {
-		t.Errorf("Done = %d, Right = %d; want 5, 3", done, right)
+	p.Answer(0, "I bought a TV.")
+	p.Answer(1, "   ") // blank is no answer
+	p.Assess(0, `{"score":4}`)
+	if done, right := s.Done(p), s.Right(p); done != 6 || right != 3 {
+		t.Errorf("Done = %d, Right = %d; want 6, 3", done, right)
+	}
+	p.Answer(0, "I bought a new TV.")
+	if _, ok := p.Feedback[0]; ok {
+		t.Error("the assessment of an answer outlived the answer")
+	}
+	p.Answer(0, "")
+	if _, ok := p.Say[0]; ok {
+		t.Error("an emptied answer is still kept")
 	}
 	p.Reset()
 	if s.Done(p) != 0 || s.Right(p) != 0 {

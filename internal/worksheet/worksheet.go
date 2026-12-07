@@ -13,7 +13,7 @@ import (
 // Version tells the layout of a stored Sheet. A Sheet kept under an older
 // version is read again from the PDF, so that a better reader reaches
 // episodes that were opened before it existed.
-const Version = 1
+const Version = 2
 
 // Show is a BBC Learning English programme that has a worksheet.
 type Show string
@@ -68,6 +68,8 @@ type Sheet struct {
 	Match *Match `json:"match,omitempty"`
 	// Gaps are the sentences to complete from a picture (Real Easy English).
 	Gaps []Gap `json:"gaps,omitempty"`
+	// Speak is the questions to answer aloud (Real Easy English).
+	Speak *Speak `json:"speak,omitempty"`
 }
 
 // Gist is the question an episode starts with. The programme gives its
@@ -121,6 +123,18 @@ type Gap struct {
 	Answer string `json:"answer"`
 	// Picture is an image file, JPEG or PNG.
 	Picture []byte `json:"picture"`
+}
+
+// Speak is questions to answer in the learner's own words. The worksheet has
+// no key for them: they are answered by typing or speaking, and judged by
+// the model when one is set up.
+type Speak struct {
+	Questions []string `json:"questions"`
+	// ExampleQuestion and ExampleAnswer show how to answer.
+	ExampleQuestion string `json:"exampleQuestion,omitempty"`
+	ExampleAnswer   string `json:"exampleAnswer,omitempty"`
+	// Vocabulary are the words the worksheet suggests using.
+	Vocabulary []string `json:"vocabulary,omitempty"`
 }
 
 // Accepts reports whether typed completes the gap. Case, spaces and hyphens
