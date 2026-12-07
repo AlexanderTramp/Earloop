@@ -162,4 +162,9 @@ jobs:
             echo "Release $RELEASE_TAG is already published."
             exit 0
           fi
-          gh release edit "$RELEASE_TAG" --draft=false --latest
+          gh release edit "$RELEASE_TAG" --draft=false --latest=false
+          # Two tags can publish out of order; in-app updates read "latest", so
+          # it must always be the highest version, not the last one published.
+          newest=$(gh release list --exclude-drafts --exclude-pre-releases \
+            --json tagName --jq '.[].tagName' | sort -V | tail -n 1)
+          gh release edit "$newest" --latest
