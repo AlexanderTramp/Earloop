@@ -263,6 +263,27 @@ func TestFetchYouTubePassesBrowserCookiesAndExplainsBotCheck(t *testing.T) {
 	}
 }
 
+// TestFetchYouTubeHandsYtDlpTheScriptEngine guards the fix for "Requested
+// format is not available": YouTube lists no formats until yt-dlp solves a
+// script, and an app started from the Finder has no bun on its PATH, so the
+// path of the app's own is passed explicitly, for a video that needs it.
+func TestFetchYouTubeHandsYtDlpTheScriptEngine(t *testing.T) {
+	dir := t.TempDir()
+	argsFile := filepath.Join(dir, "args")
+	script := filepath.Join(t.TempDir(), "yt-dlp")
+	body := "#!/bin/sh\nprintf '%s\\n' \"$@\" > " + argsFile + "\nexit 1\n"
+	if err := os.WriteFile(script, []byte(body), 0700); err != nil {
+		t.Fatal(err)
+	}
+	for _, runtime := range []string{"/app/tools/bun", ""} {
+		_, _ = FetchVideo(context.Background(), script, YouTubeVideo("dQw4w9WgXcQ"), dir, YouTubeOptions{JSRuntime: runtime})
+		args, _ := os.ReadFile(argsFile)
+		if got := strings.Contains(string(args), "--js-runtimes\nbun:/app/tools/bun\n"); got != (runtime != "") {
+			t.Fatalf("runtime %q: --js-runtimes passed=%v\n%s", runtime, got, args)
+		}
+	}
+}
+
 func TestYouTubeVideoID(t *testing.T) {
 	for raw, want := range map[string]string{
 		"https://www.youtube.com/watch?v=dQw4w9WgXcQ": "dQw4w9WgXcQ",

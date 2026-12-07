@@ -86,6 +86,10 @@ const (
 	YtDlp    = "yt-dlp"
 	FFmpeg   = "ffmpeg"
 	CrispASR = "crispasr"
+	// Bun runs the JavaScript that YouTube asks yt-dlp to solve before it lists
+	// the formats of a video. The app has to bring its own: one launched from
+	// the Finder has no shell PATH, so a bun the learner installed is not found.
+	Bun = "bun"
 	// TranslationModel is Tencent's Hy-MT2 for offline subtitle translation. It
 	// is too large to ship in the installer, so it is downloaded the first time
 	// it is wanted.
@@ -96,6 +100,19 @@ func modelAsset(file, sha string, size int64) Asset {
 	return Asset{
 		URLs:   []string{"https://huggingface.co/ggerganov/whisper.cpp/resolve/main/" + file, "https://hf-mirror.com/ggerganov/whisper.cpp/resolve/main/" + file},
 		SHA256: sha, Dir: "models", Entry: file, Size: size,
+	}
+}
+
+// bunVersion is the pinned Bun release; the checksums below belong to it.
+const bunVersion = "1.4.5"
+
+// bunAsset is the Bun release for one platform: a zip holding a folder named
+// after the platform, with the program inside.
+func bunAsset(platform, sha, program string, size int64) Asset {
+	return Asset{
+		URLs:    []string{"https://github.com/oven-sh/bun/releases/download/bun-v" + bunVersion + "/bun-" + platform + ".zip"},
+		SHA256:  sha,
+		Archive: Zip, Dir: "bun-" + bunVersion, Entry: "bun-" + platform + "/" + program, Check: []string{"--version"}, Executable: true, Size: size,
 	}
 }
 
@@ -144,6 +161,7 @@ func addMacTools(assets map[string]Asset, goarch string) {
 	}
 	switch goarch {
 	case "arm64":
+		assets[Bun] = bunAsset("darwin-aarch64", "b5d6bc2e13caf14e57c89661e89efd073ff16165b41bfe43882616410609cd10", "bun", 39827261)
 		assets[FFmpeg] = Asset{
 			URLs:    []string{"https://www.osxexperts.net/ffmpeg91arm.zip"},
 			SHA256:  "2d645bb619ba294ae7a4f7a01aa251d549610bfdcd82c7ec03fc963afcb59d5a",
@@ -156,6 +174,7 @@ func addMacTools(assets map[string]Asset, goarch string) {
 			Archive: TarGz, Dir: "crispasr-v0.8.54", Entry: "crispasr-macos-arm64/crispasr", Check: []string{"--version"}, Executable: true, Size: 18679584,
 		}
 	case "amd64":
+		assets[Bun] = bunAsset("darwin-x64", "a4972e778cce4b6a194d7d289f326aa61576d71d80b7a53e9da2f3739566e5fd", "bun", 43473769)
 		assets[FFmpeg] = Asset{
 			URLs:    []string{"https://www.osxexperts.net/ffmpeg80intel.zip"},
 			SHA256:  "2d24d22db78c87f394a5822867acd5c5dc5e762cd261a44bd26923f3a5af3e07",
@@ -179,6 +198,7 @@ func addWindowsTools(assets map[string]Asset) {
 		Dir:          "yt-dlp", Entry: "yt-dlp.exe", Check: []string{"--version"}, Executable: true, Size: 18000000,
 		System: []string{"yt-dlp"},
 	}
+	assets[Bun] = bunAsset("windows-x64", "815ab45ec7f549abf87e6869584b506eab088e24225683957b7e150b47d6de30", "bun.exe", 54437990)
 	assets[FFmpeg] = Asset{
 		URLs:    []string{"https://github.com/GyanD/codexffmpeg/releases/download/7.1.1/ffmpeg-7.1.1-essentials_build.zip"},
 		SHA256:  "04861d3339c5ebe38b56c19a15cf2c0cc97f5de4fa8910e4d47e5e6404e4a2d4",

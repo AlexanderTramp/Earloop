@@ -135,9 +135,13 @@ func (a *app) downloadPicture(ctx context.Context, report func(string), video so
 	if err != nil {
 		return fingerprint{}, err
 	}
+	jsRuntime, err := a.youtubeRuntime(ctx, report, video)
+	if err != nil {
+		return fingerprint{}, err
+	}
 	login, cleanup := a.youtubeCredentials(a.prefsOf(ctx))
 	defer cleanup()
-	path, err := source.FetchPicture(ctx, ytdlp, video, filepath.Join(a.dataDir, "media"), source.YouTubeOptions{Login: login, FFmpeg: ffmpeg, Progress: report, Trace: a.ytDlpTrace("youtube", video.ID, started)})
+	path, err := source.FetchPicture(ctx, ytdlp, video, filepath.Join(a.dataDir, "media"), source.YouTubeOptions{Login: login, FFmpeg: ffmpeg, JSRuntime: jsRuntime, Progress: report, Trace: a.ytDlpTrace("youtube", video.ID, started)})
 	if err != nil {
 		return fingerprint{}, err
 	}

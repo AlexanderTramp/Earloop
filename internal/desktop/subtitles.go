@@ -40,8 +40,11 @@ type subtitles struct {
 // the first time. Progress is reported as "正在下载 …".
 func (a *app) ensureTool(ctx context.Context, report func(string), name string) (string, error) {
 	label := name
-	if name == tools.YtDlp {
+	switch name {
+	case tools.YtDlp:
 		label = "视频下载组件"
+	case tools.Bun:
+		label = "视频下载所需的脚本引擎"
 	}
 	if id, ok := strings.CutPrefix(name, "model:"); ok {
 		label = "语音识别模型 " + id
@@ -338,6 +341,10 @@ func (a *app) download(ctx context.Context, report func(string), video source.Vi
 	if err != nil {
 		ffmpeg = ""
 	}
+	jsRuntime, err := a.youtubeRuntime(ctx, report, video)
+	if err != nil {
+		return source.YouTubeResult{}, err
+	}
 	report("正在获取视频和字幕…")
 	var login source.YouTubeLogin
 	if video.IsYouTube() {
@@ -353,7 +360,7 @@ func (a *app) download(ctx context.Context, report func(string), video source.Vi
 		fetch = source.FetchAudioFirst
 	}
 	return fetch(ctx, ytdlp, video, filepath.Join(a.dataDir, "media"), source.YouTubeOptions{
-		Login: login, FFmpeg: ffmpeg,
+		Login: login, FFmpeg: ffmpeg, JSRuntime: jsRuntime,
 		Trace: func() func(string) {
 			log, show := a.ytDlpTrace(kind, video.ID, started), extractionReporter(report)
 			return func(line string) { log(line); show(line) }

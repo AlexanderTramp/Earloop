@@ -249,7 +249,7 @@ func TestDefaultAssetsAreComplete(t *testing.T) {
 	}
 	for _, platform := range []struct{ goos, goarch string }{{"darwin", "arm64"}, {"darwin", "amd64"}, {"windows", "amd64"}} {
 		assets := DefaultAssets(platform.goos, platform.goarch)
-		for _, name := range []string{YtDlp, FFmpeg, CrispASR} {
+		for _, name := range []string{YtDlp, FFmpeg, CrispASR, Bun} {
 			a, ok := assets[name]
 			if !ok {
 				t.Errorf("%s/%s has no %s", platform.goos, platform.goarch, name)

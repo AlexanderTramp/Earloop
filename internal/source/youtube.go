@@ -53,6 +53,10 @@ type YouTubeOptions struct {
 	Login YouTubeLogin
 	// FFmpeg is the path of ffmpeg, which lets yt-dlp merge video and audio.
 	FFmpeg string
+	// JSRuntime is the path of bun, which yt-dlp needs to solve the script
+	// YouTube sends before it lists a video's formats. Without it YouTube
+	// answers "Requested format is not available".
+	JSRuntime string
 	// Progress hears download speed, ETA and post-processing stages.
 	Progress func(string)
 	// Trace hears every other line yt-dlp prints, such as each request it
@@ -214,6 +218,9 @@ func readResult(dir, videoID string, media []string) (YouTubeResult, error) {
 func runYtDlp(ctx context.Context, binary string, args, target []string, login YouTubeLogin, opts YouTubeOptions) (string, error) {
 	run := func(login YouTubeLogin) (string, error) {
 		a := append([]string(nil), args...)
+		if opts.JSRuntime != "" {
+			a = append(a, "--js-runtimes", "bun:"+opts.JSRuntime)
+		}
 		switch {
 		case login.CookieFile != "":
 			a = append(a, "--cookies", login.CookieFile)

@@ -65,6 +65,9 @@ func (a *app) toolSettings(c *ui.Context) {
 	})
 	settingsSection(c, "工具", func() {
 		a.toolRow(c, tools.YtDlp, "yt-dlp")
+		if _, ok := a.toolbox().Assets[tools.Bun]; ok {
+			a.toolRow(c, tools.Bun, "脚本引擎 bun")
+		}
 		a.toolRow(c, tools.FFmpeg, "ffmpeg")
 		a.toolRow(c, tools.CrispASR, "语音识别引擎")
 		a.toolRow(c, "model:"+a.prefs.Model, "识别模型")
