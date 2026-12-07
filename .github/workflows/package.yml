@@ -1,0 +1,75 @@
+name: Package
+
+# Builds the three installers, each on its own runner so that the slowest one
+# (Windows) decides the time, not the sum.
+
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Package ${{ matrix.name }}
+    runs-on: macos-15
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Apple silicon
+            command: ./scripts/package-macos.sh arm64
+            artifact: earloop-macos-arm64
+            files: build/Earloop-*-offline-macos-arm64.dmg*
+          - name: Intel Mac
+            command: ./scripts/package-macos.sh amd64
+            artifact: earloop-macos-x86_64
+            files: build/Earloop-*-offline-macos-x86_64.dmg*
+          - name: Windows
+            command: ./scripts/package-windows.sh
+            artifact: earloop-windows-x86_64
+            files: build/Earloop-*-offline-windows-x86_64-setup.exe*
+            nsis: true
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+
+      - name: Cache offline translation assets
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: |
+            build/translation-assets/Hy-MT2-1.8B-Q4_K_M.gguf
+            build/translation-assets/HY-MT2-LICENSE.txt
+            build/translation-assets/llama-*.tar.gz
+            build/translation-assets/llama-*.zip
+          key: earloop-offline-translation-${{ hashFiles('scripts/package-translation.sh') }}
+
+      - name: Install NSIS for the Windows installer
+        if: matrix.nsis
+        run: HOMEBREW_NO_AUTO_UPDATE=1 brew install makensis
+
+      - name: Package ${{ matrix.name }} with offline translation
+        run: ${{ matrix.command }}
+
+      - name: Check dependency files stayed unchanged
+        run: git diff --exit-code -- go.mod go.sum
+
+      - name: Upload ${{ matrix.name }} package
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.files }}
+          if-no-files-found: error
+          retention-days: 7

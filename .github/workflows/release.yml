@@ -37,13 +37,50 @@ jobs:
               raise SystemExit(f"Tag {tag!r} must match mygo.json version {expected!r}")
           PY
 
-  checks:
+  # The tagged commit is usually the one that just went through CI on main. When
+  # that run succeeded there is nothing to test again; otherwise (the tag came
+  # first, or CI failed or never ran) the checks run here, next to packaging.
+  gate:
+    name: Look for a passing CI run
     needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      passed: ${{ steps.lookup.outputs.passed }}
+    steps:
+      - name: Find a successful CI run for this commit
+        id: lookup
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          runs=$(gh api "repos/$GH_REPO/actions/workflows/ci.yml/runs?head_sha=$COMMIT&status=success&event=push" --jq '.total_count')
+          if [[ "$runs" -gt 0 ]]; then
+            echo "passed=true" >> "$GITHUB_OUTPUT"
+            echo "CI already passed for $COMMIT."
+          else
+            echo "passed=false" >> "$GITHUB_OUTPUT"
+            echo "No passing CI run for $COMMIT; running the checks."
+          fi
+
+  checks:
+    needs: gate
+    if: needs.gate.outputs.passed != 'true'
     uses: ./.github/workflows/ci.yml
+
+  package:
+    needs: version
+    uses: ./.github/workflows/package.yml
 
   draft:
     name: Upload draft release
-    needs: checks
+    needs: [checks, package]
+    # A skipped checks job means CI had already passed for this commit.
+    if: ${{ !cancelled() && needs.package.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.checks.result) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
