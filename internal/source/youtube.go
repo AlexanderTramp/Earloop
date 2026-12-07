@@ -173,6 +173,9 @@ func FetchVideo(ctx context.Context, binary string, video Video, dir string, opt
 		if ctx.Err() != nil {
 			return YouTubeResult{}, ctx.Err()
 		}
+		if isBBCMissingPage(video, out) {
+			return fetchBBCStreams(ctx, binary, video, dir, args, opts)
+		}
 		return YouTubeResult{}, ytDlpError(out, video.IsYouTube())
 	}
 	return readResult(dir, videoID, []string{".mp4", ".m4a"})
