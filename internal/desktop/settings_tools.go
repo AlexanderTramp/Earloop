@@ -58,9 +58,10 @@ func (a *app) toolSettings(c *ui.Context) {
 		})
 	})
 	settingsSection(c, "中文翻译", func() {
-		if settingCheck(c, "auto-translate", "添加素材后自动翻译成中文", "把英语字幕翻译成中文。优先使用「设置 → AI 服务」中选择的翻译模型，否则使用随应用安装的离线模型。", &a.prefs.AutoTranslate) {
+		if settingCheck(c, "auto-translate", "添加素材后自动翻译成中文", "把英语字幕翻译成中文。优先使用「设置 → AI 服务」中选择的翻译模型，否则使用离线模型。", &a.prefs.AutoTranslate) {
 			a.savePreferences()
 		}
+		a.offlineModelRow(c)
 	})
 	settingsSection(c, "工具", func() {
 		note(c, "需要的工具会在首次使用时自动下载到应用的数据目录，也会优先使用你电脑上已安装的版本。")

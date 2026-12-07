@@ -52,29 +52,17 @@ prepare_translation_resources() {
   fi
 }
 
+# The offline translation model (about 1.1 GB) is not packaged: the app downloads
+# it once on first launch. The installer carries the inference runtime and the
+# model's license, which are small.
 stage_translation() {
   local target=$1 server=$2
-  edition_suffix=""
-  case "${EARLOOP_PACKAGE_EDITION:-offline}" in
-    lightweight) prepare_translation_resources "$target"; return ;;
-    offline) edition_suffix="-offline" ;;
-    *) echo "EARLOOP_PACKAGE_EDITION must be lightweight or offline." >&2; return 1 ;;
-  esac
-
-  local model=${EARLOOP_TRANSLATION_MODEL:-}
   local license=${EARLOOP_TRANSLATION_LICENSE:-}
   local runtime=${EARLOOP_TRANSLATION_RUNTIME:-}
   local cache="$PWD/build/translation-assets"
   local model_base="https://huggingface.co/tencent/Hy-MT2-1.8B-GGUF/resolve/main"
   local runtime_base="https://github.com/ggml-org/llama.cpp/releases/download/b12774"
   mkdir -p "$cache"
-  if [[ -z "$model" ]]; then
-    model="$cache/Hy-MT2-1.8B-Q4_K_M.gguf"
-    fetch_translation_asset "$model_base/Hy-MT2-1.8B-Q4_K_M.gguf" "$model" dc5f44fcf1fa496ee7ad725982c0c8c553a4de00259b53af84c4b89fb0c06699
-  elif [[ -z "$license" ]]; then
-    echo "Set EARLOOP_TRANSLATION_LICENSE when supplying a custom model." >&2
-    return 1
-  fi
   if [[ -z "$license" ]]; then
     license="$cache/HY-MT2-LICENSE.txt"
     fetch_translation_asset "$model_base/LICENSE.txt" "$license"
@@ -108,8 +96,8 @@ stage_translation() {
     fi
     runtime=$(dirname "$executable")
   fi
-  if [[ ! -f "$model" || "$(head -c 4 "$model")" != GGUF || ! -s "$license" || ! -s "$runtime/$server" ]]; then
-    echo "Offline packaging requires a GGUF model, its license, and $server with its runtime libraries and notices." >&2
+  if [[ ! -s "$license" || ! -s "$runtime/$server" ]]; then
+    echo "Packaging requires the model license and $server with its runtime libraries and notices." >&2
     return 1
   fi
 
@@ -118,7 +106,6 @@ stage_translation() {
   offline_stage_created=1
   mkdir "$offline_stage/runtime"
   cp -R "$runtime/." "$offline_stage/runtime/"
-  cp "$model" "$offline_stage/model.gguf"
   cp "$license" "$offline_stage/MODEL-LICENSE.txt"
   chmod +x "$offline_stage/runtime/$server"
 }

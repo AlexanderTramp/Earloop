@@ -195,16 +195,15 @@ BBC Learning English 每期都附有一份练习 PDF。Earloop 打开 6 Minute E
 
 ### 单词查询、原句播放与语法分析
 
-点击字幕中的单词可查看离线释义，并保存单词及其所在句子。复习生词时可播放对应原句，查看该词的实际用法。中文字幕可由「设置 → AI 服务」中选择的翻译模型生成。含离线翻译版在没有可用的模型服务配置时使用随安装包装入的模型。配置 AI 服务后可使用语境词义与长句分析。
+点击字幕中的单词可查看离线释义，并保存单词及其所在句子。复习生词时可播放对应原句，查看该词的实际用法。中文字幕可由「设置 → AI 服务」中选择的翻译模型生成。没有配置翻译模型服务时，使用离线模型：应用启动后在后台下载一次（约 1.1 GB），本机已有就不再下载，安装包本身只有几十 MB。配置 AI 服务后可使用语境词义与长句分析。
 
-#### 构建离线翻译安装包
+#### 离线翻译的打包方式
 
-`scripts/package-windows.sh`、`scripts/package-macos.sh` 和 CI 默认构建含离线翻译版。构建时会下载并校验腾讯 Hy-MT2-1.8B Q4_K_M 和对应平台的 llama.cpp 运行时，随后把它们装入文件名带 `-offline` 的安装包。本地重复构建会复用 `build/translation-assets`，GitHub Actions 也会在后续运行中恢复这些下载。构建轻量版时，设置 `EARLOOP_PACKAGE_EDITION=lightweight` 后运行同一脚本。
+`scripts/package-windows.sh`、`scripts/package-macos.sh` 和 CI 会下载并校验对应平台的 llama.cpp 运行时和腾讯 Hy-MT2 的许可文件，装进安装包；约 1.1 GB 的模型 Hy-MT2-1.8B Q4_K_M 不打包，由应用首次启动后下载到数据目录，多个下载源按速度择优，支持断点续传并校验 SHA-256。本地重复构建会复用 `build/translation-assets`，GitHub Actions 也会在后续运行中恢复这些下载。
 
 | 变量 | 值 |
 | --- | --- |
-| `EARLOOP_TRANSLATION_MODEL` | 可选，自备支持字幕批量提示的 GGUF 文件 |
-| `EARLOOP_TRANSLATION_LICENSE` | 使用自备模型时必填，指向模型许可文件 |
+| `EARLOOP_TRANSLATION_LICENSE` | 可选，自备的模型许可文件 |
 | `EARLOOP_TRANSLATION_RUNTIME` | 可选，自备对应目标架构的 llama.cpp 运行时目录，包含 `llama-server`（Windows 为 `llama-server.exe`）、所需动态库和许可声明 |
 
 | 生词本 | 语法分析 |

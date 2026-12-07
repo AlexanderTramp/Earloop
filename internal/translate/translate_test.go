@@ -6,6 +6,9 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -138,5 +141,38 @@ func TestLLMReportsAMiscountSoRunCanSplit(t *testing.T) {
 	}
 	if _, err := parseLines("not json"); err == nil {
 		t.Fatal("garbage must be an error")
+	}
+}
+
+func TestOfflineEngineNeedsTheShippedRuntimeAndTheDownloadedModel(t *testing.T) {
+	resources, models := t.TempDir(), t.TempDir()
+	server := filepath.Join(resources, "offline-translation", "runtime", "llama-server")
+	if runtime.GOOS == "windows" {
+		server += ".exe"
+	}
+	model := filepath.Join(models, "model.gguf")
+	if HasRuntime(resources) {
+		t.Fatal("a build without the runtime has none")
+	}
+	if err := os.MkdirAll(filepath.Dir(server), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(server, []byte("engine"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if !HasRuntime(resources) {
+		t.Fatal("the shipped runtime is not found")
+	}
+	if _, ok := FindBundled(resources, model); ok {
+		t.Fatal("the engine is offered before the model is downloaded")
+	}
+	if err := os.WriteFile(model, []byte("GGUF"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := FindBundled(resources, model); !ok {
+		t.Fatal("runtime and model are both there")
+	}
+	if _, ok := FindBundled(t.TempDir(), model); ok {
+		t.Fatal("a model alone is not an engine")
 	}
 }

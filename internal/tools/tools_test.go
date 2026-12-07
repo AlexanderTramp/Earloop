@@ -245,3 +245,26 @@ func TestLiveDownloads(t *testing.T) {
 		t.Fatal("a fresh yt-dlp is managed and not due for an update")
 	}
 }
+
+func TestTranslationModelIsADownloadedAsset(t *testing.T) {
+	for _, goos := range []string{"darwin", "windows"} {
+		asset, ok := DefaultAssets(goos, "amd64")[TranslationModel]
+		if !ok || len(asset.SHA256) != 64 || len(asset.URLs) < 2 || asset.Size < 1<<30 {
+			t.Fatalf("%s: translation model asset is incomplete: %+v", goos, asset)
+		}
+	}
+	m := &Manager{Dir: t.TempDir(), Assets: DefaultAssets("darwin", "arm64")}
+	if _, ok := m.Find(TranslationModel); ok {
+		t.Fatal("a missing model is found")
+	}
+	asset := m.Assets[TranslationModel]
+	if err := os.MkdirAll(filepath.Dir(m.path(asset)), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(m.path(asset), []byte("GGUF"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if path, ok := m.Find(TranslationModel); !ok || path != m.path(asset) {
+		t.Fatalf("a downloaded model is not found: %q %v", path, ok)
+	}
+}

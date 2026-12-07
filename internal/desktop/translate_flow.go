@@ -85,7 +85,7 @@ func (a *app) queueTranslation(episodeID string) {
 
 // translateNext starts the next queued episode when none is running.
 func (a *app) translateNext() {
-	for !a.tr.running && len(a.tr.queue) > 0 && !a.closed {
+	for !a.tr.running && len(a.tr.queue) > 0 && !a.closed && !a.waitingForOfflineModel() {
 		id := a.tr.queue[0]
 		a.tr.queue = a.tr.queue[1:]
 		a.translateEpisode(id)
@@ -111,10 +111,12 @@ func (a *app) translateEpisode(id string) {
 	var useBundled bool
 	if setupErr != nil {
 		if resources, err := mygo.App.Path(mygo.PathResources); err == nil {
-			bundled, useBundled = translate.FindBundled(resources)
+			if model, ok := a.offlineModelPath(); ok {
+				bundled, useBundled = translate.FindBundled(resources, model)
+			}
 		}
 		if !useBundled {
-			a.reportError(setupErr.Error())
+			a.reportError(a.offlineModelMissing(setupErr))
 			return
 		}
 		label = "离线翻译"

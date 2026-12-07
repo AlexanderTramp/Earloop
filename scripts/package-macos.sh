@@ -29,7 +29,7 @@ go tool mygo build -platform "darwin/$arch" -sign=-
 
 codesign --verify --deep --strict "build/darwin-$arch/Earloop.app"
 
-image="Earloop-${version}${edition_suffix}-macos-${label}.dmg"
+image="Earloop-${version}-macos-${label}.dmg"
 mv "build/darwin-$arch/earloop-${version}-${arch}.dmg" "build/$image"
 hdiutil verify "build/$image" > /dev/null
 collect_update_files "build/darwin-$arch"

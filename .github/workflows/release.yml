@@ -110,13 +110,16 @@ jobs:
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
           cat > "$RUNNER_TEMP/release-notes.md" <<'NOTES'
-          Downloads with offline subtitle translation:
-          - macOS, Apple silicon (M1 and later): Earloop-*-offline-macos-arm64.dmg
-          - macOS, Intel: Earloop-*-offline-macos-x86_64.dmg
-          - Windows 10/11, 64-bit: Earloop-*-offline-windows-x86_64-setup.exe
+          Downloads:
+          - macOS, Apple silicon (M1 and later): Earloop-*-macos-arm64.dmg
+          - macOS, Intel: Earloop-*-macos-x86_64.dmg
+          - Windows 10/11, 64-bit: Earloop-*-windows-x86_64-setup.exe
 
           On macOS, open the disk image and drag Earloop to Applications.
           SHA256SUMS holds the SHA-256 checksum of every file.
+
+          Offline subtitle translation downloads its model (about 1.1 GB) once, in the
+          background after the first launch; the installer does not contain it.
 
           The macOS builds are ad hoc signed and not notarized by Apple, and the
           Windows installer is not code signed, so the system may warn on first

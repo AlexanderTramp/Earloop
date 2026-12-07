@@ -11,6 +11,13 @@ func (a *app) translationProgress(c *ui.Context, episodeID string) {
 		return
 	}
 	label, fraction := "等待翻译", -1.0
+	if a.waitingForOfflineModel() {
+		label = "正在下载离线翻译模型"
+		if a.model.total > 0 {
+			label = fmt.Sprintf("正在下载离线翻译模型 · %d%%", a.model.done*100/a.model.total)
+			fraction = float64(a.model.done) / float64(a.model.total)
+		}
+	}
 	if a.tr.running && a.tr.episode == episodeID {
 		if a.tr.loading {
 			label = "正在加载离线翻译模型"

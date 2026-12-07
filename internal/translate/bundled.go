@@ -17,31 +17,53 @@ import (
 	"earloop/internal/subprocess"
 )
 
-// Bundled holds the installed model and its platform-specific inference engine.
+// Bundled is the offline engine: the inference runtime that ships with the app
+// and the model, which is downloaded on first use because of its size.
 type Bundled struct {
 	model  string
 	server string
 }
 
-func FindBundled(resources string) (Bundled, bool) {
+// bundledServer returns the inference runtime inside the app's resources.
+func bundledServer(resources string) (string, bool) {
 	dir, err := filepath.Abs(filepath.Join(resources, "offline-translation"))
 	if err != nil {
+		return "", false
+	}
+	server := filepath.Join(dir, "runtime", "llama-server")
+	if runtime.GOOS == "windows" {
+		server += ".exe"
+	}
+	return server, isRegular(server)
+}
+
+// HasRuntime reports whether this build ships the offline inference runtime.
+// Without it there is nothing to download a model for.
+func HasRuntime(resources string) bool {
+	_, ok := bundledServer(resources)
+	return ok
+}
+
+// BundledModel returns a model that an earlier version shipped inside the app,
+// so that an installation that has one never downloads it again.
+func BundledModel(resources string) (string, bool) {
+	path := filepath.Join(resources, "offline-translation", "model.gguf")
+	return path, isRegular(path)
+}
+
+// FindBundled returns the offline engine when both the shipped runtime and the
+// downloaded model at modelPath are in place.
+func FindBundled(resources, modelPath string) (Bundled, bool) {
+	server, ok := bundledServer(resources)
+	if !ok || !isRegular(modelPath) {
 		return Bundled{}, false
 	}
-	b := Bundled{
-		model:  filepath.Join(dir, "model.gguf"),
-		server: filepath.Join(dir, "runtime", "llama-server"),
-	}
-	if runtime.GOOS == "windows" {
-		b.server += ".exe"
-	}
-	for _, path := range []string{b.model, b.server} {
-		info, err := os.Stat(path)
-		if err != nil || !info.Mode().IsRegular() {
-			return Bundled{}, false
-		}
-	}
-	return b, true
+	return Bundled{model: modelPath, server: server}, true
+}
+
+func isRegular(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.Mode().IsRegular()
 }
 
 // Start loads the model once for an episode. Canceling ctx stops the engine.

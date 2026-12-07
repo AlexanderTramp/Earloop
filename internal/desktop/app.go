@@ -59,6 +59,7 @@ type app struct {
 	// imported maps a library episode to the subscription listing it came from.
 	imported            map[string]library.RecentItem
 	fakeTranslator      translate.Translator
+	model               modelDownload
 	win                 *mygo.Window
 	store               *library.Store
 	items               []library.Item
@@ -237,6 +238,9 @@ func Run(dataDir, media, subtitle string) (runErr error) {
 			}
 			a.seedDefaults()
 			a.resumeRecognition()
+			if a.wantsOfflineModel() {
+				a.downloadOfflineModel()
+			}
 			a.stopAutoUpdate = a.startAutoUpdate()
 			a.autoUpdate()
 		}
@@ -341,6 +345,7 @@ func (a *app) close() {
 	a.cancelImport()
 	a.cancelJobs()
 	a.cancelTranslation()
+	a.cancelOfflineModel()
 	a.cancelRecognition()
 	a.stopWordAudio()
 	a.resetShadow()

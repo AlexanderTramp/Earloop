@@ -86,6 +86,10 @@ const (
 	YtDlp    = "yt-dlp"
 	FFmpeg   = "ffmpeg"
 	CrispASR = "crispasr"
+	// TranslationModel is Tencent's Hy-MT2 for offline subtitle translation. It
+	// is too large to ship in the installer, so it is downloaded the first time
+	// it is wanted.
+	TranslationModel = "model:hy-mt2"
 )
 
 func modelAsset(file, sha string, size int64) Asset {
@@ -104,6 +108,14 @@ func DefaultAssets(goos, goarch string) map[string]Asset {
 		"model:base.en":        modelAsset("ggml-base.en-q5_1.bin", "4baf70dd0d7c4247ba2b81fafd9c01005ac77c2f9ef064e00dcf195d0e2fdd2f", 59721011),
 		"model:small.en":       modelAsset("ggml-small.en-q5_1.bin", "bfdff4894dcb76bbf647d56263ea2a96645423f1669176f4844a1bf8e478ad30", 190098681),
 		"model:large-v3-turbo": modelAsset("ggml-large-v3-turbo-q5_0.bin", "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2", 574041195),
+		TranslationModel: {
+			URLs: []string{
+				"https://huggingface.co/tencent/Hy-MT2-1.8B-GGUF/resolve/main/Hy-MT2-1.8B-Q4_K_M.gguf",
+				"https://hf-mirror.com/tencent/Hy-MT2-1.8B-GGUF/resolve/main/Hy-MT2-1.8B-Q4_K_M.gguf",
+			},
+			SHA256: "dc5f44fcf1fa496ee7ad725982c0c8c553a4de00259b53af84c4b89fb0c06699",
+			Dir:    "translation", Entry: "Hy-MT2-1.8B-Q4_K_M.gguf", Size: 1133080448,
+		},
 	}
 	switch goos {
 	case "darwin":

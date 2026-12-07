@@ -23,7 +23,7 @@ stage_translation windows-amd64 llama-server.exe
 
 go tool mygo build -platform windows/amd64
 
-installer="Earloop-${version}${edition_suffix}-windows-x86_64-setup.exe"
+installer="Earloop-${version}-windows-x86_64-setup.exe"
 mv "build/windows-amd64/earloop-setup-${version}-amd64.exe" "build/$installer"
 collect_update_files build/windows-amd64
 
