@@ -13,6 +13,10 @@
     &nbsp;·&nbsp; <a href="docs/details.md">使用与开发说明</a>
   </p>
   <p align="center" style="text-align: center;">
+    <a href="https://github.com/AlexanderTramp/Earloop/stargazers"><img src="https://img.shields.io/github/stars/AlexanderTramp/Earloop?style=flat&label=Stars" alt="GitHub Stars"></a>
+    <a href="https://github.com/AlexanderTramp/Earloop/releases/latest"><img src="https://img.shields.io/github/v/release/AlexanderTramp/Earloop?style=flat&label=%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC" alt="最新版本"></a>
+  </p>
+  <p align="center" style="text-align: center;">
     <img src="docs/screenshots/playback.png" width="900" alt="Earloop 播放页，左侧是节目订阅，中间播放视频，右侧是可点击定位的双语字幕">
   </p>
 </div>
@@ -217,7 +221,7 @@ BBC Learning English 每期都附有一份练习 PDF。Earloop 打开 6 Minute E
 
 发布页提供 `SHA256SUMS` 校验文件。
 
-升级时先退出 Earloop，再安装新版。学习记录保存在独立的数据目录中。可在「设置 → 关于」检查版本。如果应用无法读取私有仓库的版本信息，点击「打开下载页」，使用有访问权限的 GitHub 账号登录并下载。
+在「设置 → 关于」点「检查更新」，发现新版本后点「立即更新」，应用下载已签名的更新并替换自身，再点「重启并更新」即可，学习记录保存在独立的数据目录中，更新后保留。0.8.0 及更早的版本没有这个功能，需要手动安装一次，之后就能在应用里更新。无法原地更新时（例如装在没有写权限的位置），点「打开下载页」手动安装新版。
 
 ## 开发
 
@@ -229,6 +233,18 @@ go test ./... -count=1
 ```
 
 推送 `main` 会运行 CI。发版前将 `mygo.json` 和 `internal/desktop/settings_view.go` 改为相同的版本号，再推送对应的 `v版本号` 标签，Release 工作流会校验版本并打包发布。打包细节见 [使用与开发说明](docs/details.md#开发与发布)。
+
+## Star 增长
+
+<a href="https://star-history.com/#AlexanderTramp/Earloop&Date">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=AlexanderTramp/Earloop&type=Date&theme=dark">
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=AlexanderTramp/Earloop&type=Date">
+    <img alt="Earloop 的 GitHub Star 增长曲线" src="https://api.star-history.com/svg?repos=AlexanderTramp/Earloop&type=Date" width="720">
+  </picture>
+</a>
+
+如果 Earloop 对你有帮助，欢迎点一个 [Star](https://github.com/AlexanderTramp/Earloop/stargazers)。曲线由 [Star History](https://star-history.com) 实时生成。
 
 ## 参考项目与致谢
 

@@ -181,7 +181,7 @@ func TestSettingsLabelAndHintShareALine(t *testing.T) {
 	if !ok1 || !ok2 || check.Y < label.Y {
 		t.Fatalf("buttons must follow the label: %+v %+v", label, check)
 	}
-	found, ok := tt.Find("发现新版本 v0.9.0  当前版本 v0.8.0")
+	found, ok := tt.Find("发现新版本 v0.9.0  当前版本 v" + appVersion)
 	if !ok {
 		t.Fatalf("found line missing: %v", tt.Texts())
 	}
