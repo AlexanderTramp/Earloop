@@ -129,6 +129,85 @@ func TestEnsureRejectsBadChecksumAndFallsBackToMirror(t *testing.T) {
 	}
 }
 
+// TestUpdateYtDlpReinstallsTheFolderBuild covers the macOS folder build, which
+// yt-dlp cannot update with -U ("unpackaged executable").
+func TestUpdateYtDlpReinstallsTheFolderBuild(t *testing.T) {
+	release := func(version string) []byte {
+		return zipOf(t, map[string]string{"yt-dlp_macos": "#!/bin/sh\necho " + version + "\n", "_internal/lib-" + version: version})
+	}
+	files := map[string][]byte{"/yt-dlp_macos.zip": release("v1")}
+	downloads := 0
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/SUMS" {
+			fmt.Fprintf(w, "%s  yt-dlp_macos.zip\n", sum(files["/yt-dlp_macos.zip"]))
+			return
+		}
+		if body, ok := files[r.URL.Path]; ok {
+			downloads++
+			w.Write(body)
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	t.Cleanup(s.Close)
+	m := manager(t, map[string]Asset{YtDlp: {
+		URLs: []string{s.URL + "/yt-dlp_macos.zip"}, ChecksumURL: s.URL + "/SUMS", ChecksumFile: "yt-dlp_macos.zip",
+		Archive: Zip, Whole: true, Dir: "yt-dlp", Entry: "yt-dlp_macos", Check: []string{}, Executable: true,
+	}})
+	ctx := context.Background()
+	if _, err := m.Ensure(ctx, YtDlp, nil); err != nil {
+		t.Fatal(err)
+	}
+	version := func() string {
+		out, err := exec.Command(m.path(m.Assets[YtDlp])).Output()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.TrimSpace(string(out))
+	}
+
+	// A first update records the installed release; the next finds nothing new.
+	if err := m.UpdateYtDlp(ctx); err != nil {
+		t.Fatal(err)
+	}
+	before := downloads
+	if err := m.UpdateYtDlp(ctx); err != nil || downloads != before {
+		t.Fatalf("unchanged release: err = %v, downloads %d -> %d", err, before, downloads)
+	}
+
+	files["/yt-dlp_macos.zip"] = release("v2")
+	if err := m.UpdateYtDlp(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := version(); got != "v2" {
+		t.Fatalf("version after update = %q", got)
+	}
+	dir := filepath.Join(m.Dir, "yt-dlp")
+	if _, err := os.Stat(filepath.Join(dir, "_internal", "lib-v1")); err == nil {
+		t.Fatal("a file of the old release was kept")
+	}
+	if _, err := os.Stat(filepath.Join(dir, "_internal", "lib-v2")); err != nil {
+		t.Fatal("the new release was not unpacked:", err)
+	}
+	if m.YtDlpUpdateDue() {
+		t.Fatal("a fresh update is not due again")
+	}
+	for _, leftover := range []string{"yt-dlp.new", "yt-dlp.old"} {
+		if _, err := os.Stat(filepath.Join(m.Dir, leftover)); err == nil {
+			t.Fatalf("%s was left behind", leftover)
+		}
+	}
+
+	// A release that does not start must not replace the working one.
+	files["/yt-dlp_macos.zip"] = zipOf(t, map[string]string{"yt-dlp_macos": "not a program"})
+	if err := m.UpdateYtDlp(ctx); err == nil || !strings.Contains(err.Error(), "更新 yt-dlp 失败") {
+		t.Fatalf("err = %v", err)
+	}
+	if got := version(); got != "v2" {
+		t.Fatalf("version after failed update = %q", got)
+	}
+}
+
 func TestEnsureDeletesProgramThatDoesNotRun(t *testing.T) {
 	broken := []byte("not a program")
 	s := server(t, map[string][]byte{"/p": broken})

@@ -531,12 +531,24 @@ func writeFile(path string, r io.Reader) error {
 	return err
 }
 
-// UpdateYtDlp updates the app's own yt-dlp in place. YouTube changes often, so
-// an old copy stops working; a copy installed by the user is left alone.
+// installedSumFile is written beside a folder install and holds the SHA-256 of
+// the archive it was unpacked from, so that an update can tell whether the
+// published release differs without downloading it.
+const installedSumFile = ".sha256"
+
+// UpdateYtDlp updates the app's own yt-dlp. YouTube changes often, so an old
+// copy stops working; a copy installed by the user is left alone.
+//
+// A single-file program replaces itself with `-U`. The folder build that macOS
+// uses refuses that ("unpackaged executable"), so it is replaced by installing
+// the latest release again.
 func (m *Manager) UpdateYtDlp(ctx context.Context) error {
 	a, ok := m.Assets[YtDlp]
 	if !ok || !m.Managed(YtDlp) {
 		return nil
+	}
+	if a.Archive != Plain {
+		return m.updateFolderInstall(ctx, a)
 	}
 	ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
 	defer cancel()
@@ -544,6 +556,53 @@ func (m *Manager) UpdateYtDlp(ctx context.Context) error {
 		return fmt.Errorf("更新 yt-dlp 失败：%s", strings.TrimSpace(string(out)))
 	}
 	return os.WriteFile(m.path(a)+".checked", nil, 0o600)
+}
+
+// updateFolderInstall replaces the install folder of a with the latest
+// release, unless the folder already came from that release. The release is
+// unpacked beside the old folder and swapped in only after it starts, so a
+// failed update leaves the working copy untouched.
+func (m *Manager) updateFolderInstall(ctx context.Context, a Asset) error {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
+	defer cancel()
+	fail := func(err error) error { return fmt.Errorf("更新 yt-dlp 失败：%w", err) }
+	want, err := m.expectedSum(ctx, a)
+	if err != nil {
+		return fail(err)
+	}
+	dir := filepath.Join(m.Dir, a.Dir)
+	if have, _ := os.ReadFile(filepath.Join(dir, installedSumFile)); string(have) == want {
+		return os.WriteFile(m.path(a)+".checked", nil, 0o600)
+	}
+
+	staged := a
+	staged.Dir, staged.SHA256 = a.Dir+".new", want
+	stagedDir := filepath.Join(m.Dir, staged.Dir)
+	if err = os.RemoveAll(stagedDir); err != nil {
+		return fail(err)
+	}
+	defer os.RemoveAll(stagedDir)
+	if err = m.install(ctx, staged, YtDlp, nil); err != nil {
+		return fail(err)
+	}
+	for name, content := range map[string]string{installedSumFile: want, filepath.Base(m.path(a)) + ".checked": ""} {
+		if err = os.WriteFile(filepath.Join(stagedDir, name), []byte(content), 0o600); err != nil {
+			return fail(err)
+		}
+	}
+
+	previous := dir + ".old"
+	if err = os.RemoveAll(previous); err != nil {
+		return fail(err)
+	}
+	if err = os.Rename(dir, previous); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fail(err)
+	}
+	if err = os.Rename(stagedDir, dir); err != nil {
+		_ = os.Rename(previous, dir)
+		return fail(err)
+	}
+	return os.RemoveAll(previous)
 }
 
 // YtDlpUpdateDue reports whether the app's yt-dlp was last updated over a week ago.
