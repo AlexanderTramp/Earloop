@@ -37,35 +37,51 @@ jobs:
               raise SystemExit(f"Tag {tag!r} must match mygo.json version {expected!r}")
           PY
 
-  # The tagged commit is usually the one that just went through CI on main. When
-  # that run succeeded there is nothing to test again; otherwise (the tag came
-  # first, or CI failed or never ran) the checks run here, next to packaging.
+  # The tagged commit is pushed together with the CI run on main, which is
+  # still queued or running when this job starts. Its result is awaited here, so
+  # the tests run once. Only when CI never ran for the commit, was cancelled or
+  # failed are the checks run again below, next to packaging.
   gate:
     name: Look for a passing CI run
     needs: version
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 50
     permissions:
       actions: read
       contents: read
     outputs:
       passed: ${{ steps.lookup.outputs.passed }}
     steps:
-      - name: Find a successful CI run for this commit
+      - name: Wait for the CI run of this commit
         id: lookup
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           COMMIT: ${{ github.sha }}
         run: |
-          runs=$(gh api "repos/$GH_REPO/actions/workflows/ci.yml/runs?head_sha=$COMMIT&status=success&event=push" --jq '.total_count')
-          if [[ "$runs" -gt 0 ]]; then
-            echo "passed=true" >> "$GITHUB_OUTPUT"
-            echo "CI already passed for $COMMIT."
-          else
-            echo "passed=false" >> "$GITHUB_OUTPUT"
-            echo "No passing CI run for $COMMIT; running the checks."
-          fi
+          # A run appears a few seconds after the push; give up looking for it
+          # after three minutes, and for its result after 45.
+          started=$SECONDS
+          while true; do
+            runs=$(gh api "repos/$GH_REPO/actions/workflows/ci.yml/runs?head_sha=$COMMIT&event=push" \
+              --jq '[.workflow_runs[] | {status, conclusion}]')
+            succeeded=$(jq '[.[] | select(.conclusion == "success")] | length' <<<"$runs")
+            unfinished=$(jq '[.[] | select(.status != "completed")] | length' <<<"$runs")
+            total=$(jq 'length' <<<"$runs")
+            elapsed=$((SECONDS - started))
+            if [[ "$succeeded" -gt 0 ]]; then
+              echo "passed=true" >> "$GITHUB_OUTPUT"
+              echo "CI passed for $COMMIT."
+              exit 0
+            fi
+            if [[ "$unfinished" -eq 0 && "$total" -gt 0 ]] || [[ "$total" -eq 0 && "$elapsed" -ge 180 ]] || [[ "$elapsed" -ge 2700 ]]; then
+              echo "passed=false" >> "$GITHUB_OUTPUT"
+              echo "No passing CI run for $COMMIT ($total runs, $unfinished unfinished); running the checks."
+              exit 0
+            fi
+            echo "Waiting for CI on $COMMIT: $total runs, $unfinished unfinished, ${elapsed}s."
+            sleep 30
+          done
 
   checks:
     needs: gate
