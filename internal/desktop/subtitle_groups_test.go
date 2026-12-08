@@ -13,6 +13,7 @@ import (
 
 	"earloop/internal/library"
 	"earloop/internal/progress"
+	"earloop/internal/source"
 	"earloop/internal/study"
 )
 
@@ -381,5 +382,21 @@ func TestImportedSubtitleGroupsPreserveBilingualVoices(t *testing.T) {
 	stored, ok, err := a.store.Episode(ep.ID)
 	if err != nil || !ok || !reflect.DeepEqual(stored, ep) {
 		t.Fatalf("bilingual source cues did not round-trip: %+v, %v, %v", stored, ok, err)
+	}
+}
+
+// The BBC's official captions are joined into whole sentences.
+func TestBBCOfficialCaptionsGroupBySentence(t *testing.T) {
+	const bbcCaptions = "1\n00:01:02,200 --> 00:01:03,880\nand then decide,\n\n2\n00:01:03,880 --> 00:01:06,800\nbut unfortunately, I really like them all,\n\n3\n00:01:06,800 --> 00:01:09,680\nso I need to make a decision.\n\n4\n00:01:09,680 --> 00:01:13,960\nOK. So, your plan was to return two of the dresses?\n\n"
+	bbc, ok := source.BBCVideo("https://www.bbc.co.uk/learningenglish/english/features/real-easy-english/261204")
+	if !ok {
+		t.Fatal("not a BBC page")
+	}
+	a := newImportTestApp(t, httptest.NewServer(http.NotFoundHandler()))
+	media := writeMedia(t, "ree.wav", testWAV())
+	found := subtitles{data: []byte(bbcCaptions), origin: subtitleOfficial}
+	ep, err := a.episodeWith(media, "", bbc.Origin, found)
+	if err != nil || len(ep.Segments) != 2 || len(ep.Segments[0].SourceCues) != 3 {
+		t.Fatalf("BBC segments = %+v, %v", ep.Segments, err)
 	}
 }

@@ -392,10 +392,10 @@ func (a *app) episodeWith(media, title, origin string, found subtitles) (study.E
 		}
 	}
 	if !found.recognized {
-		grouped := study.GroupSubtitles(ep.Segments)
-		if len(grouped) != len(ep.Segments) {
+		group, versionKey := subtitleGrouping(origin, found.origin)
+		if grouped := group(ep.Segments); len(grouped) != len(ep.Segments) {
 			ep.Segments = grouped
-			ep.TranscriptVersion = study.Digest([]byte("subtitle-groups-v1|" + ep.TranscriptVersion))
+			ep.TranscriptVersion = study.Digest([]byte(versionKey + ep.TranscriptVersion))
 		}
 	}
 	if title != "" {
@@ -403,6 +403,17 @@ func (a *app) episodeWith(media, title, origin string, found subtitles) (study.E
 	}
 	ep.Source, ep.SubtitleSource = origin, found.origin
 	return ep, nil
+}
+
+// subtitleGrouping picks how the cues of a subtitle file are joined into
+// practice units, and the key that marks the resulting transcript version. The
+// BBC punctuates its captions by sentence, so its cut-up cues are joined back
+// into whole sentences; other files are joined only on clear evidence.
+func subtitleGrouping(origin, subtitleOrigin string) (group func([]study.Segment) []study.Segment, versionKey string) {
+	if source.IsBBC(origin) && subtitleOrigin == subtitleOfficial {
+		return study.GroupSentences, "subtitle-sentences-v1|"
+	}
+	return study.GroupSubtitles, "subtitle-groups-v1|"
 }
 
 // asrModelFor is the Whisper model to use for a language: the chosen one for

@@ -83,6 +83,7 @@ type app struct {
 	listening           listeningPractice
 	subtitleFixOpen     bool
 	boundaryFix         boundaryFixState
+	regroup             regroupCache
 	pendingSeek         *float64
 	seekSettles         time.Time
 	audioSeek           audioSeekDrag

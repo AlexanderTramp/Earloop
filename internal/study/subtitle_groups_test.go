@@ -20,6 +20,10 @@ func TestGroupSubtitlesBoundaries(t *testing.T) {
 		{"cleft", "What I really wanted", "was a chance to explain.", true},
 		{"article", "We found the", "missing letter.", true},
 		{"dependent comma", "When we arrived,", "the room was empty.", true},
+		{"comma then linking word", "and then decide,", "but I need to go.", true},
+		{"comma then relative clause", "We left the room,", "which was cold and dark.", true},
+		{"comma then new clause", "It was late,", "the shop was closed.", false},
+		{"comma then non English linking word", "Je voulais partir,", "et je suis parti.", false},
 		{"title", "I spoke to Dr.", "Jones yesterday.", true},
 		{"decimal continuation", "It was about", "3.14 meters long.", true},
 		{"ordinary colon", "The ratio is 3:2 and", "the total is five.", true},
@@ -84,6 +88,22 @@ func TestGroupSubtitlesBoundaries(t *testing.T) {
 			})
 		}
 	}
+}
+
+// A BBC Real Easy English passage: one sentence cut into three cues at its
+// commas, followed by a separate question.
+func TestGroupSubtitlesBBCCommaChain(t *testing.T) {
+	raw := parseGroupingFixture(t, groupingFixture("ttml", []string{
+		"and then decide,",
+		"but unfortunately,\nI really like them all,",
+		"so I need to make a decision.",
+		"OK. So, your plan was to return two\nof the dresses?",
+	}, [][2]float64{{62.2, 63.88}, {63.88, 66.8}, {66.8, 69.68}, {69.68, 73.96}}))
+	got := GroupSubtitles(raw)
+	if len(got) != 2 || len(got[0].SourceCues) != 3 {
+		t.Fatalf("got %+v; want the first three cues joined and the question kept apart", got)
+	}
+	assertGroupingSources(t, raw, got)
 }
 
 func TestGroupSubtitlesTimingAndBounds(t *testing.T) {
@@ -302,5 +322,72 @@ func assertGroupingSources(t *testing.T, raw, grouped []Segment) {
 	}
 	if !reflect.DeepEqual(reconstructed, raw) {
 		t.Fatalf("source reconstruction differs\n got %+v\nwant %+v", reconstructed, raw)
+	}
+}
+
+func TestGroupSentencesBoundaries(t *testing.T) {
+	cases := []struct {
+		name, left, right string
+		merge             bool
+	}{
+		{"comma", "and then decide,", "I really like them all.", true},
+		{"no punctuation lower case", "I wanted to go home", "because it was late.", true},
+		{"no punctuation capital", "That is fine", "Thank you very much.", false},
+		{"no punctuation I", "I think that", "I should go.", true},
+		{"full stop", "That is the plan.", "and then we leave.", false},
+		{"question", "Was it you?", "and then who?", false},
+		{"ellipsis then lower case", "It was online...", "so I did.", true},
+		{"ellipsis then capital", "I can't...", "I can't keep all three.", false},
+		{"title", "I spoke to Dr.", "Jones yesterday.", true},
+		{"aside dash", "at the same time online – olive oil,", "cleaning products and things", true},
+		{"leading dash", "I wanted to", "- tell you the truth.", false},
+		{"speaker label", "Alice: I wanted to", "Bob: Tell me later.", false},
+		{"non English", "Je voulais aller au", "cinema demain.", false},
+		{"rolling", "I wanted to", "I wanted to explain.", false},
+	}
+	for _, format := range []string{"srt", "vtt", "ttml"} {
+		for _, tc := range cases {
+			t.Run(format+"/"+tc.name, func(t *testing.T) {
+				raw := parseGroupingFixture(t, groupingFixture(format, []string{tc.left, tc.right}, nil))
+				got := GroupSentences(raw)
+				want := 2
+				if tc.merge {
+					want = 1
+				}
+				if len(got) != want {
+					t.Fatalf("got %+v; want %d units", got, want)
+				}
+				assertGroupingSources(t, raw, got)
+				if !tc.merge && &raw[0] != &got[0] {
+					t.Fatal("no-merge path copied the slice")
+				}
+			})
+		}
+	}
+}
+
+// A BBC sentence of 46 words arrives as five cues; it is cut after a comma
+// rather than leaving a short tail, and the cues of a sentence that fits stay
+// together.
+func TestGroupSentencesCutsLongSentenceAtComma(t *testing.T) {
+	texts := []string{
+		"Well, I only need one, but I bought a few options",
+		"so that I could try them on at home and then decide,",
+		"but unfortunately,\nI really like them all,",
+		"so I need to make a decision.",
+		"OK. So, your plan was to return two\nof the dresses?",
+	}
+	times := [][2]float64{{55.2, 59.0}, {59.0, 62.2}, {62.2, 66.8}, {66.8, 69.7}, {69.7, 74.0}}
+	raw := parseGroupingFixture(t, groupingFixture("ttml", texts, times))
+	got := GroupSentences(raw)
+	if len(got) != 3 || len(got[0].SourceCues) != 2 || len(got[1].SourceCues) != 2 || len(got[2].SourceCues) != 0 {
+		t.Fatalf("got %+v", got)
+	}
+	if !strings.HasSuffix(got[0].Text, "and then decide,") {
+		t.Fatalf("cut in the wrong place: %q", got[0].Text)
+	}
+	assertGroupingSources(t, raw, got)
+	if !reflect.DeepEqual(got, GroupSentences(raw)) {
+		t.Fatal("grouping is not deterministic")
 	}
 }

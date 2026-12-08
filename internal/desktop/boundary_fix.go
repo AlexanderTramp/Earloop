@@ -162,6 +162,11 @@ func (a *app) subtitleFixEntry(c *ui.Context) {
 			a.undoSegmentation()
 		}
 	}
+	if a.canRegroup() {
+		if button(c, "subtitle-regroup", "按整句重新分句", "", secondaryButton).Height(heightControl).Clicked() {
+			a.regroupSentences()
+		}
+	}
 	if button(c, "subtitle-fix", "语音纠正断句", "spark", secondaryButton).Height(heightControl).Clicked() {
 		a.resetSegmentation()
 		a.subtitleFixOpen = true

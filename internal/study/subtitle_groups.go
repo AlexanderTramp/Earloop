@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"html"
+	"math"
 	"regexp"
 	"strings"
 	"unicode"
@@ -13,6 +14,7 @@ import (
 
 var subtitleVoiceTag = regexp.MustCompile(`<v(?:\.[^ >]+)*[ \t]+([^>]+)>`)
 var subtitleDialogue = regexp.MustCompile(`(^|\s)[-–—][ \t]+`)
+var subtitleLeadingDash = regexp.MustCompile(`^[-–—][ \t]+`)
 var subtitleLabel = regexp.MustCompile(`^([A-Z][A-Za-z]{1,24}(?: [A-Z][a-z]{1,24})?):[ \t]+([A-Z])`)
 
 // subtitleVoice runs before markup is stripped. A newline separates multiple
@@ -76,6 +78,112 @@ func GroupSubtitles(segments []Segment) []Segment {
 	return grouped
 }
 
+const (
+	// maxUnitWords and maxUnitSeconds bound one merged unit; maxSentenceCues
+	// bounds how many cues are examined as one sentence.
+	maxUnitWords    = 40
+	maxUnitSeconds  = 12
+	maxSentenceCues = 12
+)
+
+// GroupSentences joins the cues of a carefully punctuated caption file, such
+// as the BBC's, back into sentences: a cue that stops short of sentence-final
+// punctuation belongs with the next one. A sentence too long for one unit is
+// cut at the cue boundary that balances its parts, preferably after a comma.
+// Where punctuation is missing and the next cue starts a capitalised clause,
+// the original boundary stays. Like GroupSubtitles it never edits its input,
+// and a no-merge result shares the input slice.
+func GroupSentences(segments []Segment) []Segment {
+	grouped := make([]Segment, 0, len(segments))
+	var previousEnd float64
+	merged := false
+	for i := 0; i < len(segments); {
+		end := i + 1
+		for end < len(segments) && end-i < maxSentenceCues && segments[i].Start >= previousEnd &&
+			!(end+1 < len(segments) && segments[end+1].Start < segments[end].End) &&
+			sentenceContinuation(segments[end-1], segments[end]) {
+			end++
+		}
+		for _, part := range splitSentence(segments[i:end]) {
+			if len(part) == 1 {
+				grouped = append(grouped, part[0])
+				continue
+			}
+			grouped = append(grouped, mergeSubtitleCues(part))
+			merged = true
+		}
+		for _, segment := range segments[i:end] {
+			previousEnd = max(previousEnd, segment.End)
+		}
+		i = end
+	}
+	if !merged {
+		return segments
+	}
+	return grouped
+}
+
+// splitSentence divides the cues of one sentence into runs that each fit a
+// unit. It cuts where the two sides hold about the same number of words, with
+// a preference for a cut right after a comma.
+func splitSentence(cues []Segment) [][]Segment {
+	words := 0
+	for _, cue := range cues {
+		words += subtitleWordCount(cue.Text)
+	}
+	if len(cues) < 2 || words <= maxUnitWords && cues[len(cues)-1].End-cues[0].Start <= maxUnitSeconds {
+		return [][]Segment{cues}
+	}
+	best, bestCost, left := 1, 2.0, 0
+	for cut := 1; cut < len(cues); cut++ {
+		left += subtitleWordCount(cues[cut-1].Text)
+		cost := math.Abs(float64(2*left-words)) / float64(words)
+		if strings.HasSuffix(strings.TrimSpace(cues[cut-1].Text), ",") {
+			cost -= 0.25
+		}
+		if cost < bestCost {
+			best, bestCost = cut, cost
+		}
+	}
+	return append(splitSentence(cues[:best]), splitSentence(cues[best:])...)
+}
+
+// sentenceGapSeconds is the longest silence inside a sentence that captions
+// are allowed to cut across.
+const sentenceGapSeconds = 1.0
+
+func sentenceContinuation(left, right Segment) bool {
+	if len(left.SourceCues) != 0 || len(right.SourceCues) != 0 ||
+		right.Start < left.End || right.Start-left.End > sentenceGapSeconds ||
+		left.Speaker != right.Speaker || strings.ContainsAny(left.Speaker, "\r\n") ||
+		(left.Translation == "") != (right.Translation == "") {
+		return false
+	}
+	a, b := strings.TrimSpace(left.Text), strings.TrimSpace(right.Text)
+	// A dash inside a cue is an aside, which captions of prose use freely; only
+	// one that opens a cue, or a speaker label, marks a change of voice.
+	if a == "" || b == "" || subtitleLeadingDash.MatchString(a) || subtitleLeadingDash.MatchString(b) ||
+		subtitleLabel.MatchString(a) || subtitleLabel.MatchString(b) ||
+		!subtitleEnglish(a) || !subtitleLatin(b) || subtitleRolling(a, b) {
+		return false
+	}
+	r, _ := utf8.DecodeRuneInString(b)
+	switch {
+	case strings.HasSuffix(a, "...") || strings.HasSuffix(a, "…"):
+		// A trailing-off cue goes on only when the next one clearly does.
+		return unicode.IsLower(r)
+	case subtitleOneOf(subtitleLastWord(a), "Mr.", "Mrs.", "Ms.", "Dr.", "Prof.", "St."):
+		return true
+	case strings.ContainsAny(a[len(a)-1:], ".!?;:。！？"):
+		return false
+	case strings.HasSuffix(a, ","):
+		return true
+	}
+	// Without any closing mark, a capitalised word may open a new speaker's
+	// turn.
+	return !unicode.IsUpper(r) || subtitleFirstWord(b) == "I" || strings.HasPrefix(b, "I'")
+}
+
 func subtitleContinuation(left, right Segment) bool {
 	if len(left.SourceCues) != 0 || len(right.SourceCues) != 0 ||
 		right.Start < left.End || right.Start-left.End > 0.45 ||
@@ -131,8 +239,18 @@ func subtitleContinuation(left, right Segment) bool {
 		subtitleOneOf(subtitleFirstWord(a), "If", "When", "Although", "Because", "While", "Unless") {
 		return true
 	}
+	// Broadcasters cut one sentence into several cues at its commas. A comma
+	// followed by a word that links clauses ("but", "so", "which") shows the
+	// sentence goes on; a comma followed by a bare new clause does not.
+	if strings.HasSuffix(a, ",") && subtitleOneOf(first, subtitleClauseLinkers...) {
+		return true
+	}
 	return false
 }
+
+// subtitleClauseLinkers are the lower-case words that open a clause tied to
+// the one before the comma.
+var subtitleClauseLinkers = []string{"and", "but", "so", "or", "yet", "because", "which", "who", "whose", "where", "while", "although", "though", "then"}
 
 // A pronoun plus an overt finite predicate is evidence of an independent
 // clause, not an infinitive or prepositional complement. This intentionally
@@ -193,7 +311,7 @@ func subtitleEnglish(text string) bool {
 		return false
 	}
 	for word := range strings.FieldsSeq(text) {
-		if subtitleOneOf(strings.Trim(word, `"'“”‘’(),`), "I", "you", "he", "she", "we", "they", "it", "the", "this", "that", "what", "when", "because", "although", "unless") {
+		if subtitleOneOf(strings.Trim(word, `"'“”‘’(),`), "I", "you", "he", "she", "we", "they", "it", "the", "this", "that", "what", "when", "because", "although", "unless", "and", "but", "so", "to", "of", "is", "was") {
 			return true
 		}
 	}

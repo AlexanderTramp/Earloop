@@ -24,6 +24,13 @@ func YouTubeVideo(id string) Video {
 // bbcOrigin names BBC Learning English as the library shows it.
 const bbcOrigin = "BBC Learning English"
 
+// IsBBC reports whether origin is the library's name for BBC Learning English,
+// alone or followed by the show it was subscribed through ("BBC Learning
+// English · Real Easy English").
+func IsBBC(origin string) bool {
+	return origin == bbcOrigin || strings.HasPrefix(origin, bbcOrigin+" · ")
+}
+
 var unsafeID = regexp.MustCompile(`[^a-z0-9]+`)
 
 // IsYouTube reports whether the video is on YouTube, the one site that may
