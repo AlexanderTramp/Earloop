@@ -159,6 +159,9 @@ jobs:
   publish:
     name: Publish release
     needs: draft
+    # Without this, a skipped checks job (CI had already passed) upstream of
+    # the draft would skip publishing too.
+    if: ${{ !cancelled() && needs.draft.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     # Add required reviewers to the "release" environment in the repository
