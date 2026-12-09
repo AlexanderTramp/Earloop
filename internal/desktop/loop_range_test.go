@@ -34,24 +34,24 @@ func rangeApp(t *testing.T) *app {
 func TestPickingTwoSentencesLoopsThemAndTheButtonCancels(t *testing.T) {
 	a := rangeApp(t)
 	tt := newTester(a, 1340, 900)
-	if err := tt.Click("AB 区间循环"); err != nil {
+	if err := tt.Click("AB 循环"); err != nil {
 		t.Fatal(err)
 	}
-	if !a.picking() || !tt.HasText("请点击下方的句子，选择开始和结束") || !tt.HasText("× 在右侧列表选起点 A") {
+	if !a.picking() || !tt.HasText("请点击下方的句子，选择开始和结束") || !tt.HasText("× 选起点 A") {
 		t.Fatalf("picking the start: state %d, texts %q", a.rng.state, tt.Texts())
 	}
 	// Clicking a sentence while picking chooses it instead of playing it.
 	if err := tt.Click("定位句子 d"); err != nil {
 		t.Fatal(err)
 	}
-	if a.rng.state != rangeEnd || !tt.HasText("× 再选终点 B") {
+	if a.rng.state != rangeEnd || !tt.HasText("× 选终点 B") {
 		t.Fatalf("picking the end: state %d", a.rng.state)
 	}
 	if err := tt.Click("定位句子 b"); err != nil {
 		t.Fatal(err)
 	}
 	// The ends may be picked in either order.
-	if a.rng.state != rangeOn || a.rng.start != 1 || a.rng.end != 3 || !tt.HasText("× 00:01–00:04 · AB") {
+	if a.rng.state != rangeOn || a.rng.start != 1 || a.rng.end != 3 || !tt.HasText("× 00:01–00:04") {
 		t.Fatalf("range = %+v, texts %q", a.rng, tt.Texts())
 	}
 	if a.picking() || tt.HasText("请点击下方的句子，选择开始和结束") {
@@ -64,7 +64,7 @@ func TestPickingTwoSentencesLoopsThemAndTheButtonCancels(t *testing.T) {
 	if a.segment().ID != "b" {
 		t.Fatalf("playback starts at the range start, not %q", a.segment().ID)
 	}
-	if err := tt.Click("× 00:01–00:04 · AB"); err != nil || a.rng.state != rangeOff {
+	if err := tt.Click("× 00:01–00:04"); err != nil || a.rng.state != rangeOff {
 		t.Fatalf("cancel: %v, state %d", err, a.rng.state)
 	}
 	if tt.HasText("AB 段") {

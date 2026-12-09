@@ -113,3 +113,33 @@ func TestStudyBarHasNoFocusSwitch(t *testing.T) {
 		}
 	}
 }
+
+// The controls under the seek bar keep to one line in the practice modes
+// that have fewer buttons, in both window sizes; the watching mode has the
+// most and only has to do so in the wide one.
+func TestStudyControlsStayOnOneLine(t *testing.T) {
+	cases := []struct {
+		mode study.Mode
+		size [2]int
+	}{
+		{study.Watch, [2]int{1340, 900}},
+		{study.Shadow, [2]int{1340, 900}}, {study.Shadow, [2]int{1120, 760}},
+		{study.Dictation, [2]int{1340, 900}}, {study.Dictation, [2]int{1120, 760}},
+	}
+	for _, tc := range cases {
+		a := studyApp(t)
+		a.setMode(tc.mode)
+		tt := ui.NewTester(a.view, tc.size[0], tc.size[1])
+		tt.Frame()
+		tt.Advance(time.Second)
+		tt.Frame()
+		loop, ok := tt.AccessByRole(ui.RoleButton, "单句循环")
+		if !ok {
+			loop, ok = tt.AccessByRole(ui.RoleButton, "循环本句")
+		}
+		captions, found := tt.AccessByRole(ui.RoleButton, "双语")
+		if !ok || !found || loop.Bounds.Y != captions.Bounds.Y {
+			t.Fatalf("%s at %v: the controls wrap: %+v %+v", tc.mode, tc.size, loop.Bounds, captions.Bounds)
+		}
+	}
+}

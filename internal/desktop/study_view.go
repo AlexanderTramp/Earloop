@@ -539,7 +539,8 @@ func (a *app) playbackButtons(c *ui.Context) {
 				a.toggleBlindReveal()
 			}
 		}
-		timecode(c, a.practicePositionLabel()).Padding(2, space2).Background(well).Radius(radiusControl)
+		current, total, _ := a.practicePosition()
+		timecode(c, fmt.Sprintf("%d / %d", current, total)).Label(a.practicePositionLabel()).Padding(2, space2).Background(well).Radius(radiusControl)
 		if item.Session.Mode == study.Watch && !a.blindListeningActive() {
 			a.rangeButton(c)
 		}
@@ -581,12 +582,12 @@ func (a *app) optionPills(c *ui.Context) {
 		button(c, "speed", fmt.Sprintf("%g×", item.Session.Rate), "", groupedButton).Height(28).Padding(0, space2).Disabled(a.player == nil).PopoverMenuButton(a.rateMenu)
 		if label := recognitionLabel(item.Episode, a.recognizing(item.Episode.ID)); label != "" {
 			busy := a.recognizing(item.Episode.ID)
-			if button(c, "recognize-rest", label, "", groupedButton).Height(28).Padding(0, space2).Disabled(busy).Clicked() {
+			if button(c, "recognize-rest", recognitionShortLabel(busy), "", groupedButton).Height(28).Padding(0, space2).Label(label).Tooltip(label).Disabled(busy).Clicked() {
 				a.queueRecognition(item.Episode.ID)
 			}
 		}
 		if busy := a.translating(item.Episode.ID); busy || untranslated(item.Episode) > 0 {
-			if button(c, "translate-episode", "翻译成中文", "", groupedButton).Height(28).Padding(0, space2).Disabled(busy).Clicked() {
+			if button(c, "translate-episode", "翻译", "", groupedButton).Height(28).Padding(0, space2).Label("翻译成中文").Tooltip("翻译成中文").Disabled(busy).Clicked() {
 				a.queueTranslation(item.Episode.ID)
 			}
 		}

@@ -268,7 +268,7 @@ func (a *app) difficultyButton(c *ui.Context, ep study.Episode) {
 	if v.reason != "" {
 		tip += "。估计依据：" + v.reason
 	}
-	button(c, "difficulty", "难度："+v.level.Label(), iconName(v.level), groupedButton).Height(28).Padding(0, space2).Label(v.text()).Tooltip(tip).PopoverMenuButton(a.difficultyMenu(ep, v))
+	button(c, "difficulty", v.level.Label(), iconName(v.level), groupedButton).Height(28).Padding(0, space2).Label(v.text()).Tooltip(tip).PopoverMenuButton(a.difficultyMenu(ep, v))
 }
 
 // showSuggestionFrom is how many episodes of one show the learner has to

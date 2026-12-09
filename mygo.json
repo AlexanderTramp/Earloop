@@ -2,7 +2,7 @@
   "name": "Earloop",
   "slug": "earloop",
   "identifier": "app.earloop",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "out": "build",
   "macos": {
     "infoPlist": {

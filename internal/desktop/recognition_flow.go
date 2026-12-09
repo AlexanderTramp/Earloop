@@ -188,6 +188,15 @@ func (a *app) cancelRecognition() {
 	}
 }
 
+// recognitionShortLabel is the name of the recognition button where room is
+// short; recognitionLabel gives the full state.
+func recognitionShortLabel(active bool) string {
+	if active {
+		return "转写中"
+	}
+	return "继续转写"
+}
+
 // recognitionLabel says how far the recognition of an episode has come, or ""
 // when its transcript is complete.
 func recognitionLabel(ep study.Episode, active bool) string {

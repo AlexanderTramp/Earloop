@@ -84,15 +84,15 @@ func (a *app) rangeLabel() string {
 	segments := a.item().Episode.Segments
 	switch a.rng.state {
 	case rangeStart:
-		return "× 在右侧列表选起点 A"
+		return "× 选起点 A"
 	case rangeEnd:
-		return "× 再选终点 B"
+		return "× 选终点 B"
 	case rangeOn:
 		if a.rng.end < len(segments) {
-			return fmt.Sprintf("× %s–%s · AB", clock(segments[a.rng.start].Start), clock(segments[a.rng.end].End))
+			return fmt.Sprintf("× %s–%s", clock(segments[a.rng.start].Start), clock(segments[a.rng.end].End))
 		}
 	}
-	return "AB 区间循环"
+	return "AB 循环"
 }
 
 // rangeButton is the pill next to the loop button: it starts picking a

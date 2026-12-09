@@ -202,9 +202,16 @@ BBC Learning English 每期都附有一份练习 PDF。Earloop 打开 6 Minute E
 | `EARLOOP_TRANSLATION_LICENSE` | 可选，自备的模型许可文件 |
 | `EARLOOP_TRANSLATION_RUNTIME` | 可选，自备对应目标架构的 llama.cpp 运行时目录，包含 `llama-server`（Windows 为 `llama-server.exe`）、所需动态库和许可声明 |
 
-| 生词本 | 语法分析 |
-| --- | --- |
-| [![生词本中的词义、双语原句和回听按钮](docs/screenshots/vocabulary.png)](docs/screenshots/vocabulary.png) | [![语法分析中的原句结构、词组解释和加入复习按钮](docs/screenshots/grammar.png)](docs/screenshots/grammar.png) |
+<table>
+  <tr>
+    <th width="50%">生词本</th>
+    <th width="50%">语法分析</th>
+  </tr>
+  <tr>
+    <td><a href="docs/screenshots/vocabulary.png"><img src="docs/screenshots/vocabulary.png" width="100%" alt="生词本中的词义、双语原句和回听按钮"></a></td>
+    <td><a href="docs/screenshots/grammar.png"><img src="docs/screenshots/grammar.png" width="100%" alt="语法分析中的原句结构、词组解释和加入复习按钮"></a></td>
+  </tr>
+</table>
 
 ## 安装与更新
 

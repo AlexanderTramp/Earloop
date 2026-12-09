@@ -169,7 +169,7 @@ func (a *app) grammarSwitch(c *ui.Context) {
 		return
 	}
 	on := a.grammarSwitchOn()
-	b := button(c, "grammar-switch", "语法分析", "g-tree", groupedButton).Height(28).Padding(0, space2)
+	b := button(c, "grammar-switch", "语法", "g-tree", groupedButton).Height(28).Padding(0, space2).Label("语法分析").Tooltip("语法分析")
 	if on {
 		b.TextColor(ink).Background(well)
 	}

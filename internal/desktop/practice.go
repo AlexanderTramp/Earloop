@@ -18,16 +18,26 @@ func episodeHasVideo(ep study.Episode) bool {
 // practicePositionLabel names where the learner is: the sentence of the
 // whole-sentence practice, or the subtitle block.
 func (a *app) practicePositionLabel() string {
+	current, total, sentences := a.practicePosition()
+	if sentences {
+		return fmt.Sprintf("第 %d / %d 句", current, total)
+	}
+	return fmt.Sprintf("%d / %d", current, total)
+}
+
+// practicePosition is the place the learner is at and how many there are:
+// whole sentences while they are practised, caption blocks otherwise.
+func (a *app) practicePosition() (current, total int, sentences bool) {
 	index := a.index()
 	if units := a.practiceUnits(); len(units) > 0 {
 		if i := unitIndexAt(units, index); i >= 0 {
-			return fmt.Sprintf("第 %d / %d 句", i+1, len(units))
+			return i + 1, len(units), true
 		}
 	}
 	if item := a.item(); item != nil {
-		return fmt.Sprintf("%d / %d", index+1, len(item.Episode.Segments))
+		return index + 1, len(item.Episode.Segments), false
 	}
-	return "0 / 0"
+	return 0, 0, false
 }
 
 func (a *app) playMedia() {
