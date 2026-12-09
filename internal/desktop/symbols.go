@@ -15,7 +15,7 @@ import (
 // They are drawn in their own colours, with a gradient and a highlight.
 var (
 	starGold  = ui.Hex("#F5A300")
-	moonBlue  = ui.Hex("#4C78F0")
+	moonBlue  = ui.Hex("#5581C1")
 	sunOrange = ui.Hex("#FF8A00")
 	loopGold  = ui.Hex("#C98A00")
 )

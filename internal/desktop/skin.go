@@ -24,7 +24,7 @@ var classicSkin = skin{
 // of the sidebar, the page titles, progress bars and the calendar wear the
 // colours of the rainbow.
 var rainbowSkin = skin{
-	ink: ui.Hex("#1C1C28"), inkHover: ui.Hex("#3A3A4E"), inkActive: ui.Hex("#55556E"), onInk: ui.Hex("#FFFFFF"), muted: ui.Hex("#6B6B7B"),
+	ink: ui.Hex("#1F1E1C"), inkHover: ui.Hex("#3B3A37"), inkActive: ui.Hex("#55534F"), onInk: ui.Hex("#FFFFFF"), muted: ui.Hex("#6B6963"),
 	line: ui.Hex("#E5E5E5"), canvas: ui.Hex("#FFFFFF"), sidebarBg: ui.Hex("#FAFAFA"), surface: ui.Hex("#FFFFFF"), well: ui.Hex("#F5F5F5"), press: ui.Hex("#EBEBEB"),
 }
 
@@ -35,7 +35,7 @@ var classicDarkSkin = skin{
 }
 
 // Ids of two colour themes: the grayscale, and the one a learner who has not
-// chosen gets (青冥, a calm blue that suits a study tool).
+// chosen gets (青冥, a deep blue-black ink on warm paper, kept close to neutral).
 const (
 	themeClassic = "classic"
 	themeDefault = "saas-dashboard"
@@ -174,16 +174,16 @@ func setSkin(s skin, dark bool) {
 	line, canvas, sidebarBg, surface, well, pressed = s.line, s.canvas, s.sidebarBg, s.surface, s.well, s.press
 	if dark {
 		veil, onInkMuted = withAlpha(s.canvas, .96), ui.Hex("#5C5C5C")
-		grammarGreen, grammarBlue, grammarRed = ui.Hex("#4FC48D"), ui.Hex("#86A5FF"), ui.Hex("#FF8470")
-		grammarSlate = ui.Hex("#94A3B8")
+		grammarGreen, grammarBlue, grammarRed = ui.Hex("#4FC48D"), ui.Hex("#95B6E7"), ui.Hex("#FF8470")
+		grammarSlate = ui.Hex("#A8A39A")
 		grammarTints = []ui.Color{ui.RGBA(79, 196, 141, .10), ui.RGBA(79, 196, 141, .14), ui.RGBA(79, 196, 141, .18)}
 		grammarOpener = ui.RGBA(79, 196, 141, .28)
 		dayFew, daySome = ui.Hex("#4A3F1A"), ui.Hex("#7A5F12")
 		return
 	}
 	veil, onInkMuted = withAlpha(s.canvas, .96), ui.Hex("#A6A6A6")
-	grammarGreen, grammarBlue, grammarRed = ui.Hex("#177A53"), ui.Hex("#2A57C4"), ui.Hex("#C43D27")
-	grammarSlate = ui.Hex("#64748B")
+	grammarGreen, grammarBlue, grammarRed = ui.Hex("#177A53"), ui.Hex("#315A97"), ui.Hex("#C43D27")
+	grammarSlate = ui.Hex("#6E6A62")
 	grammarTints = []ui.Color{ui.RGBA(23, 122, 83, .08), ui.RGBA(23, 122, 83, .11), ui.RGBA(23, 122, 83, .13)}
 	grammarOpener = ui.RGBA(23, 122, 83, .2)
 	dayFew, daySome = ui.Hex("#FFF1C2"), ui.Hex("#FFDD7A")

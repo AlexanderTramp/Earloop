@@ -17,10 +17,10 @@ import (
 // analysis marks roles, and the colours are what tells them apart.
 var (
 	grammarGreen = ui.Hex("#177A53") // clauses and their chips
-	grammarBlue  = ui.Hex("#2A57C4") // predicates
+	grammarBlue  = ui.Hex("#315A97") // predicates
 	grammarRed   = ui.Hex("#C43D27") // what is hard
-	grammarFaded = ui.Hex("#8C94A3") // breaks, modifiers and the rest
-	grammarSlate = ui.Hex("#64748B") // the lines under subject, object and complement
+	grammarFaded = ui.Hex("#8F8B84") // breaks, modifiers and the rest
+	grammarSlate = ui.Hex("#6E6A62") // the lines under subject, object and complement
 
 	// grammarTints are the fills of a clause, one for each level of nesting.
 	grammarTints = []ui.Color{ui.RGBA(23, 122, 83, .08), ui.RGBA(23, 122, 83, .11), ui.RGBA(23, 122, 83, .13)}

@@ -44,7 +44,7 @@ var colorPalettes = []colorPalette{
 	{"premium-jewelry", "真紫", "#80515f", "#d8a7ad"},
 	{"wellness-spa", "艾绿", "#a4e2c6", "#a4e2c6"},
 	{"museum-exhibition", "元青", "#2c3139", "#cd8061"},
-	{"saas-dashboard", "青冥", "#3271ae", "#758a99"},
+	{"saas-dashboard", "青冥", "#2A3A44", "#C9BFA8"},
 	{"children-education", "桃夭", "#f6bec8", "#fff143"},
 	{"autumn-editorial", "秋香", "#bf9c46", "#955539"},
 	{"fragrance-candle", "雪青", "#e4c6d0", "#b0a4e3"},
@@ -109,14 +109,62 @@ func tuned(c, target rgb, min float64, backgrounds ...ui.Color) ui.Color {
 	return target.color()
 }
 
+// What makes a palette look machine-made, and the limits that remove it.
+// Generated interfaces share three habits, so every derived skin is held to
+// limits on the chroma of its colours (see oklab.go):
+//
+//   - Blue-to-violet inks and cool-tinted grays (Tailwind's indigo, violet and
+//     slate): a hue in [coolHueMin, coolHueMax] keeps almost no chroma, so ink
+//     stays a near-black and grounds stay neutral.
+//   - Neon accents: pure sRGB reds and oranges used as text are held to
+//     inkChromaMax, the chroma of a pigment rather than of a screen.
+//   - Tinted grounds, pastel and highlighter washes behind the content: grounds
+//     are held to groundChromaMax, the chroma of paper.
+//
+// A palette keeps its identity in the hue of its ink and the warmth of its
+// paper, not in how strongly they are coloured.
+const (
+	coolHueMin, coolHueMax = 220, 340 // OKLCH hue band of blue, indigo and violet
+
+	inkChromaMax     = .12  // text and primary buttons, outside the cool band
+	inkChromaCool    = .03  // the same, inside it
+	groundChromaMax  = .035 // sidebar, wells, lines and hover fills, outside the cool band
+	groundChromaCool = .004 // the same, inside it
+)
+
+func isCool(hue float64) bool { return hue >= coolHueMin && hue <= coolHueMax }
+
+// limitInk mutes an ink colour (text, a primary button) to the limits above.
+func limitInk(c ui.Color) ui.Color {
+	if isCool(toOKLCH(c).h) {
+		return limitChroma(c, inkChromaCool)
+	}
+	return limitChroma(c, inkChromaMax)
+}
+
+// limitGround mutes a ground colour (a wash of paper) to the limits above.
+func limitGround(c ui.Color) ui.Color {
+	if isCool(toOKLCH(c).h) {
+		return limitChroma(c, groundChromaCool)
+	}
+	return limitChroma(c, groundChromaMax)
+}
+
+// tunedInk is tuned, muted by limitInk, and tuned again in case muting cost
+// contrast; the second pass changes nothing when the first one still holds.
+func tunedInk(c, target rgb, min float64, backgrounds ...ui.Color) ui.Color {
+	ink := limitInk(tuned(c, target, min, backgrounds...))
+	return tuned(toRGB(ink), target, min, backgrounds...)
+}
+
 // lightSkin washes white paper with the tint and inks it with the primary,
 // darkened until it holds 7:1 on the canvas.
 func lightSkin(primary, tint rgb) skin {
-	paper := func(t float64) ui.Color { return mixRGB(white, tint, t).color() }
+	paper := func(t float64) ui.Color { return limitGround(mixRGB(white, tint, t).color()) }
 	s := skin{
 		canvas: paper(.08), surface: paper(.03), sidebarBg: paper(.25), well: paper(.28), press: paper(.38), line: paper(.38),
 	}
-	s.ink = tuned(primary, black, 7, s.canvas, s.well)
+	s.ink = tunedInk(primary, black, 7, s.canvas, s.well)
 	s.inkHover = mixRGB(toRGB(s.ink), white, .18).color()
 	s.inkActive = mixRGB(toRGB(s.ink), white, .32).color()
 	s.onInk = mixRGB(white, primary, .05).color()
@@ -127,11 +175,11 @@ func lightSkin(primary, tint rgb) skin {
 // darkSkin washes near-black with the tint; the primary, lightened until it
 // holds 9:1, becomes the text and the primary buttons.
 func darkSkin(primary, tint rgb) skin {
-	night := func(t float64) ui.Color { return mixRGB(rgb{10, 10, 10}, tint, t).color() }
+	night := func(t float64) ui.Color { return limitGround(mixRGB(rgb{10, 10, 10}, tint, t).color()) }
 	s := skin{
 		canvas: night(.08), surface: night(.11), sidebarBg: night(.12), well: night(.17), press: night(.22), line: night(.21),
 	}
-	s.ink = tuned(primary, white, 9, s.canvas, s.well)
+	s.ink = tunedInk(primary, white, 9, s.canvas, s.well)
 	s.inkHover = mixRGB(toRGB(s.ink), toRGB(s.canvas), .16).color()
 	s.inkActive = mixRGB(toRGB(s.ink), toRGB(s.canvas), .30).color()
 	s.onInk = tuned(mixRGB(black, tint, .1), black, 7, s.ink)
