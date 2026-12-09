@@ -14,13 +14,22 @@ const (
 	sentenceListMinHeight float32 = 220
 )
 
-// Tabs of the sentence panel.
+// Tabs of the sentence panel. tabSentences, tabBookmarks and tabGrammar are
+// the three views of the one 字幕 tab, chosen with its filter: every sentence,
+// the marked ones, the analysed ones.
 const (
 	tabSentences = iota
 	tabBookmarks
 	tabGrammar
 	tabWorksheet
+	tabOverview
 )
+
+// inTranscript reports whether the panel shows the list of sentences, under
+// any of its filters.
+func (a *app) inTranscript() bool {
+	return a.sidebarTab == tabSentences || a.sidebarTab == tabBookmarks || a.sidebarTab == tabGrammar
+}
 
 // sentencePanel follows the playing sentence and exposes the full episode.
 func (a *app) sentencePanel(c *ui.Context) {
@@ -35,7 +44,10 @@ func (a *app) sentencePanel(c *ui.Context) {
 	if a.sidebarTab == tabWorksheet && !worksheetTab {
 		a.sidebarTab = tabSentences
 	}
-	transcriptLabel := fmt.Sprintf("字幕  %d", len(segments))
+	overviewTab := !concealed && isEnglish(a.item().Episode)
+	if a.sidebarTab == tabOverview && !overviewTab {
+		a.sidebarTab = tabSentences
+	}
 	marked, analysed := 0, 0
 	for _, s := range segments {
 		if a.bookmarks[s.ID] {
@@ -46,22 +58,29 @@ func (a *app) sentencePanel(c *ui.Context) {
 		}
 	}
 	ui.Column(c).FillWidth().Grow(1).MinHeight(sentenceListMinHeight).Padding(space3).Gap(space3).Background(surface).Border(1, line).Radius(radiusCard).Children(func() {
-		ui.Row(c).FillWidth().Wrap().Gap(space1).AlignItems(ui.Center).Children(func() {
-			a.panelTab(c, tabSentences, transcriptLabel)
-			a.panelTab(c, tabBookmarks, fmt.Sprintf("收藏  %d", marked))
-			if !concealed && isEnglish(a.item().Episode) {
-				a.panelTab(c, tabGrammar, fmt.Sprintf("语法  %d", analysed))
+		if !concealed {
+			// The view the panel shows, with the correction at the end of
+			// the row on the list of sentences, and under it the search.
+			ui.Row(c.Key("panel-head")).FillWidth().Wrap().Gap(space2).AlignItems(ui.Center).Children(func() {
+				a.panelViewMenu(c, panelViews{
+					all: len(segments), marked: marked, analysed: analysed,
+					analysis: isEnglish(a.item().Episode), overview: overviewTab, worksheet: worksheetTab,
+				})
+				if a.sidebarTab == tabSentences {
+					ui.Box(c).Grow(1)
+					a.subtitleFixEntry(c)
+				}
+			})
+			if a.inTranscript() && !(a.sidebarTab == tabGrammar && a.grammar.open) {
+				ui.TextInput(c.Key("transcript-query"), &a.query).FillWidth().Height(heightControl).Placeholder("搜索字幕或译文").Label("字幕搜索").FontSize(fontSmall)
 			}
-			if worksheetTab {
-				a.panelTab(c, tabWorksheet, a.worksheetLabel())
-			}
-			if !concealed && a.sidebarTab == tabSentences {
-				ui.Spacer(c).Grow(1)
-				a.subtitleFixEntry(c)
-			}
-		})
+		}
 		if !concealed && a.sidebarTab == tabGrammar && a.grammar.open {
 			a.grammarPane(c)
+			return
+		}
+		if a.sidebarTab == tabOverview {
+			a.overviewPane(c)
 			return
 		}
 		if a.sidebarTab == tabWorksheet {
@@ -70,9 +89,6 @@ func (a *app) sentencePanel(c *ui.Context) {
 		}
 		if a.picking() {
 			pickHint(c)
-		}
-		if !concealed {
-			ui.TextInput(c.Key("transcript-query"), &a.query).FillWidth().Height(heightControl).Placeholder("搜索字幕或译文").Label("字幕搜索").FontSize(fontSmall)
 		}
 		indices := a.visibleSentences()
 		if !concealed && a.query != "" {
@@ -97,22 +113,63 @@ func (a *app) sentencePanel(c *ui.Context) {
 	})
 }
 
-func (a *app) panelTab(c *ui.Context, tab int, label string) {
-	active := a.sidebarTab == tab
-	b := ui.ButtonBase(c.Key("sentence-tab-"+label)).Label(label).Height(heightControl).Padding(0, space2).Radius(radiusControl).TextColor(muted)
-	if active {
-		b.Background(selectedFill()).TextColor(ink)
-	} else if b.Hovered() {
-		b.Background(well).TextColor(ink)
+// panelViews is what the panel can show besides the list of sentences, and
+// how many sentences each filter of the list has.
+type panelViews struct {
+	all, marked, analysed int
+	// analysis, overview and worksheet say whether the analysed sentences,
+	// the 总结 view and the practice view are offered.
+	analysis, overview, worksheet bool
+}
+
+// panelViewMenu is the one menu of the panel's head. It shows the chosen view
+// and lists them all: the sentences, the marked ones, the analysed ones, the
+// content summary and the practice.
+func (a *app) panelViewMenu(c *ui.Context, v panelViews) {
+	type entry struct {
+		tab   int
+		label string
 	}
-	if b.Children(func() {
-		ui.Text(c, label).FontSize(fontBody).Bold().SingleLine()
-		if active {
-			selectionEdge(c, false)
+	list := []entry{{tabSentences, fmt.Sprintf("字幕  %d", v.all)}, {tabBookmarks, fmt.Sprintf("标记的句子  %d", v.marked)}}
+	if v.analysis {
+		list = append(list, entry{tabGrammar, fmt.Sprintf("语法分析过的句子  %d", v.analysed)})
+	}
+	var others []entry
+	if v.overview {
+		others = append(others, entry{tabOverview, "内容总结"})
+	}
+	if v.worksheet {
+		others = append(others, entry{tabWorksheet, a.worksheetLabel()})
+	}
+	current, tip := "", "切换字幕、总结和练习"
+	for _, e := range append(append([]entry{}, list...), others...) {
+		if e.tab == a.sidebarTab {
+			current = e.label
 		}
-	}).Clicked() {
-		a.sidebarTab = tab
 	}
+	if a.sidebarTab == tabSentences {
+		// Where the learner is in the list stands in the button, which is
+		// the one place the sentences are counted.
+		at, of, _ := a.practicePosition()
+		current = fmt.Sprintf("字幕  %d / %d", at, of)
+		tip = a.practicePositionLabel()
+	}
+	b := selectButton(c, "panel-view", current).Height(heightControl).Label("面板视图").Tooltip(tip)
+	b.PopoverMenuButton(func(m *ui.Menu) {
+		for _, e := range list {
+			if m.Item(e.label).Radio(a.sidebarTab == e.tab).Chosen() {
+				a.sidebarTab = e.tab
+			}
+		}
+		if len(others) > 0 {
+			m.Separator()
+		}
+		for _, e := range others {
+			if m.Item(e.label).Radio(a.sidebarTab == e.tab).Chosen() {
+				a.sidebarTab = e.tab
+			}
+		}
+	})
 }
 
 // visibleSentences applies the search within the selected tab.
@@ -186,8 +243,8 @@ func (a *app) backToCurrent(c *ui.Context, indices []int) {
 	}).OnClick(func() { a.list.ScrollIntoView(row) })
 }
 
-// sentenceRow is a sentence of the list, with the buttons that bookmark it and
-// analyse it in its corner. They are beside the row's own button, not inside
+// sentenceRow is a sentence of the list, with the buttons that bookmark it,
+// analyse it and correct its break (in that order) in its corner. They are beside the row's own button, not inside
 // it, so that a click acts on the sentence without moving the playback there.
 func (a *app) sentenceRow(c *ui.Context, i int) {
 	seg := a.item().Episode.Segments[i]
@@ -199,23 +256,21 @@ func (a *app) sentenceRow(c *ui.Context, i int) {
 			} else {
 				a.bookmarkButton(c, seg.ID)
 			}
+			a.grammarButton(c, seg)
 			if a.sidebarTab == tabSentences {
 				if iconAction(c, "boundary-"+seg.ID, "修正这句的断句", "split").Size(24, 24).Clicked() {
 					a.openBoundaryFix(i)
 				}
 			}
-			a.grammarButton(c, seg)
 		})
 	})
 }
 
-// grammarButton puts the analysis on a sentence. It is there while the
-// analysis is on, and in the list of analysed sentences, dark on the sentence
-// the panel shows.
+// grammarButton puts the analysis on a sentence: the one way to start it. It
+// is on every sentence the model can analyse, dark on the sentence the panel
+// shows.
 func (a *app) grammarButton(c *ui.Context, seg study.Segment) {
-	// The list of analysed sentences has it even while the analysis is off: it
-	// switches it on.
-	if !(a.grammarAvailable() || a.sidebarTab == tabGrammar && a.grammarPossible()) || !analysable(seg) {
+	if !a.grammarPossible() || !analysable(seg) {
 		return
 	}
 	on := a.grammar.open && a.sidebarTab == tabGrammar && a.grammar.target == seg.ID
@@ -251,9 +306,9 @@ func (a *app) grammarDeleteButton(c *ui.Context, seg study.Segment) {
 // saved, a filled bookmark on a dark square once it is.
 func (a *app) bookmarkButton(c *ui.Context, segmentID string) {
 	saved := a.bookmarks[segmentID]
-	label, name := "收藏句子 "+segmentID, "bookmark"
+	label, name := "标记句子 "+segmentID, "bookmark"
 	if saved {
-		label, name = "取消收藏句子 "+segmentID, "bookmark-on"
+		label, name = "取消标记句子 "+segmentID, "bookmark-on"
 	}
 	b := ui.ButtonBase(c.Key("bookmark-"+segmentID)).Label(label).Size(24, 24).Radius(radiusControl).TextColor(muted)
 	switch {
@@ -262,7 +317,7 @@ func (a *app) bookmarkButton(c *ui.Context, segmentID string) {
 	case b.Hovered():
 		b.Background(pressed).TextColor(ink)
 	}
-	b.Tooltip("收藏或取消收藏这一句")
+	b.Tooltip("标记或取消标记这一句")
 	b.Children(func() { icon(c, name, 14) })
 	if b.Clicked() {
 		a.toggleBookmark(segmentID)

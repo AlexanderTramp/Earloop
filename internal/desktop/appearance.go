@@ -67,8 +67,27 @@ func (a *app) answerButton(c *ui.Context, key, label, name string, style buttonS
 	return buttonWith(c, key, label, name, style, false)
 }
 
+// selectButton is the button of a menu that shows the choice made, so that it
+// reads as a choice and not as an action: the outlined button with a chevron
+// at its end, which only a menu has.
+func selectButton(c *ui.Context, key, choice string) ui.Element {
+	return selectButtonIn(c, key, choice, secondaryButton)
+}
+
+// selectButtonIn is selectButton in the look of style, for a menu in a row
+// whose other buttons are grouped.
+func selectButtonIn(c *ui.Context, key, choice string, style buttonStyle) ui.Element {
+	return buttonFull(c, key, choice, "", style, false, "chevron-down")
+}
+
 // buttonWith draws a button; spinning puts a spinner where the icon goes.
 func buttonWith(c *ui.Context, key, label, name string, style buttonStyle, spinning bool) ui.Element {
+	return buttonFull(c, key, label, name, style, spinning, "")
+}
+
+// buttonFull is buttonWith with an icon after the label, when trailing names
+// one.
+func buttonFull(c *ui.Context, key, label, name string, style buttonStyle, spinning bool, trailing string) ui.Element {
 	b := ui.ButtonBase(c.Key(key)).Label(label).Height(heightControl).Padding(0, space3).Gap(space2).Radius(radiusControl).TextColor(ink).FontSize(fontSmall)
 	bg := ui.Color{}
 	switch style {
@@ -111,6 +130,9 @@ func buttonWith(c *ui.Context, key, label, name string, style buttonStyle, spinn
 			icon(c, name, 15)
 		}
 		ui.Text(c, label).SingleLine()
+		if trailing != "" {
+			ui.Icon(c, icons[trailing]).Size(13, 13).TextColor(muted)
+		}
 	})
 	return b
 }

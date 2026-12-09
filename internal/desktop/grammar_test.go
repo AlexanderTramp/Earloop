@@ -13,6 +13,7 @@ import (
 	"earloop/internal/library"
 	"earloop/internal/providers"
 	"earloop/internal/study"
+	"github.com/egoist/mygo/ui"
 )
 
 // grammarTestApp is a study page on a Watch session whose "grammar" requests
@@ -47,39 +48,21 @@ func grammarTestApp(t *testing.T) (a *app, asked *atomic.Int32, prompts *[]strin
 	return a, asked, prompts
 }
 
-func TestGrammarSwitchStartsUnselectedWithoutAnOpenPane(t *testing.T) {
-	a, _, _ := grammarTestApp(t)
-	a.prefs.GrammarAI = true
-	if a.grammarSwitchOn() {
-		t.Fatal("a remembered preference must not light the switch before a pane is open")
-	}
-	tt := newTester(a, 1340, 900)
-	tt.Frame()
-	if err := tt.Click("语法分析"); err != nil {
-		t.Fatal(err)
-	}
-	if !a.grammar.open || !a.grammarSwitchOn() {
-		t.Fatal("the first click must open the analysis, not switch it off")
-	}
-	a.grammar.open = false
-	tt.Frame()
-	if a.grammarSwitchOn() {
-		t.Fatal("closing the pane must leave the switch unselected")
-	}
-}
-
-func TestGrammarAnalysisFollowsTheSwitch(t *testing.T) {
+func TestGrammarAnalysisStartsFromASentenceButton(t *testing.T) {
 	a, asked, prompts := grammarTestApp(t)
 	tt := newTester(a, 1340, 900)
 	tt.Frame()
 	if asked.Load() != 0 || tt.HasText("只看主干") {
-		t.Fatal("the analysis is off until the learner switches it on")
+		t.Fatal("the analysis is off until the learner asks for a sentence")
 	}
-	if err := tt.Click("语法分析"); err != nil {
+	if _, found := tt.AccessByRole(ui.RoleButton, "语法分析"); found {
+		t.Fatal("the control bar must not repeat the analysis of the subtitle list")
+	}
+	if err := tt.Click("分析句子 a"); err != nil {
 		t.Fatal(err)
 	}
 	if !a.prefs.GrammarAI {
-		t.Fatal("the switch must turn the analysis on")
+		t.Fatal("the sentence button must turn the analysis on")
 	}
 	tt.Frame()
 	tt.Frame()
@@ -111,9 +94,7 @@ func TestGrammarAnalysisFollowsTheSwitch(t *testing.T) {
 		t.Fatal("the panel must say that it is pinned to another sentence")
 	}
 	// A sentence of the list is analysed when its button is clicked.
-	if err := tt.Click("字幕  2"); err != nil {
-		t.Fatal(err)
-	}
+	choosePanelView(t, tt, "字幕  2")
 	tt.Frame()
 	if err := tt.Click("分析句子 b"); err != nil {
 		t.Fatal(err)
@@ -123,13 +104,13 @@ func TestGrammarAnalysisFollowsTheSwitch(t *testing.T) {
 	if asked.Load() != 2 || a.grammar.target != "b" {
 		t.Fatalf("asked %d times for two sentences", asked.Load())
 	}
-	// The learner switches it off again.
-	if err := tt.Click("语法分析"); err != nil {
+	// The learner closes it again.
+	if err := tt.Click("关闭语法分析"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
 	if a.prefs.GrammarAI || tt.HasText("只看主干") {
-		t.Fatal("the switch must turn the analysis off")
+		t.Fatal("closing the pane must turn the analysis off")
 	}
 }
 
@@ -354,9 +335,7 @@ func TestGrammarAnalysisCanBeDeleted(t *testing.T) {
 	}
 
 	// Analysed again, it can be dropped from the list's row as well.
-	if err := tt.Click("字幕  2"); err != nil {
-		t.Fatal(err)
-	}
+	choosePanelView(t, tt, "字幕  2")
 	tt.Frame()
 	if err := tt.Click("分析句子 a"); err != nil {
 		t.Fatal(err)
@@ -394,18 +373,22 @@ func TestGrammarBookCollectsAnalysesFromTheSidebar(t *testing.T) {
 	for range 2 {
 		tt.Frame()
 	}
-	if err := tt.Click("语法"); err != nil {
+	if err := tt.Click("收藏"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if a.page != pageGrammar || !tt.HasText("再来一个。") || !tt.HasText("Another one") {
+	if err := tt.Click("语法  1"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if a.page != pageCollection || a.collectTab != collectGrammar || !tt.HasText("再来一个。") || !tt.HasText("Another one") {
 		t.Fatalf("the collection should list the saved analysis, page %v", a.page)
 	}
 	if err := tt.Click("查看分析 b"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if a.grammar.detail == nil || a.page != pageGrammar {
+	if a.grammar.detail == nil || a.page != pageCollection || a.collectTab != collectGrammar {
 		t.Fatalf("opening an entry: detail %v, page %v", a.grammar.detail, a.page)
 	}
 	if a.current != 0 || a.items[0].Session.SegmentID != "a" || a.grammar.target != "" || a.grammar.open {
@@ -419,7 +402,7 @@ func TestGrammarBookCollectsAnalysesFromTheSidebar(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if a.grammar.detail != nil || a.page != pageGrammar {
+	if a.grammar.detail != nil || a.page != pageCollection || a.collectTab != collectGrammar {
 		t.Fatalf("going back: detail %v, page %v", a.grammar.detail, a.page)
 	}
 	if err := tt.Click("查看分析 b"); err != nil {
@@ -529,5 +512,22 @@ func TestGrammarTabButtonSwitchesTheAnalysisOn(t *testing.T) {
 	}
 	if !a.prefs.GrammarAI || a.grammar.target != "a" {
 		t.Fatal("the button must switch the analysis on at that sentence")
+	}
+}
+
+// A sentence's corner holds the bookmark, the analysis and the break
+// correction, in that order from the left.
+func TestSentenceRowButtonsKeepTheirOrder(t *testing.T) {
+	a, _, _ := grammarTestApp(t)
+	tt := newTester(a, 1340, 900)
+	tt.Frame()
+	bookmark, bOK := tt.AccessByRole(ui.RoleButton, "标记句子 a")
+	grammar, gOK := tt.AccessByRole(ui.RoleButton, "分析句子 a")
+	boundary, fOK := tt.AccessByRole(ui.RoleButton, "修正这句的断句")
+	if !bOK || !gOK || !fOK {
+		t.Fatalf("missing a row button: bookmark %t, grammar %t, boundary %t", bOK, gOK, fOK)
+	}
+	if !(bookmark.Bounds.X < grammar.Bounds.X && grammar.Bounds.X < boundary.Bounds.X) || grammar.Bounds.Y != boundary.Bounds.Y {
+		t.Fatalf("order: bookmark %+v, grammar %+v, boundary %+v", bookmark.Bounds, grammar.Bounds, boundary.Bounds)
 	}
 }

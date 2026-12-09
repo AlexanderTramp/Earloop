@@ -154,7 +154,7 @@ func (a *app) applyBoundaryFix(split int) {
 }
 
 // subtitleFixEntry is the visible speech-to-text repair control in the
-// subtitle panel. It renders inline in the panel's tab row, so the caller owns
+// subtitle panel. It renders inline in the row of the panel's search, so the caller owns
 // the row.
 func (a *app) subtitleFixEntry(c *ui.Context) {
 	if a.segmentation.undo != nil {
@@ -167,7 +167,7 @@ func (a *app) subtitleFixEntry(c *ui.Context) {
 			a.regroupSentences()
 		}
 	}
-	if button(c, "subtitle-fix", "语音纠正断句", "spark", secondaryButton).Height(heightControl).Clicked() {
+	if button(c, "subtitle-fix", "纠正断句", "spark", secondaryButton).Height(heightControl).Clicked() {
 		a.resetSegmentation()
 		a.subtitleFixOpen = true
 	}

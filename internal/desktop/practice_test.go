@@ -118,7 +118,7 @@ func TestPracticeSentencesArrivingDuringTheEndScreenJoinTheEpisode(t *testing.T)
 	}
 	tt := ui.NewTester(a.view, 1340, 900)
 	tt.Frame()
-	for _, text := range []string{"第 3 / 3 句", "整集已听完", "后面的字幕还在准备，准备好后可以继续练习。"} {
+	for _, text := range []string{"字幕  3 / 3", "整集已听完", "后面的字幕还在准备，准备好后可以继续练习。"} {
 		if !tt.HasText(text) {
 			t.Fatalf("missing %q", text)
 		}
@@ -278,7 +278,7 @@ func TestPracticeEndingTheEpisodeKeepsTheLastSentence(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if a.page != pageStudy || a.practice.Finished || a.index() != 7 || !tt.HasText("第 8 / 8 句") {
+	if a.page != pageStudy || a.practice.Finished || a.index() != 7 || !tt.HasText("字幕  8 / 8") {
 		t.Fatal("ending the practice must keep the last sentence on the page")
 	}
 }

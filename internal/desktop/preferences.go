@@ -43,6 +43,9 @@ type preferences struct {
 	// dictation is typed: an id of keySwitches, keySwitchOff, or "" for the
 	// default.
 	KeySwitch string `json:"keySwitch"`
+	// SidePanelWidth is the width the learner dragged the sentence list of
+	// the study page to, 0 for the default.
+	SidePanelWidth float32 `json:"sidePanelWidth,omitempty"`
 	// CompactSidebar folds the left sidebar into a narrow rail of icons.
 	CompactSidebar bool `json:"compactSidebar"`
 	// GrammarAI shows the model's analysis of a sentence in the 语法 tab of the

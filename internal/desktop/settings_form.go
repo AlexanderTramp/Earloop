@@ -140,7 +140,7 @@ func settingCheck(c *ui.Context, key, label string, on *bool) bool {
 // keySwitchSetting 渲染听写按键声的选择：一个菜单，列出各轴体的录音，选中时试听。
 func (a *app) keySwitchSetting(c *ui.Context) {
 	settingRow(c, "按键声", "", func() {
-		button(c, "key-switch", keySwitchName(a.keySwitchChoice()), "", secondaryButton).Height(heightLarge).Label("按键声").PopoverMenuButton(func(m *ui.Menu) {
+		selectButton(c, "key-switch", keySwitchName(a.keySwitchChoice())).Height(heightLarge).Label("按键声").PopoverMenuButton(func(m *ui.Menu) {
 			choose := func(id string) {
 				a.prefs.KeySwitch = id
 				a.savePreferences()

@@ -62,6 +62,7 @@ func Open(path string) (*Store, error) {
 		{SQL: `CREATE TABLE IF NOT EXISTS sentence_reviews(episode_id TEXT NOT NULL, version TEXT NOT NULL, segment_id TEXT NOT NULL, document TEXT NOT NULL, PRIMARY KEY(episode_id,version,segment_id))`},
 		{SQL: `CREATE TABLE IF NOT EXISTS bookmarks(episode_id TEXT NOT NULL, version TEXT NOT NULL, segment_id TEXT NOT NULL, PRIMARY KEY(episode_id,version,segment_id))`},
 		{SQL: `CREATE TABLE IF NOT EXISTS grammar_notes(episode_id TEXT NOT NULL, version TEXT NOT NULL, segment_id TEXT NOT NULL, document TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY(episode_id,version,segment_id))`},
+		{SQL: `CREATE TABLE IF NOT EXISTS overview_picks(episode_id TEXT NOT NULL, kind TEXT NOT NULL, text TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', type TEXT NOT NULL DEFAULT '', segment_id TEXT NOT NULL DEFAULT '', source TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL, PRIMARY KEY(episode_id,kind,text))`},
 		{SQL: `CREATE TABLE IF NOT EXISTS ai_results(cache_key TEXT PRIMARY KEY, document TEXT NOT NULL, created_at INTEGER NOT NULL)`},
 		{SQL: `CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT NOT NULL)`},
 		{SQL: `CREATE TABLE IF NOT EXISTS transcript_versions(episode_id TEXT NOT NULL, version TEXT NOT NULL, document TEXT NOT NULL, PRIMARY KEY(episode_id,version))`},
@@ -73,6 +74,10 @@ func Open(path string) (*Store, error) {
 		{SQL: `PRAGMA user_version=4`},
 	}
 	if _, err = db.Transaction(context.Background(), statements); err != nil {
+		db.Close()
+		return nil, err
+	}
+	if err = s.migratePicks(); err != nil {
 		db.Close()
 		return nil, err
 	}
@@ -128,17 +133,18 @@ func (s *Store) Episode(id string) (study.Episode, bool, error) {
 }
 
 // DeleteEpisode removes an episode with its transcript versions, study
-// session, learning progress, dictation attempts, bookmarks and saved grammar
-// analyses. Stars stay: they are earned, and the episode's progress is not what
-// they are. A subscription episode that became it is listed as not imported
-// again. Cached AI answers are keyed by
-// content and left alone.
+// session, learning progress, dictation attempts, bookmarks, saved grammar
+// analyses and collected entries of the content analysis. Stars stay: they are
+// earned, and the episode's progress is not what they are. A subscription
+// episode that became it is listed as not imported again. Cached AI answers
+// are keyed by content and left alone.
 func (s *Store) DeleteEpisode(id string) error {
 	_, err := s.db.Transaction(context.Background(), []sqlite.Statement{
 		{SQL: `DELETE FROM attempts WHERE episode_id=?`, Args: []any{id}},
 		{SQL: `DELETE FROM sentence_reviews WHERE episode_id=?`, Args: []any{id}},
 		{SQL: `DELETE FROM bookmarks WHERE episode_id=?`, Args: []any{id}},
 		{SQL: `DELETE FROM grammar_notes WHERE episode_id=?`, Args: []any{id}},
+		{SQL: `DELETE FROM overview_picks WHERE episode_id=?`, Args: []any{id}},
 		{SQL: `DELETE FROM learning WHERE episode_id=?`, Args: []any{id}},
 		{SQL: `DELETE FROM settings WHERE key=?`, Args: []any{difficultyKey(id)}},
 		{SQL: `DELETE FROM settings WHERE key=?`, Args: []any{worksheetKey(id)}},
@@ -247,7 +253,21 @@ func (s *Store) AIResult(key string) (string, error) {
 	}
 	return r.Values[0][0].(string), nil
 }
+
+const saveAIResultSQL = `INSERT INTO ai_results(cache_key,document,created_at) VALUES(?,?,?) ON CONFLICT(cache_key) DO UPDATE SET document=excluded.document,created_at=excluded.created_at`
+
 func (s *Store) SaveAIResult(key, text string) error {
-	_, err := s.db.Execute(context.Background(), `INSERT INTO ai_results(cache_key,document,created_at) VALUES(?,?,?) ON CONFLICT(cache_key) DO UPDATE SET document=excluded.document,created_at=excluded.created_at`, key, text, time.Now().Unix())
+	_, err := s.db.Execute(context.Background(), saveAIResultSQL, key, text, time.Now().Unix())
+	return err
+}
+
+// SaveAIResults replaces all parts of a regenerated answer together.
+func (s *Store) SaveAIResults(documents map[string]string) error {
+	now := time.Now().Unix()
+	statements := make([]sqlite.Statement, 0, len(documents))
+	for key, text := range documents {
+		statements = append(statements, sqlite.Statement{SQL: saveAIResultSQL, Args: []any{key, text, now}})
+	}
+	_, err := s.db.Transaction(context.Background(), statements)
 	return err
 }

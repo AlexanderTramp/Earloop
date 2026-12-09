@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"earloop/internal/library"
 	"earloop/internal/playback"
@@ -30,7 +31,7 @@ func TestStudyControlsAndCaptionsFitTheWindow(t *testing.T) {
 			if !found {
 				t.Fatal("the subtitle toggle is missing")
 			}
-			for _, label := range []string{"继续转写 1:13:03 / 2:00:04", "翻译成中文", "语法分析", "双语"} {
+			for _, label := range []string{"继续转写 1:13:03 / 2:00:04", "翻译成中文", "双语"} {
 				control, found := tt.Find(label)
 				if !found || control.W <= 0 || control.X+control.W > search.X-space3*2 || control.Y >= subtitles.Y+subtitles.H || control.Y+control.H <= subtitles.Y {
 					t.Fatalf("%q must fit in the subtitle control row: %+v, subtitles %+v, sidebar %+v", label, control, subtitles, search)
@@ -46,7 +47,7 @@ func TestStudyControlsAndCaptionsFitTheWindow(t *testing.T) {
 				tt.Frame()
 			}
 			if size[0] == 1568 {
-				loop, found := tt.Find("单句循环")
+				loop, found := tt.Find("学习方式")
 				if !found || subtitles.Y >= loop.Y+loop.H {
 					t.Fatalf("all controls should share one row in the reported window size: loop %+v, subtitles %+v", loop, subtitles)
 				}
@@ -62,8 +63,12 @@ func TestStudyControlsAndCaptionsFitTheWindow(t *testing.T) {
 					subtitles, _ = tt.Find("双语")
 				}
 			}
-			if err := tt.Click("双语"); err != nil || a.subtitleView != 1 {
-				t.Fatalf("subtitle mode button should still work: %v, mode %d", err, a.subtitleView)
+			chooseErr := tt.Click("双语")
+			if chooseErr == nil {
+				chooseErr = tt.ChooseMenuItem("原文")
+			}
+			if chooseErr != nil || a.subtitleView != 1 {
+				t.Fatalf("subtitle display menu should still work: %v, mode %d", chooseErr, a.subtitleView)
 			}
 		})
 	}
@@ -199,5 +204,53 @@ func TestAudioSeekSliderWaitsForRelease(t *testing.T) {
 	tester.Release(slider.X+slider.W*3/4, midY)
 	if pos := a.item().Session.Position; pos < .72 || pos > .78 || !player.Playing() {
 		t.Fatalf("released while playing: position %v, playing %t", pos, player.Playing())
+	}
+}
+
+// Previous and next sentence start playing the sentence they move to, whether
+// or not the media was playing before.
+func TestStudyPreviousAndNextSentenceAutoPlay(t *testing.T) {
+	a := studyApp(t)
+	a.seek(2, false)
+	tt := ui.NewTester(a.view, 1340, 900)
+	tt.Frame()
+	for _, label := range []string{"下一句", "上一句"} {
+		a.player.Pause()
+		before := a.segment().ID
+		studyClick(t, tt, label)
+		if a.segment().ID == before {
+			t.Fatalf("%s did not move to another sentence", label)
+		}
+		if !a.player.Playing() {
+			t.Fatalf("%s did not start playing the sentence", label)
+		}
+	}
+}
+
+// Replay is a button of the practice modes only: watching has the loop and the
+// sentence list, and replay is off while the loop repeats the sentence.
+func TestReplayIsOfferedInPracticeModesOnly(t *testing.T) {
+	for _, tc := range []struct {
+		mode study.Mode
+		want bool
+	}{{study.Watch, false}, {study.Shadow, true}, {study.Dictation, true}} {
+		a := studyApp(t)
+		a.setMode(tc.mode)
+		tt := ui.NewTester(a.view, 1340, 900)
+		tt.Frame()
+		tt.Advance(time.Second)
+		tt.Frame()
+		_, found := tt.AccessByRole(ui.RoleButton, "重听本句")
+		if found != tc.want {
+			t.Fatalf("%s: replay shown %t, want %t", tc.mode, found, tc.want)
+		}
+		if !tc.want {
+			continue
+		}
+		a.item().Session.Loop = true
+		tt.Frame()
+		if replay, _ := tt.AccessByRole(ui.RoleButton, "重听本句"); !replay.Disabled {
+			t.Fatalf("%s: replay must be off while the loop is on", tc.mode)
+		}
 	}
 }

@@ -168,7 +168,7 @@ func TestNoteBoxIsHiddenWithoutAModel(t *testing.T) {
 func TestWordBookPageListsAndRemovesWords(t *testing.T) {
 	a := lookupApp(t)
 	a.words().Save(wordbook.Word{ID: "emerge", Word: "emerging", Meaning: "vi. 浮现", Tag: "考研", Sentence: "A new idea is emerging.", EpisodeID: "talk", EpisodeTitle: "A talk"}, time.Unix(1, 0))
-	a.page = pageWords
+	a.openCollection(collectWords)
 	tt := newTester(a, 1340, 900)
 	for _, want := range []string{"1 个生词 · 0 个已认识", "emerge", "A new idea is emerging."} {
 		if !tt.HasText(want) {
@@ -195,7 +195,7 @@ func TestWordBookPlaysWordAndReadsSentenceWhenSourceIsGone(t *testing.T) {
 	}
 	word := wordbook.Word{ID: "emerge", Word: "emerging", Sentence: "A new idea is emerging.", EpisodeID: "deleted"}
 	a.words().Save(word, time.Now())
-	a.page = pageWords
+	a.openCollection(collectWords)
 	tester := newTester(a, 1340, 900)
 	if err := tester.Click("播放单词 emerge"); err != nil {
 		t.Fatal(err)
@@ -203,7 +203,7 @@ func TestWordBookPlaysWordAndReadsSentenceWhenSourceIsGone(t *testing.T) {
 	if err := tester.Click("播放原句 emerge"); err != nil {
 		t.Fatal(err)
 	}
-	if a.page != pageWords || strings.Join(spoken, "|") != "emerge|"+word.Sentence {
+	if a.page != pageCollection || strings.Join(spoken, "|") != "emerge|"+word.Sentence {
 		t.Fatalf("expected offline word and sentence speech on the word book page, got %v (page %v)", spoken, a.page)
 	}
 }
@@ -214,8 +214,8 @@ func TestWordBookShowsALoadingSpeaker(t *testing.T) {
 	a := lookupApp(t)
 	a.speak = func(context.Context, string) error { return nil }
 	a.words().Save(wordbook.Word{ID: "emerge", Sentence: "A new idea is emerging.", EpisodeID: "talk"}, time.Now())
-	a.page = pageWords
-	a.lookup.audio = &wordAudio{id: "emerge", page: pageWords, loading: true, cancel: func() {}}
+	a.openCollection(collectWords)
+	a.lookup.audio = &wordAudio{id: "emerge", page: pageCollection, loading: true, cancel: func() {}}
 	tt := newTester(a, 1340, 900)
 	if !a.loadingWordAudio("emerge", false) || a.playingWordAudio("emerge", false) {
 		t.Fatal("the word should be loading")
@@ -246,7 +246,7 @@ func TestWordBookOverAudioLeavesTheEpisodeAlone(t *testing.T) {
 func TestWordBookPrefersEdgeAndAllowsLocalSpeech(t *testing.T) {
 	a := lookupApp(t)
 	a.words().Save(wordbook.Word{ID: "emerge", Sentence: "A new idea is emerging."}, time.Now())
-	a.page = pageWords
+	a.openCollection(collectWords)
 	var calls []string
 	var onlineError error
 	a.edgeSpeak = func(_ context.Context, text string, started func()) error {
@@ -273,7 +273,7 @@ func TestWordBookPrefersEdgeAndAllowsLocalSpeech(t *testing.T) {
 	if err := tester.Click("Edge 在线朗读"); err != nil || a.prefs.EdgeSpeech {
 		t.Fatalf("disabling Edge speech: %v", err)
 	}
-	a.page = pageWords
+	a.openCollection(collectWords)
 	tester.Frame()
 	if err := tester.Click("播放单词 emerge"); err != nil {
 		t.Fatal(err)
@@ -306,7 +306,7 @@ cp "$EARLOOP_CLIP_MEDIA" "$last"
 		t.Fatal(err)
 	}
 	a.words().Save(wordbook.Word{ID: "emerge", Sentence: "A new idea is emerging.", EpisodeID: "talk", Start: .125, End: .625}, time.Now())
-	a.page = pageWords
+	a.openCollection(collectWords)
 	tester := newTester(a, 1340, 900)
 	before := a.item().Session.Position
 	if err := tester.Click("播放原句 emerge"); err != nil {
@@ -316,7 +316,7 @@ cp "$EARLOOP_CLIP_MEDIA" "$last"
 	if err != nil || !strings.Contains(string(args), "-ss\n0.125\n") || !strings.Contains(string(args), "-t\n0.500\n") {
 		t.Fatalf("original sentence range not extracted: %q, %v", args, err)
 	}
-	if a.page != pageWords || a.item().Session.Position != before {
+	if a.page != pageCollection || a.item().Session.Position != before {
 		t.Fatal("review playback changed the page or saved study position")
 	}
 }

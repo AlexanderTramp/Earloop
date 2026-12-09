@@ -1,7 +1,6 @@
 package desktop
 
 import (
-	"fmt"
 	"strings"
 	"testing"
 
@@ -15,10 +14,10 @@ func TestSubtitleCorrectionEntryMovedToPlayback(t *testing.T) {
 	a.setMode(study.Watch)
 	tt := ui.NewTester(a.view, 1340, 900)
 	tt.Frame()
-	if _, ok := tt.AccessByRole(ui.RoleButton, "语音纠正断句"); !ok {
+	if _, ok := tt.AccessByRole(ui.RoleButton, "纠正断句"); !ok {
 		t.Fatal("the subtitle panel must offer subtitle correction")
 	}
-	if err := tt.Click("语音纠正断句"); err != nil {
+	if err := tt.Click("纠正断句"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -29,22 +28,32 @@ func TestSubtitleCorrectionEntryMovedToPlayback(t *testing.T) {
 	a.subtitleFixOpen = false
 }
 
-func TestSubtitleCorrectionSharesTabRow(t *testing.T) {
+func TestSubtitleCorrectionSharesTheViewMenuRow(t *testing.T) {
 	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
 		a := studyApp(t)
 		a.setMode(study.Watch)
 		tt := ui.NewTester(a.view, size[0], size[1])
 		tt.Frame()
-		fix, ok := tt.AccessByRole(ui.RoleButton, "语音纠正断句")
+		fix, ok := tt.AccessByRole(ui.RoleButton, "纠正断句")
 		if !ok {
 			t.Fatalf("%v: the correction button is missing", size)
 		}
-		tab, ok := tt.AccessByRole(ui.RoleButton, "字幕  "+fmt.Sprint(len(a.item().Episode.Segments)))
+		search, ok := tt.AccessByRole(ui.RoleTextField, "字幕搜索")
 		if !ok {
-			t.Fatalf("%v: the subtitle tab is missing", size)
+			t.Fatalf("%v: the subtitle search is missing", size)
 		}
-		if fix.Bounds.Y+fix.Bounds.H/2 != tab.Bounds.Y+tab.Bounds.H/2 {
-			t.Fatalf("%v: correction %+v is not in the tab row %+v", size, fix.Bounds, tab.Bounds)
+		view, ok := tt.AccessByRole(ui.RoleMenuButton, "面板视图")
+		if !ok {
+			t.Fatalf("%v: the view menu is missing", size)
+		}
+		if fix.Bounds.Y+fix.Bounds.H/2 != view.Bounds.Y+view.Bounds.H/2 {
+			t.Fatalf("%v: correction %+v is not in the row of the view menu %+v", size, fix.Bounds, view.Bounds)
+		}
+		if search.Bounds.Y < view.Bounds.Y+view.Bounds.H {
+			t.Fatalf("%v: the search %+v is not under the view menu %+v", size, search.Bounds, view.Bounds)
+		}
+		if search.Bounds.W < 120 {
+			t.Fatalf("%v: the search is squeezed to %v", size, search.Bounds.W)
 		}
 		saveScreenshot(t, tt, "subtitle-fix-tab-row", size)
 	}

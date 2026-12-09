@@ -28,7 +28,7 @@ func TestIconsForEveryActionAreDrawn(t *testing.T) {
 // Each action names its icon for what it means: a loop, a refresh and a replay
 // are three drawings.
 func TestIconsDrawOneMeaningEach(t *testing.T) {
-	for _, pair := range [][2]string{{"repeat", "refresh"}, {"replay", "history"}, {"replay", "refresh"}, {"text", "captions"}, {"download", "import"}, {"course", "book"}, {"level-easy", "level-fit"}, {"level-fit", "level-hard"}, {"level-easy", "level-hard"}} {
+	for _, pair := range [][2]string{{"repeat-one", "refresh"}, {"replay", "history"}, {"replay", "refresh"}, {"text", "captions"}, {"download", "import"}, {"course", "book"}, {"level-easy", "level-fit"}, {"level-fit", "level-hard"}, {"level-easy", "level-hard"}} {
 		if icons[pair[0]] == icons[pair[1]] {
 			t.Fatalf("%s and %s share a drawing", pair[0], pair[1])
 		}

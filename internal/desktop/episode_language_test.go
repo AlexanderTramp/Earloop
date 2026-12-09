@@ -11,7 +11,7 @@ func TestOnlyEnglishEpisodesGetPracticeAndGrammar(t *testing.T) {
 	a.prefs.GrammarAI = true
 	tt := newTester(a, 1340, 900)
 	tt.Frame()
-	for _, text := range []string{"听写练习", "口语跟读", "语法分析"} {
+	for _, text := range []string{"学习方式", "分析句子 a"} {
 		if !tt.HasText(text) {
 			t.Fatalf("an English episode offers %q", text)
 		}
@@ -29,7 +29,7 @@ func TestOnlyEnglishEpisodesGetPracticeAndGrammar(t *testing.T) {
 	if a.item().Session.Mode != study.Watch {
 		t.Fatalf("mode = %v: a Chinese episode can only be watched", a.item().Session.Mode)
 	}
-	for _, text := range []string{"听写练习", "口语跟读", "语法分析"} {
+	for _, text := range []string{"学习方式", "分析句子 a"} {
 		if tt.HasText(text) {
 			t.Fatalf("a Chinese episode must not offer %q", text)
 		}

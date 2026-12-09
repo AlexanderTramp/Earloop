@@ -45,6 +45,11 @@ type Request struct {
 	// so that the keys of the other requests stay as they were.
 	Question, Answer string   `json:",omitempty"`
 	Hints            []string `json:",omitempty"`
+	// Offset is how many subtitle lines precede Lines in the episode of an
+	// "episode_overview" request, so that the lines of a later part keep their
+	// numbers.
+	Offset            int    `json:",omitempty"`
+	TranscriptVersion string `json:",omitempty"`
 }
 type Result struct {
 	Text string
@@ -216,6 +221,11 @@ func prompt(r Request) (string, string, error) {
 			return "", "", fmt.Errorf("没有要分析的句子")
 		}
 		return sentenceAnalysisPrompt, "Selection: " + r.Segment.Text, nil
+	case "episode_overview":
+		if len(r.Lines) == 0 {
+			return "", "", fmt.Errorf("没有可分析的字幕")
+		}
+		return overviewPrompt, overviewInput(r), nil
 	default:
 		return "", "", fmt.Errorf("不支持的 AI 任务")
 	}

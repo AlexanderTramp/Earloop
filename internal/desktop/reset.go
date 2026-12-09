@@ -106,6 +106,9 @@ func (a *app) forgetEverything() {
 	a.learn = learning{}
 	a.stars = starBook{}
 	a.lookup.book = nil
+	a.overview = overviewState{}
+	a.collection = collectionState{}
+	a.sidePanel = sidePanelState{}
 	a.grammar.book.loaded = false
 	a.review.cards, a.review.daily = nil, nil
 	a.shows, a.course, a.updates, a.imported = nil, library.Show{}, nil, nil

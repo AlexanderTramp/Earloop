@@ -9,14 +9,13 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// grammarBook is the collection of saved analyses behind the sidebar's 语法
-// page: every analysed sentence of every episode, newest episode first.
+// grammarBook is the collection of saved analyses behind the 语法 category of the
+// 收藏 page: every analysed sentence of every episode, newest episode first.
 type grammarBook struct {
 	entries []grammarEntry
 	// loaded says entries were read since the page was last opened or an
 	// analysis was saved or deleted.
 	loaded bool
-	list   ui.ListState
 }
 
 // grammarEntry is one saved analysis and the sentence it belongs to.
@@ -28,11 +27,7 @@ type grammarEntry struct {
 
 // openGrammarBook shows the collected analyses, reading them again so the
 // page is current.
-func (a *app) openGrammarBook() {
-	a.page = pageGrammar
-	a.grammar.detail = nil
-	a.grammar.book.loaded = false
-}
+func (a *app) openGrammarBook() { a.openCollection(collectGrammar) }
 
 // grammarCollection reads the saved analyses of every episode. The store is
 // asked once per visit, not once per frame.
@@ -62,39 +57,6 @@ func (a *app) grammarCollection() []grammarEntry {
 	a.grammar.book.entries, a.grammar.book.loaded = entries, true
 	return entries
 }
-
-// Browsing saved analyses does not change playback.
-func (a *app) grammarPage(c *ui.Context) {
-	if detail := a.grammar.detail; detail != nil {
-		a.grammarDetailPage(c, *detail)
-		return
-	}
-	entries := a.grammarCollection()
-	pageHeader(c, "语法分析", "收集所有分析过的句子，点任意一条查看分析")
-	if len(entries) == 0 {
-		note(c, "还没有分析过的句子。")
-		return
-	}
-	caption(c, fmt.Sprintf("%d 句已分析", len(entries)))
-	cols := a.cardColumns(c, grammarCardMinWidth, 3)
-	rows := cardRows(len(entries), cols)
-	a.grammar.book.list.Key = func(i int) any {
-		first := entries[rows[i][0]]
-		return first.episode.ID + ":" + first.segment.ID
-	}
-	staggeredList(c, "grammar-book-list", &a.grammar.book.list, len(rows), 0, func(row int, entry listEntry) {
-		first := entries[rows[row][0]]
-		cardGrid(c, "grammar-cards-"+first.episode.ID+":"+first.segment.ID, cols).Children(func() {
-			for column, e := range entries[rows[row][0]:rows[row][1]] {
-				el := entry.apply(listCard(c, "grammar-book-"+e.episode.ID+":"+e.segment.ID), row, column, cols)
-				a.grammarBookRow(c, el, e)
-			}
-		})
-	}).Grow(1).FillWidth()
-}
-
-// grammarCardMinWidth keeps an analysed sentence on a line or two.
-const grammarCardMinWidth float32 = 460
 
 // grammarBookRow is one analysed sentence. The whole row opens its analysis;
 // the trash in its corner deletes the analysis on its own, so the two actions

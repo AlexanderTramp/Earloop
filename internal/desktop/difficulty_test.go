@@ -149,8 +149,8 @@ func TestDifficultyFitsAtBothWindowSizes(t *testing.T) {
 			t.Fatalf("%v: missing the difficulty or speed button", size)
 		}
 		right := button.Bounds.X + button.Bounds.W
-		if button.Bounds.X < speed.Bounds.X+speed.Bounds.W || right > float32(size[0]) {
-			t.Fatalf("%v: the difficulty button %+v is out of the options row (speed %+v)", size, button.Bounds, speed.Bounds)
+		if button.Bounds.X+button.Bounds.W > speed.Bounds.X || right > float32(size[0]) {
+			t.Fatalf("%v: the difficulty button %+v is not before the speed menu (speed %+v)", size, button.Bounds, speed.Bounds)
 		}
 		saveScreenshot(t, tt, "difficulty-playback", size)
 

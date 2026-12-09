@@ -49,9 +49,9 @@ func TestSidebarHeaderAndFooterStayAvailableWhileSourcesScroll(t *testing.T) {
 				t.Fatal("the subscriptions heading must share the navigation rhythm")
 			}
 			assertNear(t, "subscriptions overview edge", overview.Bounds.X+overview.Bounds.W, libraryNav.Bounds.X+libraryNav.Bounds.W)
-			grammar, _ := tt.AccessByRole(ui.RoleButton, "语法")
-			words, _ := tt.AccessByRole(ui.RoleButton, "生词本")
-			assertNear(t, "subscription row gap", subscriptions.Bounds.Y-grammar.Bounds.Y-grammar.Bounds.H, grammar.Bounds.Y-words.Bounds.Y-words.Bounds.H)
+			collection, _ := tt.AccessByRole(ui.RoleButton, "收藏")
+			reviews, _ := tt.AccessByRole(ui.RoleButton, "复习清单")
+			assertNear(t, "subscription row gap", subscriptions.Bounds.Y-collection.Bounds.Y-collection.Bounds.H, collection.Bounds.Y-reviews.Bounds.Y-reviews.Bounds.H)
 			if err := tt.Click("订阅  20"); err != nil || a.page != pageLibrary {
 				t.Fatalf("collapsing subscriptions must not navigate: %v", err)
 			}

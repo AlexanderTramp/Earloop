@@ -10,7 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-const appVersion = "0.9.6"
+const appVersion = "1.0.0"
 
 // settingsPage 渲染设置：左侧是二级页面导航，右侧是当前页面的表单。
 func (a *app) settingsPage(c *ui.Context) {
@@ -87,6 +87,7 @@ func (a *app) clearAICache() {
 		a.reportError(err.Error())
 		return
 	}
+	a.overview = overviewState{}
 	a.notice = "AI 缓存已清除。学习进度、收藏、听写记录和已保存的语法分析已保留。"
 }
 

@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"earloop/internal/library"
 	"earloop/internal/study"
 	"github.com/egoist/mygo/ui"
 )
@@ -73,8 +74,8 @@ func TestStudyTasksAreCentredInTheirArea(t *testing.T) {
 	}
 }
 
-// The sentence list is as wide as the page bar's controls above it, and their
-// outer edges line up.
+// The sentence list's right edge is the right edge of the button above it that
+// folds it away, at the end of the bar.
 func TestStudySideListMatchesThePageBarWidth(t *testing.T) {
 	// The smallest window keeps the task's width instead.
 	for _, size := range [][2]int{{1340, 900}, {1280, 800}} {
@@ -86,17 +87,16 @@ func TestStudySideListMatchesThePageBarWidth(t *testing.T) {
 			tt.SetTitleBar(macBar)
 			tt.Frame()
 			toggle, ok := tt.AccessByRole(ui.RoleButton, "收起句子列表")
-			modes := offeredModes()
-			lastMode, lastOK := tt.AccessByRole(ui.RoleButton, modes[len(modes)-1].name)
-			search, searchOK := tt.AccessByRole(ui.RoleTextField, "字幕搜索")
-			if !ok || !lastOK || !searchOK {
-				t.Fatalf("missing controls: %v %v %v", ok, lastOK, searchOK)
+			if !ok {
+				t.Fatal("the button of the sentence list is missing")
 			}
-			barRight := lastMode.Bounds.X + lastMode.Bounds.W + 2
-			// The panel's border and padding stand between its edge and the field.
+			// The panel's border and padding stand between its edge and the menu.
 			inset := space3 + 1
-			assertNear(t, "left edges", search.Bounds.X-inset, toggle.Bounds.X)
-			assertNear(t, "right edges", search.Bounds.X+search.Bounds.W+inset, barRight)
+			search, searchOK := tt.AccessByRole(ui.RoleTextField, "字幕搜索")
+			if !searchOK {
+				t.Fatal("the search is missing")
+			}
+			assertNear(t, "right edges", search.Bounds.X+search.Bounds.W+inset, toggle.Bounds.X+toggle.Bounds.W)
 		})
 	}
 }
@@ -133,13 +133,73 @@ func TestStudyControlsStayOnOneLine(t *testing.T) {
 		tt.Frame()
 		tt.Advance(time.Second)
 		tt.Frame()
-		loop, ok := tt.AccessByRole(ui.RoleButton, "单句循环")
-		if !ok {
-			loop, ok = tt.AccessByRole(ui.RoleButton, "循环本句")
-		}
-		captions, found := tt.AccessByRole(ui.RoleButton, "双语")
+		loop, ok := tt.AccessByRole(ui.RoleMenuButton, "学习方式")
+		captions, found := tt.AccessByRole(ui.RoleMenuButton, "双语")
 		if !ok || !found || loop.Bounds.Y != captions.Bounds.Y {
 			t.Fatalf("%s at %v: the controls wrap: %+v %+v", tc.mode, tc.size, loop.Bounds, captions.Bounds)
 		}
+	}
+}
+
+// The study mode is a menu in the row of the playback buttons, next to the
+// method menu, with the list open and folded away; the page bar keeps only the
+// button of the list.
+func TestStudyModeMenuSitsBesideTheMethodMenu(t *testing.T) {
+	for _, folded := range []bool{false, true} {
+		for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
+			a := docsApp(t)
+			a.media = mediaUsable
+			a.showStudy()
+			a.hideSidebar = folded
+			tt := ui.NewTester(a.view, size[0], size[1])
+			tt.SetTitleBar(macBar)
+			tt.Frame()
+			tt.Advance(time.Second)
+			mode, modeOK := tt.AccessByRole(ui.RoleMenuButton, "学习方式")
+			method, methodOK := tt.AccessByRole(ui.RoleMenuButton, "聆听方式：带字幕听")
+			if !modeOK || !methodOK {
+				t.Fatalf("%v folded %v: missing menus: %v %v", size, folded, modeOK, methodOK)
+			}
+			if mode.Bounds.Y != method.Bounds.Y || mode.Bounds.X+mode.Bounds.W > method.Bounds.X {
+				t.Fatalf("%v folded %v: mode %+v is not just before the method %+v", size, folded, mode.Bounds, method.Bounds)
+			}
+			if mode.Bounds.Y < 100 {
+				t.Fatalf("%v folded %v: the mode menu is still in the page bar: %+v", size, folded, mode.Bounds)
+			}
+			saveScreenshot(t, tt, fmt.Sprintf("study-mode-menu-folded-%v", folded), size)
+		}
+	}
+}
+
+// While the list is folded the controls under the picture are no wider than
+// the picture, and stay on their lines.
+func TestStudyControlsFollowThePictureWidthWhileTheListIsFolded(t *testing.T) {
+	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
+		a := docsApp(t)
+		a.media = mediaUsable
+		ep := a.item().Episode
+		a.imported = map[string]library.RecentItem{ep.ID: {ShowID: nceShowID, Item: library.ShowItem{GUID: "nce:NCE1:001&002.Excuse Me"}}}
+		a.showStudy()
+		a.hideSidebar = true
+		tt := newTester(a, size[0], size[1])
+		for range 200 {
+			tt.Frame()
+			if bmp, _ := a.illustrationOf(a.item().Episode); bmp != nil {
+				break
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		tt.Advance(time.Second)
+		tt.Frame()
+		play, playOK := tt.AccessByRole(ui.RoleButton, "播放")
+		last, lastOK := tt.AccessByRole(ui.RoleMenuButton, "双语")
+		if !playOK || !lastOK {
+			t.Fatalf("%v: missing controls: %v %v", size, playOK, lastOK)
+		}
+		limit := max(stageMaxHeight(float32(size[1]))*sceneRatio, studyControlsMinWidth)
+		if width := last.Bounds.X + last.Bounds.W - play.Bounds.X; width > limit+2 {
+			t.Fatalf("%v: the controls are %.0f wide, the picture allows %.0f", size, width, limit)
+		}
+		saveScreenshot(t, tt, "study-folded", size)
 	}
 }

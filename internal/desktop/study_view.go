@@ -145,10 +145,7 @@ func (a *app) studyPage(c *ui.Context) {
 	}
 	a.studyBar(c)
 	a.translationProgress(c, a.item().Episode.ID)
-	ui.Row(c).Grow(1).FillWidth().Gap(space4).Children(func() {
-		a.studyCard(c)
-		a.studySide(c)
-	})
+	a.studyBody(c)
 	a.subtitleFixModal(c)
 	a.boundaryFixModal(c)
 }
@@ -168,18 +165,15 @@ func (a *app) studyBar(c *ui.Context) {
 				a.episodeStarRow(c, "study-stars", ep.ID, 14)
 			})
 		})
-		// The controls are one group: the sentence list below is as wide as
-		// the group, so that its edges are the group's (see studySide).
-		ui.Row(c.Key("study-tools")).Bind(&a.studyTools).Shrink(0).MinWidth(sentencePanelWidth).Justify(ui.SpaceBetween).Gap(space3).AlignItems(ui.Center).Children(func() {
+		// The button of the sentence list is at the end of the bar, over the
+		// list, whose right edge is its own.
+		ui.Row(c.Key("study-tools")).Shrink(0).Gap(space3).AlignItems(ui.Center).Children(func() {
 			toggle := "收起句子列表"
 			if a.hideSidebar {
 				toggle = "展开句子列表"
 			}
 			if topBarAction(c, "toggle-sentences", toggle, "sidebar").Clicked() {
 				a.hideSidebar = !a.hideSidebar
-			}
-			if isEnglish(ep) {
-				a.modeSwitch(c)
 			}
 		})
 	})
@@ -230,12 +224,22 @@ func (a *app) studyCard(c *ui.Context) {
 		} else {
 			a.pictureStage(c, height)
 		}
-		a.stageControls(c)
-		ui.Row(c).FillWidth().Shrink(0).Wrap().Justify(ui.SpaceBetween).Gap(space2).AlignItems(ui.Center).Children(func() {
-			ui.Row(c).Shrink(0).Gap(space2).AlignItems(ui.Center).Children(func() {
+		// The controls under the picture are no wider than the picture, so
+		// that their edges are its edges when the window is wider than the
+		// picture is tall enough for.
+		bar := ui.Column(c.Key("stage-bar")).FillWidth().Shrink(0).Gap(space3).AlignSelf(ui.Center)
+		if ratio, ok := a.pictureRatio(); ok && !a.vinylStage() {
+			bar.MaxWidth(max(stageMaxHeight(height)*ratio, studyControlsMinWidth))
+		}
+		bar.Children(func() {
+			a.stageControls(c)
+			// One bar holds what plays and what is shown, the first at its
+			// start and the second at its end; when the width does not hold
+			// both, the second goes on a line of its own inside the bar.
+			ui.Row(c.Key("study-controls")).FillWidth().Shrink(0).Wrap().Justify(ui.SpaceBetween).Padding(2, space1).Gap(space1).AlignItems(ui.Center).Border(1, line).Radius(heightControl / 2).Children(func() {
 				a.playbackButtons(c)
+				a.optionPills(c)
 			})
-			a.optionPills(c)
 		})
 		// The task fills the area under the controls, so a task that fits sits
 		// in the middle of it; a taller one scrolls as before. The area's
@@ -282,14 +286,10 @@ func (a *app) studyCard(c *ui.Context) {
 // while it loads or cannot play, with the corner button that leaves the page.
 func (a *app) pictureStage(c *ui.Context, height float32) {
 	stage := ui.Box(c.Key("stage")).Radius(radiusCard).Clip()
-	if a.player != nil && a.player.Video() != nil {
+	if ratio, ok := a.pictureRatio(); ok {
 		// The stage is the picture's own size, so no empty band is left above
 		// or below it.
-		ratio := videoRatio(a.player.Video())
 		stage.FillWidth().MaxWidth(stageMaxHeight(height) * ratio).AspectRatio(ratio).AlignSelf(ui.Center).MinHeight(0).Shrink(0).Background(canvas)
-	} else if a.hasIllustration(a.item().Episode) {
-		// An illustration has its own ratio as well, and no band either.
-		stage.FillWidth().MaxWidth(stageMaxHeight(height) * sceneRatio).AspectRatio(sceneRatio).AlignSelf(ui.Center).MinHeight(0).Shrink(0).Background(canvas)
 	} else {
 		stage.Height(height / 2).MinHeight(0).Shrink(1).FillWidth().Background(ink)
 	}
@@ -298,6 +298,23 @@ func (a *app) pictureStage(c *ui.Context, height float32) {
 		a.mediaStage(c)
 		a.collapseButton(c, hovered)
 	})
+}
+
+// studyControlsMinWidth is the width under which the controls below the picture
+// would not fit on their two lines of buttons; a picture narrower than this
+// does not narrow them.
+const studyControlsMinWidth float32 = 560
+
+// pictureRatio is the ratio of the picture the stage shows, a video's or an
+// illustration's, and false when the stage holds neither.
+func (a *app) pictureRatio() (float32, bool) {
+	if a.player != nil && a.player.Video() != nil {
+		return videoRatio(a.player.Video()), true
+	}
+	if a.hasIllustration(a.item().Episode) {
+		return sceneRatio, true
+	}
+	return 0, false
 }
 
 // studyStageReserve is the height of the study page that the picture never
@@ -370,52 +387,72 @@ func (a *app) captionArea(c *ui.Context) {
 	}
 }
 
-// studyToolsGuess is the width of the page bar's controls at the default
-// fonts, used until they have been laid out once. They are never narrower
-// than the sentence list.
-const studyToolsGuess = sentencePanelWidth
-
 // studyCardMinWidth is the width the video, its controls and the task keep
-// beside the sentence list; the controls above the list stay the longer of
-// the two only while there is room for it.
+// beside the sentence list.
 const studyCardMinWidth float32 = 484
 
-// studySide holds the independently scrollable sentence list. It is as wide
-// as the page bar's controls above it, which are the longer of the two, so
-// that the list and the controls share their edges. In a window too narrow
-// to give the task its width it keeps its own.
-func (a *app) studySide(c *ui.Context) {
+// studyBody is the task and, beside it, the sentence list, with a divider the
+// learner drags to give one or the other more room. The list is folded away
+// on request, and then the task has the page.
+func (a *app) studyBody(c *ui.Context) {
 	if a.hideSidebar {
+		ui.Row(c).Grow(1).FillWidth().Gap(space4).Children(func() { a.studyCard(c) })
 		return
 	}
-	tools := a.studyTools.Bounds(c).W
-	if tools == 0 {
-		// Not laid out yet. A wrong first guess leaves the text of the page
-		// beside it laid out too wide, so the guess is the usual width.
-		tools = studyToolsGuess
-	}
-	if tools != a.studyToolsUsed {
-		// The group's committed width is one frame behind the layout.
-		a.studyToolsUsed = tools
-		c.Invalidate()
-	}
 	viewport, _ := c.Size()
-	rail := sidebarWidth
-	if a.prefs.CompactSidebar {
-		rail = railWidth
+	s := &a.sidePanel
+	if s.width == 0 {
+		s.width = a.prefs.SidePanelWidth
 	}
-	room := viewport - rail - 2*space5 - space4 - studyCardMinWidth
-	width := max(sentencePanelWidth, min(tools, room))
-	if a.sidebarTab == tabGrammar && a.grammarPossible() {
-		// At the minimum window size, leave the playback options the same
-		// width as on the subtitle tab. Give wider windows to the analysis.
-		width = max(width, min(grammarPanelWidth, max(sentencePanelWidth, viewport*0.30)))
+	if s.width == 0 {
+		s.width = sentencePanelWidth
 	}
-	ui.Column(c).Width(width).FillHeight().Children(func() { a.sentencePanel(c) })
+	s.follow(a.sidebarTab == tabGrammar && a.grammarPossible(), max(sentencePanelWidth, min(grammarPanelWidth, viewport*0.30)))
+	// The grip is laid over the split, not inside a pane, which would cut it
+	// at its edge; it sits in the gap before the list, found from the list's
+	// bounds of the frame before.
+	body := ui.Column(c.Key("study-body")).Grow(1).FillWidth()
+	body.Children(func() {
+		var list ui.Element
+		split := ui.Split(c.Key("study-split"), &s.width, func() { a.studyCard(c) }, func() {
+			list = ui.Column(c).FillWidth().FillHeight()
+			list.Children(func() { a.sentencePanel(c) })
+		})
+		split.SplitSecond().SplitGap(studySplitGap).SplitReset(sentencePanelWidth).SplitLimits(ui.SplitLimits{
+			FirstMin: studyCardMinWidth, SecondMin: sentencePanelWidth, SecondMax: sidePanelMaxWidth,
+		}).Grow(1).FillWidth()
+		if split.Changed() {
+			s.moved(c.Now())
+		}
+		if listBounds := list.Bounds(); listBounds.W > 0 {
+			splitGrip(c, listBounds.X-body.Bounds().X-(studySplitGap+splitGripWidth)/2)
+		}
+	})
+
 }
 
-// stageControls is the bar under the video: the play button, the time, the
-// seek bar and the time left.
+// studySplitGap is the room between the task and the sentence list, where the
+// divider sits; splitGripWidth is the pill of arrows in it, which leaves the
+// rest as clear space on either side.
+const (
+	studySplitGap  = space4 + space2
+	splitGripWidth = 14
+)
+
+// splitGrip is the pair of arrows on the divider of the study page: a small
+// pill in the gap between the task and the sentence list, centred on the
+// list's height, at x from the left of the body. It only draws; the divider
+// under it takes the drag.
+func splitGrip(c *ui.Context, x float32) {
+	ui.Column(c.Key("split-grip")).Absolute().Left(x).Width(splitGripWidth).Top(0).Bottom(0).Justify(ui.Center).AlignItems(ui.Center).IgnoreInput(true).Children(func() {
+		ui.Box(c).Size(splitGripWidth, 36).Radius(splitGripWidth/2).Background(surface).Border(1, line).Center().Children(func() {
+			ui.Icon(c, icons["resize-width"]).Size(12, 12).TextColor(muted)
+		})
+	})
+}
+
+// stageControls is the bar under the video: previous, play and next, the time,
+// the seek bar, the time left and the loop of the sentence.
 func (a *app) stageControls(c *ui.Context) {
 	item, p := a.item(), a.player
 	if item == nil {
@@ -438,7 +475,9 @@ func (a *app) stageControls(c *ui.Context) {
 	}
 	width := timecodeWidth(clock(max(dur, pos)))
 	ui.Row(c).FillWidth().Padding(space2, space3).Gap(space3).AlignItems(ui.Center).Background(surface).Border(1, line).Radius(radiusCard).Children(func() {
+		a.stepButton(c, false)
 		a.stagePlayAction(c, ready)
+		a.stepButton(c, true)
 		timecode(c, clock(max(0, pos))).Width(width)
 		slider := ui.Slider(c.Key("seek"), &pos, 0, max(dur, .001)).Grow(1).Label("播放位置").Disabled(!ready)
 		changed := slider.Changed()
@@ -448,7 +487,27 @@ func (a *app) stageControls(c *ui.Context) {
 			a.seekToPosition(pos)
 		}
 		timecode(c, end).Width(width)
+		a.loopButton(c)
 	})
+}
+
+// stepButton is the previous or the next sentence button on either side of the
+// play button. Both start playing the sentence they move to. In dictation the
+// task has its own next action, so the bar keeps only the previous one.
+func (a *app) stepButton(c *ui.Context, next bool) {
+	if !next {
+		first, _ := a.sentenceBounds()
+		if iconAction(c, "previous", "上一句", "previous").Size(28, 28).Radius(14).Disabled(first <= 0).Clicked() {
+			a.seek(first-1, true)
+		}
+		return
+	}
+	if a.dictationHasNextAction() {
+		return
+	}
+	if iconAction(c, "next", "下一句", "next").Size(28, 28).Radius(14).Disabled(!a.canAdvanceSentence()).Clicked() {
+		a.advanceSentence(true)
+	}
 }
 
 // stagePlayAction is the play button of the bar under the video.
@@ -507,40 +566,16 @@ func (a *app) finishAudioSeek(commit bool) {
 	}
 }
 
-// playbackButtons are the sentence controls under the video: loop, previous,
-// next, replay and the range loop.
+// playbackButtons are the left group of the control bar: the sentence
+// controls that are not in the seek bar (replay, reveal, the range pill), a
+// hairline, and the two menus that say how the learner studies.
 func (a *app) playbackButtons(c *ui.Context) {
 	item, p := a.item(), a.player
-	// One outlined group, as optionPills on the right is.
-	ui.Row(c).Shrink(0).MinHeight(heightControl).Padding(2, space1).Gap(space1).AlignItems(ui.Center).Border(1, line).Radius(heightControl / 2).Children(func() {
-		if a.blindListeningActive() {
-			loop := toneIconAction(c, "blind-loop", "循环本句", "repeat", onCanvas()).Size(28, 28).Radius(14)
-			if a.listening.BlindLoop {
-				loop.Background(accent).TextColor(onAccent)
-			}
-			if loop.Clicked() {
-				a.listening.BlindLoop = !a.listening.BlindLoop
-			}
-		} else {
-			loop := toneIconAction(c, "loop", "单句循环", "repeat", onCanvas()).Size(28, 28).Radius(14)
-			if item.Session.Loop {
-				loop.Background(accent).TextColor(onAccent)
-			}
-			if loop.Clicked() {
-				item.Session.Loop = !item.Session.Loop
-				if item.Session.Loop {
-					a.clearRange()
-				}
-			}
-		}
-		first, _ := a.sentenceBounds()
-		if iconAction(c, "previous", "上一句", "previous").Size(28, 28).Radius(14).Disabled(first <= 0).Clicked() {
-			a.seek(first-1, false)
-		}
-		if !a.dictationHasNextAction() && iconAction(c, "next", "下一句", "next").Size(28, 28).Radius(14).Disabled(!a.canAdvanceSentence()).Clicked() {
-			a.advanceSentence(false)
-		}
-		if !a.blindListeningActive() && item.Session.Mode != study.Dictation && iconAction(c, "replay", "重听本句", "replay").Size(28, 28).Radius(14).Disabled(p == nil).Clicked() {
+	ui.Row(c.Key("playback-buttons")).Shrink(0).MinHeight(28).Gap(space1).AlignItems(ui.Center).Children(func() {
+		// Watching has the loop, the range and the sentence list for hearing a
+		// line again; replay is only for the practice modes, and is no use
+		// while the loop already repeats the sentence.
+		if item.Session.Mode != study.Watch && iconAction(c, "replay", "重听本句", "replay").Size(28, 28).Radius(14).Disabled(p == nil || item.Session.Loop).Clicked() {
 			a.seek(a.index(), true)
 		}
 		if a.blindListeningActive() {
@@ -552,13 +587,46 @@ func (a *app) playbackButtons(c *ui.Context) {
 				a.toggleBlindReveal()
 			}
 		}
-		current, total, _ := a.practicePosition()
-		timecode(c, fmt.Sprintf("%d / %d", current, total)).Label(a.practicePositionLabel()).Padding(2, space2).Background(well).Radius(radiusControl)
 		if item.Session.Mode == study.Watch && !a.blindListeningActive() {
 			a.rangeButton(c)
 		}
+		groupDivider(c, "playback-divider")
+		if isEnglish(item.Episode) {
+			a.modeSwitch(c, groupedButton, 28)
+		}
 		a.practiceMethodMenu(c, groupedButton, 28)
 	})
+}
+
+// loopButton repeats the sentence: the blind-listening loop while the sentence
+// is hidden, the session's loop otherwise.
+func (a *app) loopButton(c *ui.Context) {
+	item := a.item()
+	if a.blindListeningActive() {
+		loop := toneIconAction(c, "blind-loop", "循环本句", "repeat-one", onCanvas()).Size(28, 28).Radius(14)
+		if a.listening.BlindLoop {
+			loop.Background(accent).TextColor(onAccent)
+		}
+		if loop.Clicked() {
+			a.listening.BlindLoop = !a.listening.BlindLoop
+		}
+		return
+	}
+	loop := toneIconAction(c, "loop", "单句循环", "repeat-one", onCanvas()).Size(28, 28).Radius(14)
+	if item.Session.Loop {
+		loop.Background(accent).TextColor(onAccent)
+	}
+	if loop.Clicked() {
+		item.Session.Loop = !item.Session.Loop
+		if item.Session.Loop {
+			a.clearRange()
+		}
+	}
+}
+
+// groupDivider is the hairline between two groups of the control bar.
+func groupDivider(c *ui.Context, key string) {
+	ui.Box(c.Key(key)).Width(1).Height(16).Background(line)
 }
 
 // togglePlay pauses, or plays from the sentence start when the practice mode
@@ -588,11 +656,12 @@ func (a *app) togglePlay() {
 	}
 }
 
-// optionPills is the group of playback options on the right of the controls row.
+// optionPills is the right group of the control bar: the menus of difficulty,
+// speed and subtitle display, which all end with a chevron. The grammar
+// analysis is not here: it starts from a sentence of the subtitle list.
 func (a *app) optionPills(c *ui.Context) {
 	item := a.item()
-	ui.Row(c).Shrink(0).MinHeight(heightControl).Padding(2, space1).Gap(space1).AlignItems(ui.Center).Border(1, line).Radius(heightControl / 2).Children(func() {
-		button(c, "speed", fmt.Sprintf("%g×", item.Session.Rate), "", groupedButton).Height(28).Padding(0, space2).Disabled(a.player == nil).PopoverMenuButton(a.rateMenu)
+	ui.Row(c.Key("option-buttons")).Shrink(0).MinHeight(28).Gap(space1).AlignItems(ui.Center).Children(func() {
 		if label := recognitionLabel(item.Episode, a.recognizing(item.Episode.ID)); label != "" {
 			busy := a.recognizing(item.Episode.ID)
 			if button(c, "recognize-rest", recognitionShortLabel(busy), "", groupedButton).Height(28).Padding(0, space2).Label(label).Tooltip(label).Disabled(busy).Clicked() {
@@ -604,10 +673,27 @@ func (a *app) optionPills(c *ui.Context) {
 				a.queueTranslation(item.Episode.ID)
 			}
 		}
-		a.grammarSwitch(c)
 		a.difficultyButton(c, item.Episode)
-		if !a.concealsPracticeAnswer() && button(c, "subtitle-display", []string{"双语", "原文", "译文", "隐藏"}[a.subtitleView], "captions", groupedButton).Height(28).Padding(0, space2).Clicked() {
-			a.subtitleView = (a.subtitleView + 1) % 4
+		selectButtonIn(c, "speed", fmt.Sprintf("%g×", item.Session.Rate), groupedButton).Height(28).Padding(0, space2).Disabled(a.player == nil).PopoverMenuButton(a.rateMenu)
+		if !a.concealsPracticeAnswer() {
+			a.subtitleDisplayMenu(c)
+		}
+	})
+}
+
+// subtitleViews are the ways the subtitles are shown, in the order of
+// app.subtitleView.
+var subtitleViews = []string{"双语", "原文", "译文", "隐藏"}
+
+// subtitleDisplayMenu is the menu of what the subtitles show, with the choice
+// made on its button.
+func (a *app) subtitleDisplayMenu(c *ui.Context) {
+	b := buttonFull(c, "subtitle-display", subtitleViews[a.subtitleView], "captions", groupedButton, false, "chevron-down").Height(28).Padding(0, space2)
+	b.PopoverMenuButton(func(m *ui.Menu) {
+		for i, view := range subtitleViews {
+			if m.Item(view).Radio(a.subtitleView == i).Chosen() {
+				a.subtitleView = i
+			}
 		}
 	})
 }
@@ -632,9 +718,9 @@ func (a *app) toggleBookmark(segmentID string) {
 		text = string(r[:40]) + "…"
 	}
 	if saved {
-		a.notice = "已取消收藏：" + text
+		a.notice = "已取消标记：" + text
 	} else {
-		a.notice = "已收藏：" + text + "（在句子列表的「收藏」里查看）"
+		a.notice = "已标记：" + text + "（在面板菜单「标记的句子」里查看）"
 	}
 }
 

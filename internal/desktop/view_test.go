@@ -24,9 +24,7 @@ func TestSharedSentenceAndDictationPrivacy(t *testing.T) {
 	a := &app{store: s, current: 0, items: []library.Item{{Episode: ep, Session: study.Session{Mode: study.Watch, SegmentID: "a", Rate: 1}}}, bookmarks: map[string]bool{}}
 	unlockAll(t, a)
 	tt := ui.NewTester(a.view, 1340, 900)
-	if err = tt.Click("听写练习"); err != nil {
-		t.Fatal(err)
-	}
+	chooseStudyMode(t, tt, "听写练习")
 	if tt.HasText("fill me in") || tt.HasText("a future secret") {
 		t.Fatal("dictation leaked an answer")
 	}
@@ -51,19 +49,15 @@ func TestSharedSentenceAndDictationPrivacy(t *testing.T) {
 	if !tt.HasText("fill me in") || tt.HasText("a future secret") {
 		t.Fatal("reveal must apply only to the current sentence")
 	}
-	if err = tt.Click("口语跟读"); err != nil {
-		t.Fatal(err)
-	}
+	chooseStudyMode(t, tt, "口语跟读")
 	if a.segment().ID != "a" || a.answer != "fill in" {
 		t.Fatal("mode switch lost sentence or draft")
 	}
-	if err = tt.Click("听写练习"); err != nil {
-		t.Fatal(err)
-	}
+	chooseStudyMode(t, tt, "听写练习")
 	if a.answer != "fill in" {
 		t.Fatal("dictation draft was cleared")
 	}
-	if err = tt.Click("收藏句子 a"); err != nil {
+	if err = tt.Click("标记句子 a"); err != nil {
 		t.Fatal(err)
 	}
 	marks, err := s.Bookmarks(ep)
@@ -112,9 +106,7 @@ func TestSidebarNavigationAndSettingsSubpages(t *testing.T) {
 	}
 	unlockAll(t, a)
 	tt = ui.NewTester(a.view, 1340, 900)
-	if err = tt.Click("口语跟读"); err != nil {
-		t.Fatal(err)
-	}
+	chooseStudyMode(t, tt, "口语跟读")
 	if a.item().Session.Mode != study.Shadow {
 		t.Fatal("mode switch did not change the study mode")
 	}

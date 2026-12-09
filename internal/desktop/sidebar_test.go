@@ -23,7 +23,7 @@ func TestSidebarFoldsIntoARailAndBack(t *testing.T) {
 		t.Fatal("folding must leave the icons only")
 	}
 	// The rail keeps every entry reachable.
-	if err := tt.Click("生词本"); err != nil || a.page != pageWords {
+	if err := tt.Click("收藏"); err != nil || a.page != pageCollection {
 		t.Fatalf("words: %v, page %d", err, a.page)
 	}
 	if err := tt.Click("设置"); err != nil || a.page != pageSettings {

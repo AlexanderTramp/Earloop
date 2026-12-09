@@ -121,11 +121,11 @@ func TestWordAndGrammarBooksKeepCardsWideEnoughToRead(t *testing.T) {
 	}{{1120, 1}, {1340, 2}} {
 		tt := newTester(a, c.width, 800)
 		tt.Frame()
-		var got [2]int
+		var got int
 		ui.NewTester(func(ctx *ui.Context) {
-			got = [2]int{a.cardColumns(ctx, wordCardMinWidth, 3), a.cardColumns(ctx, grammarCardMinWidth, 3)}
+			got = a.cardColumns(ctx, collectionCardMinWidth, 3)
 		}, c.width, 800).Frame()
-		if got[0] != c.cols || got[1] != c.cols {
+		if got != c.cols {
 			t.Fatalf("%d wide: columns %v, want %d", c.width, got, c.cols)
 		}
 	}

@@ -133,6 +133,9 @@ type app struct {
 	blurbs                   blurbs
 	lookup                   lookupState
 	grammar                  grammarState
+	overview                 overviewState
+	collection               collectionState
+	collectTab               int
 	rng                      loopRange // the AB loop over sentences
 	speak                    func(context.Context, string) error
 	edgeSpeak                func(context.Context, string, func()) error
@@ -159,10 +162,9 @@ type app struct {
 	systemDark             bool // the system is in dark mode
 	reduceMotion           bool // the desktop asks for less motion
 	vinyl                  vinylSpin
-	studyTools             ui.Handle // the page bar controls of the study page
 	studyTask              ui.Handle // the scrolling area of the study page task
 	studyTaskUsed          float32   // its height the task was last centred in
-	studyToolsUsed         float32   // their width the sentence list was last sized by
+	sidePanel              sidePanelState
 	wave                   appearanceWave
 	subscriptionsCollapsed bool
 	studyFrom              page // the page the study page was opened from
@@ -338,6 +340,7 @@ func (a *app) close() {
 	if a.closed {
 		return
 	}
+	a.saveSidePanel(nil)
 	a.closed = true
 	a.closeReview()
 	a.resetSegmentation()

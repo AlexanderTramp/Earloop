@@ -161,38 +161,6 @@ func (a *app) requestGrammar(s study.Segment, enrich bool) {
 	})
 }
 
-// grammarSwitch is the button among the playback options that shows and hides
-// the analysis. English episodes have it, outside dictation. Showing it puts it
-// on the sentence that is playing.
-func (a *app) grammarSwitch(c *ui.Context) {
-	if !a.grammarPossible() {
-		return
-	}
-	on := a.grammarSwitchOn()
-	b := button(c, "grammar-switch", "语法", "g-tree", groupedButton).Height(28).Padding(0, space2).Label("语法分析").Tooltip("语法分析")
-	if on {
-		b.TextColor(ink).Background(well)
-	}
-	if b.Clicked() {
-		if on {
-			a.prefs.GrammarAI = false
-			a.grammar.open = false
-			a.savePreferences()
-		} else {
-			a.analyseSentence(a.item().Session.SegmentID)
-		}
-	}
-}
-
-// grammarSwitchOn reports whether the analysis is showing in this episode's
-// grammar tab. The remembered GrammarAI preference alone does not light the
-// switch: entering a page starts unselected until the pane is opened again.
-func (a *app) grammarSwitchOn() bool {
-	item := a.item()
-	return item != nil && a.prefs.GrammarAI && a.grammar.open &&
-		a.grammar.episode == item.Episode.ID && a.sidebarTab == tabGrammar
-}
-
 // grammarToggle is a switch of the pane: outlined, and filled while it is on.
 func grammarToggle(c *ui.Context, key, label string, on *bool) {
 	b := button(c, key, label, "", secondaryButton).Height(28)

@@ -22,8 +22,7 @@ const (
 	pageImport
 	pageShows
 	pageHome
-	pageWords
-	pageGrammar
+	pageCollection
 	pageProfile
 	pageReviews
 	pageDiscover
@@ -104,11 +103,8 @@ func (a *app) sidebar(c *ui.Context) {
 				if navItem(c, "open-reviews", "复习清单", a.page == pageReviews, func() { sidebarIcon(c, "headphones") }).Clicked() {
 					a.page = pageReviews
 				}
-				if navItem(c, "open-words", "生词本", a.page == pageWords, func() { sidebarIcon(c, "book") }).Clicked() {
-					a.page = pageWords
-				}
-				if navItem(c, "open-grammar", "语法", a.page == pageGrammar, func() { sidebarIcon(c, "g-tree") }).Clicked() {
-					a.openGrammarBook()
+				if navItem(c, "open-collection", "收藏", a.page == pageCollection, func() { sidebarIcon(c, "bookmark") }).Clicked() {
+					a.openCollection(a.collectTab)
 				}
 				if a.prefs.StarMode && navItem(c, "open-profile", "学习星星", a.page == pageProfile, func() { sidebarIcon(c, "star") }).Clicked() {
 					a.page = pageProfile
@@ -246,11 +242,8 @@ func (a *app) sidebarRail(c *ui.Context) {
 		if railItem(c, "open-reviews", "复习清单", "headphones", a.page == pageReviews).Clicked() {
 			a.page = pageReviews
 		}
-		if railItem(c, "open-words", "生词本", "book", a.page == pageWords).Clicked() {
-			a.page = pageWords
-		}
-		if railItem(c, "open-grammar", "语法", "g-tree", a.page == pageGrammar).Clicked() {
-			a.openGrammarBook()
+		if railItem(c, "open-collection", "收藏", "bookmark", a.page == pageCollection).Clicked() {
+			a.openCollection(a.collectTab)
 		}
 		if a.prefs.StarMode && railItem(c, "open-profile", "学习星星", "star", a.page == pageProfile).Clicked() {
 			a.page = pageProfile

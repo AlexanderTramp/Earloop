@@ -226,9 +226,7 @@ func TestImportedSubtitleGroupsRoundTripAndStudyUI(t *testing.T) {
 	// The ordinary page retains complete sentence-loop controls; short-range
 	// exercise behavior is explicitly entered rather than inferred from import.
 	tt.Frame()
-	if err := tt.Click("听写练习"); err != nil {
-		t.Fatal(err)
-	}
+	chooseStudyMode(t, tt, "听写练习")
 	if tt.HasText("We need to finish this sentence.") || tt.HasText("Another sentence stays separate.") {
 		t.Fatal("dictation leaked imported answers")
 	}

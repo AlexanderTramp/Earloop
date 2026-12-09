@@ -46,6 +46,7 @@ func (a *app) view(c *ui.Context) {
 			shadowFireworks(c, a.celebration)
 		}
 	})
+	a.saveSidePanel(c)
 	a.finishDeletion()
 	a.finishReset()
 }
@@ -114,10 +115,8 @@ func (a *app) content(c *ui.Context) {
 		a.showsPage(c)
 	case pageDiscover:
 		a.discoverPage(c)
-	case pageWords:
-		a.wordsPage(c)
-	case pageGrammar:
-		a.grammarPage(c)
+	case pageCollection:
+		a.collectionPage(c)
 	case pageProfile:
 		if a.prefs.StarMode {
 			a.profilePage(c)

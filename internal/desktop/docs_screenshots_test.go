@@ -205,7 +205,10 @@ func TestReadmeScreenshots(t *testing.T) {
 			l := a.openLearning()
 			l.record.Length = 27
 			l.record.AddWatched(0, 16)
-			if err := tt().Click("口语跟读"); err != nil {
+			if err := tt().Click("学习方式"); err != nil {
+				t.Fatal(err)
+			}
+			if err := tt().ChooseMenuItem("口语跟读"); err != nil {
 				t.Fatal(err)
 			}
 		}},

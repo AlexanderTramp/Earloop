@@ -44,9 +44,7 @@ func TestLongTranscriptTrackSearchAndNavigation(t *testing.T) {
 	if err = tt.Click("定位句子 s79"); err != nil {
 		t.Fatalf("list did not follow the current sentence: %v", err)
 	}
-	if err = tt.Click("收藏  0"); err != nil {
-		t.Fatal(err)
-	}
+	choosePanelView(t, tt, "标记的句子  0")
 	if a.sidebarTab != tabBookmarks || tt.HasText("Sentence 3.") {
 		t.Fatal("bookmark tab must list only bookmarked sentences")
 	}
@@ -67,17 +65,17 @@ func TestBookmarkFromSentenceList(t *testing.T) {
 	tt := ui.NewTester(a.view, 1340, 900)
 
 	// A bookmark on another row saves that sentence and leaves playback where it was.
-	if err = tt.Click("收藏句子 b"); err != nil {
+	if err = tt.Click("标记句子 b"); err != nil {
 		t.Fatal(err)
 	}
-	if !a.bookmarks["b"] || a.segment().ID != "a" || !strings.Contains(a.notice, "已收藏") || !strings.Contains(a.notice, "Second line.") {
+	if !a.bookmarks["b"] || a.segment().ID != "a" || !strings.Contains(a.notice, "已标记") || !strings.Contains(a.notice, "Second line.") {
 		t.Fatalf("saved=%v, playing %s, notice %q", a.bookmarks, a.segment().ID, a.notice)
 	}
 	tt.Frame()
-	if err = tt.Click("取消收藏句子 b"); err != nil {
+	if err = tt.Click("取消标记句子 b"); err != nil {
 		t.Fatal(err)
 	}
-	if a.bookmarks["b"] || !strings.Contains(a.notice, "已取消收藏") {
+	if a.bookmarks["b"] || !strings.Contains(a.notice, "已取消标记") {
 		t.Fatal("second click must take the bookmark back and say so")
 	}
 }

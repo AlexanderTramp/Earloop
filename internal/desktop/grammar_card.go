@@ -16,11 +16,6 @@ import (
 // enough for a marked-up sentence and its notes without folding the video away.
 const grammarPanelWidth float32 = 460
 
-// grammarAvailable reports whether the page has an analysis: the learner
-// switched it on, and the episode is English and not in dictation, where the
-// sentence is the answer.
-func (a *app) grammarAvailable() bool { return a.prefs.GrammarAI && a.grammarPossible() }
-
 // grammarPossible reports whether the page can analyse sentences: the episode
 // is English and not in dictation, where the sentence is the answer.
 func (a *app) grammarPossible() bool {

@@ -244,7 +244,7 @@ func TestStarModeRequiresExplicitOptIn(t *testing.T) {
 func TestEntriesUseTheRainbowPalette(t *testing.T) {
 	rainbowOn = true
 	defer func() { rainbowOn = false }()
-	for _, key := range []string{"open-library", "open-words", "open-profile", "open-settings", "a-key-long-enough-to-overflow-the-hash-many-times-over-and-over"} {
+	for _, key := range []string{"open-library", "open-collection", "open-profile", "open-settings", "a-key-long-enough-to-overflow-the-hash-many-times-over-and-over"} {
 		found := false
 		for _, p := range rainbowPastels {
 			found = found || tintOf(key) == p

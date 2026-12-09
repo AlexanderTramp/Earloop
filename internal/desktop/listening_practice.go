@@ -224,7 +224,7 @@ func (a *app) practiceMethodMenu(c *ui.Context, style buttonStyle, height float3
 	}
 	current := method.options[*method.selected]
 	label := method.name + "：" + current
-	b := button(c, "practice-method", current, "", style).Height(height).Label(label).Tooltip(label)
+	b := selectButtonIn(c, "practice-method", current, style).Height(height).Label(label).Tooltip(label)
 	if style == groupedButton {
 		b.Padding(0, space2)
 	} else {

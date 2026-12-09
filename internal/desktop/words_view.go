@@ -11,38 +11,16 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// wordsPage is the word book: the words saved from subtitles, newest first,
-// each with the sentence it came from.
-func (a *app) wordsPage(c *ui.Context) {
+func (a *app) wordBookHeading(c *ui.Context) {
 	book := a.words()
-	words := book.Newest()
 	_, due := a.wordProgress(study.ReviewDay(time.Now()))
 	ui.Row(c.Key("words-heading")).FillWidth().Gap(space3).AlignItems(ui.Center).Children(func() {
-		caption(c, fmt.Sprintf("%d 个生词 · %d 个已认识", len(words), len(book.Known))).Grow(1)
+		caption(c, fmt.Sprintf("%d 个生词 · %d 个已认识", len(book.Words), len(book.Known))).Grow(1)
 		if len(due) > 0 {
 			button(c, "words-review-start", fmt.Sprintf("复习生词 · %d 个", len(due)), "headphones", secondaryButton).Height(heightLarge).OnClick(func() { a.startWordReview(due) })
 		}
 	})
-	if len(words) == 0 {
-		note(c, "还没有生词。")
-		return
-	}
-	cols := a.cardColumns(c, wordCardMinWidth, 3)
-	rows := cardRows(len(words), cols)
-	a.lookup.list.Key = func(i int) any { return words[rows[i][0]].ID }
-	staggeredList(c, "word-list", &a.lookup.list, len(rows), 0, func(row int, entry listEntry) {
-		cardGrid(c, "word-cards-"+words[rows[row][0]].ID, cols).Children(func() {
-			for column, w := range words[rows[row][0]:rows[row][1]] {
-				el := entry.apply(listCard(c, "word-row-"+w.ID), row, column, cols)
-				a.wordRow(c, el, w)
-			}
-		})
-	}).Grow(1).FillWidth()
 }
-
-// wordCardMinWidth keeps a word card wide enough that its sentence and
-// translation read on a line or two: narrower windows get fewer columns.
-const wordCardMinWidth float32 = 460
 
 func (a *app) wordRow(c *ui.Context, el ui.Element, w wordbook.Word) {
 	sourceIndex := a.itemIndex(w.EpisodeID)
@@ -147,7 +125,7 @@ func (a *app) learnSettings(c *ui.Context) {
 		book := a.words()
 		settingRow(c, "已保存", fmt.Sprintf("%d 个生词，%d 个已认识", len(book.Words), len(book.Known)), func() {
 			if button(c, "settings-open-words", "打开生词本", "book", secondaryButton).Clicked() {
-				a.page = pageWords
+				a.openCollection(collectWords)
 			}
 		})
 		settingRow(c, "已认识的词", "", func() {

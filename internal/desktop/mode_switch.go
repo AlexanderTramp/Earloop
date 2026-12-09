@@ -8,37 +8,32 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// modeSwitch is the switch between watching, shadowing and dictation. An
-// ability opens when the one before it is done: until then it shows a lock,
-// and a click says what is left to do instead of opening it.
-func (a *app) modeSwitch(c *ui.Context) {
+// modeSwitch is the menu that chooses between watching, shadowing and
+// dictation, and shows the chosen one. An ability opens when the one before it
+// is done: until then the menu marks it, and choosing it says what is left to
+// do instead of opening it. style and height are those of the other buttons
+// of the row it stands in.
+func (a *app) modeSwitch(c *ui.Context, style buttonStyle, height float32) {
 	modes := offeredModes()
 	current := a.item().Session.Mode
-	buttons := make([]ui.Element, len(modes))
-	ui.Row(c.Key("study-mode")).Padding(2).Gap(2).Background(well).Radius(radiusControl + 2).Children(func() {
-		for i, mode := range modes {
-			locked := !a.modeUnlocked(mode.value)
-			b := ui.ButtonBase(c.Key(fmt.Sprintf("study-mode-%d", i))).Label(mode.name).Height(heightControl-4).Padding(0, space3).Gap(space1).Radius(radiusControl).TextColor(muted)
-			if mode.value == current {
-				segmentOn(b, modeTint(i))
-			} else if b.Hovered() {
-				b.TextColor(ink)
+	name := modeName(current)
+	b := selectButtonIn(c, "study-mode", name, style).Height(height).Label("学习方式").Tooltip("学习方式：" + name)
+	if style == groupedButton {
+		b.Padding(0, space2)
+	}
+	b.PopoverMenuButton(func(m *ui.Menu) {
+		for _, mode := range modes {
+			item := m.Item(mode.name).Radio(mode.value == current)
+			if !a.modeUnlocked(mode.value) {
+				item.Subtitle("未解锁")
 			}
-			buttons[i] = b
-			if b.Children(func() {
-				if locked {
-					icon(c, "lock", 12)
-				}
-				ui.Text(c, mode.name).FontSize(fontSmall).Bold().SingleLine()
-			}).Clicked() {
+			if item.Chosen() {
 				a.chooseMode(mode.value)
 			}
 		}
 	})
-	for i, mode := range modes {
-		if a.lockHint == mode.value {
-			a.lockHintCard(c, buttons[i], mode.value)
-		}
+	if a.lockHint != "" {
+		a.lockHintCard(c, b, a.lockHint)
 	}
 }
 

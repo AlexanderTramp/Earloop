@@ -1,6 +1,7 @@
 package desktop
 
 import (
+	"fmt"
 	"path/filepath"
 	"reflect"
 	"testing"
@@ -104,7 +105,7 @@ func TestSentencePanelSearch(t *testing.T) {
 			}
 			tt.Type(test.query)
 			tt.Frame()
-			if !tt.HasText("字幕  6") || !tt.HasText("匹配 1 句") {
+			if !tt.HasText(fmt.Sprintf("字幕  %d / 6", a.index()+1)) || !tt.HasText("匹配 1 句") {
 				t.Fatal("search must keep the transcript count and show its own")
 			}
 			var hidden []string
@@ -129,13 +130,9 @@ func TestSentencePanelSavedTabs(t *testing.T) {
 	a.loadGrammarNotes(a.item().Episode)
 	a.prefs.GrammarAI = true
 	tt := ui.NewTester(a.sentencePanel, 390, 1000)
-	if err := tt.Click("收藏  2"); err != nil {
-		t.Fatal(err)
-	}
+	choosePanelView(t, tt, "标记的句子  2")
 	assertPanelRows(t, tt, []string{"a", "f"}, []string{"b", "c", "d", "e"})
-	if err := tt.Click("语法  2"); err != nil {
-		t.Fatal(err)
-	}
+	choosePanelView(t, tt, "语法分析过的句子  2")
 	assertPanelRows(t, tt, []string{"b", "f"}, []string{"a", "c", "d", "e"})
 	if err := tt.Click("字幕搜索"); err != nil {
 		t.Fatal(err)
@@ -168,10 +165,9 @@ func TestSentencePanelDictationPrivacy(t *testing.T) {
 		}
 	}
 	assertHidden()
-	for _, tab := range []string{"收藏  2", "语法  2", "字幕  6"} {
-		if err := tt.Click(tab); err != nil {
-			t.Fatal(err)
-		}
+	// Every filter of the 字幕 tab keeps the sentences hidden.
+	for _, tab := range []int{tabBookmarks, tabGrammar, tabSentences} {
+		a.sidebarTab = tab
 		assertHidden()
 	}
 	a.revealed = true
@@ -189,10 +185,34 @@ func TestSentencePanelDictationPrivacy(t *testing.T) {
 func TestSentencePanelHeaderWrap(t *testing.T) {
 	a := panelApp(t)
 	tt := ui.NewTester(a.sentencePanel, 390, 800)
-	for _, label := range []string{"字幕  6", "收藏  2", "语法  2", "字幕搜索"} {
+	for _, label := range []string{fmt.Sprintf("字幕  %d / 6", a.index()+1), "面板视图", "字幕搜索"} {
 		r, ok := tt.Find(label)
 		if !ok || r.X < 0 || r.Y < 0 || r.X+r.W > 390 || r.Y+r.H > 800 {
 			t.Fatalf("header control %q overflows the compact column: %+v", label, r)
 		}
 	}
+}
+
+// choosePanelView picks an entry of the menu of the panel's views.
+func choosePanelView(t *testing.T, tt *ui.Tester, item string) {
+	t.Helper()
+	if err := tt.Click("面板视图"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.ChooseMenuItem(item); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+}
+
+// chooseStudyMode picks an entry of the menu of the study modes.
+func chooseStudyMode(t *testing.T, tt *ui.Tester, name string) {
+	t.Helper()
+	if err := tt.Click("学习方式"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.ChooseMenuItem(name); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
 }

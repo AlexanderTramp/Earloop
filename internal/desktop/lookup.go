@@ -55,7 +55,6 @@ type lookupState struct {
 	anchor   ui.Handle // the clicked word in this frame's tree
 	anchored bool
 	notes    map[string]*wordNote
-	list     ui.ListState // the word book page
 }
 
 func (a *app) lookupOn() bool { return a.prefs.Lookup }
@@ -401,7 +400,7 @@ func (a *app) cardActions(c *ui.Context, id string, entry dict.Entry, target *wo
 		if isSaved {
 			if button(c, "word-in-book", "已在生词本", "check", secondaryButton).Clicked() {
 				a.lookup.target = nil
-				a.page = pageWords
+				a.openCollection(collectWords)
 			}
 			return
 		}

@@ -37,8 +37,10 @@ func TestPracticeListeningModes(t *testing.T) {
 				t.Fatal("blind reveal carried over to the next sentence")
 			}
 			studyClick(t, tt, "上一句")
+			if !a.player.Playing() {
+				t.Fatal("the previous sentence must start playing")
+			}
 			studyClick(t, tt, "循环本句")
-			studyClick(t, tt, "听本句")
 			a.player.Seek(seconds(seg.End))
 			a.seekSettles = time.Time{}
 			tt.Frame()
@@ -53,7 +55,7 @@ func TestPracticeListeningModes(t *testing.T) {
 				t.Fatal("blind listening did not stop on the current sentence")
 			}
 
-			studyClick(t, tt, "听写练习")
+			chooseStudyMode(t, tt, "听写练习")
 			studyClick(t, tt, "第 1 个词")
 			tt.Type("my draft")
 			if _, ok := tt.AccessByRole(ui.RoleMenuButton, "听写方式：整句听写"); !ok {
@@ -140,7 +142,7 @@ func TestStudyListeningPractice(t *testing.T) {
 			}
 			studyClick(t, tt, "查看原句")
 			studyClick(t, tt, "重新隐藏原句")
-			studyClick(t, tt, "听写练习")
+			chooseStudyMode(t, tt, "听写练习")
 			tt.Advance(200 * time.Millisecond)
 			studyReview, studyReviewOK := tt.Find("加入复习")
 			studyCheck, studyCheckOK := tt.Find("检查答案")

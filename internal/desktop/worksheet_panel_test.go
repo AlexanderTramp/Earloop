@@ -84,12 +84,8 @@ func TestWorksheetPracticeIsAnsweredAndKept(t *testing.T) {
 	// Tall enough to show every task without scrolling.
 	tt := ui.NewTester(a.sentencePanel, 340, 3600)
 	tt.Frame()
-	if !tt.HasText("练习  0/9") {
-		t.Fatalf("tab does not show the work to do: %v", tt.Texts())
-	}
-	if err := tt.Click("练习  0/9"); err != nil {
-		t.Fatal(err)
-	}
+	// The menu lists the work to do.
+	choosePanelView(t, tt, "练习  0/9")
 	tt.Frame()
 	for _, text := range []string{"听主旨", "词汇", "小测", "配对", "补字母", "已完成 0 / 9 · 答对 0", "下载原 PDF"} {
 		if !tt.HasText(text) {
@@ -155,17 +151,10 @@ func TestWorksheetPracticeIsAnsweredAndKept(t *testing.T) {
 	}
 
 	// Leaving the tab and the episode keeps the work.
-	if err := tt.Click("字幕  7"); err != nil {
-		t.Fatal(err)
-	}
+	choosePanelView(t, tt, "字幕  7")
 	a.selectEpisode(0)
 	tt.Frame()
-	if !tt.HasText("练习  4/9") {
-		t.Fatalf("progress was lost on reopening: %v", tt.Texts())
-	}
-	if err := tt.Click("练习  4/9"); err != nil {
-		t.Fatal(err)
-	}
+	choosePanelView(t, tt, "练习  4/9")
 	tt.Frame()
 	if !tt.HasText("react with anger") || a.worksheet.typed[0] != "Shipping" {
 		t.Fatal("what was shown and typed is not back")
@@ -231,9 +220,10 @@ func TestWorksheetTabGoesWhileAnswersAreHidden(t *testing.T) {
 	}
 	a.listening.Blind = blindOff
 	tt.Frame()
-	if !tt.HasText("练习  0/9") {
-		t.Fatal("the tab does not come back")
+	if !tt.HasText("面板视图") {
+		t.Fatal("the menu does not come back")
 	}
+	choosePanelView(t, tt, "练习  0/9")
 }
 
 func TestWorksheetFetchFailures(t *testing.T) {

@@ -128,7 +128,7 @@ func TestWorkspaceLayouts(t *testing.T) {
 				case "settings-learn":
 					a.openSettings(settingsLearn)
 				case "words":
-					a.page = pageWords
+					a.openCollection(collectWords)
 					for n, w := range []wordbook.Word{
 						{ID: "emerge", Word: "emerging", IPA: "i'mə:dʒ", Meaning: "vi. 浮现, 形成, 出现, (事实)显露", Context: "这里指想法逐渐显现出来。", Tag: "四级", Sentence: "A new idea is emerging.", SentenceZh: "一个新想法正在浮现。", EpisodeID: "example", EpisodeTitle: "Everyday English · Fill Me In", Start: 4},
 						{ID: "context", Word: "context", IPA: "'kɔntekst", Meaning: "n. 上下文, 语境, 背景", Tag: "四级", Sentence: "It makes more sense in context.", SentenceZh: "结合上下文，就更容易理解了。", EpisodeID: "example", EpisodeTitle: "Everyday English · Fill Me In", Start: 20},
