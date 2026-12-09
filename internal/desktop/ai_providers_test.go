@@ -7,9 +7,11 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"earloop/internal/library"
 	"earloop/internal/providers"
+	"github.com/egoist/mygo/ui"
 )
 
 func newProviderApp(t *testing.T) (*app, fakeSecrets) {
@@ -97,7 +99,9 @@ func TestAddProviderFetchModelsTestAndAssign(t *testing.T) {
 	}
 	// A rejected key is reported, not swallowed.
 	secrets[providers.KeyAccount("custom")] = []byte("wrong")
-	a.keys.forget("custom") // the session remembers the key it read
+	a.keys.forget("custom")              // the session remembers the key it read
+	tt.Advance(answerLife + time.Second) // the button shows 连接正常 until then
+	tt.Frame()
 	if err := tt.Click("测试连接"); err != nil {
 		t.Fatal(err)
 	}
@@ -216,5 +220,54 @@ func TestConnectionWithoutModelsSaysSo(t *testing.T) {
 	}
 	if got := a.prov.status["p"]; !strings.HasPrefix(got, "请先获取模型") {
 		t.Fatalf("status = %q", got)
+	}
+}
+
+// Every action of the provider editor answers on its own button, or in a
+// notice, and none of them takes a line of the form: saving turns the button
+// into 已保存 for a moment, a fetch in flight shows on the fetch button, and a
+// failed fetch is an error notice.
+func TestProviderEditorAnswersEachClick(t *testing.T) {
+	a, _ := newProviderApp(t)
+	a.prov.settings = providers.Settings{Providers: []providers.Provider{{ID: "p", Name: "P", BaseURL: "http://127.0.0.1:1/v1", Models: []string{"fast", "smart"}}}}
+	tt := newTester(a, 1340, 900)
+	if err := tt.Click("编辑服务商 P"); err != nil {
+		t.Fatal(err)
+	}
+	form, _ := tt.Find("API Key")
+	if err := tt.Click("保存"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if _, ok := tt.AccessByRole(ui.RoleButton, "已保存"); !ok {
+		t.Fatal("saving must show on the save button")
+	}
+	if again, _ := tt.Find("API Key"); again.Y != form.Y {
+		t.Fatalf("the answer must not move the form: %v -> %v", form.Y, again.Y)
+	}
+	tt.Advance(answerLife + time.Second)
+	tt.Frame()
+	if _, ok := tt.AccessByRole(ui.RoleButton, "保存"); !ok {
+		t.Fatal("the save button must go back to its label")
+	}
+	if err := tt.Click("模型 smart"); err != nil {
+		t.Fatal(err)
+	}
+	if a.prov.settings.Default != "p/smart" || a.notice != "默认模型：smart" {
+		t.Fatalf("choosing a model must say so: %q %q", a.prov.settings.Default, a.notice)
+	}
+
+	a.startBusy(modelsKey("p"), "正在获取模型…")
+	tt.Frame()
+	if fetch, ok := tt.AccessByRole(ui.RoleButton, "获取中…"); !ok || !fetch.Disabled {
+		t.Fatalf("a fetch in flight must show on its button and take no clicks: %+v", fetch)
+	}
+	if save, ok := tt.AccessByRole(ui.RoleButton, "保存"); !ok || !save.Disabled {
+		t.Fatal("the other buttons of the editor wait for the fetch")
+	}
+	a.endBusy(modelsKey("p"))
+	a.setFailure(modelsKey("p"), "获取失败：服务商拒绝了请求")
+	if a.err != "获取失败：服务商拒绝了请求" {
+		t.Fatalf("a failed fetch must be an error notice: %q", a.err)
 	}
 }

@@ -404,7 +404,10 @@ func (a *app) libraryCard(c *ui.Context, el ui.Element, i int) {
 // width button with a hairline below it and a fill when selected or hovered.
 func listRow(c *ui.Context, label string, selected bool, body func()) ui.Element {
 	b := ui.ButtonBase(c).FillWidth().Padding(space4, space3).BorderWidth(0, 0, 1, 0).BorderColor(line).Label(label)
-	if selected || b.Hovered() {
+	switch {
+	case b.Pressed():
+		b.Background(pressed)
+	case selected || b.Hovered():
 		b.Background(well)
 	}
 	return b.Children(func() {

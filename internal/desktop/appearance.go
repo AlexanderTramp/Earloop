@@ -25,6 +25,50 @@ const (
 // action, cancel and skip included, is secondary with a hairline outline.
 // Quiet outline-free text buttons exist only as groupedButton.
 func button(c *ui.Context, key, label, name string, style buttonStyle) ui.Element {
+	return buttonWith(c, key, label, name, style, false)
+}
+
+// buttonAnswer is what a button says for a moment after its action: the label
+// it shows, and when that was first drawn.
+type buttonAnswer struct {
+	label string
+	since time.Time
+}
+
+// answerLife is how long a button keeps its answer before it is itself again.
+const answerLife = 2 * time.Second
+
+// flashAnswer makes the button with key show label, behind a check, for answerLife.
+func (a *app) flashAnswer(key, label string) {
+	if a.answers == nil {
+		a.answers = map[string]*buttonAnswer{}
+	}
+	a.answers[key] = &buttonAnswer{label: label}
+}
+
+// answerButton is a button that tells the learner what its action did: while
+// it works it shows busyLabel behind a spinner and takes no clicks, and when
+// it is done it shows its answer behind a check, then goes back to its label.
+// The answer takes the button's own place, so no line of status is needed.
+func (a *app) answerButton(c *ui.Context, key, label, name string, style buttonStyle, busyLabel string, busy bool) ui.Element {
+	if busy {
+		return buttonWith(c, key, busyLabel, name, style, true).Disabled(true)
+	}
+	if shown := a.answers[key]; shown != nil {
+		if shown.since.IsZero() {
+			shown.since = c.Now()
+		}
+		if left := answerLife - c.Now().Sub(shown.since); left > 0 {
+			c.After(left)
+			return buttonWith(c, key, shown.label, "check", style, false)
+		}
+		delete(a.answers, key)
+	}
+	return buttonWith(c, key, label, name, style, false)
+}
+
+// buttonWith draws a button; spinning puts a spinner where the icon goes.
+func buttonWith(c *ui.Context, key, label, name string, style buttonStyle, spinning bool) ui.Element {
 	b := ui.ButtonBase(c.Key(key)).Label(label).Height(heightControl).Padding(0, space3).Gap(space2).Radius(radiusControl).TextColor(ink).FontSize(fontSmall)
 	bg := ui.Color{}
 	switch style {
@@ -58,7 +102,12 @@ func button(c *ui.Context, key, label, name string, style buttonStyle) ui.Elemen
 		b.LinearGradient(rainbowGradient(90))
 	}
 	b.Children(func() {
-		if name != "" {
+		switch {
+		case spinning && style == primaryButton:
+			ui.Spinner(c).TextColor(onInk)
+		case spinning:
+			ui.Spinner(c).TextColor(ink)
+		case name != "":
 			icon(c, name, 15)
 		}
 		ui.Text(c, label).SingleLine()

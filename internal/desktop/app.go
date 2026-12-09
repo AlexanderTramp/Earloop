@@ -90,8 +90,9 @@ type app struct {
 	lastSave            time.Time
 	lastPersisted       string
 	err, notice         string
-	noticeShown         string    // the notice the toast is timing
-	noticeSince         time.Time // when the toast first showed it
+	noticeShown         string                   // the notice the toast is timing
+	answers             map[string]*buttonAnswer // what buttons show after their action, by key
+	noticeSince         time.Time                // when the toast first showed it
 	importing, closed   bool
 	// needsSetup is set while the first-run setup, which asks for the learner's
 	// region, is on screen.

@@ -25,9 +25,20 @@ func (a *app) settingsNav(c *ui.Context) {
 
 // settingsSection 渲染一个小节：标题在上，其下是装着各设置项的卡片。
 func settingsSection(c *ui.Context, heading string, rows func()) {
+	settingsSectionWith(c, heading, nil, rows)
+}
+
+// settingsSectionWith 与 settingsSection 相同，标题右侧可放控件（如“获取模型”）。
+func settingsSectionWith(c *ui.Context, heading string, trailing, rows func()) {
 	ui.Column(c).FillWidth().Gap(space3).Children(func() {
-		ui.Text(c, heading).FontSize(fontSmall).Bold().TextColor(muted)
-		ui.Column(c).FillWidth().Background(surface).Border(1, line).Radius(radiusCard).Children(func() {
+		ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, heading).FontSize(fontSmall).Bold().TextColor(muted)
+			if trailing != nil {
+				ui.Box(c).Grow(1)
+				trailing()
+			}
+		})
+		ui.Column(c).FillWidth().Background(surface).Border(1, line).Radius(radiusCard).Clip().Children(func() {
 			settingsCardRows = 0
 			defer func() { settingsCardRows = -1 }()
 			rows()
@@ -47,6 +58,35 @@ func settingsItem(c *ui.Context, body func()) {
 	}
 	settingsCardRows++
 	ui.Column(c).FillWidth().Padding(space3, space4).Gap(space2).Children(body)
+}
+
+// settingsRaw 渲染卡片里自带内边距的一项（整行可点的列表行）：只画分隔线，不加内边距。
+func settingsRaw(c *ui.Context, body func()) {
+	if settingsCardRows < 0 {
+		body()
+		return
+	}
+	if settingsCardRows > 0 {
+		divider(c)
+	}
+	settingsCardRows++
+	ui.Column(c).FillWidth().Children(body)
+}
+
+// settingsRowButton 渲染卡片里整行可点的一项：悬停、按下和选中时换底色；first 为
+// false 时，顶部画一条细线与上一行隔开。
+func settingsRowButton(c *ui.Context, label string, selected, first bool, body func()) ui.Element {
+	b := ui.ButtonBase(c).FillWidth().Padding(space3, space4).Label(label)
+	if !first {
+		b.BorderWidth(1, 0, 0, 0).BorderColor(line)
+	}
+	switch {
+	case b.Pressed():
+		b.Background(pressed)
+	case selected || b.Hovered():
+		b.Background(well)
+	}
+	return b.Children(body)
 }
 
 // settingsNote 在卡片里渲染一行说明文字，作为独立的一项。

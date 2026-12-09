@@ -60,8 +60,10 @@ type providerState struct {
 	pickQuery string
 	pickList  *ui.ListState
 
-	busy   map[string]string // provider id -> what it is doing
-	status map[string]string // provider id -> outcome of its last action
+	// busy and status are keyed by the provider id for the connection
+	// section and by modelsKey for the model section.
+	busy   map[string]string // what it is doing
+	status map[string]string // outcome of its last action
 
 	usage     []library.UsageRow
 	usageDays int // 0 means all time
@@ -260,15 +262,16 @@ func (a *app) fetchModels() {
 	p := a.prov.draft
 	var models []string
 	var err error
-	a.startBusy(p.ID, "正在获取模型…")
+	key := modelsKey(p.ID)
+	a.startBusy(key, "正在获取模型…")
 	a.background(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		models, err = providers.FetchModels(ctx, nil, p.BaseURL, a.probeKey(p.ID, typed))
 	}, func() {
-		a.endBusy(p.ID)
+		a.endBusy(key)
 		if err != nil {
-			a.setStatus(p.ID, "获取失败："+err.Error())
+			a.setFailure(key, "获取失败："+err.Error())
 			return
 		}
 		current, ok := a.prov.settings.Find(p.ID)
@@ -282,10 +285,8 @@ func (a *app) fetchModels() {
 			a.prov.draft = current
 		}
 		a.persistProviders()
-		a.setStatus(p.ID, fmt.Sprintf("已获取 %d 个模型", len(models)))
-		if a.prov.settings.Default == "" {
-			a.setStatus(p.ID, a.prov.status[p.ID]+"，点击下面的一个模型设为默认")
-		}
+		a.setStatus(key, fmt.Sprintf("已获取 %d 个模型", len(models)))
+		a.flashAnswer("fetch-models", fmt.Sprintf("已获取 %d 个", len(models)))
 	})
 }
 
@@ -327,7 +328,7 @@ func (a *app) testProvider() {
 	p := a.prov.draft
 	model := a.testModel(p)
 	if model == "" {
-		a.setStatus(p.ID, "请先获取模型，或手动添加一个模型名，再测试。")
+		a.setFailure(p.ID, "请先获取模型，或手动添加一个模型名，再测试。")
 		return
 	}
 	var took time.Duration
@@ -340,30 +341,48 @@ func (a *app) testProvider() {
 	}, func() {
 		a.endBusy(p.ID)
 		if err != nil {
-			a.setStatus(p.ID, "连接失败："+err.Error())
+			a.setFailure(p.ID, "连接失败："+err.Error())
 			return
 		}
 		a.setStatus(p.ID, fmt.Sprintf("连接正常 · %s · %d ms", model, took.Milliseconds()))
+		a.flashAnswer("test-provider", fmt.Sprintf("连接正常 · %d ms", took.Milliseconds()))
 	})
 }
 
-// setStatus tells the learner how the last action on provider id went.
-func (a *app) setStatus(id, text string) {
+// modelsKey is the key of the model section of provider id in the maps of
+// providerState.
+func modelsKey(id string) string { return id + "/models" }
+
+// working reports whether anything is under way for provider id, in either
+// of its sections; its buttons then take no clicks.
+func (pv *providerState) working(id string) bool {
+	return pv.busy[id] != "" || pv.busy[modelsKey(id)] != ""
+}
+
+// setStatus records the outcome of the last action.
+func (a *app) setStatus(key, text string) {
 	if a.prov.status == nil {
 		a.prov.status = map[string]string{}
 	}
-	a.prov.status[id] = text
+	a.prov.status[key] = text
 }
 
-func (a *app) startBusy(id, what string) {
+// setFailure records an action that did not work and says so in a notice that
+// stays until it is closed.
+func (a *app) setFailure(key, text string) {
+	a.setStatus(key, text)
+	a.reportError(text)
+}
+
+func (a *app) startBusy(key, what string) {
 	if a.prov.busy == nil {
 		a.prov.busy = map[string]string{}
 	}
-	a.prov.busy[id] = what
-	delete(a.prov.status, id)
+	a.prov.busy[key] = what
+	delete(a.prov.status, key)
 }
 
-func (a *app) endBusy(id string) { delete(a.prov.busy, id) }
+func (a *app) endBusy(key string) { delete(a.prov.busy, key) }
 
 // addModel adds a model name by hand, for services that list none.
 func (a *app) addModel() {
@@ -377,6 +396,7 @@ func (a *app) addModel() {
 	a.prov.draft = p
 	a.prov.modelInput = ""
 	a.persistProviders()
+	a.notice = "已添加 " + name
 }
 
 // chooseModel assigns ref to a task, or to the default for taskDefault.
