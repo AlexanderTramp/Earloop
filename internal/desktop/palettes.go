@@ -6,52 +6,60 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// colorPalette is a colour theme described by two seed colours. Its light and
-// dark skins are derived from them (lightSkin, darkSkin), so a palette is one
-// line and every one keeps text readable in both appearances.
+// colorPalette is a classic colour scheme: the grounds, the text and the one
+// accent of each appearance, as the scheme defines them, and the other colours
+// of the scheme, which only the theme picker shows. Every ground and the text
+// come from one hand-tuned ramp, so a palette is coordinated by construction;
+// the rest of a skin (hover and press fills, hairlines, muted text, shadows) is
+// derived from them by mixing, never invented.
 type colorPalette struct {
-	id, name string
-	primary  string // the pigment of ink: primary buttons, selection, progress
-	tint     string // the paper: grounds, sidebar and fills are washed with it
+	id, name    string
+	light, dark tones
+	others      []string // the scheme's other colours, for the picker
+}
+
+// tones are the colours a scheme fixes in one appearance (hex). An empty
+// surface is derived: a white wash of the canvas in light, the sidebar in dark.
+type tones struct {
+	canvas, sidebar, surface, ink, accent string
 }
 
 // colorPalettes are the colour themes after the grayscale, in the order
-// settings shows them. The first group is the app's own; the rest follow the
-// scenes of https://chinesecoloratlas.com/zh-Hans/palettes. Each is named after
-// its main traditional colour (the scene survives only in its id) and seeded by
-// that colour and a supporting colour that tints the paper.
+// settings shows them. The first is the default.
 var colorPalettes = []colorPalette{
-	{"guofeng", "国风", "#2B4C54", "#D9C9A0"},
-	{"yanyu", "烟雨", "#2F4D6B", "#A9C7D8"},
-	{"zhusha", "朱砂", "#8C3B2E", "#E0B8A6"},
-	{"songbai", "松柏", "#3F5B3A", "#B5C99A"},
-	{"ouhe", "藕荷", "#5B4670", "#C9AACF"},
-	{"chase", "茶色", "#6B4A2F", "#D4B98A"},
-
-	{"guochao-brand", "朱金", "#ff4c00", "#eacd76"},
-	{"song-dynasty", "天水碧", "#5aa4ae", "#c0ebd7"},
-	{"chinese-wedding", "红藕", "#ff2121", "#e4c6d0"},
-	{"tea-culture", "竹青", "#789262", "#9e8368"},
-	{"ink-wash-web", "墨朱", "#ff4c00", "#758a99"},
-	{"ming-palace", "赤青", "#ff4c00", "#7bcfa6"},
-	{"spring-festival", "大红", "#ff2121", "#ffb3a7"},
-	{"mid-autumn", "月白", "#d6ecf0", "#f0c239"},
-	{"ancient-illustration", "胭脂", "#9d2933", "#ecd452"},
-	{"dunhuang-silk-road", "砂绿", "#5f7955", "#955539"},
-	{"blue-white-porcelain", "孔雀蓝", "#4994c4", "#c0ebd7"},
-	{"literati-study", "玄青", "#3d3b4f", "#789262"},
-	{"beauty-cosmetics", "桃红", "#9d2933", "#f47983"},
-	{"premium-jewelry", "真紫", "#80515f", "#d8a7ad"},
-	{"wellness-spa", "艾绿", "#a4e2c6", "#a4e2c6"},
-	{"museum-exhibition", "元青", "#2c3139", "#cd8061"},
-	{"saas-dashboard", "青冥", "#2A3A44", "#C9BFA8"},
-	{"children-education", "桃夭", "#f6bec8", "#fff143"},
-	{"autumn-editorial", "秋香", "#bf9c46", "#955539"},
-	{"fragrance-candle", "雪青", "#e4c6d0", "#b0a4e3"},
-	{"architecture-interior", "铜绿", "#549688", "#9a6655"},
+	{
+		id: "gruvbox", name: "Gruvbox",
+		light:  tones{canvas: "#FBF1C7", sidebar: "#EBDBB2", surface: "#F9F5D7", ink: "#3C3836", accent: "#D65D0E"},
+		dark:   tones{canvas: "#282828", sidebar: "#32302F", surface: "#3C3836", ink: "#EBDBB2", accent: "#D65D0E"},
+		others: []string{"#CC241D", "#D79921", "#98971A", "#689D6A", "#458588", "#B16286"},
+	},
+	{
+		id: "solarized", name: "Solarized",
+		light:  tones{canvas: "#FDF6E3", sidebar: "#EEE8D5", ink: "#073642", accent: "#268BD2"},
+		dark:   tones{canvas: "#002B36", sidebar: "#073642", ink: "#EEE8D5", accent: "#268BD2"},
+		others: []string{"#B58900", "#CB4B16", "#DC322F", "#D33682", "#6C71C4", "#2AA198", "#859900"},
+	},
+	{
+		id: "nord", name: "Nord",
+		light:  tones{canvas: "#ECEFF4", sidebar: "#E5E9F0", ink: "#2E3440", accent: "#5E81AC"},
+		dark:   tones{canvas: "#2E3440", sidebar: "#3B4252", ink: "#ECEFF4", accent: "#5E81AC"},
+		others: []string{"#8FBCBB", "#88C0D0", "#BF616A", "#D08770", "#EBCB8B", "#A3BE8C", "#B48EAD"},
+	},
+	{
+		id: "catppuccin", name: "Catppuccin",
+		light:  tones{canvas: "#EFF1F5", sidebar: "#E6E9EF", ink: "#4C4F69", accent: "#8839EF"},
+		dark:   tones{canvas: "#1E1E2E", sidebar: "#181825", surface: "#313244", ink: "#CDD6F4", accent: "#8839EF"},
+		others: []string{"#D20F39", "#FE640B", "#DF8E1D", "#40A02B", "#179299", "#1E66F5", "#EA76CB"},
+	},
+	{
+		id: "rose-pine", name: "Rosé Pine",
+		light:  tones{canvas: "#FAF4ED", sidebar: "#F2E9E1", surface: "#FFFAF3", ink: "#575279", accent: "#286983"},
+		dark:   tones{canvas: "#191724", sidebar: "#1F1D2E", surface: "#26233A", ink: "#E0DEF4", accent: "#31748F"},
+		others: []string{"#B4637A", "#EA9D34", "#D7827E", "#56949F", "#907AA9"},
+	},
 }
 
-// rgb is a colour in linear 0–255 channels, for mixing.
+// rgb is a colour in 0–255 channels, for mixing.
 type rgb struct{ r, g, b float64 }
 
 func toRGB(c ui.Color) rgb { return rgb{float64(c.R), float64(c.G), float64(c.B)} }
@@ -65,6 +73,9 @@ func (c rgb) color() ui.Color {
 func mixRGB(a, b rgb, t float64) rgb {
 	return rgb{a.r + (b.r-a.r)*t, a.g + (b.g-a.g)*t, a.b + (b.b-a.b)*t}
 }
+
+// mix is mixRGB on colours.
+func mix(a, b ui.Color, t float64) ui.Color { return mixRGB(toRGB(a), toRGB(b), t).color() }
 
 var (
 	white = rgb{255, 255, 255}
@@ -109,89 +120,77 @@ func tuned(c, target rgb, min float64, backgrounds ...ui.Color) ui.Color {
 	return target.color()
 }
 
-// What makes a palette look machine-made, and the limits that remove it.
-// Generated interfaces share three habits, so every derived skin is held to
-// limits on the chroma of its colours (see oklab.go):
-//
-//   - Blue-to-violet inks and cool-tinted grays (Tailwind's indigo, violet and
-//     slate): a hue in [coolHueMin, coolHueMax] keeps almost no chroma, so ink
-//     stays a near-black and grounds stay neutral.
-//   - Neon accents: pure sRGB reds and oranges used as text are held to
-//     inkChromaMax, the chroma of a pigment rather than of a screen.
-//   - Tinted grounds, pastel and highlighter washes behind the content: grounds
-//     are held to groundChromaMax, the chroma of paper.
-//
-// A palette keeps its identity in the hue of its ink and the warmth of its
-// paper, not in how strongly they are coloured.
-const (
-	coolHueMin, coolHueMax = 220, 340 // OKLCH hue band of blue, indigo and violet
+// onAccentText is the text on every coloured ground: white, in both
+// appearances, since dark text on a colour looks heavy and dull.
+var onAccentText = ui.Hex("#FFFFFF")
 
-	inkChromaMax     = .12  // text and primary buttons, outside the cool band
-	inkChromaCool    = .03  // the same, inside it
-	groundChromaMax  = .035 // sidebar, wells, lines and hover fills, outside the cool band
-	groundChromaCool = .004 // the same, inside it
+// How a scheme becomes a skin:
+//
+//   - The scheme fixes the canvas, the sidebar, the text and the accent. The
+//     accent is the one strong colour: the main action, what is on or selected,
+//     and progress. The other colours of the scheme stay in the picker.
+//   - Text is nudged, if the scheme's own is quieter than the app allows, to
+//     7:1 on the grounds and the selected fill, and the muted text to 5:1.
+//   - Hover and press fills and hairlines are the sidebar mixed toward the text;
+//     the accent's states are the accent mixed toward black, so white text
+//     stays readable on them. The selected fill is the accent washed into the
+//     canvas.
+const (
+	stateHover, statePress     = .12, .22 // the accent mixed toward black
+	accentSoftLight            = .14      // how much accent the selected fill holds, in light
+	accentSoftDark             = .22      // ... and in dark, where a wash needs more to be seen
+	wellLight, pressLight      = .04, .09 // the sidebar mixed toward the text, in light
+	lineLight                  = .12
+	wellDark, pressDark        = .06, .11 // ... and in dark
+	lineDark                   = .14
+	inkContrast, mutedContrast = 7.0, 5.0
 )
 
-func isCool(hue float64) bool { return hue >= coolHueMin && hue <= coolHueMax }
-
-// limitInk mutes an ink colour (text, a primary button) to the limits above.
-func limitInk(c ui.Color) ui.Color {
-	if isCool(toOKLCH(c).h) {
-		return limitChroma(c, inkChromaCool)
-	}
-	return limitChroma(c, inkChromaMax)
-}
-
-// limitGround mutes a ground colour (a wash of paper) to the limits above.
-func limitGround(c ui.Color) ui.Color {
-	if isCool(toOKLCH(c).h) {
-		return limitChroma(c, groundChromaCool)
-	}
-	return limitChroma(c, groundChromaMax)
-}
-
-// tunedInk is tuned, muted by limitInk, and tuned again in case muting cost
-// contrast; the second pass changes nothing when the first one still holds.
-func tunedInk(c, target rgb, min float64, backgrounds ...ui.Color) ui.Color {
-	ink := limitInk(tuned(c, target, min, backgrounds...))
-	return tuned(toRGB(ink), target, min, backgrounds...)
-}
-
-// lightSkin washes white paper with the tint and inks it with the primary,
-// darkened until it holds 7:1 on the canvas.
-func lightSkin(primary, tint rgb) skin {
-	paper := func(t float64) ui.Color { return limitGround(mixRGB(white, tint, t).color()) }
-	s := skin{
-		canvas: paper(.08), surface: paper(.03), sidebarBg: paper(.25), well: paper(.28), press: paper(.38), line: paper(.38),
-	}
-	s.ink = tunedInk(primary, black, 7, s.canvas, s.well)
-	s.inkHover = mixRGB(toRGB(s.ink), white, .18).color()
-	s.inkActive = mixRGB(toRGB(s.ink), white, .32).color()
-	s.onInk = mixRGB(white, primary, .05).color()
-	s.muted = tuned(mixRGB(toRGB(s.ink), toRGB(s.canvas), .4), black, 5, s.canvas, s.sidebarBg, s.well, s.press)
-	return s
-}
-
-// darkSkin washes near-black with the tint; the primary, lightened until it
-// holds 9:1, becomes the text and the primary buttons.
-func darkSkin(primary, tint rgb) skin {
-	night := func(t float64) ui.Color { return limitGround(mixRGB(rgb{10, 10, 10}, tint, t).color()) }
-	s := skin{
-		canvas: night(.08), surface: night(.11), sidebarBg: night(.12), well: night(.17), press: night(.22), line: night(.21),
-	}
-	s.ink = tunedInk(primary, white, 9, s.canvas, s.well)
-	s.inkHover = mixRGB(toRGB(s.ink), toRGB(s.canvas), .16).color()
-	s.inkActive = mixRGB(toRGB(s.ink), toRGB(s.canvas), .30).color()
-	s.onInk = tuned(mixRGB(black, tint, .1), black, 7, s.ink)
-	s.muted = tuned(mixRGB(toRGB(s.ink), toRGB(s.canvas), .38), white, 5, s.canvas, s.sidebarBg, s.well, s.press)
-	return s
-}
-
-// skinOf is the skin of a colorPalette in one appearance.
+// skinOf is the skin of a palette in one appearance.
 func (p colorPalette) skinOf(dark bool) skin {
-	primary, tint := toRGB(ui.Hex(p.primary)), toRGB(ui.Hex(p.tint))
+	t := p.light
 	if dark {
-		return darkSkin(primary, tint)
+		t = p.dark
 	}
-	return lightSkin(primary, tint)
+	canvas, sidebar, accent := ui.Hex(t.canvas), ui.Hex(t.sidebar), ui.Hex(t.accent)
+	s := skin{
+		canvas: canvas, sidebarBg: sidebar, accent: accent, onAccent: onAccentText, branded: true,
+		accentHover:  mix(accent, black.color(), stateHover),
+		accentActive: mix(accent, black.color(), statePress),
+	}
+	if dark {
+		s.surface = sidebar
+		if t.surface != "" {
+			s.surface = ui.Hex(t.surface)
+		}
+		s.accentSoft = mix(canvas, accent, accentSoftDark)
+		s.ink = tuned(toRGB(ui.Hex(t.ink)), white, inkContrast, canvas, s.surface, s.accentSoft)
+		s.inkHover, s.inkActive = mix(s.ink, canvas, .16), mix(s.ink, canvas, .30)
+		s.onInk = canvas
+		s.well, s.press, s.line = mix(sidebar, s.ink, wellDark), mix(sidebar, s.ink, pressDark), mix(sidebar, s.ink, lineDark)
+		s.muted = tuned(mixRGB(toRGB(s.ink), toRGB(canvas), .38), white, mutedContrast, canvas, sidebar, s.well, s.press, s.accentSoft)
+		s.shade = mix(canvas, black.color(), .6)
+		return s
+	}
+	s.surface = mix(canvas, white.color(), .5)
+	if t.surface != "" {
+		s.surface = ui.Hex(t.surface)
+	}
+	s.accentSoft = mix(canvas, accent, accentSoftLight)
+	s.ink = tuned(toRGB(ui.Hex(t.ink)), black, inkContrast, canvas, s.surface, s.accentSoft)
+	s.inkHover, s.inkActive = mix(s.ink, white.color(), .18), mix(s.ink, white.color(), .32)
+	s.onInk = s.surface
+	s.well, s.press, s.line = mix(sidebar, s.ink, wellLight), mix(sidebar, s.ink, pressLight), mix(sidebar, s.ink, lineLight)
+	s.muted = tuned(mixRGB(toRGB(s.ink), toRGB(canvas), .4), black, mutedContrast, canvas, sidebar, s.well, s.press, s.accentSoft)
+	s.shade = mix(s.ink, black.color(), .5)
+	return s
+}
+
+// colors is the other colours of the scheme.
+func (p colorPalette) colors() []ui.Color {
+	out := make([]ui.Color, len(p.others))
+	for i, hex := range p.others {
+		out[i] = ui.Hex(hex)
+	}
+	return out
 }

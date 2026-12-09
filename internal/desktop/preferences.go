@@ -61,7 +61,7 @@ type preferences struct {
 	// "dark" to stay in one.
 	Appearance string `json:"appearance,omitempty"`
 	// ColorTheme names the palette of the interface: "classic" is the grayscale,
-	// empty the default (青冥), else the id of a palette in colorPalettes.
+	// empty the default (the grayscale), else the id of a palette in colorPalettes.
 	ColorTheme string `json:"colorTheme,omitempty"`
 	// Region is where the learner is, regionChina or regionGlobal, which picks
 	// the recommended subscriptions. Empty until the learner has chosen.

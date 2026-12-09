@@ -186,7 +186,7 @@ func paintVinyl(p *ui.Painter, r ui.Rect, cover *ui.Bitmap, angle, arm float32) 
 	}
 	halo, disc := circle(center, d*1.08), circle(center, d)
 	p.Fill(halo, withAlpha(ink, .08), halo.W/2)
-	p.Shadow(disc, d/2, 0, 4, 14, 0, ui.RGBA(0, 0, 0, .22))
+	p.Shadow(disc, d/2, 0, 4, 14, 0, shadowOf(.22))
 	// Vinyl is black whatever the theme: a black that shows the page through.
 	p.Fill(disc, ui.RGBA(0, 0, 0, .9), d/2)
 	p.Transform(ui.Rotation(angle), center.X, center.Y, func() {
@@ -199,8 +199,8 @@ func paintVinyl(p *ui.Painter, r ui.Rect, cover *ui.Bitmap, angle, arm float32) 
 				p.Image(cover, label, ui.Cover)
 				return
 			}
-			p.Fill(label, inkHover, label.W/2)
-			p.Icon(icons["headphones"], circle(center, label.W*0.4), onInk)
+			p.Fill(label, accent, label.W/2)
+			p.Icon(icons["headphones"], circle(center, label.W*0.4), onAccent)
 		})
 	})
 	gleam, clear := ui.RGBA(255, 255, 255, .10), ui.RGBA(255, 255, 255, 0)

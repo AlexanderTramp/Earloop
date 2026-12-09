@@ -101,14 +101,14 @@ func (a *app) panelTab(c *ui.Context, tab int, label string) {
 	active := a.sidebarTab == tab
 	b := ui.ButtonBase(c.Key("sentence-tab-"+label)).Label(label).Height(heightControl).Padding(0, space2).Radius(radiusControl).TextColor(muted)
 	if active {
-		b.Background(well).TextColor(ink)
+		b.Background(selectedFill()).TextColor(ink)
 	} else if b.Hovered() {
 		b.Background(well).TextColor(ink)
 	}
 	if b.Children(func() {
 		ui.Text(c, label).FontSize(fontBody).Bold().SingleLine()
 		if active {
-			rainbowEdge(c, false)
+			selectionEdge(c, false)
 		}
 	}).Clicked() {
 		a.sidebarTab = tab
@@ -181,7 +181,7 @@ func (a *app) backToCurrent(c *ui.Context, indices []int) {
 	if row > last {
 		icon = "arrow-down"
 	}
-	ui.ButtonBase(c.Key("current-cue")).Label("回到当前句").Absolute().Right(space2).Bottom(space2).Size(36, 36).Radius(18).Background(ink).TextColor(onInk).Children(func() {
+	ui.ButtonBase(c.Key("current-cue")).Label("回到当前句").Absolute().Right(space2).Bottom(space2).Size(36, 36).Radius(18).Background(accent).TextColor(onAccent).Children(func() {
 		ui.Icon(c, icons[icon]).Size(16, 16)
 	}).OnClick(func() { a.list.ScrollIntoView(row) })
 }
@@ -222,7 +222,7 @@ func (a *app) grammarButton(c *ui.Context, seg study.Segment) {
 	b := ui.ButtonBase(c.Key("grammar-"+seg.ID)).Label("分析句子 "+seg.ID).Size(24, 24).Radius(radiusControl).TextColor(muted)
 	switch {
 	case on:
-		b.Background(ink).TextColor(onInk)
+		b.Background(accent).TextColor(onAccent)
 	case b.Hovered():
 		b.Background(pressed).TextColor(ink)
 	}
@@ -258,7 +258,7 @@ func (a *app) bookmarkButton(c *ui.Context, segmentID string) {
 	b := ui.ButtonBase(c.Key("bookmark-"+segmentID)).Label(label).Size(24, 24).Radius(radiusControl).TextColor(muted)
 	switch {
 	case saved:
-		b.Background(ink).TextColor(onInk)
+		b.Background(accent).TextColor(onAccent)
 	case b.Hovered():
 		b.Background(pressed).TextColor(ink)
 	}
@@ -289,16 +289,16 @@ func (a *app) sentenceEntry(c *ui.Context, i int) {
 	}
 	b.Children(func() {
 		if active {
-			rainbowEdge(c, true)
+			selectionEdge(c, true)
 		}
 		ui.Column(c).FillWidth().Gap(space2).AlignItems(ui.Start).Children(func() {
 			ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
 				chipBg, chipFg := pressed, muted
 				if active || a.inRange(i) || (a.rng.state == rangeEnd && i == a.rng.start) {
-					chipBg, chipFg = ink, onInk
+					chipBg, chipFg = accent, onAccent
 				}
 				chip := ui.Text(c, clock(seg.Start)).Font("monospace").FontSize(fontCaption).TextColor(chipFg).Padding(1, space2).Background(chipBg).Radius(space2)
-				if a.picking() && chipBg != ink {
+				if a.picking() && chipBg != accent {
 					chip.Border(1, ink)
 				}
 				if inRange && a.sidebarTab == tabSentences {

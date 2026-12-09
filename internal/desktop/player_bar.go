@@ -52,7 +52,7 @@ func (a *app) playerBar(c *ui.Context) {
 	if loaded != nil && loaded.Duration() > 0 {
 		fraction = min(1, float32(loaded.Position().Seconds()/loaded.Duration().Seconds()))
 	}
-	ui.Column(c.Key("player-bar")).Transition(playerBarSwap).FillWidth().Background(surface).BorderWidth(1, 0, 0, 0).BorderColor(line).Shadow(0, -6, 20, 0, ui.RGBA(0, 0, 0, .12)).Children(func() {
+	ui.Column(c.Key("player-bar")).Transition(playerBarSwap).FillWidth().Background(surface).BorderWidth(1, 0, 0, 0).BorderColor(line).Shadow(0, -6, 20, 0, shadowOf(.12)).Children(func() {
 		progressBar(c, fraction)
 		ui.Row(c).FillWidth().Height(playerBarHeight).Padding(0, space4).Gap(space3).AlignItems(ui.Center).Children(func() {
 			a.barEpisode(c, i, item, loaded)
@@ -195,8 +195,8 @@ func (a *app) playlistToggle(c *ui.Context, count int) {
 		if b.Clicked() {
 			a.playlistOpen = !a.playlistOpen
 		}
-		ui.Box(c).Absolute().Top(0).Right(0).MinWidth(16).Height(16).Padding(0, 4).Radius(8).Background(ink).Center().Children(func() {
-			ui.Text(c, fmt.Sprint(count)).FontSize(fontCaption).TextColor(onInk).SingleLine()
+		ui.Box(c).Absolute().Top(0).Right(0).MinWidth(16).Height(16).Padding(0, 4).Radius(8).Background(accent).Center().Children(func() {
+			ui.Text(c, fmt.Sprint(count)).FontSize(fontCaption).TextColor(onAccent).SingleLine()
 		})
 	})
 }
@@ -204,7 +204,7 @@ func (a *app) playlistToggle(c *ui.Context, count int) {
 // playlistPanel lists the episodes studied recently, newest first. Picking
 // one continues its study.
 func (a *app) playlistPanel(c *ui.Context, recent []int) {
-	ui.Column(c.Key("playlist")).Width(playlistWidth).Background(canvas).Border(1, line).Radius(radiusCard).Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, .12)).Children(func() {
+	ui.Column(c.Key("playlist")).Width(playlistWidth).Background(canvas).Border(1, line).Radius(radiusCard).Shadow(0, 8, 24, 0, shadowOf(.12)).Children(func() {
 		ui.Column(c).FillWidth().Padding(space3, space4).Gap(space1).BorderWidth(0, 0, 1, 0).BorderColor(line).Children(func() {
 			title(c, "播放列表")
 			caption(c, fmt.Sprintf("%d 个项目", len(recent)))

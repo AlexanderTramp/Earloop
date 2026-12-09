@@ -68,7 +68,7 @@ func shadowRecordingStatus(c *ui.Context, sh *shadow) {
 		ui.Row(c.Key("recording-wave")).Height(space5).Gap(space1).AlignItems(ui.Center).Children(func() {
 			reduceMotion := c.Preferences().ReduceMotion
 			for i, height := range [...]float32{6, 10, 7, 15, 22, 16, 9, 6, 12, 8, 18, 24, 14, 9, 6, 12, 7, 16, 21, 11, 7} {
-				bar := ui.Box(c.Key(i)).Size(2, height).Radius(1).Background(ink)
+				bar := ui.Box(c.Key(i)).Size(2, height).Radius(1).Background(accent)
 				if !reduceMotion {
 					scale := bar.Keyframes("pulse", recordingWaveFrames, ui.KeyframeOptions{
 						Run: uint64(sh.started.UnixNano()), Repeat: ui.RepeatForever,
@@ -316,7 +316,7 @@ func (a *app) saidAction(c *ui.Context, key, label, glyph string, active, disabl
 		Padding(0, space2).Gap(space2).Radius(radiusControl).Border(1, line)
 	switch {
 	case active || control.Pressed():
-		control.Background(ink).TextColor(onInk)
+		control.Background(accent).TextColor(onAccent)
 	case control.Hovered():
 		control.Background(well).TextColor(ink)
 	default:

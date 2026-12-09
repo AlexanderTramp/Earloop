@@ -73,13 +73,13 @@ func buttonWith(c *ui.Context, key, label, name string, style buttonStyle, spinn
 	bg := ui.Color{}
 	switch style {
 	case primaryButton:
-		b.Height(heightLarge).TextColor(onInk)
-		bg = ink
+		b.Height(heightLarge).TextColor(onAccent)
+		bg = accent
 		if b.Hovered() {
-			bg = inkHover
+			bg = accentHover
 		}
 		if b.Pressed() {
-			bg = inkActive
+			bg = accentActive
 		}
 	case secondaryButton:
 		b.Border(1, line)
@@ -104,7 +104,7 @@ func buttonWith(c *ui.Context, key, label, name string, style buttonStyle, spinn
 	b.Children(func() {
 		switch {
 		case spinning && style == primaryButton:
-			ui.Spinner(c).TextColor(onInk)
+			ui.Spinner(c).TextColor(onAccent)
 		case spinning:
 			ui.Spinner(c).TextColor(ink)
 		case name != "":
@@ -189,7 +189,7 @@ func iconButton(c *ui.Context, key, label, name string, tone iconTone, tipBelow 
 		b.Description(label)
 		ui.TooltipBase(c, b, func(tip ui.Element) {
 			tip.MaxWidth(320).Padding(space1+1, space2).Radius(space1 + 1).Background(ink).TextColor(onInk).FontSize(fontSmall)
-			tip.Shadow(0, 2, 8, 0, ui.RGBA(0, 0, 0, .2))
+			tip.Shadow(0, 2, 8, 0, shadowOf(.2))
 			tip.Children(func() { ui.Text(c, label) })
 			tip.AttachTo(b, ui.AnchorBottom, ui.AnchorTop).Margin(space1+2, 0, 0, 0)
 		})
@@ -212,7 +212,7 @@ func segmented(c *ui.Context, key string, names []string, selected int) int {
 		for i, name := range names {
 			b := ui.ButtonBase(c.Key(fmt.Sprintf("%s-%d", key, i))).Label(name).Height(heightControl-4).Padding(0, space3).Radius(radiusControl).TextColor(muted)
 			if i == selected {
-				b.Background(canvas).Border(1, line).TextColor(ink)
+				segmentOn(b, canvas)
 			} else if b.Hovered() {
 				b.TextColor(ink)
 			}
@@ -222,4 +222,31 @@ func segmented(c *ui.Context, key string, names []string, selected int) int {
 		}
 	})
 	return clicked
+}
+
+// selectedStyle fills and outlines the entry the learner is on: the accent
+// washed into the canvas in a colour theme, the plain surface in the grayscale.
+func selectedStyle(b ui.Element) ui.Element {
+	b.Current(ui.CurrentPage)
+	if branded {
+		return b.Background(accentSoft).BorderColor(withAlpha(accent, .35))
+	}
+	return b.Background(surface).BorderColor(line)
+}
+
+// segmentOn styles the chosen option of a pill track: filled with the accent
+// in a colour theme, else the tint (white, or a rainbow colour) and an outline.
+func segmentOn(b ui.Element, tint ui.Color) ui.Element {
+	if branded {
+		return b.Background(accent).BorderColor(accent).TextColor(onAccent)
+	}
+	return b.Background(tint).Border(1, line).TextColor(ink)
+}
+
+// selectedFill is the fill of a chosen tab: the accent wash, or the well.
+func selectedFill() ui.Color {
+	if branded {
+		return accentSoft
+	}
+	return well
 }

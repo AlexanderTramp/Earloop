@@ -136,13 +136,17 @@ func brandMark() *ui.SVG {
 }
 
 // brandIcon is the logo of the app: the Golden Loop once it is won, in its own
-// colours, else the mark in the text colour.
+// colours, else the mark in the brand colour of a colour theme or the text
+// colour of the grayscale.
 func brandIcon(c *ui.Context, size float32, golden bool) {
 	if golden {
 		symbolIcon(c, symbolLoop, styleColor, size)
 		return
 	}
-	ui.Icon(c, brandMark()).Size(size, size)
+	mark := ui.Icon(c, brandMark()).Size(size, size)
+	if branded {
+		mark.TextColor(accent)
+	}
 }
 
 // sidebarTopBar keeps fold and import clear of any controls over the sidebar.
@@ -161,7 +165,7 @@ func (a *app) sidebarTopBar(c *ui.Context) {
 		}
 		add := topBarAction(c, "import", "添加素材", "plus").Border(1, ui.Transparent)
 		if a.page == pageImport {
-			add.Current(ui.CurrentPage).Background(surface).BorderColor(line).TextColor(ink)
+			selectedStyle(add).TextColor(ink)
 		}
 		if add.Clicked() {
 			a.page = pageImport
@@ -173,7 +177,7 @@ func (a *app) sidebarTopBar(c *ui.Context) {
 func (a *app) brand(c *ui.Context) {
 	b := ui.ButtonBase(c.Key("open-home")).Label("首页").FillWidth().MinWidth(0).Height(heightControl).Padding(0, space2).Radius(radiusControl).Border(1, ui.Transparent).Justify(ui.Start).TextColor(ink).Shrink(0)
 	if a.page == pageHome {
-		b.Current(ui.CurrentPage).Background(surface).BorderColor(line)
+		selectedStyle(b)
 	} else if b.Hovered() {
 		b.Background(pressed)
 	}
@@ -213,7 +217,7 @@ func (a *app) sidebarRail(c *ui.Context) {
 		}
 		home := ui.ButtonBase(c.Key("open-home")).Label("首页").Size(heightLarge, heightControl).Radius(radiusControl).Border(1, ui.Transparent)
 		if a.page == pageHome {
-			home.Current(ui.CurrentPage).Background(surface).BorderColor(line)
+			selectedStyle(home)
 		} else if home.Hovered() {
 			home.Background(pressed)
 		}
@@ -267,7 +271,7 @@ func (a *app) sidebarRail(c *ui.Context) {
 func railItem(c *ui.Context, key, label, name string, active bool) ui.Element {
 	b := ui.ButtonBase(c.Key(key)).Label(label).Size(heightLarge, heightControl).Radius(radiusControl).Border(1, ui.Transparent).TextColor(muted)
 	if active {
-		b.Current(ui.CurrentPage).Background(surface).BorderColor(line).TextColor(ink)
+		selectedStyle(b).TextColor(ink)
 	} else if b.Hovered() {
 		b.Background(pressed).TextColor(ink)
 	}
@@ -298,7 +302,7 @@ func navItem(c *ui.Context, key, label string, active bool, lead func()) ui.Elem
 func sidebarNavStyle(b ui.Element, active bool) ui.Element {
 	b.FillWidth().Height(heightControl).Padding(0, space2).Radius(radiusControl).Border(1, ui.Transparent).TextColor(muted)
 	if active {
-		b.Current(ui.CurrentPage).Background(surface).BorderColor(line).TextColor(ink)
+		selectedStyle(b).TextColor(ink)
 	} else if b.Hovered() {
 		b.Background(pressed).TextColor(ink)
 	}
@@ -344,7 +348,7 @@ func (a *app) subscriptionList(c *ui.Context) {
 		})
 		overview := iconAction(c, "open-shows", "订阅总览", "rss")
 		if a.page == pageShows && a.showID == "" {
-			overview.Current(ui.CurrentPage).Background(surface).Border(1, line).TextColor(ink)
+			selectedStyle(overview).TextColor(ink)
 		}
 		if overview.Clicked() {
 			a.page, a.showID = pageShows, ""
@@ -377,7 +381,7 @@ func (a *app) subscriptionRow(c *ui.Context, show library.Show, entry listEntry,
 	b := ui.ButtonBase(c.Key("show-"+show.ID)).Label("打开订阅 "+show.Title).FillWidth().Height(heightControl).Padding(0, space2).Radius(radiusControl).Border(1, ui.Transparent)
 	entry.apply(b, row, 0, 1)
 	if active {
-		b.Current(ui.CurrentPage).Background(surface).BorderColor(line)
+		selectedStyle(b)
 	} else if b.Hovered() {
 		b.Background(pressed)
 	}

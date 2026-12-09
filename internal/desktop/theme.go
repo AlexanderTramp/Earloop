@@ -13,18 +13,30 @@ import "github.com/egoist/mygo/ui"
 var (
 	// These are the classic skin; applySkin (skin.go) swaps them for the
 	// rainbow theme.
-	ink       = classicSkin.ink // primary text, primary buttons, selection outline
+	ink       = classicSkin.ink // primary text, selection outline, tooltips and notices
 	inkHover  = classicSkin.inkHover
 	inkActive = classicSkin.inkActive
-	onInk     = classicSkin.onInk     // text on ink
-	muted     = classicSkin.muted     // secondary text and icons
-	line      = classicSkin.line      // hairlines and borders
-	canvas    = classicSkin.canvas    // main area
-	sidebarBg = classicSkin.sidebarBg // sidebar
-	surface   = classicSkin.surface   // cards, inputs and list rows
-	well      = classicSkin.well      // hover and selected fill
-	pressed   = classicSkin.press
-	veil      = ui.Hex("#FFFFFFF5") // covers a row while its episode is imported; setSkin sets it
+	onInk     = classicSkin.onInk // text on ink
+	muted     = classicSkin.muted // secondary text and icons
+
+	// accent is the one brand colour, kept for what the learner can act on or
+	// what is on: the main button, a switched-on or selected control, and
+	// progress. Its states are the next steps of its scale. Never use it for
+	// decoration or headings, so that colour always says "this is for you".
+	accent       = classicSkin.accent
+	accentHover  = classicSkin.accentHover
+	accentActive = classicSkin.accentActive
+	onAccent     = classicSkin.onAccent   // text on accent
+	accentSoft   = classicSkin.accentSoft // fill of the selected entry
+	branded      = classicSkin.branded    // the accent is a colour, not the ink
+	shade        = classicSkin.shade      // shadows, see shadowOf
+	line         = classicSkin.line       // hairlines and borders
+	canvas       = classicSkin.canvas     // main area
+	sidebarBg    = classicSkin.sidebarBg  // sidebar
+	surface      = classicSkin.surface    // cards, inputs and list rows
+	well         = classicSkin.well       // hover and selected fill
+	pressed      = classicSkin.press
+	veil         = ui.Hex("#FFFFFFF5") // covers a row while its episode is imported; setSkin sets it
 
 	onInkMuted = ui.Hex("#A6A6A6") // fine print on ink
 )
@@ -78,19 +90,19 @@ func appTheme() *ui.Theme {
 	t.Border = line
 	t.Text = ink
 	t.TextMuted = muted
-	t.Accent = ink
-	t.AccentHover = inkHover
-	t.AccentPressed = inkActive
-	t.AccentText = onInk
-	t.InactiveAccent = ink
+	t.Accent = accent
+	t.AccentHover = accentHover
+	t.AccentPressed = accentActive
+	t.AccentText = onAccent
+	t.InactiveAccent = accent
 	t.Danger, t.Warning, t.Success = ink, ink, ink
 	if appDark {
-		t.Selection = ui.RGBA(255, 255, 255, .16)
-		t.Focus = ui.RGBA(255, 255, 255, .45)
+		t.Selection = withAlpha(accent, .3)
+		t.Focus = withAlpha(accent, .55)
 		t.Scrollbar = ui.RGBA(255, 255, 255, .26)
 	} else {
-		t.Selection = ui.RGBA(0, 0, 0, .12)
-		t.Focus = ui.RGBA(0, 0, 0, .35)
+		t.Selection = withAlpha(accent, .2)
+		t.Focus = withAlpha(accent, .45)
 		t.Scrollbar = ui.RGBA(0, 0, 0, .22)
 	}
 	t.Radius = radiusControl
@@ -98,6 +110,10 @@ func appTheme() *ui.Theme {
 	t.FontSize = fontBody
 	return t
 }
+
+// shadowOf is a shadow colour of the given opacity. Shadows take the hue of
+// the paper rather than pure black, as they do in daylight.
+func shadowOf(opacity float32) ui.Color { return withAlpha(shade, opacity) }
 
 // panel is the one card surface: a white block with a quiet border.
 func panel(c *ui.Context) ui.Element {

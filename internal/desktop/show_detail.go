@@ -484,7 +484,7 @@ func (a *app) episodeLine(item library.ShowItem, now time.Time, withLength bool)
 // the other tags, which is all the colour this interface has.
 func (a *app) focusTag(c *ui.Context, item library.ShowItem) {
 	if item.GUID == a.showFocus {
-		ui.Text(c.Key("focus-tag"), "刚粘贴的").FontSize(fontCaption).Bold().TextColor(onInk).Padding(1, space2).Background(ink).Radius(space1).SingleLine()
+		ui.Text(c.Key("focus-tag"), "刚粘贴的").FontSize(fontCaption).Bold().TextColor(onAccent).Padding(1, space2).Background(accent).Radius(space1).SingleLine()
 	}
 }
 

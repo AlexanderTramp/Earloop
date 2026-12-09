@@ -148,7 +148,7 @@ func (a *app) englishLine(c *ui.Context, scope string, seg study.Segment, style 
 			_, known := book.Known[part.Lemma]
 			switch {
 			case open:
-				word.Background(ink).TextColor(onInk)
+				word.Background(accent).TextColor(onAccent)
 			case saved:
 				word.Background(pressed)
 			case part.New && a.prefs.MarkNew && !known:
@@ -307,7 +307,7 @@ func (a *app) wordCard(c *ui.Context) {
 	}
 	open := true
 	ui.PopoverBase(c.Key("word-card"), c.Resolve(a.lookup.anchor), &open, func(panel ui.Element) {
-		panel.Width(wordCardWidth).Padding(space4).Margin(space2, 0, 0, 0).Background(canvas).Border(1, line).Radius(radiusCard).Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, .12))
+		panel.Width(wordCardWidth).Padding(space4).Margin(space2, 0, 0, 0).Background(canvas).Border(1, line).Radius(radiusCard).Shadow(0, 8, 24, 0, shadowOf(.12))
 		a.wordCardBody(c, target)
 	})
 	if !open {

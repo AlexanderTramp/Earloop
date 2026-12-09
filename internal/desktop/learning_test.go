@@ -254,8 +254,15 @@ func TestEntriesUseTheRainbowPalette(t *testing.T) {
 		}
 	}
 	rainbowOn = false
+	wasBranded := branded
+	defer func() { branded = wasBranded }()
+	branded = false
 	if tintOf("open-library") != well {
-		t.Fatal("the classic theme tints in gray")
+		t.Fatal("the grayscale tints in gray")
+	}
+	branded = true
+	if tintOf("open-library") != accentSoft {
+		t.Fatal("a colour theme tints in its accent")
 	}
 }
 
@@ -265,16 +272,16 @@ func TestColorThemeIsChosenInSettingsAndPersists(t *testing.T) {
 	a.settingsTab = settingsAppearance
 	tt := newTester(a, 1340, 900)
 	tt.Frame()
-	if ink != themeSkin("saas-dashboard", false).ink {
-		t.Fatal("青冥 is the default")
+	if ink != classicSkin.ink {
+		t.Fatal("the grayscale is the default")
 	}
-	want := themeSkin("guofeng", false)
-	if err := tt.Click("国风"); err != nil {
+	want := themeSkin("nord", false)
+	if err := tt.Click("Nord"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(300 * time.Millisecond)
-	if a.prefs.ColorTheme != "guofeng" || ink != want.ink || canvas != want.canvas {
-		t.Fatalf("国风 not applied: %q ink=%v", a.prefs.ColorTheme, ink)
+	if a.prefs.ColorTheme != "nord" || ink != want.ink || canvas != want.canvas {
+		t.Fatalf("Nord not applied: %q ink=%v", a.prefs.ColorTheme, ink)
 	}
 	if err := tt.Click("黑白灰"); err != nil {
 		t.Fatal(err)
@@ -286,8 +293,8 @@ func TestColorThemeIsChosenInSettingsAndPersists(t *testing.T) {
 }
 
 func TestEveryColorThemeKeepsTextReadableInBothAppearances(t *testing.T) {
-	if len(colorThemes) < 28 {
-		t.Fatalf("expected the grayscale and every atlas palette, got %d themes", len(colorThemes))
+	if len(colorThemes) < 6 {
+		t.Fatalf("expected the grayscale and every classic palette, got %d themes", len(colorThemes))
 	}
 	for _, theme := range colorThemes {
 		for appearance, s := range map[string]skin{"light": theme.light, "dark": theme.dark} {
@@ -332,10 +339,10 @@ func TestInterfaceFollowsTheSystemAppearance(t *testing.T) {
 		t.Fatal("dark can be forced under a light system")
 	}
 	a.prefs.Appearance = appearanceSystem
-	a.prefs.ColorTheme = "songbai"
+	a.prefs.ColorTheme = "nord"
 	tt.SetDark(true)
 	tt.Frame()
-	if ink != themeSkin("songbai", true).ink {
+	if ink != themeSkin("nord", true).ink {
 		t.Fatal("a palette has its own dark skin")
 	}
 }

@@ -5,11 +5,21 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// skin is a set of the colour tokens of theme.go. The classic skin is the
-// grayscale interface; the rainbow skin is the prize for the greatest level.
+// skin is a set of the colour tokens of theme.go, named by their job. The
+// classic skin is the grayscale interface; the rainbow skin is the prize for
+// the greatest level.
+//
+// A palette follows the 60-30-10 split: about 60% neutral (canvas, surface,
+// ink and muted text), 30% secondary (sidebarBg, well, press, line) and 10%
+// accent (accent and its states, for the main action, what is on or selected,
+// and progress). The neutrals carry a trace of the palette's paper hue.
 type skin struct {
 	ink, inkHover, inkActive, onInk, muted        ui.Color
 	line, canvas, sidebarBg, surface, well, press ui.Color
+	accent, accentHover, accentActive, onAccent   ui.Color
+	accentSoft                                    ui.Color // the fill of what is selected: the accent washed into the canvas
+	shade                                         ui.Color // the colour of shadows, before their opacity
+	branded                                       bool     // the accent is a colour of its own, not the ink
 }
 
 // Keep large surfaces white; reserve light gray for the sidebar and interaction
@@ -17,6 +27,7 @@ type skin struct {
 var classicSkin = skin{
 	ink: ui.Hex("#0D0D0D"), inkHover: ui.Hex("#333333"), inkActive: ui.Hex("#4D4D4D"), onInk: ui.Hex("#FFFFFF"), muted: ui.Hex("#6B6B6B"),
 	line: ui.Hex("#E5E5E5"), canvas: ui.Hex("#FFFFFF"), sidebarBg: ui.Hex("#F4F4F4"), surface: ui.Hex("#FFFFFF"), well: ui.Hex("#F5F5F5"), press: ui.Hex("#EBEBEB"),
+	accent: ui.Hex("#0D0D0D"), accentHover: ui.Hex("#333333"), accentActive: ui.Hex("#4D4D4D"), onAccent: ui.Hex("#FFFFFF"), accentSoft: ui.Hex("#F5F5F5"), shade: ui.Hex("#000000"),
 }
 
 // rainbowSkin keeps the grounds white and the text neutral, so that colour is
@@ -26,19 +37,21 @@ var classicSkin = skin{
 var rainbowSkin = skin{
 	ink: ui.Hex("#1F1E1C"), inkHover: ui.Hex("#3B3A37"), inkActive: ui.Hex("#55534F"), onInk: ui.Hex("#FFFFFF"), muted: ui.Hex("#6B6963"),
 	line: ui.Hex("#E5E5E5"), canvas: ui.Hex("#FFFFFF"), sidebarBg: ui.Hex("#FAFAFA"), surface: ui.Hex("#FFFFFF"), well: ui.Hex("#F5F5F5"), press: ui.Hex("#EBEBEB"),
+	accent: ui.Hex("#1F1E1C"), accentHover: ui.Hex("#3B3A37"), accentActive: ui.Hex("#55534F"), onAccent: ui.Hex("#FFFFFF"), accentSoft: ui.Hex("#F5F5F5"), shade: ui.Hex("#000000"),
 }
 
 // classicDarkSkin is the grayscale in the dark appearance.
 var classicDarkSkin = skin{
 	ink: ui.Hex("#F2F2F2"), inkHover: ui.Hex("#D9D9D9"), inkActive: ui.Hex("#BFBFBF"), onInk: ui.Hex("#0D0D0D"), muted: ui.Hex("#A3A3A3"),
 	line: ui.Hex("#333333"), canvas: ui.Hex("#141414"), sidebarBg: ui.Hex("#1B1B1B"), surface: ui.Hex("#1B1B1B"), well: ui.Hex("#242424"), press: ui.Hex("#2E2E2E"),
+	accent: ui.Hex("#F2F2F2"), accentHover: ui.Hex("#D9D9D9"), accentActive: ui.Hex("#BFBFBF"), onAccent: ui.Hex("#0D0D0D"), accentSoft: ui.Hex("#242424"), shade: ui.Hex("#000000"),
 }
 
 // Ids of two colour themes: the grayscale, and the one a learner who has not
-// chosen gets (青冥, a deep blue-black ink on warm paper, kept close to neutral).
+// chosen gets: both are the grayscale.
 const (
 	themeClassic = "classic"
-	themeDefault = "saas-dashboard"
+	themeDefault = themeClassic
 )
 
 // themeID is the id of the colour theme in use: the chosen one, else the default.
@@ -54,20 +67,22 @@ type themeChoice struct {
 	id, name string
 	light    skin
 	dark     skin
+	others   []ui.Color // the scheme's other colours, shown in the picker
 }
 
 // colorThemes lists the themes a learner may pick in settings, in order: the
 // grayscale, then every palette.
 var colorThemes = func() []themeChoice {
-	choices := []themeChoice{{themeClassic, "黑白灰", classicSkin, classicDarkSkin}}
+	choices := []themeChoice{{id: themeClassic, name: "黑白灰", light: classicSkin, dark: classicDarkSkin}}
 	for _, p := range colorPalettes {
-		choices = append(choices, themeChoice{p.id, p.name, p.skinOf(false), p.skinOf(true)})
+		choices = append(choices, themeChoice{p.id, p.name, p.skinOf(false), p.skinOf(true), p.colors()})
 	}
 	return choices
 }()
 
 // themeSkin is the skin of a theme id in one appearance; an empty id is the
-// default theme and an unknown one (an old preference file) the grayscale.
+// default theme and an unknown one (a preference file of an older version) the
+// default too.
 func themeSkin(id string, dark bool) skin {
 	if id == "" {
 		id = themeDefault
@@ -80,17 +95,13 @@ func themeSkin(id string, dark bool) skin {
 			return theme.light
 		}
 	}
-	if dark {
-		return classicDarkSkin
-	}
-	return classicSkin
+	return themeSkin(themeDefault, dark)
 }
 
 // captureSkin returns a function that puts the current colour tokens back, for
 // code that borrows another skin for a moment.
 func captureSkin() (restore func()) {
-	was := skin{ink, inkHover, inkActive, onInk, muted, line, canvas, sidebarBg, surface, well, pressed}
-	dark := appDark
+	was, dark := currentSkin(), appDark
 	return func() { setSkin(was, dark) }
 }
 
@@ -172,6 +183,7 @@ func setSkin(s skin, dark bool) {
 	appDark = dark
 	ink, inkHover, inkActive, onInk, muted = s.ink, s.inkHover, s.inkActive, s.onInk, s.muted
 	line, canvas, sidebarBg, surface, well, pressed = s.line, s.canvas, s.sidebarBg, s.surface, s.well, s.press
+	accent, accentHover, accentActive, onAccent, accentSoft, shade, branded = s.accent, s.accentHover, s.accentActive, s.onAccent, s.accentSoft, s.shade, s.branded
 	if dark {
 		veil, onInkMuted = withAlpha(s.canvas, .96), ui.Hex("#5C5C5C")
 		grammarGreen, grammarBlue, grammarRed = ui.Hex("#4FC48D"), ui.Hex("#95B6E7"), ui.Hex("#FF8470")
@@ -195,10 +207,14 @@ func (a *app) setRainbowTheme(on bool) {
 	a.savePreferences()
 }
 
-// tintOf is the fill of a selected or hovered entry: gray, or in the rainbow
-// theme the colour of the rainbow its key falls on, so each entry keeps its own.
+// tintOf is the fill of a selected entry: the accent washed into the canvas, or
+// gray in the grayscale, or in the rainbow theme the colour of the rainbow its
+// key falls on, so each entry keeps its own.
 func tintOf(key string) ui.Color {
 	if !rainbowOn {
+		if branded {
+			return accentSoft
+		}
 		return well
 	}
 	var n uint32
@@ -215,17 +231,28 @@ func rainbowRule(c *ui.Context) {
 	}
 }
 
-// rainbowEdge marks the selected entry of a list in the rainbow theme: a bar
-// down its left side when vertical, else a rule under it.
-func rainbowEdge(c *ui.Context, vertical bool) {
+// selectionEdge marks the selected entry of a list: a bar down its left side
+// when vertical, else a rule under it. It is the accent in a colour theme, the
+// colours of the rainbow in the rainbow theme, and nothing in the grayscale.
+func selectionEdge(c *ui.Context, vertical bool) {
+	if !rainbowOn && !branded {
+		return
+	}
+	bar := ui.Box(c).Absolute().Radius(2)
+	if vertical {
+		bar.Width(3).Left(0).Top(space2).Bottom(space2)
+	} else {
+		bar.Height(3).Left(space3).Right(space3).Bottom(0)
+	}
 	if !rainbowOn {
+		bar.Background(accent)
 		return
 	}
 	if vertical {
-		ui.Box(c).Width(3).Absolute().Left(0).Top(space2).Bottom(space2).Radius(2).LinearGradient(rainbowGradient(180))
+		bar.LinearGradient(rainbowGradient(180))
 		return
 	}
-	ui.Box(c).Height(3).Absolute().Left(space3).Right(space3).Bottom(0).Radius(2).LinearGradient(rainbowGradient(90))
+	bar.LinearGradient(rainbowGradient(90))
 }
 
 // appearanceSetting picks between following the system and a fixed appearance.
@@ -249,8 +276,8 @@ func (a *app) appearanceSetting(c *ui.Context) {
 }
 
 // colorThemeSetting is the settings row that picks the colour theme: a wrapped
-// grid of chips, each showing its ink, paper and sidebar in the current
-// appearance.
+// grid of chips, each showing its accent, paper, sidebar and the other colours
+// of the scheme in the current appearance.
 func (a *app) colorThemeSetting(c *ui.Context) {
 	settingBlock(c, "配色", "", func() {
 		ui.Row(c.Key("color-themes")).FillWidth().Wrap().Gap(space2).Children(func() {
@@ -268,19 +295,21 @@ func (a *app) themeChip(c *ui.Context, theme themeChoice) {
 		s = theme.dark
 	}
 	chosen := a.themeID() == theme.id
-	chip := ui.ButtonBase(c.Key("theme-"+theme.id)).Label(theme.name).Width(148).Height(heightLarge+space1).Padding(0, space3).Gap(space2).Radius(radiusControl).Border(1, line).Background(canvas).TextColor(ink).FontSize(fontSmall)
+	chip := ui.ButtonBase(c.Key("theme-"+theme.id)).Label(theme.name).Width(172).Padding(space3).Gap(space2).Radius(radiusControl).Border(1, line).Background(canvas).TextColor(ink).FontSize(fontSmall)
 	if chosen {
 		chip.Border(2, ink).Background(well)
 	} else if chip.Hovered() {
 		chip.Background(well)
 	}
 	chip.Children(func() {
-		ui.Row(c).Gap(2).Children(func() {
-			for _, swatch := range []ui.Color{s.ink, s.canvas, s.sidebarBg} {
-				ui.Box(c).Size(12, 12).Radius(6).Background(swatch).Border(1, s.line)
-			}
+		ui.Column(c).FillWidth().Gap(space2).AlignItems(ui.Start).Children(func() {
+			ui.Text(c, theme.name).Bold().SingleLine()
+			ui.Row(c).Gap(2).Children(func() {
+				for _, swatch := range append([]ui.Color{s.accent, s.canvas, s.sidebarBg}, theme.others...) {
+					ui.Box(c).Size(12, 12).Radius(6).Background(swatch).Border(1, s.line)
+				}
+			})
 		})
-		ui.Text(c, theme.name).SingleLine()
 	})
 	if chip.Clicked() {
 		a.prefs.ColorTheme = theme.id

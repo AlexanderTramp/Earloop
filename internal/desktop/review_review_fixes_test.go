@@ -45,9 +45,9 @@ func TestIconToneFollowsTheSkin(t *testing.T) {
 	if tone.rest != muted || tone.hover != ink || tone.hoverFill != well || tone.hover == classicSkin.ink {
 		t.Fatalf("icon tone is stale: %+v", tone)
 	}
-	a.prefs.ColorTheme = "songbai"
+	a.prefs.ColorTheme = "nord"
 	tt.Frame()
-	if onCanvas().hover != themeSkin("songbai", true).ink {
+	if onCanvas().hover != themeSkin("nord", true).ink {
 		t.Fatal("icon tone ignores the chosen palette")
 	}
 }

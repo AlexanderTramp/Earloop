@@ -20,7 +20,7 @@ func (a *app) modeSwitch(c *ui.Context) {
 			locked := !a.modeUnlocked(mode.value)
 			b := ui.ButtonBase(c.Key(fmt.Sprintf("study-mode-%d", i))).Label(mode.name).Height(heightControl-4).Padding(0, space3).Gap(space1).Radius(radiusControl).TextColor(muted)
 			if mode.value == current {
-				b.Background(modeTint(i)).Border(1, line).TextColor(ink)
+				segmentOn(b, modeTint(i))
 			} else if b.Hovered() {
 				b.TextColor(ink)
 			}
@@ -64,7 +64,7 @@ func (a *app) lockHintCard(c *ui.Context, anchor ui.Element, mode study.Mode) {
 	fraction := a.fractionOf(need)
 	open := true
 	ui.PopoverBase(c.Key("lock-hint"), anchor, &open, func(panel ui.Element) {
-		panel.Width(300).Padding(space4).Margin(space2, 0, 0, 0).Background(canvas).Border(1, line).Radius(radiusCard).Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, .12))
+		panel.Width(300).Padding(space4).Margin(space2, 0, 0, 0).Background(canvas).Border(1, line).Radius(radiusCard).Shadow(0, 8, 24, 0, shadowOf(.12))
 		ui.Row(c).FillWidth().Gap(space4).AlignItems(ui.Center).Children(func() {
 			progressRing(c, progress.Completion(need, fraction))
 			ui.Column(c).Grow(1).Gap(space1).Children(func() {

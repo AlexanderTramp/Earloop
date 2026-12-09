@@ -248,7 +248,7 @@ func progressOf(item library.Item) (done, total int) {
 func progressBar(c *ui.Context, fraction float32) {
 	ui.Row(c).FillWidth().Height(3).Background(well).Radius(2).Clip().Children(func() {
 		if fraction > 0 {
-			fill := ui.Box(c.Key("fill")).Grow(fraction).FillHeight().Background(ink)
+			fill := ui.Box(c.Key("fill")).Grow(fraction).FillHeight().Background(accent)
 			if rainbowOn {
 				fill.LinearGradient(rainbowGradient(90))
 			}

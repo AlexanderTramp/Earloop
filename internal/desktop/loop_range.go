@@ -102,7 +102,7 @@ func (a *app) rangeButton(c *ui.Context) {
 	b := ui.ButtonBase(c.Key("range")).Label(label).Height(28).Padding(0, space3).Radius(14).TextColor(ink).FontSize(fontSmall)
 	switch {
 	case a.rng.state == rangeOn:
-		b.Background(ink).TextColor(onInk)
+		b.Background(accent).TextColor(onAccent)
 	case a.rng.state != rangeOff:
 		b.Background(well).Border(1, ink)
 	case b.Hovered():
