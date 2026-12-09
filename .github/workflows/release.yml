@@ -39,8 +39,10 @@ jobs:
 
   # The tagged commit is pushed together with the CI run on main, which is
   # still queued or running when this job starts. Its result is awaited here, so
-  # the tests run once. Only when CI never ran for the commit, was cancelled or
-  # failed are the checks run again below, next to packaging.
+  # the tests run once. A newer push no longer cancels that run (see the
+  # concurrency group of ci.yml). Only when CI never ran for the commit, was
+  # cancelled by hand or failed are the checks run again below, next to
+  # packaging.
   gate:
     name: Look for a passing CI run
     needs: version

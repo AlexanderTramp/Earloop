@@ -1,7 +1,8 @@
 name: Package
 
 # Builds the three installers, each on its own runner so that the slowest one
-# (Windows) decides the time, not the sum.
+# decides the time, not the sum. The Windows installer is cross-built on Linux:
+# only the macOS builds need macOS, and its runners are the scarce ones.
 
 on:
   workflow_dispatch:
@@ -17,7 +18,7 @@ permissions:
 jobs:
   package:
     name: Package ${{ matrix.name }}
-    runs-on: macos-15
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     defaults:
       run:
@@ -27,6 +28,7 @@ jobs:
       matrix:
         include:
           - name: Apple silicon
+            os: macos-15
             command: ./scripts/package-macos.sh arm64
             artifact: earloop-macos-arm64
             files: |
@@ -35,6 +37,7 @@ jobs:
               build/earloop-*-darwin-arm64.delta
               build/update-darwin-arm64.json
           - name: Intel Mac
+            os: macos-15
             command: ./scripts/package-macos.sh amd64
             artifact: earloop-macos-x86_64
             files: |
@@ -43,6 +46,7 @@ jobs:
               build/earloop-*-darwin-amd64.delta
               build/update-darwin-amd64.json
           - name: Windows
+            os: ubuntu-latest
             command: ./scripts/package-windows.sh
             artifact: earloop-windows-x86_64
             files: |
@@ -73,7 +77,9 @@ jobs:
 
       - name: Install NSIS for the Windows installer
         if: matrix.nsis
-        run: HOMEBREW_NO_AUTO_UPDATE=1 brew install makensis
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends nsis
 
       # With the key, MyGo also signs the build and writes the files that
       # installed apps update from. A release without them cannot be updated to,
