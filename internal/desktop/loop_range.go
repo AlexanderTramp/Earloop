@@ -45,10 +45,6 @@ func (a *app) inRange(i int) bool {
 func (a *app) beginRange() {
 	if item := a.item(); item != nil {
 		item.Session.Loop = false
-		if a.practiceActive() {
-			a.exitFocus()
-			a.notice = "已退出专注练习，正在设置 AB 区间循环。"
-		}
 	}
 	a.rng = loopRange{state: rangeStart}
 }

@@ -225,7 +225,6 @@ func TestImportedSubtitleGroupsRoundTripAndStudyUI(t *testing.T) {
 	}
 	// The ordinary page retains complete sentence-loop controls; short-range
 	// exercise behavior is explicitly entered rather than inferred from import.
-	a.enterFocus()
 	tt.Frame()
 	if err := tt.Click("听写练习"); err != nil {
 		t.Fatal(err)
@@ -304,7 +303,7 @@ func TestReimportPreservesLegacySubtitleLearning(t *testing.T) {
 				}
 				want := legacy
 				want.MediaPath, want.MediaSize, want.MediaModified = incoming.MediaPath, incoming.MediaSize, incoming.MediaModified
-				if !reflect.DeepEqual(a.item().Episode, want) || a.answer != "saved partial answer" {
+				if !reflect.DeepEqual(a.item().Episode, want) || a.item().Session.Drafts[id] != "saved partial answer" {
 					t.Fatalf("reimport replaced the old transcript/draft: %+v, answer %q", a.item(), a.answer)
 				}
 				if got := len(a.rec.queue); (pending && (got != 1 || a.rec.queue[0] != legacy.ID)) || (!pending && got != 0) {

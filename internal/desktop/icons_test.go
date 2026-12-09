@@ -59,5 +59,5 @@ func TestIconSheet(t *testing.T) {
 		})
 	}, 900, 520)
 	tt.Frame()
-	focusVideoScreenshot(t, tt, fmt.Sprint("icon-sheet"), [2]int{900, 520})
+	saveScreenshot(t, tt, fmt.Sprint("icon-sheet"), [2]int{900, 520})
 }

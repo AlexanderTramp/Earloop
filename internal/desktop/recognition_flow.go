@@ -158,7 +158,6 @@ func (a *app) appendRecognized(id string, srt []byte, next float64, done bool) {
 			a.reportError("转写结果未保存：" + err.Error())
 			return
 		}
-		a.refreshFocusUnits(id)
 		if len(more) > 0 && (a.prefs.AutoTranslate || a.translating(id)) {
 			a.queueTranslation(id)
 		}

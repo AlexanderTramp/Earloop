@@ -62,7 +62,6 @@ func (a *app) finishReset() {
 // the rest is still reset.
 func (a *app) resetEarloop() {
 	a.resetting, a.resetAnswer = false, ""
-	a.exitFocus()
 	a.closeReview()
 	a.cancelImport()
 	a.cancelJobs()

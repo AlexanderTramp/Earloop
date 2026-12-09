@@ -227,24 +227,20 @@ func TestPictureTakesOverAPlayingEpisodeWithoutStopping(t *testing.T) {
 }
 
 // An episode of a publisher's video page that came as sound alone (its page
-// could not be reached) shows the listing's picture, never the record, on both
-// the playback page and the focus page, and offers to fetch the video again.
+// could not be reached) shows the listing's picture, never the record, on the
+// playback page, and offers to fetch the video again.
 func TestUnreachedVideoShowsItsPosterAndRetries(t *testing.T) {
 	const page = "https://www.bbc.co.uk/learningenglish/english/features/real-easy-english/261202"
-	for _, mode := range []string{"playback", "focus"} {
+	{
 		a := docsApp(t)
 		a.thumbs.fetch = func(string) ([]byte, error) { return solidPNG(t, 90), nil }
 		ep := &a.items[0].Episode
 		ep.SourceURL = page
 		a.imported = map[string]library.RecentItem{ep.ID: {Item: library.ShowItem{AudioURL: page, Thumb: "https://ichef.bbci.co.uk/images/ic/144xn/p0.jpg"}}}
 		a.media = mediaUsable
-		if mode == "playback" {
-			a.showStudy()
-		} else {
-			a.enterFocus()
-		}
-		if a.vinylStage() || !a.focus.Video && mode == "focus" {
-			t.Fatalf("%s: a video's episode must not fall back to the record", mode)
+		a.showStudy()
+		if a.vinylStage() {
+			t.Fatal("a video's episode must not fall back to the record")
 		}
 		for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
 			tt := newTester(a, size[0], size[1])
@@ -253,7 +249,7 @@ func TestUnreachedVideoShowsItsPosterAndRetries(t *testing.T) {
 				time.Sleep(20 * time.Millisecond)
 			}
 			if _, ok := tt.Find("重新获取视频画面"); !ok {
-				t.Fatalf("%s %v: no way to fetch the video again: %v", mode, size, tt.Texts())
+				t.Fatalf("%v: no way to fetch the video again: %v", size, tt.Texts())
 			}
 		}
 	}

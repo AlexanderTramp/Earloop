@@ -42,8 +42,7 @@ const speechWordsSRT = `1
 
 func speechResegmentApp(t *testing.T) *app {
 	t.Helper()
-	a := focusTransportApp(t)
-	a.exitFocus()
+	a := studyApp(t)
 	a.setMode(study.Watch)
 	installFakeTools(t, a)
 	a.prefs.Model = "base.en"
@@ -78,7 +77,7 @@ func TestSpeechResegmentMergesAndSplitsFromTheAudio(t *testing.T) {
 		if !tt.HasText("应用语音断句") || !tt.HasText("当前 2 句 → 2 句") {
 			t.Fatalf("%v: no preview: %+v", size, a.segmentation.speech)
 		}
-		focusVideoScreenshot(t, tt, "speech-resegment", size)
+		saveScreenshot(t, tt, "speech-resegment", size)
 		if got := a.item().Episode.Segments; len(got) != 2 || got[0].Text != "We went to the" {
 			t.Fatalf("a preview must not change the transcript: %+v", got)
 		}

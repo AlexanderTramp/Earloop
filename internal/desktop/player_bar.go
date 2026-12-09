@@ -9,7 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// The player bar sits under browsing pages; study and focus have their own
+// The player bar sits under browsing pages; the study page has its own
 // controls. It shows the episode studied last and the way back into it;
 // the button on its right opens the playlist of recent episodes above it.
 
@@ -33,7 +33,7 @@ var playerBarSwap = ui.ElementTransition{
 // playerBar draws the bar, and the playlist when it is open.
 func (a *app) playerBar(c *ui.Context) {
 	recent := a.recentItems(playlistMax)
-	if a.page == pageStudy || a.page == pageFocus || len(recent) == 0 {
+	if a.page == pageStudy || len(recent) == 0 {
 		a.playlistOpen = false
 		return
 	}

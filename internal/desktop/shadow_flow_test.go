@@ -119,45 +119,40 @@ func TestShadowMicrophoneDialogOpensSettingsAndDismisses(t *testing.T) {
 		t.Skip("native shadowing is not supported on this platform")
 	}
 	for _, size := range [][2]int{{1120, 760}, {1340, 900}} {
-		a := focusTransportApp(t)
+		a := studyApp(t)
 		a.setMode(study.Shadow)
 		if !a.modeUnlocked(study.Shadow) {
 			t.Fatal("shadowing unavailable")
 		}
 		a.shadowOf(a.segment())
 		tt := ui.NewTester(a.view, size[0], size[1])
-		for i, route := range []string{"focus", "study"} {
-			if route == "study" {
-				a.exitFocus()
-			}
-			a.openRecorder = func(context.Context, string) (recorder, error) { return nil, errMicrophoneDenied }
-			a.beginRecording()
-			tt.Frame()
-			if !tt.HasText("需要麦克风权限") || tt.HasText(errMicrophoneDenied.Error()) {
-				t.Fatalf("%s: expected only the microphone permission dialog", route)
-			}
-			focusVideoScreenshot(t, tt, "microphone-dialog-"+route, size)
-			tt.Key(0, ui.KeyEscape)
-			tt.Frame()
-			if tt.HasText("需要麦克风权限") {
-				t.Fatalf("%s: dialog persisted after Escape", route)
-			}
-			a.beginRecording()
-			tt.Frame()
-			focusTransportClick(t, tt, "打开麦克风设置")
-			if urls := tt.OpenedURLs(); len(urls) != i+1 || urls[i] != microphoneSettingsURL {
-				t.Fatalf("%s: privacy settings URLs = %v", route, urls)
-			}
-			if tt.HasText("需要麦克风权限") {
-				t.Fatalf("%s: dialog persisted after opening settings", route)
-			}
-			focusTransportClick(t, tt, "跟读本句")
+		a.openRecorder = func(context.Context, string) (recorder, error) { return nil, errMicrophoneDenied }
+		a.beginRecording()
+		tt.Frame()
+		if !tt.HasText("需要麦克风权限") || tt.HasText(errMicrophoneDenied.Error()) {
+			t.Fatal("expected only the microphone permission dialog")
 		}
+		saveScreenshot(t, tt, "microphone-dialog", size)
+		tt.Key(0, ui.KeyEscape)
+		tt.Frame()
+		if tt.HasText("需要麦克风权限") {
+			t.Fatal("dialog persisted after Escape")
+		}
+		a.beginRecording()
+		tt.Frame()
+		studyClick(t, tt, "打开麦克风设置")
+		if urls := tt.OpenedURLs(); len(urls) != 1 || urls[0] != microphoneSettingsURL {
+			t.Fatalf("privacy settings URLs = %v", urls)
+		}
+		if tt.HasText("需要麦克风权限") {
+			t.Fatal("dialog persisted after opening settings")
+		}
+		studyClick(t, tt, "跟读本句")
 		a.openRecorder = func(context.Context, string) (recorder, error) { return nil, errNoMicrophone }
 		a.beginRecording()
 		tt.Frame()
-		focusTransportClick(t, tt, "打开声音输入设置")
-		if urls := tt.OpenedURLs(); len(urls) != 3 || urls[2] != soundInputURL {
+		studyClick(t, tt, "打开声音输入设置")
+		if urls := tt.OpenedURLs(); len(urls) != 2 || urls[1] != soundInputURL {
 			t.Fatalf("input settings URLs = %v", urls)
 		}
 	}
@@ -218,7 +213,7 @@ func TestShadowResultActionsShowPlaybackState(t *testing.T) {
 	if !tt.HasText("停止回放") || !tt.HasText("▶ 正在回放你的录音") {
 		t.Fatalf("replay shows no state: %v", tt.Texts())
 	}
-	focusTransportClick(t, tt, "停止回放")
+	studyClick(t, tt, "停止回放")
 	if a.shadow.play != nil {
 		t.Fatal("replay did not stop")
 	}
@@ -227,8 +222,33 @@ func TestShadowResultActionsShowPlaybackState(t *testing.T) {
 	if !tt.HasText("停止对比") || !tt.HasText("正在对比：先听原句，随后播放你的录音") {
 		t.Fatalf("comparison shows no state: %v", tt.Texts())
 	}
-	focusTransportClick(t, tt, "停止对比")
+	studyClick(t, tt, "停止对比")
 	if a.shadow.stage != shadowDone {
 		t.Fatalf("comparison did not stop: %v", a.shadow.stage)
+	}
+}
+
+// R starts and stops the recording on the study page without touching the
+// buttons.
+func TestShadowRecordingShortcut(t *testing.T) {
+	a := studyApp(t)
+	a.setMode(study.Shadow)
+	tt := ui.NewTester(a.view, 1340, 900)
+	tt.Frame()
+	tt.Key(0, ui.KeyR)
+	tt.Frame()
+	if a.shadowOf(a.segment()).stage != shadowListening {
+		t.Fatalf("R must start shadowing the sentence: stage %v", a.shadowOf(a.segment()).stage)
+	}
+	a.resetShadow()
+
+	a = shadowTestApp(t)
+	a.beginRecording()
+	tt = ui.NewTester(a.view, 1340, 900)
+	tt.Frame()
+	tt.Key(0, ui.KeyR)
+	tt.Frame()
+	if a.shadow.stage != shadowDone {
+		t.Fatalf("R must stop and score the recording: stage %v, err %q", a.shadow.stage, a.err)
 	}
 }

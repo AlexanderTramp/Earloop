@@ -31,7 +31,6 @@ func practiceApp(t *testing.T) *app {
 	}
 	a.selectEpisode(0)
 	a.showStudy()
-	a.enterFocus()
 	return a
 }
 
@@ -111,9 +110,10 @@ func TestPracticeSentencesArrivingDuringTheEndScreenJoinTheEpisode(t *testing.T)
 	a.closed = true
 	a.applyOutcome(outcome{episodes: []importedEpisode{{episode: ep}}})
 	a.closed = false
-	a.enterFocus()
+	a.showStudy()
+	a.setMode(study.Dictation)
 	a.seek(2, false)
-	if a.advanceSentence(false) || !a.focus.Finished {
+	if a.advanceSentence(false) || !a.practice.Finished {
 		t.Fatal("the last ready sentence must end the practice")
 	}
 	tt := ui.NewTester(a.view, 1340, 900)
@@ -124,10 +124,10 @@ func TestPracticeSentencesArrivingDuringTheEndScreenJoinTheEpisode(t *testing.T)
 		}
 	}
 	a.appendRecognized(ep.ID, []byte("1\n00:01:35,000 --> 00:02:05,000\nA newly ready sentence.\n\n2\n00:02:05,000 --> 00:02:35,000\nAnother newly ready sentence.\n"), 155, false)
-	if len(a.focus.units) != 5 || !a.focus.Finished {
-		t.Fatalf("appended sentences must join the page without leaving the end screen: %d units", len(a.focus.units))
+	if units := a.practiceUnits(); len(units) != 5 || !a.practice.Finished {
+		t.Fatalf("appended sentences must join the page without leaving the end screen: %d units", len(units))
 	}
-	a.focus.Finished = false
+	a.practice.Finished = false
 	a.seek(2, false)
 	if !a.advanceSentence(false) || a.index() != 3 || a.playWhenReady {
 		t.Fatal("the practice must go on into the appended sentences without autoplay")
@@ -138,7 +138,8 @@ func TestPracticeCompletionPausesTheRealPlayerIncludingEOF(t *testing.T) {
 	for _, eof := range []bool{false, true} {
 		t.Run(map[bool]string{false: "playing", true: "EOF"}[eof], func(t *testing.T) {
 			a := docsApp(t)
-			a.enterFocus()
+			a.showStudy()
+			a.setMode(study.Dictation)
 			end := len(a.item().Episode.Segments) - 1
 			until := a.item().Episode.Segments[end].End
 			a.seek(end, false)
@@ -146,24 +147,27 @@ func TestPracticeCompletionPausesTheRealPlayerIncludingEOF(t *testing.T) {
 			if !eof {
 				a.player.Play()
 			}
-			if !a.finishPracticeAt(until) || a.player.Playing() || !a.focus.Finished || a.index() != end {
+			a.finishPractice()
+			if a.player.Playing() || !a.practice.Finished || a.index() != end {
 				t.Fatal("completion must pause the player at the last sentence, even after EOF")
 			}
 		})
 	}
 }
 
-func TestPracticeNaturalWatchingStopsAtEndWithoutMastery(t *testing.T) {
+func TestPracticeCompletionAwardsNoMasteryAndReplays(t *testing.T) {
 	a := practiceApp(t)
+	a.setMode(study.Dictation)
 	a.seek(7, false)
-	if a.finishPracticeAt(244.99) {
-		t.Fatal("finished before the actual end")
+	if a.practiceFinished() {
+		t.Fatal("finished before the last sentence was left")
 	}
-	if !a.finishPracticeAt(245) || !a.focus.Finished || a.index() != 7 || a.item().Session.Position != 245 {
-		t.Fatalf("natural completion session %+v", a.item().Session)
+	a.finishPractice()
+	if !a.practiceFinished() || a.index() != 7 || a.item().Session.Position != 245 {
+		t.Fatalf("completion session %+v", a.item().Session)
 	}
 	if a.totalStars() != 0 || a.fractionOf(study.Watch) != 0 || a.fractionOf(study.Dictation) != 0 || a.fractionOf(study.Shadow) != 0 {
-		t.Fatal("listening completion must not award progress or mastery")
+		t.Fatal("completion must not award progress or mastery")
 	}
 	tt := ui.NewTester(a.view, 1340, 900)
 	tt.Frame()
@@ -173,24 +177,42 @@ func TestPracticeNaturalWatchingStopsAtEndWithoutMastery(t *testing.T) {
 		}
 	}
 	a.replayPractice()
-	if a.index() != 0 || a.focus.Finished {
+	if a.index() != 0 || a.practice.Finished {
 		t.Fatal("replay must return to the first sentence and leave the end screen")
 	}
 }
 
 func TestPracticeNextActionsRespectTheEndInEveryMode(t *testing.T) {
-	for _, mode := range []study.Mode{study.Watch, study.Dictation, study.Shadow} {
-		t.Run(string(mode), func(t *testing.T) {
+	modes := map[string]func(*app){
+		"dictation": func(a *app) { a.setMode(study.Dictation) },
+		"shadow":    func(a *app) { a.setMode(study.Shadow) },
+		"blind":     func(a *app) { a.listening.Blind = blindHidden },
+	}
+	for name, enter := range modes {
+		t.Run(name, func(t *testing.T) {
 			a := practiceApp(t)
-			a.item().Session.Mode = mode
+			enter(a)
 			a.seek(6, false)
-			if !a.advanceSentence(false) || a.index() != 7 || a.focus.Finished {
+			if !a.advanceSentence(false) || a.index() != 7 || a.practice.Finished {
 				t.Fatal("next must reach, not skip, the last sentence")
 			}
-			if a.advanceSentence(true) || a.index() != 7 || !a.focus.Finished || a.playWhenReady {
+			if a.advanceSentence(true) || a.index() != 7 || !a.practice.Finished || a.playWhenReady {
 				t.Fatal("next at the last sentence must end the episode without autoplay")
 			}
 		})
+	}
+}
+
+// Watching with captions follows the subtitle blocks: it has no end screen and
+// the last block is the end.
+func TestPracticeWatchingFollowsSubtitleBlocks(t *testing.T) {
+	a := practiceApp(t)
+	a.seek(6, false)
+	if !a.advanceSentence(false) || a.index() != 7 || a.practicePositionLabel() != "8 / 8" {
+		t.Fatal("watching must advance one subtitle block")
+	}
+	if a.advanceSentence(false) || a.practice.Finished || a.canAdvanceSentence() {
+		t.Fatal("the last subtitle block has nothing after it, and no end screen")
 	}
 }
 
@@ -217,7 +239,7 @@ func TestPracticeDictationAndShadowNextButtonsFinishAtTheEnd(t *testing.T) {
 			if err := tt.Click(label); err != nil {
 				t.Fatal(err)
 			}
-			if a.index() != 7 || !a.focus.Finished || a.shadow.stage == shadowListening {
+			if a.index() != 7 || !a.practice.Finished || a.shadow.stage == shadowListening {
 				t.Fatal("passing next must end the episode, not play or record another sentence")
 			}
 		})
@@ -226,14 +248,13 @@ func TestPracticeDictationAndShadowNextButtonsFinishAtTheEnd(t *testing.T) {
 
 func TestPracticeExplicitSentenceAndABLoopsKeepTheirSemantics(t *testing.T) {
 	a := practiceApp(t)
-	a.exitFocus()
 	tt := ui.NewTester(a.view, 1340, 900)
 	tt.Frame()
 	if err := tt.Click("单句循环"); err != nil {
 		t.Fatal(err)
 	}
-	if !a.item().Session.Loop || a.finishPracticeAt(245) || a.focus.Finished {
-		t.Fatal("the normal page must keep the explicit sentence loop and never finish the practice")
+	if !a.item().Session.Loop || a.practice.Finished {
+		t.Fatal("the page must keep the explicit sentence loop and never finish the practice")
 	}
 	a.beginRange()
 	if a.item().Session.Loop {
@@ -246,26 +267,19 @@ func TestPracticeExplicitSentenceAndABLoopsKeepTheirSemantics(t *testing.T) {
 	}
 }
 
-func TestPracticeWholeEpisodeExitKeepsThePosition(t *testing.T) {
+func TestPracticeEndingTheEpisodeKeepsTheLastSentence(t *testing.T) {
 	a := practiceApp(t)
-	a.seek(2, false)
-	tt := ui.NewTester(a.view, 1340, 900)
-	tt.Frame()
-	if err := tt.Click("普通"); err != nil {
-		t.Fatal(err)
-	}
-	if a.page != pageStudy || a.index() != 2 || a.finishPracticeAt(245) {
-		t.Fatal("whole-episode exit must preserve the position")
-	}
-	a.enterFocus()
+	a.setMode(study.Dictation)
 	a.seek(7, false)
 	a.advanceSentence(false)
+	tt := ui.NewTester(a.view, 1340, 900)
 	tt.Frame()
 	if err := tt.Click("结束练习"); err != nil {
 		t.Fatal(err)
 	}
-	if a.page != pageStudy || a.index() != 7 {
-		t.Fatal("ending the practice must keep the last sentence")
+	tt.Frame()
+	if a.page != pageStudy || a.practice.Finished || a.index() != 7 || !tt.HasText("第 8 / 8 句") {
+		t.Fatal("ending the practice must keep the last sentence on the page")
 	}
 }
 
@@ -276,9 +290,9 @@ func TestPracticeScreenshot(t *testing.T) {
 	}
 	a := docsApp(t)
 	a.page = pageStudy
-	a.enterFocus()
+	a.setMode(study.Dictation)
 	a.seek(4, false)
-	a.finishPracticeAt(27)
+	a.finishPractice()
 	tt := ui.NewTester(a.view, 1340, 900)
 	for range 3 {
 		tt.Frame()

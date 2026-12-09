@@ -25,7 +25,6 @@ const (
 	pageWords
 	pageGrammar
 	pageProfile
-	pageFocus
 	pageReviews
 	pageDiscover
 )
@@ -73,9 +72,6 @@ var settingsTabs = []struct {
 }{{settingsAppearance, "外观", "palette"}, {settingsLearn, "学习与生词", "book"}, {settingsShortcuts, "快捷键", "keyboard"}, {settingsUpdate, "订阅更新", "rss"}, {settingsAI, "AI 服务", "spark"}, {settingsTools, "转写与工具", "wave"}, {settingsData, "数据与缓存", "database"}, {settingsAbout, "关于", "info"}}
 
 func (a *app) openSettings(tab settingsTab) {
-	if a.practiceActive() {
-		a.exitFocus()
-	}
 	a.page = pageSettings
 	a.settingsTab = tab
 }

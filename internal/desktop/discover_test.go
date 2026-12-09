@@ -99,7 +99,7 @@ func TestDiscoverPageListsShowsWithTheirNewestEpisode(t *testing.T) {
 			t.Fatalf("open: %v, page %d", err, a.page)
 		}
 		tt.Advance(400 * time.Millisecond)
-		focusVideoScreenshot(t, tt, "discover", size)
+		saveScreenshot(t, tt, "discover", size)
 	}
 	tt := newTester(a, 1340, 900)
 	tt.Frame()

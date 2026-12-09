@@ -181,8 +181,8 @@ func TestStarsAreEarnedOnceAndSurviveDeletingTheEpisode(t *testing.T) {
 	}
 }
 
-func TestFocusAttemptSourceMappingRoundTrip(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "focus-source.sqlite")
+func TestPracticeUnitAttemptSourceMappingRoundTrip(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "practice-source.sqlite")
 	s, err := Open(path)
 	if err != nil {
 		t.Fatal(err)

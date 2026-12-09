@@ -259,6 +259,6 @@ func TestWorksheetSpeakLayout(t *testing.T) {
 				t.Errorf("%dx%d: %q at %+v leaves the panel", size[0], size[1], text, rect)
 			}
 		}
-		focusVideoScreenshot(t, tt, "worksheet-speak", size)
+		saveScreenshot(t, tt, "worksheet-speak", size)
 	}
 }

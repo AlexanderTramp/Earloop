@@ -175,8 +175,8 @@ func (a *app) applyTranslations(episodeID, version string, ids, texts []string) 
 				ep.Segments[j].Translation = text
 			}
 		}
-		if i == a.current && a.practiceActive() {
-			a.refreshFocusTranslations(byID)
+		if i == a.current {
+			a.invalidatePracticeUnits()
 		}
 		if err := a.store.SaveEpisode(*ep); err != nil {
 			a.reportError("译文未保存：" + err.Error())

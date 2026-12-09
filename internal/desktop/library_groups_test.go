@@ -115,7 +115,7 @@ func TestCardRowsSplitEntriesIntoLines(t *testing.T) {
 // A word card is wide enough for a sentence on one line: at the minimum window
 // the word book and the grammar book are one column, at the default two.
 func TestWordAndGrammarBooksKeepCardsWideEnoughToRead(t *testing.T) {
-	a := focusTransportApp(t)
+	a := studyApp(t)
 	for _, c := range []struct {
 		width, cols int
 	}{{1120, 1}, {1340, 2}} {

@@ -4,14 +4,10 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"earloop/internal/study"
+	"github.com/egoist/mygo/ui"
 )
-
-// practiceActive says that the focus page, which practises the whole episode
-// one sentence at a time, is the page on screen.
-func (a *app) practiceActive() bool { return a.page == pageFocus }
 
 // episodeHasVideo reports whether the imported media carries a picture, so
 // practice shows that video rather than the audio artwork.
@@ -19,112 +15,19 @@ func episodeHasVideo(ep study.Episode) bool {
 	return videoExts[strings.ToLower(filepath.Ext(ep.MediaPath))]
 }
 
-func (a *app) enterFocus() {
-	a.openFocus(false)
-}
-
-func (a *app) openFocus(fromPlayback bool) {
-	item := a.item()
-	if item == nil || len(item.Episode.Segments) == 0 || a.practiceActive() {
-		return
-	}
-	a.scopeSwitched = true
-	a.saveDraft()
-	cursor := a.index()
-	a.finishAudioSeek(false)
-	a.stopWordAudio()
-	a.resetShadow()
-	a.playWhenReady = false
-	if a.player != nil {
-		playing := a.player.Playing()
-		a.player.Pause()
-		if a.player.Ready() && a.pendingSeek == nil && time.Now().After(a.seekSettles) {
-			item.Session.Position = a.player.Position().Seconds()
-			if fromPlayback && playing {
-				cursor = study.SegmentAt(item.Episode.Segments, item.Session.Position)
-			}
-		}
-	}
-	a.clearRange()
-	item.Session.Loop = false
-	_, owed := a.videoOwed(item.Episode)
-	a.focus = focusViewState{Video: episodeHasVideo(item.Episode) || owed || a.player != nil && a.player.Video() != nil || a.hasIllustration(item.Episode)}
-	a.listening.hideRevealedAnswers()
-	a.page = pageFocus
-	if !a.prepareFocusUnits() {
-		a.page = pageStudy
-		return
-	}
-	if fromPlayback {
-		item.Session.SegmentID = item.Episode.Segments[cursor].ID
-	}
-	if _, ok := a.focusUnit(a.index()); !ok {
-		// The saved place lies in a sentence whose transcription has not
-		// ended: practise from the last finished one instead.
-		a.seek(a.focus.units[len(a.focus.units)-1].First, false)
-		a.notice = "本句转写尚未结束，暂时从上一句练习；字幕准备好后会加入练习。"
-	}
-	a.loadDraft()
-	a.grade, a.revealed = nil, false
-	a.persistPractice()
-}
-
-func (a *app) exitFocus() {
-	if !a.practiceActive() {
-		return
-	}
-	a.scopeSwitched = true
-	a.resetSegmentation()
-	if a.focus.Auxiliary != "" && a.item() != nil {
-		a.closeFocusAuxiliary()
-	}
-	a.saveDraft()
-	a.finishAudioSeek(false)
-	a.stopWordAudio()
-	a.resetShadow()
-	a.playWhenReady = false
-	if a.player != nil {
-		a.player.Pause()
-		if a.item() != nil && a.player.Ready() && a.pendingSeek == nil && time.Now().After(a.seekSettles) {
-			a.item().Session.Position = a.player.Position().Seconds()
-		}
-	}
-	a.page = pageStudy
-	a.focus = focusViewState{}
-	a.listening.hideRevealedAnswers()
-	if item := a.item(); item != nil {
-		a.loadDraft()
-	}
-	a.forceFollow = true
-	a.persistPractice()
-}
-
-// practicePositionLabel names where the learner is: the sentence of the focus
-// page, or the subtitle block of the playback page.
+// practicePositionLabel names where the learner is: the sentence of the
+// whole-sentence practice, or the subtitle block.
 func (a *app) practicePositionLabel() string {
 	index := a.index()
-	if a.practiceActive() && len(a.focus.units) > 0 {
-		for i, unit := range a.focus.units {
-			if index >= unit.First && index <= unit.Last {
-				return fmt.Sprintf("第 %d / %d 句", i+1, len(a.focus.units))
-			}
+	if units := a.practiceUnits(); len(units) > 0 {
+		if i := unitIndexAt(units, index); i >= 0 {
+			return fmt.Sprintf("第 %d / %d 句", i+1, len(units))
 		}
 	}
 	if item := a.item(); item != nil {
 		return fmt.Sprintf("%d / %d", index+1, len(item.Episode.Segments))
 	}
 	return "0 / 0"
-}
-
-// practiceStarted says that the learner has gone past the first sentence, so
-// the page offers to continue rather than to begin. It is read from the
-// saved place, so opening an episode never rewrites its session.
-func (a *app) practiceStarted() bool {
-	item := a.item()
-	if item == nil || len(item.Episode.Segments) == 0 {
-		return false
-	}
-	return a.index() > 0 || item.Session.Position > item.Episode.Segments[0].Start
 }
 
 func (a *app) playMedia() {
@@ -137,11 +40,11 @@ func (a *app) playMedia() {
 
 // replayPractice starts the episode again from its first sentence.
 func (a *app) replayPractice() {
-	if !a.practiceActive() {
+	if !a.practiceUnitsActive() {
 		return
 	}
 	a.resetShadow()
-	a.focus.Finished = false
+	a.practice.Finished = false
 	a.item().Session.Loop = false
 	a.seek(0, true)
 	a.persistPractice()
@@ -167,14 +70,15 @@ func (a *app) persistPractice() {
 	}
 }
 
-// finishPractice ends the episode: the last sentence has been heard. It
+// finishPractice ends the episode: the last sentence has been practised. It
 // records nothing; it only shows the end screen, which offers to hear the
-// episode again, review its mistakes or leave.
+// episode again, review its mistakes or go on.
 func (a *app) finishPractice() {
-	if !a.practiceActive() || len(a.focus.units) == 0 {
+	units := a.practiceUnits()
+	if len(units) == 0 {
 		return
 	}
-	last := a.focus.units[len(a.focus.units)-1].Last
+	last := units[len(units)-1].Last
 	item := a.item()
 	until := item.Episode.Segments[last].End
 	a.seek(last, false)
@@ -186,35 +90,24 @@ func (a *app) finishPractice() {
 			a.pendingSeek = &until
 		}
 	}
-	a.focus.Finished = true
+	a.practice.Finished = true
 	a.persistPractice()
 }
 
-// finishPracticeAt ends the episode when watching has played the last
-// sentence to its end. It reports whether the episode was over at pos.
-func (a *app) finishPracticeAt(pos float64) bool {
-	item := a.item()
-	if !a.practiceActive() || item == nil || item.Session.Mode != study.Watch || item.Session.Loop || len(a.focus.units) == 0 {
-		return false
-	}
-	last := a.focus.units[len(a.focus.units)-1].Last
-	if seconds(pos) < seconds(item.Episode.Segments[last].End) {
-		return false
-	}
-	if !a.focus.Finished || a.player != nil && a.player.Playing() {
-		a.finishPractice()
-	}
-	return true
+// practiceFinished says that the end screen is on show.
+func (a *app) practiceFinished() bool {
+	return a.practice.Finished && a.practiceUnitsActive()
 }
 
-// canAdvanceSentence says that there is a next sentence to go to; on the
-// focus page the last sentence still can, as going on there ends the episode.
+// canAdvanceSentence says that there is a next sentence to go to; in the
+// whole-sentence practice the last sentence still can, as going on there ends
+// the episode.
 func (a *app) canAdvanceSentence() bool {
 	item := a.item()
 	if item == nil {
 		return false
 	}
-	if a.practiceActive() && len(a.focus.units) > 0 {
+	if len(a.practiceUnits()) > 0 {
 		return true
 	}
 	_, last := a.sentenceBounds()
@@ -222,10 +115,10 @@ func (a *app) canAdvanceSentence() bool {
 }
 
 // advanceSentence is the only forward practice action. At the last sentence
-// of the focus page it ends the episode instead.
+// of the whole-sentence practice it ends the episode instead.
 func (a *app) advanceSentence(play bool) bool {
 	_, last := a.sentenceBounds()
-	if a.practiceActive() && len(a.focus.units) > 0 && a.focus.units[len(a.focus.units)-1].Last <= last {
+	if units := a.practiceUnits(); len(units) > 0 && units[len(units)-1].Last <= last {
 		a.finishPractice()
 		return false
 	}
@@ -234,4 +127,33 @@ func (a *app) advanceSentence(play bool) bool {
 	}
 	a.seek(last+1, play)
 	return true
+}
+
+// practiceCompletion is the end screen of the episode.
+func (a *app) practiceCompletion(c *ui.Context) {
+	ui.Text(c, "整集已听完").FillWidth().FontSize(fontHeading).Bold().TextAlign(ui.Center)
+	status := "可以从头再练一遍，或结束练习。"
+	if a.item().Episode.Pending != nil {
+		status = "后面的字幕还在准备，准备好后可以继续练习。"
+	}
+	caption(c, status).FillWidth().TextAlign(ui.Center)
+	ui.Row(c.Key("practice-completion-actions")).FillWidth().Wrap().Gap(space3).Justify(ui.Center).AlignItems(ui.Center).Children(func() {
+		if keys := a.episodeReviewKeys(); len(keys) > 0 {
+			label := fmt.Sprintf("重听错句（%d）", len(keys))
+			button(c, "practice-review-range", label, "headphones", secondaryButton).Height(heightLarge).FontSize(fontTitle).OnClick(func() {
+				a.startReview(keys, false, false)
+			})
+		}
+		if button(c, "practice-repeat-range", "再听一遍", "replay", primaryButton).MinWidth(128).Height(heightLarge).FontSize(fontTitle).Disabled(!a.mediaReady()).Clicked() {
+			a.replayPractice()
+		}
+		if button(c, "practice-finish", "结束练习", "", secondaryButton).MinWidth(128).Height(heightLarge).FontSize(fontTitle).Clicked() {
+			a.practice.Finished = false
+		}
+	})
+}
+
+// mediaReady says that the episode's media can be played.
+func (a *app) mediaReady() bool {
+	return a.player != nil && a.player.Ready() && a.media == mediaUsable
 }

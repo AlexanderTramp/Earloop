@@ -33,18 +33,17 @@ func TestWordClozeHidesTheWordAndMeaningPrefersTheSentenceSense(t *testing.T) {
 func TestWordReviewAsksDueWordsAndSchedulesThem(t *testing.T) {
 	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
 		t.Run(fmt.Sprintf("%dx%d", size[0], size[1]), func(t *testing.T) {
-			a := focusTransportApp(t)
+			a := studyApp(t)
 			now := time.Now()
-			a.words().Save(wordbook.Word{ID: "practise", Word: "practise", IPA: "ˈpræktɪs", Meaning: "v. 练习", Sentence: "We can practise one short passage.", EpisodeID: "synthetic-focus"}, now.AddDate(0, 0, -3))
-			a.words().Save(wordbook.Word{ID: "passage", Word: "passage", Meaning: "n. 段落", Sentence: "We can practise one short passage.", EpisodeID: "synthetic-focus"}, now.AddDate(0, 0, -3))
+			a.words().Save(wordbook.Word{ID: "practise", Word: "practise", IPA: "ˈpræktɪs", Meaning: "v. 练习", Sentence: "We can practise one short passage.", EpisodeID: "synthetic-study"}, now.AddDate(0, 0, -3))
+			a.words().Save(wordbook.Word{ID: "passage", Word: "passage", Meaning: "n. 段落", Sentence: "We can practise one short passage.", EpisodeID: "synthetic-study"}, now.AddDate(0, 0, -3))
 			a.words().Save(wordbook.Word{ID: "fresh", Word: "fresh", Meaning: "adj. 新鲜的", Sentence: "Fresh today."}, now)
 			a.saveWords()
-			a.exitFocus()
 			a.page = pageHome
 			tt := ui.NewTester(a.view, size[0], size[1])
 			reviewText(t, tt, "复习生词 · 2 个", true)
 
-			focusTransportClick(t, tt, "复习生词 · 2 个")
+			studyClick(t, tt, "复习生词 · 2 个")
 			reviewText(t, tt, "生词复习", true)
 			reviewText(t, tt, "第 1 / 2 个", true)
 			reviewText(t, tt, "第 1 个词", true)
@@ -52,7 +51,7 @@ func TestWordReviewAsksDueWordsAndSchedulesThem(t *testing.T) {
 			reviewScreenshot(t, tt, fmt.Sprintf("word-question-%dx%d", size[0], size[1]))
 
 			first := a.review.words.id()
-			focusTransportClick(t, tt, "第 1 个词")
+			studyClick(t, tt, "第 1 个词")
 			tt.Type("wrong")
 			tt.Key(0, ui.KeyEnter)
 			if w := a.words().Words[first]; w.Step != 0 || w.Due != study.ReviewDay(now)+1 {
@@ -62,10 +61,10 @@ func TestWordReviewAsksDueWordsAndSchedulesThem(t *testing.T) {
 				t.Fatalf("texts = %q", tt.Texts())
 			}
 			reviewScreenshot(t, tt, fmt.Sprintf("word-wrong-%dx%d", size[0], size[1]))
-			focusTransportClick(t, tt, "继续")
+			studyClick(t, tt, "继续")
 
 			second := a.review.words.id()
-			focusTransportClick(t, tt, "第 1 个词")
+			studyClick(t, tt, "第 1 个词")
 			tt.Type(second)
 			tt.Key(0, ui.KeyEnter)
 			if w := a.words().Words[second]; w.Step != 1 || w.Due != study.ReviewDay(now)+3 {
@@ -74,10 +73,10 @@ func TestWordReviewAsksDueWordsAndSchedulesThem(t *testing.T) {
 			if !tt.HasText("写对了 · 3 天后再问") {
 				t.Fatalf("texts = %q", tt.Texts())
 			}
-			focusTransportClick(t, tt, "继续")
+			studyClick(t, tt, "继续")
 			reviewText(t, tt, "本轮已结束", true)
 			reviewText(t, tt, "1 个写对了，1 个明天再问。", true)
-			focusTransportClick(t, tt, "返回原页面")
+			studyClick(t, tt, "返回原页面")
 			reviewText(t, tt, "复习生词 · 2 个", false)
 			if _, due := a.wordProgress(study.ReviewDay(now)); len(due) != 0 {
 				t.Fatalf("answered words are not due again today: %v", due)
@@ -87,19 +86,18 @@ func TestWordReviewAsksDueWordsAndSchedulesThem(t *testing.T) {
 }
 
 func TestWordReviewCanGiveUpAndSkip(t *testing.T) {
-	a := focusTransportApp(t)
+	a := studyApp(t)
 	now := time.Now()
 	a.words().Save(wordbook.Word{ID: "tide", Word: "tide", Meaning: "n. 潮水", Sentence: "The tide came in."}, now.AddDate(0, 0, -2))
 	a.words().Save(wordbook.Word{ID: "dock", Word: "dock", Meaning: "n. 码头", Sentence: "The dock was empty."}, now.AddDate(0, 0, -1))
 	a.saveWords()
-	a.exitFocus()
 	a.page = pageHome
 	tt := ui.NewTester(a.view, 1120, 760)
-	focusTransportClick(t, tt, "复习生词 · 2 个")
-	focusTransportClick(t, tt, "不记得")
+	studyClick(t, tt, "复习生词 · 2 个")
+	studyClick(t, tt, "不记得")
 	reviewText(t, tt, "没记起来 · 明天再问一次", true)
-	focusTransportClick(t, tt, "继续")
-	focusTransportClick(t, tt, "跳过")
+	studyClick(t, tt, "继续")
+	studyClick(t, tt, "跳过")
 	reviewText(t, tt, "本轮已结束", true)
 	if due := a.words().Due(study.ReviewDay(now)); len(due) != 1 || due[0].ID != "dock" {
 		t.Fatalf("a skipped word stays due: %+v", due)
@@ -107,7 +105,7 @@ func TestWordReviewCanGiveUpAndSkip(t *testing.T) {
 }
 
 func TestReviewListOffersWordsAndSentencesTogether(t *testing.T) {
-	a := focusTransportApp(t)
+	a := studyApp(t)
 	now := time.Now()
 	card := a.currentReviewCard()
 	bad := study.GradeDictation(card.Prompt.Text, "wrong words")
@@ -118,21 +116,20 @@ func TestReviewListOffersWordsAndSentencesTogether(t *testing.T) {
 	}
 	a.words().Save(wordbook.Word{ID: "tide", Meaning: "n. 潮水", Sentence: "The tide came in."}, now.AddDate(0, 0, -2))
 	a.saveWords()
-	a.exitFocus()
 	a.page = pageHome
 	tt := ui.NewTester(a.view, 1120, 760)
-	focusTransportClick(t, tt, "复习清单")
+	studyClick(t, tt, "复习清单")
 	reviewText(t, tt, "今天有 1 句、1 个生词要复习", true)
 	reviewText(t, tt, "生词本 · 今日到期 1 · 等待 0 · 已掌握 0", true)
 	reviewScreenshot(t, tt, "hub-words-1120x760")
-	focusTransportClick(t, tt, "开始今日复习 · 1 句")
-	focusTransportClick(t, tt, "查看原句")
-	focusTransportClick(t, tt, "继续")
+	studyClick(t, tt, "开始今日复习 · 1 句")
+	studyClick(t, tt, "查看原句")
+	studyClick(t, tt, "继续")
 	reviewText(t, tt, "接着复习 1 个生词", true)
 	reviewScreenshot(t, tt, "round-then-words-1120x760")
-	focusTransportClick(t, tt, "接着复习 1 个生词")
+	studyClick(t, tt, "接着复习 1 个生词")
 	reviewText(t, tt, "生词复习", true)
-	focusTransportClick(t, tt, "返回")
+	studyClick(t, tt, "返回")
 	if a.review.open || a.review.words != nil {
 		t.Fatal("leaving the word round closes the review")
 	}

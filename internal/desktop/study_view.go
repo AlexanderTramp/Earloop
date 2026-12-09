@@ -170,7 +170,7 @@ func (a *app) studyBar(c *ui.Context) {
 		})
 		// The controls are one group: the sentence list below is as wide as
 		// the group, so that its edges are the group's (see studySide).
-		ui.Row(c.Key("study-tools")).Bind(&a.studyTools).Shrink(0).Gap(space3).AlignItems(ui.Center).Children(func() {
+		ui.Row(c.Key("study-tools")).Bind(&a.studyTools).Shrink(0).MinWidth(sentencePanelWidth).Justify(ui.SpaceBetween).Gap(space3).AlignItems(ui.Center).Children(func() {
 			toggle := "收起句子列表"
 			if a.hideSidebar {
 				toggle = "展开句子列表"
@@ -181,7 +181,6 @@ func (a *app) studyBar(c *ui.Context) {
 			if isEnglish(ep) {
 				a.modeSwitch(c)
 			}
-			a.scopeSwitch(c)
 		})
 	})
 }
@@ -189,21 +188,26 @@ func (a *app) studyBar(c *ui.Context) {
 // showStudy opens the study page and remembers where it was opened from, so
 // that the video's corner button can return there.
 func (a *app) showStudy() {
-	if a.practiceActive() {
-		a.exitFocus()
-		return
-	}
 	if a.page != pageStudy {
 		a.studyFrom = a.page
 	}
-	a.scopeSwitched = true
+	a.pageSwapped = true
+	a.practice.Finished = false
+	a.saveDraft()
 	a.page = pageStudy
+	if a.item() != nil {
+		// The page practises by whole sentences in some modes, which have
+		// drafts of their own.
+		a.loadDraft()
+		a.keepCursorInUnits()
+	}
 }
 
 // leaveStudy goes back to the page the study page was opened from. The episode
 // goes on playing in the player bar.
 func (a *app) leaveStudy() {
-	a.scopeSwitched = true
+	a.pageSwapped = true
+	a.practice.Finished = false
 	a.page = a.studyFrom
 	if a.page == pageStudy {
 		a.page = pageHome
@@ -243,14 +247,22 @@ func (a *app) studyCard(c *ui.Context) {
 		}
 		ui.Scroll(c.Key("study-task")).Bind(&a.studyTask).Grow(1).MinHeight(taskMinHeight).FillWidth().Children(func() {
 			ui.Column(c).FillWidth().MinHeight(max(taskMinHeight, area)).Padding(0, space2, space3, space2).Gap(space3).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-				view := ui.Box(c.Key("study-task-view-" + string(mode))).FillWidth().Gap(space3).Transition(practiceSwap)
+				key, finished := "study-task-view-"+string(mode), a.practiceFinished()
+				if finished {
+					key = "study-task-finished"
+				}
+				view := ui.Box(c.Key(key)).FillWidth().Gap(space3).Transition(practiceSwap)
 				view.Children(func() {
+					if finished {
+						a.practiceCompletion(c)
+						return
+					}
 					switch mode {
 					case study.Dictation:
 						a.dictationPrompt(c)
 						ui.Row(c).FillWidth().Wrap().Justify(ui.Center).Gap(space2).AlignItems(ui.Center).Children(func() {
 							a.dictationPrimary(c)
-							a.dictationSecondary(c, false)
+							a.dictationSecondary(c)
 							a.studyReviewAction(c)
 						})
 						a.dictationFeedback(c)
@@ -271,8 +283,8 @@ func (a *app) studyCard(c *ui.Context) {
 func (a *app) pictureStage(c *ui.Context, height float32) {
 	stage := ui.Box(c.Key("stage")).Radius(radiusCard).Clip()
 	if a.player != nil && a.player.Video() != nil {
-		// The stage is the picture's own size, as on the focus page, so
-		// no empty band is left above or below it.
+		// The stage is the picture's own size, so no empty band is left above
+		// or below it.
 		ratio := videoRatio(a.player.Video())
 		stage.FillWidth().MaxWidth(height / 2 * ratio).AspectRatio(ratio).AlignSelf(ui.Center).MinHeight(0).Background(canvas)
 	} else if a.hasIllustration(a.item().Episode) {
@@ -286,6 +298,26 @@ func (a *app) pictureStage(c *ui.Context, height float32) {
 		a.mediaStage(c)
 		a.collapseButton(c, hovered)
 	})
+}
+
+// coveredVideo keeps a native video, which must be built once to become ready,
+// alive behind a cover while its picture is not on show.
+func coveredVideo(c *ui.Context, picture *ui.VideoPlayer, label string) {
+	ui.Box(c).Absolute().Left(0).Top(0).Size(1, 1).Clip().Children(func() {
+		videoPicture(c, picture, label)
+		ui.Box(c).Absolute().Left(0).Top(0).Right(0).Bottom(0).Background(canvas)
+	})
+}
+
+// videoRatio is the width over the height of the decoded picture, or the
+// stage's ratio while there is none.
+func videoRatio(picture *ui.VideoPlayer) float32 {
+	if picture != nil {
+		if w, h := picture.Size(); w > 0 && h > 0 {
+			return float32(w) / float32(h)
+		}
+	}
+	return stageRatio
 }
 
 // collapseButton is the corner button that leaves the study page for the page
@@ -326,8 +358,9 @@ func (a *app) captionArea(c *ui.Context) {
 }
 
 // studyToolsGuess is the width of the page bar's controls at the default
-// fonts, used until they have been laid out once.
-const studyToolsGuess float32 = 413
+// fonts, used until they have been laid out once. They are never narrower
+// than the sentence list.
+const studyToolsGuess = sentencePanelWidth
 
 // studyCardMinWidth is the width the video, its controls and the task keep
 // beside the sentence list; the controls above the list stay the longer of
@@ -534,7 +567,7 @@ func (a *app) togglePlay() {
 	current := p.Position()
 	if (a.blindListeningActive() || item.Session.Mode != study.Watch || item.Session.Loop) && (current < seconds(s.Start) || current >= seconds(s.End)) {
 		a.seek(a.index(), true)
-	} else if a.practiceActive() && a.focus.Finished {
+	} else if a.practiceFinished() {
 		a.replayPractice()
 	} else {
 		a.playMedia()

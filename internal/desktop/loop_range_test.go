@@ -60,7 +60,7 @@ func TestPickingTwoSentencesLoopsThemAndTheButtonCancels(t *testing.T) {
 	if !tt.HasText("AB 段") {
 		t.Fatal("the chosen range must mark its sentences in the list")
 	}
-	focusVideoScreenshot(t, tt, "range-selected", [2]int{1340, 900})
+	saveScreenshot(t, tt, "range-selected", [2]int{1340, 900})
 	if a.segment().ID != "b" {
 		t.Fatalf("playback starts at the range start, not %q", a.segment().ID)
 	}

@@ -195,7 +195,7 @@ func karaokeWord(word ui.Element, index, current int) {
 
 // karaokeWordIndex is the word of the current sentence being read, or -1 when
 // seg is not the current sentence or none of it has been read yet. Every place
-// that shows the sentence follows the voice: the caption, the focus prompt and
+// that shows the sentence follows the voice: the caption, the practice prompt and
 // the sentence list. A paused sentence keeps how far it was read.
 func (a *app) karaokeWordIndex(seg study.Segment) int {
 	cur := a.segment()
@@ -400,9 +400,6 @@ func (a *app) cardActions(c *ui.Context, id string, entry dict.Entry, target *wo
 	ui.Row(c).FillWidth().Gap(space2).Justify(ui.End).AlignItems(ui.Center).Margin(space3+space1/2, 0, 0, 0).Children(func() {
 		if isSaved {
 			if button(c, "word-in-book", "已在生词本", "check", secondaryButton).Clicked() {
-				if a.practiceActive() {
-					a.exitFocus()
-				}
 				a.lookup.target = nil
 				a.page = pageWords
 			}

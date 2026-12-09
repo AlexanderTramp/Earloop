@@ -8,7 +8,7 @@ import (
 )
 
 func barApp(t *testing.T) (*app, *ui.Tester) {
-	a := focusTransportApp(t)
+	a := studyApp(t)
 	a.page = pageHome
 	tt := newTester(a, 1340, 900)
 	tt.Frame()

@@ -25,9 +25,9 @@ func TestShadowFireworksPlaysAndSettles(t *testing.T) {
 	if bytes.Equal(blank, playing) {
 		t.Fatal("fireworks painted nothing while they should play")
 	}
-	focusVideoScreenshot(t, tt, "shadow-fireworks", [2]int{1340, 900})
+	saveScreenshot(t, tt, "shadow-fireworks", [2]int{1340, 900})
 	tt.Advance(220 * time.Millisecond)
-	focusVideoScreenshot(t, tt, "shadow-fireworks-full", [2]int{1340, 900})
+	saveScreenshot(t, tt, "shadow-fireworks-full", [2]int{1340, 900})
 	tt.Advance(3 * time.Second)
 	if tt.FramePending() {
 		t.Fatal("fireworks kept asking for frames after they ended")
@@ -71,8 +71,7 @@ func TestHighShadowScoreCelebrates(t *testing.T) {
 }
 
 func TestHighDictationScoreCelebrates(t *testing.T) {
-	high := focusTransportApp(t)
-	high.exitFocus()
+	high := studyApp(t)
 	high.setMode(study.Dictation)
 	high.answer = high.segment().Text
 	high.gradeAnswer()
@@ -80,8 +79,7 @@ func TestHighDictationScoreCelebrates(t *testing.T) {
 		t.Fatal("a perfect dictation did not celebrate")
 	}
 
-	low := focusTransportApp(t)
-	low.exitFocus()
+	low := studyApp(t)
 	low.setMode(study.Dictation)
 	low.answer = "wrong words entirely"
 	low.gradeAnswer()
@@ -91,8 +89,7 @@ func TestHighDictationScoreCelebrates(t *testing.T) {
 }
 
 func TestShadowStepsShareTheActionRow(t *testing.T) {
-	a := focusTransportApp(t)
-	a.exitFocus()
+	a := studyApp(t)
 	a.setMode(study.Shadow)
 	tt := ui.NewTester(a.view, 1120, 760)
 	step, stepOK := tt.Find("听原句")

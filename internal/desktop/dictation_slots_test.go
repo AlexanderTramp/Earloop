@@ -17,8 +17,7 @@ func TestDictationHasOneBoxPerWordAndTicksWhileTyping(t *testing.T) {
 	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
 		t.Run(fmt.Sprintf("%dx%d", size[0], size[1]), func(t *testing.T) {
 			clicks = 0
-			a := focusTransportApp(t)
-			a.exitFocus()
+			a := studyApp(t)
 			a.setMode(study.Dictation)
 			a.prefs.KeySwitch = "mxblack"
 			words := len(strings.Fields(a.segment().Text))
@@ -40,7 +39,7 @@ func TestDictationHasOneBoxPerWordAndTicksWhileTyping(t *testing.T) {
 			if a.answer != "we" || a.slots.words[0] != "" || a.slots.words[1] != "we" {
 				t.Fatalf("a word typed after a gap must stay in its box: %q %q", a.answer, a.slots.words)
 			}
-			focusVideoScreenshot(t, tt, "dictation-boxes", size)
+			saveScreenshot(t, tt, "dictation-boxes", size)
 			ticks := clicks
 			a.prefs.KeySwitch = keySwitchOff
 			tt.Type("x")
@@ -51,17 +50,16 @@ func TestDictationHasOneBoxPerWordAndTicksWhileTyping(t *testing.T) {
 	}
 }
 
-func TestFocusDictationOffersRetryBeforeAnyAnswer(t *testing.T) {
+func TestDictationOffersRetryBeforeAnyAnswer(t *testing.T) {
 	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
 		t.Run(fmt.Sprintf("%dx%d", size[0], size[1]), func(t *testing.T) {
-			a := focusTransportApp(t)
+			a := studyApp(t)
 			a.setMode(study.Dictation)
-			a.enterFocus()
 			tt := ui.NewTester(a.view, size[0], size[1])
 			tt.Frame()
 			retry, ok := tt.Find("重新听写")
 			if !ok {
-				t.Fatal("focus dictation needs 重新听写 before the first check, as the playback page has")
+				t.Fatal("dictation needs 重新听写 before the first check")
 			}
 			if b := retry; b.X < 0 || b.X+b.W > float32(size[0]) {
 				t.Fatalf("重新听写 is off the window: %+v", b)

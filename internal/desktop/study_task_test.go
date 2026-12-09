@@ -11,8 +11,7 @@ import (
 
 func TestStudyTaskBelowMediaScrollsAndPreservesDraft(t *testing.T) {
 	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
-		a := focusTransportApp(t)
-		a.exitFocus()
+		a := studyApp(t)
 		a.setMode(study.Dictation)
 		tt := ui.NewTester(a.view, size[0], size[1])
 		transport, found := tt.Find("播放位置")
@@ -20,7 +19,7 @@ func TestStudyTaskBelowMediaScrollsAndPreservesDraft(t *testing.T) {
 		if !found || !ok || answer.Y <= transport.Y+transport.H || answer.Y >= float32(size[1]) {
 			t.Fatalf("answer must be visible below the transport: %+v, transport %+v", answer, transport)
 		}
-		focusTransportClick(t, tt, "第 1 个词")
+		studyClick(t, tt, "第 1 个词")
 		tt.Type("We can practise")
 		for _, label := range []string{"加入复习", "移出复习"} {
 			grade, gradeOK := tt.Find("检查答案")
@@ -28,9 +27,9 @@ func TestStudyTaskBelowMediaScrollsAndPreservesDraft(t *testing.T) {
 			if !gradeOK || !reviewOK || review.X <= grade.X+grade.W || review.Y >= grade.Y+grade.H || review.Y+review.H <= grade.Y {
 				t.Fatalf("%s must share the answer action row: %+v, grade %+v", label, review, grade)
 			}
-			focusTransportClick(t, tt, label)
+			studyClick(t, tt, label)
 		}
-		focusVideoScreenshot(t, tt, "study-dictation", size)
+		saveScreenshot(t, tt, "study-dictation", size)
 		a.setMode(study.Watch)
 		text := strings.Repeat("这是需要滚动阅读的字幕。", 140)
 		a.item().Episode.Segments[a.index()].Translation = text
@@ -57,8 +56,8 @@ func TestStudyTaskBelowMediaScrollsAndPreservesDraft(t *testing.T) {
 			if follow, ok := tt.Find("跟读本句"); !ok || follow.Y <= transport.Y+transport.H || follow.Y+follow.H > float32(size[1]) {
 				t.Fatalf("shadowing must be visible below the transport: %+v", follow)
 			}
-			focusVideoScreenshot(t, tt, "study-shadow", size)
-			focusTransportClick(t, tt, "跟读本句")
+			saveScreenshot(t, tt, "study-shadow", size)
+			studyClick(t, tt, "跟读本句")
 			if a.shadow.stage != shadowListening || !a.player.Playing() {
 				t.Fatal("the normal page should play the original before recording")
 			}

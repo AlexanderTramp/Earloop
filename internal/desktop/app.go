@@ -98,7 +98,7 @@ type app struct {
 	needsSetup   bool
 	page         page
 	review       reviewState
-	focus        focusViewState
+	practice     practiceState
 	segmentation segmentationState
 	settingsTab  settingsTab
 	dataDir      string
@@ -150,10 +150,10 @@ type app struct {
 	followed           string // segment the sentence list last scrolled to
 	forceFollow        bool   // the next frame scrolls to the current sentence
 	hideSidebar        bool
-	// scopeSwitched is set once the learner has changed between the normal
-	// page and focus practice, which is when the page change animates; the
-	// first page the app opens does not fade in.
-	scopeSwitched          bool
+	// pageSwapped is set once the learner has opened or left the study page,
+	// which is when the page change animates; the first page the app opens
+	// does not fade in.
+	pageSwapped            bool
 	dark                   bool // the interface is in the dark appearance this frame
 	systemDark             bool // the system is in dark mode
 	reduceMotion           bool // the desktop asks for less motion
@@ -281,7 +281,7 @@ func (a *app) index() int {
 }
 func (a *app) segment() study.Segment {
 	if item := a.item(); item != nil && len(item.Episode.Segments) > 0 {
-		if unit, ok := a.focusUnit(a.index()); ok {
+		if unit, ok := a.practiceUnitAt(a.index()); ok {
 			return unit.Segment
 		}
 		return item.Episode.Segments[a.index()]
@@ -361,16 +361,13 @@ func (a *app) close() {
 
 func (a *app) selectEpisode(i int) {
 	a.resetSegmentation()
-	if a.practiceActive() {
-		a.exitFocus()
-	}
 	if err := a.save(); err != nil {
 		a.reportError(err.Error())
 		return
 	}
 	a.playWhenReady = false
 	a.stopAfterCaption = false
-	a.focus = focusViewState{}
+	a.practice = practiceState{}
 	a.listening.hideRevealedAnswers()
 	a.media = mediaUsable
 	if a.player != nil {
@@ -420,13 +417,14 @@ func (a *app) seek(i int, play bool) {
 		return
 	}
 	a.stopAfterCaption = false
+	a.practice.Finished = false
 	if play {
 		a.stopWordAudio()
 	}
 	a.saveDraft()
 	a.forceFollow = true
 	s := item.Episode.Segments[i]
-	if unit, ok := a.focusUnit(i); ok {
+	if unit, ok := a.practiceUnitAt(i); ok {
 		s = item.Episode.Segments[unit.First]
 	}
 	if item.Session.SegmentID != s.ID {
@@ -471,7 +469,7 @@ func (a *app) tick(c *ui.Context) {
 	if audio := a.lookup.audio; audio != nil && audio.page != a.page {
 		a.stopWordAudio()
 	}
-	if a.audioSeek.player != nil && (a.page != pageStudy && a.page != pageFocus || a.audioSeek.player != a.player) {
+	if a.audioSeek.player != nil && (a.page != pageStudy || a.audioSeek.player != a.player) {
 		a.finishAudioSeek(false)
 	}
 	a.shadowTick(c.After)
@@ -505,9 +503,7 @@ func (a *app) tick(c *ui.Context) {
 		a.togglePlay()
 	}
 	blind := a.blindListeningActive()
-	if !blind && p.Ready() && a.pendingSeek == nil && time.Now().After(a.seekSettles) && a.finishPracticeAt(p.Position().Seconds()) {
-		// The episode ends once, including when the decoder stopped at EOF.
-	} else if p.Ready() && p.Playing() && time.Now().After(a.seekSettles) {
+	if p.Ready() && p.Playing() && time.Now().After(a.seekSettles) {
 		pos := p.Position().Seconds()
 		s := a.segment()
 		// Compare on the player's clock so rounding a source timestamp to a

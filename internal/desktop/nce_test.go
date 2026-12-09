@@ -189,10 +189,10 @@ func TestImportingALessonUsesItsLRCSubtitles(t *testing.T) {
 }
 
 // A lesson of the course shows its illustrations where an audio episode shows
-// the record, on the playback page and the focus page, and the picture follows
+// the record, on the playback page, and the picture follows
 // the sentence being studied.
 func TestLessonStageShowsTheIllustrationOfTheSentence(t *testing.T) {
-	for _, page := range []page{pageStudy, pageFocus} {
+	for _, page := range []page{pageStudy} {
 		a := docsApp(t)
 		a.media = mediaUsable
 		if a.vinylStage() == false {
@@ -200,12 +200,8 @@ func TestLessonStageShowsTheIllustrationOfTheSentence(t *testing.T) {
 		}
 		ep := a.item().Episode
 		a.imported = map[string]library.RecentItem{ep.ID: {ShowID: nceShowID, Item: library.ShowItem{GUID: "nce:NCE1:001&002.Excuse Me"}}}
-		if page == pageStudy {
-			a.showStudy()
-		} else {
-			a.enterFocus()
-		}
-		if a.vinylStage() || (page == pageFocus && !a.focus.Video) {
+		a.showStudy()
+		if a.vinylStage() {
 			t.Fatalf("page %d: a lesson shows its picture, not the record", page)
 		}
 		tt := newTester(a, 1340, 900)

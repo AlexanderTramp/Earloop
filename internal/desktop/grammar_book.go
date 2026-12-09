@@ -29,9 +29,6 @@ type grammarEntry struct {
 // openGrammarBook shows the collected analyses, reading them again so the
 // page is current.
 func (a *app) openGrammarBook() {
-	if a.practiceActive() {
-		a.exitFocus()
-	}
 	a.page = pageGrammar
 	a.grammar.detail = nil
 	a.grammar.book.loaded = false

@@ -44,13 +44,3 @@ func mainTopBand(c *ui.Context, gap float32) ui.Element {
 	// The column that holds the band spaces its children by gap.
 	return dragBand(c, "main-top-band", max(height-gap, 0))
 }
-
-// headerTopBand is mainTopBand for the review page, which has no sidebar. Where the window
-// controls sit at the left (macOS) the page's header takes their band, to
-// their right and on their centre line, so it needs no band of its own.
-func headerTopBand(c *ui.Context, gap float32) {
-	if c.TitleBar().Left > 0 {
-		return
-	}
-	mainTopBand(c, gap)
-}

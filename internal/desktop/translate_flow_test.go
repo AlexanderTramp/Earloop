@@ -151,7 +151,7 @@ func TestTranslationProgressFollowsTheEpisodeAcrossPracticePages(t *testing.T) {
 			if !tt.HasText(progress) {
 				t.Fatal("translation progress should replace loading once inference starts")
 			}
-			focusVideoScreenshot(t, tt, "translation-progress-study", size)
+			saveScreenshot(t, tt, "translation-progress-study", size)
 
 			a.page = pageHome
 			tt.Frame()
@@ -160,13 +160,12 @@ func TestTranslationProgressFollowsTheEpisodeAcrossPracticePages(t *testing.T) {
 				t.Fatal("background translation progress should be visible while browsing")
 			}
 
-			a.page = pageFocus
+			a.page = pageStudy
 			tt.Frame()
 			tt.Advance(200 * time.Millisecond)
 			if !tt.HasText(progress) {
-				t.Fatal("translation progress should follow the episode into focus")
+				t.Fatal("translation progress should follow the episode back into the study page")
 			}
-			focusVideoScreenshot(t, tt, "translation-progress-focus", size)
 			a.tr.running = false
 			tt.Frame()
 			tt.Advance(200 * time.Millisecond)

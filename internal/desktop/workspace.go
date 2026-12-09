@@ -28,7 +28,7 @@ func (a *app) view(c *ui.Context) {
 	}
 	// The player bar spans the whole window under the sidebar and the page.
 	ui.Column(c).Fill().Background(canvas).TextColor(ink).Children(func() {
-		if rainbowOn && !a.practiceActive() {
+		if rainbowOn {
 			ui.Box(c.Key("rainbow-bar")).FillWidth().Height(4).LinearGradient(rainbowGradient(90))
 		}
 		a.windowBody(c)
@@ -42,7 +42,7 @@ func (a *app) view(c *ui.Context) {
 		a.appearanceWaveOverlay(c)
 		a.componentSetupOverlay(c)
 		a.setupOverlay(c)
-		if !a.review.open && (a.page == pageStudy || a.page == pageFocus) {
+		if !a.review.open && a.page == pageStudy {
 			shadowFireworks(c, a.celebration)
 		}
 	})
@@ -50,44 +50,34 @@ func (a *app) view(c *ui.Context) {
 	a.finishReset()
 }
 
-// windowBody is what fills the window: the focus page, or the
-// sidebar with the page and the player bar. It is built a second time, in the
-// old colours, while the appearance ripple spreads (appearance_wave.go).
+// windowBody is what fills the window: the sidebar with the page and the
+// player bar. It is built a second time, in the old colours, while the
+// appearance ripple spreads (appearance_wave.go).
 func (a *app) windowBody(c *ui.Context) {
-	if a.practiceActive() {
-		a.scoped(ui.Column(c.Key("scope-focus")).Grow(1).FillWidth().Padding(0, space5, space5, space5).Gap(space4)).Children(func() {
-			if a.review.open {
-				a.reviewPage(c)
-				return
+	ui.Row(c).Grow(1).FillWidth().Children(func() {
+		a.sidebar(c)
+		ui.Column(c).Grow(1).FillHeight().Children(func() {
+			// The study page and the browsing pages are different boxes, so
+			// opening or leaving the study page fades and lifts the new one in.
+			page := ui.Column(c.Key(a.pageSwapKey())).Grow(1).FillWidth().Padding(0, space5, space5, space5).Gap(space4)
+			if a.pageSwapped {
+				page.Transition(practiceSwap)
 			}
-			mainTopBand(c, space4)
-			a.focusPage(c)
-		})
-	} else {
-		a.scoped(ui.Row(c.Key("scope-normal")).Grow(1).FillWidth()).Children(func() {
-			a.sidebar(c)
-			ui.Column(c).Grow(1).FillHeight().Children(func() {
-				// The study page and the browsing pages are different boxes, so
-				// opening or leaving the study page fades and lifts the new one in.
-				page := ui.Column(c.Key(a.pageSwapKey())).Grow(1).FillWidth().Padding(0, space5, space5, space5).Gap(space4)
-				if a.scopeSwitched {
-					page.Transition(practiceSwap)
-				}
-				page.Children(func() {
-					mainTopBand(c, space4)
-					a.content(c)
-				})
+			page.Children(func() {
+				mainTopBand(c, space4)
+				a.content(c)
 			})
 		})
-		if !a.review.open {
-			if a.page != pageStudy && a.tr.running {
-				ui.Box(c.Key("browse-translation-progress")).FillWidth().Shrink(0).Padding(space2, space4).Background(surface).Children(func() {
-					a.translationProgress(c, a.tr.episode)
-				})
-			}
-			a.playerBar(c)
-		}
+	})
+	if a.review.open {
+		return
 	}
+	if a.page != pageStudy && a.tr.running {
+		ui.Box(c.Key("browse-translation-progress")).FillWidth().Shrink(0).Padding(space2, space4).Background(surface).Children(func() {
+			a.translationProgress(c, a.tr.episode)
+		})
+	}
+	a.playerBar(c)
 }
 
 // pageSwapKey names the box the main area is built in: the study page has one
@@ -110,8 +100,6 @@ func (a *app) content(c *ui.Context) {
 		a.homePage(c)
 	case pageStudy:
 		a.studyPage(c)
-	case pageFocus:
-		a.focusPage(c)
 	case pageLibrary:
 		a.libraryPage(c)
 	case pageHistory:
@@ -165,9 +153,13 @@ func (a *app) setMode(mode study.Mode) {
 		a.player.Pause()
 	}
 	item.Session.Mode = mode
+	a.practice.Finished = false
+	// The sentence the mode practises may be a different one, so is its draft.
+	a.loadDraft()
 	a.grade = nil
 	a.revealed = false
 	a.listening.hideRevealedAnswers()
+	a.keepCursorInUnits()
 	if err := a.save(); err != nil {
 		a.reportError(err.Error())
 	}

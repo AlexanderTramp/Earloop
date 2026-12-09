@@ -18,8 +18,7 @@ func difficultyApp(t *testing.T) *app {
 	if _, err := dict.Load(); err != nil {
 		t.Fatal(err)
 	}
-	a := focusTransportApp(t)
-	a.exitFocus()
+	a := studyApp(t)
 	ep := &a.items[0].Episode
 	ep.Segments = nil
 	for i := range 16 {
@@ -153,13 +152,13 @@ func TestDifficultyFitsAtBothWindowSizes(t *testing.T) {
 		if button.Bounds.X < speed.Bounds.X+speed.Bounds.W || right > float32(size[0]) {
 			t.Fatalf("%v: the difficulty button %+v is out of the options row (speed %+v)", size, button.Bounds, speed.Bounds)
 		}
-		focusVideoScreenshot(t, tt, "difficulty-playback", size)
+		saveScreenshot(t, tt, "difficulty-playback", size)
 
 		a.page = pageLibrary
 		a.current = -1
 		tt.Advance(time.Second)
 		tt.Frame()
-		focusVideoScreenshot(t, tt, "difficulty-library", size)
+		saveScreenshot(t, tt, "difficulty-library", size)
 	}
 }
 

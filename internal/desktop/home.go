@@ -31,7 +31,7 @@ type homePractice struct {
 }
 
 // A saved session, not the current library selection, determines what can be
-// continued. Active playback wins so opening focus never swaps out its player.
+// continued. Active playback wins so opening the study page never swaps out its player.
 func (a *app) suggestedPractice() homePractice {
 	best := homePractice{index: -1}
 	for i := range a.items {
@@ -110,13 +110,10 @@ func (a *app) openHomePractice(suggestion homePractice) {
 		return
 	}
 	if !suggestion.resume {
-		// Nothing has been practised yet: open the normal playback page at the
-		// suggested sentence. The 普通 / 专注 switch leads on into focus.
+		// Nothing has been practised yet: open at the suggested sentence.
 		a.seek(suggestion.segment, false)
-		a.showStudy()
-		return
 	}
-	a.enterFocus()
+	a.showStudy()
 }
 
 func (a *app) homePracticeCard(c *ui.Context) {

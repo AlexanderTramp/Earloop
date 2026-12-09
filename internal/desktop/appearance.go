@@ -13,7 +13,7 @@ type buttonStyle int
 
 const (
 	// groupedButton is a button inside a container that already outlines the
-	// group (the option pills, the focus method switch); it has no outline of
+	// group (the option pills); it has no outline of
 	// its own.
 	groupedButton buttonStyle = iota
 	secondaryButton
@@ -83,12 +83,6 @@ func onCanvas() iconTone { return iconTone{rest: muted, hover: ink, hoverFill: w
 
 func iconAction(c *ui.Context, key, label, name string) ui.Element {
 	return toneIconAction(c, key, label, name, onCanvas())
-}
-
-// boxedIconAction gives an icon action the same hairline outline as the
-// toolbar's text buttons, so every control in a practice row reads as a button.
-func boxedIconAction(c *ui.Context, key, label, name string) ui.Element {
-	return iconAction(c, key, label, name).Border(1, line).Radius(radiusControl)
 }
 
 // audioPlayingIcon is the speaker shown while audio plays. Its sound waves

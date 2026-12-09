@@ -186,6 +186,8 @@ func practiceUnit(source []Segment, first, last int) PracticeUnit {
 		return unit
 	}
 	unit.Segment = mergeSubtitleCues(source[first : last+1])
+	// The prefix is part of the persisted identity of drafts and attempts for
+	// merged sentences; keep it so earlier records stay attached.
 	unit.Segment.ID = "focus-v1-" + unit.Segment.ID
 	// A partly translated source is not a translation of the complete prompt.
 	// Keep the available translations in SourceCues until every block is ready.

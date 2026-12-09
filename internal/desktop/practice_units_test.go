@@ -15,8 +15,7 @@ import (
 
 func completeSentenceApp(t *testing.T) *app {
 	t.Helper()
-	a := focusTransportApp(t)
-	a.exitFocus()
+	a := studyApp(t)
 	ep := a.item().Episode
 	ep.SubtitleSource = "自动转写（Whisper base.en）"
 	ep.TranscriptVersion = "existing-asr-v1"
@@ -38,10 +37,6 @@ func completeSentenceApp(t *testing.T) *app {
 	if err := a.store.SaveSession(ep.ID, a.item().Session); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.store.Bookmark(ep, "asr-3", true); err != nil {
-		t.Fatal(err)
-	}
-	a.bookmarks = map[string]bool{"asr-3": true}
 	record := progress.Record{Length: 27, Watched: []progress.Span{{From: 0, To: 2}}, Shadowed: map[string]bool{"asr-0": true}, Dictated: map[string]bool{"asr-7": true}}
 	if err := a.store.SaveRecord(ep.ID, record); err != nil {
 		t.Fatal(err)
@@ -50,56 +45,58 @@ func completeSentenceApp(t *testing.T) *app {
 	return a
 }
 
-func TestFocusUnitsEntryGroupsWithoutTranscriptOrLearningMutation(t *testing.T) {
+func TestPracticeUnitsGroupWithoutTranscriptOrLearningMutation(t *testing.T) {
 	a := completeSentenceApp(t)
 	before, _ := json.Marshal(a.item().Episode)
 	record, err := a.store.Record(a.item().Episode.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.enterFocus()
-	if a.index() != 3 || a.item().Session.Position != 6.8 || len(a.focus.units) != 4 || a.practicePositionLabel() != "第 2 / 4 句" {
-		t.Fatalf("entry moved raw source cursor or failed to group: %+v", a.item().Session)
+	if units := a.practiceUnits(); len(units) != 0 || a.segment().ID != "asr-3" {
+		t.Fatal("watching with captions must follow the subtitle blocks")
+	}
+	a.setMode(study.Dictation)
+	if a.index() != 3 || a.item().Session.Position != 6.8 || len(a.practiceUnits()) != 4 || a.practicePositionLabel() != "第 2 / 4 句" {
+		t.Fatalf("dictation moved the raw source cursor or failed to group: %+v", a.item().Session)
 	}
 	want := "Although the team had been working on the new design for nearly six months, we still needed another week to finish."
 	if s := a.segment(); s.Text != want || s.Start != a.item().Episode.Segments[1].Start || s.End != a.item().Episode.Segments[6].End || len(s.SourceCues) != 6 || s.ID == "asr-1" {
 		t.Fatalf("incomplete derived prompt or fabricated audio bounds: %+v", s)
 	}
-	if a.answer != "" || a.item().Session.Drafts["asr-3"] != "old raw draft" || !a.focusBookmarked() {
-		t.Fatal("old fragment draft/bookmark was lost or mistaken for a complete-sentence answer")
+	if a.answer != "" || a.item().Session.Drafts["asr-3"] != "old raw draft" {
+		t.Fatal("old fragment draft was lost or mistaken for a complete-sentence answer")
 	}
 	tt := ui.NewTester(a.view, 1120, 760)
-	if !tt.HasText(want) || !tt.HasText("第 2 / 4 句") {
-		t.Fatal("existing episode did not render its complete focus prompt")
+	if !tt.HasText("第 2 / 4 句") {
+		t.Fatal("existing episode did not render its sentence position")
 	}
 	after, _ := json.Marshal(a.item().Episode)
 	stored, found, err := a.store.Episode(a.item().Episode.ID)
 	storedJSON, _ := json.Marshal(stored)
 	if err != nil || !found || string(before) != string(after) || string(before) != string(storedJSON) {
-		t.Fatal("entering focus rewrote the saved episode")
+		t.Fatal("grouping rewrote the saved episode")
 	}
 	gotRecord, err := a.store.Record(stored.ID)
 	if err != nil || !reflect.DeepEqual(gotRecord, record) {
-		t.Fatal("entering focus rewrote old learning progress")
+		t.Fatal("grouping rewrote old learning progress")
 	}
-	a.exitFocus()
+	a.setMode(study.Watch)
 	if a.segment().ID != "asr-3" || a.segment().Text != "on the new design" || a.answer != "old raw draft" || a.item().Session.Position != 6.8 {
-		t.Fatal("whole-episode browser did not recover its exact original source cursor/draft")
+		t.Fatal("watching did not recover its exact original source cursor/draft")
 	}
 	if !a.advanceSentence(false) || a.index() != 4 || a.segment().ID != "asr-4" {
-		t.Fatal("ordinary browsing must still advance exactly one original cue")
+		t.Fatal("watching must still advance exactly one original cue")
 	}
 }
 
-func TestFocusUnitsNavigationLoopsDictationAndShadowUseSameSpan(t *testing.T) {
+func TestPracticeUnitsNavigationLoopsDictationAndShadowUseSameSpan(t *testing.T) {
 	a := completeSentenceApp(t)
-	a.enterFocus()
+	a.setMode(study.Dictation)
 	a.seek(3, false)
-	if a.index() != 1 || len(a.focus.units) != 4 {
+	if a.index() != 1 || len(a.practiceUnits()) != 4 {
 		t.Fatal("seeking into a sentence selected a fragment instead of its complete unit")
 	}
 	unit := a.segment()
-	a.setMode(study.Dictation)
 	a.seek(4, false)
 	if a.index() != 1 || a.segment().ID != unit.ID || a.player.Position() != seconds(unit.Start) {
 		t.Fatal("sentence replay/seek failed to resolve the whole source span")
@@ -143,7 +140,7 @@ func TestFocusUnitsNavigationLoopsDictationAndShadowUseSameSpan(t *testing.T) {
 		t.Fatal("next did not jump exactly past the grouped raw span")
 	}
 	tt.Frame()
-	focusTransportClick(t, tt, "上一句")
+	studyClick(t, tt, "上一句")
 	if a.index() != 1 || a.segment().ID != unit.ID || a.answer != unit.Text {
 		t.Fatal("previous did not restore the grouped prompt and its own draft")
 	}
@@ -180,51 +177,40 @@ func TestFocusUnitsNavigationLoopsDictationAndShadowUseSameSpan(t *testing.T) {
 	}
 }
 
-func TestFocusUnitsWholeEpisodeBookmarksAndReopenPreserveBothDraftIdentities(t *testing.T) {
+func TestPracticeUnitsReopenPreservesBothDraftIdentities(t *testing.T) {
 	a := completeSentenceApp(t)
-	a.enterFocus()
+	a.setMode(study.Dictation)
 	id := a.segment().ID
 	a.answer = "new complete sentence draft"
 	a.saveDraft()
-	a.exitFocus()
+	a.setMode(study.Watch)
 	a.seek(7, false)
 	a.answer = "raw sentence draft"
 	a.saveDraft()
 	a.seek(3, false)
 	a.seekToPosition(6.8)
-	a.enterFocus()
+	a.setMode(study.Dictation)
 	if a.index() != 3 || a.item().Session.Position != 6.8 || a.segment().ID != id || a.answer != "new complete sentence draft" {
-		t.Fatal("whole-episode return lost exact raw source position or grouped draft")
-	}
-	a.toggleFocusBookmark()
-	if a.focusBookmarked() {
-		t.Fatal("group bookmark must remove existing raw bookmarks, not write unreachable derived IDs")
-	}
-	a.toggleFocusBookmark()
-	marks, err := a.store.Bookmarks(a.item().Episode)
-	if err != nil || len(marks) != 6 || marks[id] {
-		t.Fatalf("group bookmark source mapping: %+v %v", marks, err)
+		t.Fatal("returning to dictation lost the exact raw source position or grouped draft")
 	}
 	if err := a.save(); err != nil {
 		t.Fatal(err)
 	}
-	a.exitFocus()
 	var loadErr error
 	a.items, loadErr = a.store.List()
 	if loadErr != nil {
 		t.Fatal(loadErr)
 	}
 	a.selectEpisode(0)
-	a.enterFocus()
 	if a.segment().ID != id || a.answer != "new complete sentence draft" || a.index() != 3 || a.item().Session.Position != 6.8 {
-		t.Fatal("reopened focus lost its source cursor or grouped answer")
+		t.Fatal("reopened episode lost its source cursor or grouped answer")
 	}
 	if a.item().Session.Drafts["asr-3"] != "old raw draft" || a.item().Session.Drafts["asr-7"] != "raw sentence draft" {
 		t.Fatal("round trip lost original raw sentence drafts")
 	}
 }
 
-func TestFocusUnitsPendingCrossChunkSentenceIsDeferredNotDiscarded(t *testing.T) {
+func TestPracticeUnitsPendingCrossChunkSentenceIsDeferredNotDiscarded(t *testing.T) {
 	a := completeSentenceApp(t)
 	ep := &a.item().Episode
 	ep.Segments = []study.Segment{
@@ -240,13 +226,13 @@ func TestFocusUnitsPendingCrossChunkSentenceIsDeferredNotDiscarded(t *testing.T)
 	a.draftID = ""
 	a.loadDraft()
 	a.player.Seek(0)
-	a.enterFocus()
-	if len(a.focus.units) != 1 || len(ep.Segments) != 3 {
+	a.setMode(study.Dictation)
+	if len(a.practiceUnits()) != 1 || len(ep.Segments) != 3 {
 		t.Fatal("the page must keep but defer a still-arriving sentence")
 	}
 	a.appendRecognized(ep.ID, []byte("1\n00:00:06,100 --> 00:00:08,000\nwhere the children\n\n2\n00:00:08,100 --> 00:00:10,000\ncould play safely.\n"), 10, true)
-	if len(a.focus.units) != 2 || a.segment().Text != "The recording has started." {
-		t.Fatalf("the finished sentence must join the page without moving the open one: %d", len(a.focus.units))
+	if len(a.practiceUnits()) != 2 || a.segment().Text != "The recording has started." {
+		t.Fatalf("the finished sentence must join the page without moving the open one: %d", len(a.practiceUnits()))
 	}
 	if !a.advanceSentence(false) || a.index() != 1 || a.segment().Text != "We were looking for a place where the children could play safely." || a.segment().Start != 2.1 || a.segment().End != 10 {
 		t.Fatalf("cross-chunk exercise lost tail words or bounds: %+v", a.segment())
@@ -256,14 +242,14 @@ func TestFocusUnitsPendingCrossChunkSentenceIsDeferredNotDiscarded(t *testing.T)
 	}
 }
 
-func TestFocusUnitsOpenOnTheLastFinishedSentenceWhileTheTailIsPending(t *testing.T) {
+func TestPracticeUnitsOpenOnTheLastFinishedSentenceWhileTheTailIsPending(t *testing.T) {
 	a := completeSentenceApp(t)
 	ep := &a.item().Episode
 	ep.Segments = ep.Segments[:4]
 	ep.Pending = &study.Pending{Done: 8.3, Total: 27, Language: "en"}
-	a.enterFocus()
+	a.setMode(study.Dictation)
 	if a.segment().Text != "Yes." || !strings.Contains(a.notice, "转写尚未结束") {
-		t.Fatalf("the page must open on the last finished sentence and say why: %q %q", a.segment().Text, a.notice)
+		t.Fatalf("practice must open on the last finished sentence and say why: %q %q", a.segment().Text, a.notice)
 	}
 	a.appendRecognized(ep.ID, []byte("1\n00:00:08,400 --> 00:00:10,000\nfor nearly six months,\n\n2\n00:00:10,100 --> 00:00:13,000\nwe still needed another week to finish.\n"), 13, true)
 	if !a.advanceSentence(false) || !strings.HasPrefix(a.segment().Text, "Although the team had been working on the new design for nearly six months") {
@@ -271,11 +257,12 @@ func TestFocusUnitsOpenOnTheLastFinishedSentenceWhileTheTailIsPending(t *testing
 	}
 }
 
-func TestFocusUnitsHomepageEntryUsesCompleteSentences(t *testing.T) {
+func TestPracticeUnitsHomepageEntryUsesCompleteSentences(t *testing.T) {
 	a := completeSentenceApp(t)
+	a.item().Session.Mode = study.Dictation
 	a.page = pageHome
 	a.openHomePractice(a.suggestedPractice())
-	if !a.practiceActive() || strings.HasPrefix(a.segment().Text, "had been working") || a.segment().ID == "asr-3" {
+	if a.page != pageStudy || strings.HasPrefix(a.segment().Text, "had been working") || a.segment().ID == "asr-3" {
 		t.Fatal("homepage entry exposed a raw fragment")
 	}
 	if !strings.HasPrefix(a.segment().Text, "Although the team had been working") || a.index() != 3 {
@@ -283,52 +270,84 @@ func TestFocusUnitsHomepageEntryUsesCompleteSentences(t *testing.T) {
 	}
 }
 
-func TestFocusUnitsLongPromptEditorAndRecordingRemainWhole(t *testing.T) {
-	a := focusTransportApp(t)
-	a.exitFocus()
+func TestPracticeUnitsLongPromptEditorAndRecordingRemainWhole(t *testing.T) {
+	a := studyApp(t)
 	text := "We reviewed " + strings.Repeat("the evidence ", 180) + "carefully."
 	a.item().Episode.Segments[1].Text = text
-	a.enterFocus()
 	a.setMode(study.Dictation)
 	tt := ui.NewTester(a.view, 1120, 760)
-	focusTransportClick(t, tt, "第 1 个词")
+	studyClick(t, tt, "第 1 个词")
 	tt.Type(text)
 	if len(text) <= 2000 || a.answer != text {
-		t.Fatal("focus editor truncated a complete long source sentence")
+		t.Fatal("the editor truncated a complete long source sentence")
 	}
 	if limit := recordingLimit(study.Segment{Start: 10, End: 70}); limit < 60*time.Second {
 		t.Fatalf("long complete sentence recording truncated at %v", limit)
 	}
 }
 
-func TestFocusUnitsListeningFollowsRawCursorWithoutFragmentingPrompt(t *testing.T) {
+func TestPracticeUnitsBlindListeningPlaysTheCompleteSentence(t *testing.T) {
 	a := completeSentenceApp(t)
-	a.enterFocus()
+	a.listening.Blind = blindHints
 	a.seek(3, false)
 	prompt := a.segment()
-	a.seek(1, true)
+	if a.index() != 1 || prompt.ID == "asr-3" || a.practicePositionLabel() != "第 2 / 4 句" {
+		t.Fatalf("blind listening fragmented the prompt: %+v", prompt)
+	}
+	tt := ui.NewTester(a.view, 1120, 760)
+	if !tt.HasText(study.ListeningHints(prompt.Text)) {
+		t.Fatal("blind listening must show the cues of the complete sentence")
+	}
+	studyClick(t, tt, "听本句")
 	a.player.Seek(seconds(8))
 	a.seekSettles = time.Time{}
-	tt := ui.NewTester(a.view, 1120, 760)
-	if !a.player.Playing() || a.index() != 3 || a.segment().ID != prompt.ID || !tt.HasText(prompt.Text) || a.practicePositionLabel() != "第 2 / 4 句" {
-		t.Fatal("listening across raw cues fragmented the prompt or lost its exact source cursor")
+	tt.Frame()
+	if !a.player.Playing() || a.segment().ID != prompt.ID {
+		t.Fatal("blind listening stopped at an interior caption")
 	}
-	a.player.Seek(seconds(15.2))
+	a.player.Seek(seconds(prompt.End))
 	a.seekSettles = time.Time{}
 	tt.Frame()
-	if !a.player.Playing() || a.index() != 7 || a.segment().Text != "Thank you." || a.practicePositionLabel() != "第 3 / 4 句" {
-		t.Fatal("listening did not advance exactly to the next independent short reply")
+	if a.player.Playing() || a.segment().ID != prompt.ID {
+		t.Fatal("blind listening must stop at the end of the complete sentence")
 	}
-	a.player.Pause()
+	studyClick(t, tt, "下一句")
+	if a.index() != 7 || a.segment().Text != "Thank you." || a.practicePositionLabel() != "第 3 / 4 句" {
+		t.Fatal("next did not go to the following independent short reply")
+	}
 }
 
-func TestFocusUnitsPlaybackClockEndpointFinishesTheEpisode(t *testing.T) {
+func TestPracticeUnitsFollowArrivingTranslations(t *testing.T) {
 	a := completeSentenceApp(t)
-	a.enterFocus()
-	last := a.item().Episode.Segments[len(a.item().Episode.Segments)-1]
-	endpoint := seconds(last.End)
-	a.player.Seek(endpoint)
-	if !a.finishPracticeAt(endpoint.Seconds()) || !a.focus.Finished || a.player.Position() != endpoint {
-		t.Fatal("an exact native seek to the fractional last endpoint must finish the episode")
+	ep := &a.item().Episode
+	for i := range ep.Segments {
+		ep.Segments[i].Translation = ""
+	}
+	a.setMode(study.Dictation)
+	first, last := a.sentenceBounds()
+	if last-first < 1 {
+		t.Fatal("fixture must exercise a multi-cue prompt")
+	}
+	before := a.segment()
+	ids, translations := make([]string, last-first+1), make([]string, last-first+1)
+	for i := range ids {
+		ids[i] = ep.Segments[first+i].ID
+		translations[i] = fmt.Sprintf("第%d块译文", i+1)
+	}
+	if a.segment().Translation != "" {
+		t.Fatal("a sentence without translations must have none")
+	}
+	half := len(ids) / 2
+	a.applyTranslations(ep.ID, ep.TranscriptVersion, ids[:half], translations[:half])
+	if a.segment().Translation != "" {
+		t.Fatal("partial cue translations masquerade as a complete prompt translation")
+	}
+	a.applyTranslations(ep.ID, ep.TranscriptVersion, ids, translations)
+	if got := a.segment().Translation; got != strings.Join(translations, " ") {
+		t.Fatalf("arriving translation was not carried by the sentence: %q", got)
+	}
+	after := a.segment()
+	if after.ID != before.ID || after.Text != before.Text || after.Start != before.Start || after.End != before.End {
+		t.Fatal("translation arrival changed words, identity or audio boundaries")
 	}
 }

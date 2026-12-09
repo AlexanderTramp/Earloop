@@ -41,16 +41,11 @@ func TestVinylSpinHoldsItsAngleWhenPaused(t *testing.T) {
 // An audio episode's stage is the record alone: it turns while playing, stops
 // when paused and comes back as the episode's cover is shown or hidden.
 func TestAudioStageRecordTurnsWithPlayback(t *testing.T) {
-	for _, page := range []page{pageStudy, pageFocus} {
+	for _, page := range []page{pageStudy} {
 		t.Run(fmt.Sprint(page), func(t *testing.T) {
 			a := docsApp(t)
 			a.media = mediaUsable
-			if page == pageStudy {
-				a.showStudy()
-			} else {
-				a.enterFocus()
-				a.focus.Video = true
-			}
+			a.showStudy()
 			tt := newTester(a, 1340, 900)
 			tt.Frame()
 			for a.player != nil && !a.player.Ready() {
@@ -165,7 +160,7 @@ func TestVinylArmSwingsAndSettles(t *testing.T) {
 // vinylScreenshot saves the tester's frame when a screenshot directory is set.
 func vinylScreenshot(t *testing.T, tt *ui.Tester, name string) {
 	t.Helper()
-	dir := os.Getenv("EARLOOP_FOCUS_VIDEO_SCREENSHOT_DIR")
+	dir := os.Getenv("EARLOOP_SCREENSHOT_DIR")
 	if dir == "" {
 		return
 	}

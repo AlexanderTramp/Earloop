@@ -46,8 +46,7 @@ func TestNewNoticeGetsItsOwnClock(t *testing.T) {
 func TestLongURLErrorKeepsCloseButtonReachable(t *testing.T) {
 	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
 		t.Run(fmt.Sprintf("%dx%d", size[0], size[1]), func(t *testing.T) {
-			a := focusTransportApp(t)
-			a.exitFocus()
+			a := studyApp(t)
 			a.err = "准备《Prophet and loss》失败：Get \"https://sphinx.acast.com/p/open/s/abc/media.mp3?tk=" + strings.Repeat("eyJ0", 200) + "\": EOF"
 			tt := ui.NewTester(a.view, size[0], size[1])
 			tt.Frame()
@@ -112,7 +111,7 @@ func TestToastOffersToOpenTheSettingsItNames(t *testing.T) {
 			if !ok || !ok2 || link.X+link.W > closeButton.X || link.H > 40 {
 				t.Fatalf("%v error=%v: the link sits left of the close button: %+v %+v", size, isError, link, closeButton)
 			}
-			focusVideoScreenshot(t, tt, fmt.Sprintf("toast-link-%v", isError), size)
+			saveScreenshot(t, tt, fmt.Sprintf("toast-link-%v", isError), size)
 			if err := tt.Click("前往转写与工具"); err != nil {
 				t.Fatal(err)
 			}

@@ -169,7 +169,7 @@ func TestSettingsLabelAndHintShareALine(t *testing.T) {
 			a.openSettings(tab)
 			tt := newTester(a, size[0], size[1])
 			tt.Frame()
-			focusVideoScreenshot(t, tt, fmt.Sprintf("settings-%d", tab), size)
+			saveScreenshot(t, tt, fmt.Sprintf("settings-%d", tab), size)
 		}
 	}
 	a, _ := newProviderApp(t)

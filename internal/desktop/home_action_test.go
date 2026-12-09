@@ -15,8 +15,7 @@ import (
 
 func homeActionApp(t *testing.T) *app {
 	t.Helper()
-	a := focusTransportApp(t)
-	a.exitFocus()
+	a := studyApp(t)
 	a.player.Close()
 	a.player = nil
 	a.current = -1
@@ -88,7 +87,7 @@ func TestHomeActionReadyStartsSuggestedMediaAndOffersLibrary(t *testing.T) {
 			if err := tt.Click("开始练习"); err != nil {
 				t.Fatal(err)
 			}
-			if a.page != pageStudy || a.item() == nil || a.item().Episode.ID != "synthetic-focus" || a.player == nil || a.player.Playing() || a.playWhenReady {
+			if a.page != pageStudy || a.item() == nil || a.item().Episode.ID != "synthetic-study" || a.player == nil || a.player.Playing() || a.playWhenReady {
 				t.Fatalf("a first start must select real media and open the normal page, paused: page=%d current=%d", a.page, a.current)
 			}
 			if a.segment().ID != "1" {
@@ -127,18 +126,17 @@ func TestHomeActionRestoresUnfinishedSavedEpisodeInsteadOfCurrentSelection(t *te
 	if err := tt.Click("继续上次练习"); err != nil {
 		t.Fatal(err)
 	}
-	if a.page != pageFocus || a.item().Episode.ID != unfinished.Episode.ID || a.answer != unfinished.Session.Drafts["3"] ||
+	if a.page != pageStudy || a.item().Episode.ID != unfinished.Episode.ID || a.answer != unfinished.Session.Drafts["3"] ||
 		a.item().Session.Position != 11.25 || a.item().Session.Mode != study.Dictation {
 		t.Fatalf("resume lost the actual task: current=%d session=%+v answer=%q", a.current, a.item().Session, a.answer)
 	}
 	if a.player == nil || a.player.Playing() || a.playWhenReady {
-		t.Fatal("resuming focus must not autoplay")
+		t.Fatal("resuming practice must not autoplay")
 	}
 }
 
 func TestHomeActionPlayingEpisodeKeepsPlayerDraftAndRange(t *testing.T) {
-	a := focusTransportApp(t)
-	a.exitFocus()
+	a := studyApp(t)
 	a.seek(2, false)
 	a.item().Session.Position = 11.25
 	a.answer = "the current unsaved answer"
@@ -159,9 +157,10 @@ func TestHomeActionPlayingEpisodeKeepsPlayerDraftAndRange(t *testing.T) {
 	if err := tt.Click("继续上次练习"); err != nil {
 		t.Fatal(err)
 	}
-	if a.page != pageFocus || a.current != 0 || a.player != player || player.Playing() || a.answer != "the current unsaved answer" || a.item().Session.Position != 11.25 {
-		t.Fatal("opening current playback in focus must preserve player, task, position and draft, then pause")
+	if a.page != pageStudy || a.current != 0 || a.player != player || !player.Playing() || a.answer != "the current unsaved answer" || a.item().Session.Position != 11.25 {
+		t.Fatal("opening current playback on the study page must keep the player playing, with its task, position and draft")
 	}
+	player.Pause()
 }
 
 func TestHomeActionUnavailableMediaNeverBecomesAReadyTask(t *testing.T) {
@@ -201,7 +200,7 @@ func TestHomeActionAvailableMediaWinsOverMissingRecentTaskAndPendingJobs(t *test
 	a.items = append(a.items, missing)
 	a.jobs = []*importJob{{item: library.ShowItem{GUID: "waiting", Title: "Downloading episode"}, status: "排队中"}}
 	tt := ui.NewTester(a.view, 1120, 760)
-	if err := tt.Click("开始练习"); err != nil || a.page != pageStudy || a.item().Episode.ID != "synthetic-focus" {
+	if err := tt.Click("开始练习"); err != nil || a.page != pageStudy || a.item().Episode.ID != "synthetic-study" {
 		t.Fatalf("available media must win over missing task and pending download: %v", err)
 	}
 	if len(a.jobs) != 1 {
@@ -235,7 +234,7 @@ func TestHomeActionPendingOnlyShowsRealPreparationStatus(t *testing.T) {
 					t.Fatalf("pending content must not offer %q", label)
 				}
 			}
-			if a.page == pageFocus || a.current != -1 || a.player != nil {
+			if a.page == pageStudy || a.current != -1 || a.player != nil {
 				t.Fatal("rendering pending content must not create or select a fake task")
 			}
 		})
@@ -319,7 +318,7 @@ func TestHomeActionLegacySessionKeepsItsActualPositionAndDraft(t *testing.T) {
 	if err := tt.Click("继续上次练习"); err != nil {
 		t.Fatal(err)
 	}
-	if a.page != pageFocus || a.item().Session.Position != 11.25 || a.segment().ID != "3" || a.answer != "legacy saved answer" ||
+	if a.page != pageStudy || a.item().Session.Position != 11.25 || a.segment().ID != "3" || a.answer != "legacy saved answer" ||
 		a.player == nil || a.player.Playing() {
 		t.Fatalf("legacy resume lost its actual place: session=%+v answer=%q", a.item().Session, a.answer)
 	}
@@ -336,13 +335,12 @@ func TestHomeActionMediaDisappearingBeforeStartDoesNotSelectIt(t *testing.T) {
 	}
 	a.openHomePractice(suggestion)
 	if a.page != pageHome || a.current != -1 || a.player != nil || a.notice == "" {
-		t.Fatal("a stale suggestion must report unavailable media without selecting or entering focus")
+		t.Fatal("a stale suggestion must report unavailable media without selecting or entering the study page")
 	}
 }
 
 func TestHomeActionPlayingEpisodeAdvertisesWhereItIsPlaying(t *testing.T) {
-	a := focusTransportApp(t)
-	a.exitFocus()
+	a := studyApp(t)
 	a.seek(4, false)
 	a.seekSettles = time.Time{}
 	a.pendingSeek = nil
@@ -357,7 +355,7 @@ func TestHomeActionPlayingEpisodeAdvertisesWhereItIsPlaying(t *testing.T) {
 	if err := tt.Click("继续上次练习"); err != nil {
 		t.Fatal(err)
 	}
-	if a.page != pageFocus || a.player != player || a.segment().ID != "5" {
-		t.Fatalf("focus did not open where it was advertised: %+v", a.item().Session)
+	if a.page != pageStudy || a.player != player || a.segment().ID != "5" {
+		t.Fatalf("the study page did not open where it was advertised: %+v", a.item().Session)
 	}
 }

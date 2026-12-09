@@ -57,14 +57,6 @@ func (a *app) studyReviewAction(c *ui.Context) {
 	}
 }
 
-// reviewPage is a round heard from the focus page, which has no sidebar: the
-// round takes the page's place under its header band, as in every other page.
-func (a *app) reviewPage(c *ui.Context) {
-	headerTopBand(c, space4)
-	dragBand(c, "review-band", topBarHeight)
-	a.reviewPanel(c)
-}
-
 // reviewPanel is a round of review shown in the page itself, the way the
 // grammar page shows one analysis: a centred card with its way back, the kind
 // of round and how far it is, so no page of its own opens.
@@ -154,9 +146,6 @@ func (a *app) reviewRoundView(c *ui.Context, r *reviewRound) {
 		if i >= 0 && r.audio.err != "" {
 			button(c, "review-source", "返回素材", "", secondaryButton).OnClick(func() {
 				a.closeReview()
-				if a.practiceActive() {
-					a.exitFocus()
-				}
 				a.continueStudying(i)
 			})
 		}

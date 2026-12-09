@@ -11,8 +11,7 @@ import (
 )
 
 func TestSubtitleCorrectionEntryMovedToPlayback(t *testing.T) {
-	a := focusTransportApp(t)
-	a.exitFocus()
+	a := studyApp(t)
 	a.setMode(study.Watch)
 	tt := ui.NewTester(a.view, 1340, 900)
 	tt.Frame()
@@ -26,19 +25,13 @@ func TestSubtitleCorrectionEntryMovedToPlayback(t *testing.T) {
 	if !a.subtitleFixOpen || !tt.HasText("纠正整集字幕断句") {
 		t.Fatal("the correction modal did not open")
 	}
-	focusVideoScreenshot(t, tt, "subtitle-fix-modal", [2]int{1340, 900})
+	saveScreenshot(t, tt, "subtitle-fix-modal", [2]int{1340, 900})
 	a.subtitleFixOpen = false
-	a.enterFocus()
-	tt.Frame()
-	if _, ok := tt.AccessByRole(ui.RoleButton, "语音纠正断句"); ok {
-		t.Fatal("focus practice must no longer host subtitle correction")
-	}
 }
 
 func TestSubtitleCorrectionSharesTabRow(t *testing.T) {
 	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
-		a := focusTransportApp(t)
-		a.exitFocus()
+		a := studyApp(t)
 		a.setMode(study.Watch)
 		tt := ui.NewTester(a.view, size[0], size[1])
 		tt.Frame()
@@ -53,13 +46,12 @@ func TestSubtitleCorrectionSharesTabRow(t *testing.T) {
 		if fix.Bounds.Y+fix.Bounds.H/2 != tab.Bounds.Y+tab.Bounds.H/2 {
 			t.Fatalf("%v: correction %+v is not in the tab row %+v", size, fix.Bounds, tab.Bounds)
 		}
-		focusVideoScreenshot(t, tt, "subtitle-fix-tab-row", size)
+		saveScreenshot(t, tt, "subtitle-fix-tab-row", size)
 	}
 }
 
 func TestManualBoundarySplitRewritesOneSentence(t *testing.T) {
-	a := focusTransportApp(t)
-	a.exitFocus()
+	a := studyApp(t)
 	a.setMode(study.Watch)
 	a.player.Pause()
 	item := a.item()
@@ -79,7 +71,7 @@ func TestManualBoundarySplitRewritesOneSentence(t *testing.T) {
 	a.openBoundaryFix(1)
 	tt := ui.NewTester(a.view, 1340, 900)
 	tt.Frame()
-	focusVideoScreenshot(t, tt, "boundary-fix-dialog", [2]int{1340, 900})
+	saveScreenshot(t, tt, "boundary-fix-dialog", [2]int{1340, 900})
 	a.applyBoundaryFix(1)
 	if item.Episode.TranscriptVersion == oldVersion || len(item.Episode.Segments) != before+1 {
 		t.Fatalf("transcript not rewritten: %+v", item.Episode)
@@ -101,8 +93,7 @@ func TestManualBoundarySplitRewritesOneSentence(t *testing.T) {
 }
 
 func TestWholeEpisodeCorrectionMigratesAndUndoes(t *testing.T) {
-	a := focusTransportApp(t)
-	a.exitFocus()
+	a := studyApp(t)
 	a.setMode(study.Watch)
 	item := a.item()
 	segs := item.Episode.Segments

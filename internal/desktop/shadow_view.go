@@ -146,7 +146,8 @@ func (a *app) shadowStepLine(c *ui.Context, stage shadowStage) {
 func (a *app) shadowButtons(c *ui.Context, sh *shadow) {
 	switch sh.stage {
 	case shadowRecording:
-		if button(c, "shadow-stop", "停止录音", "stop", primaryButton).Clicked() {
+		stop := button(c, "shadow-stop", "停止录音", "stop", primaryButton).KeyShortcuts(0, ui.KeyR).Tooltip("停止录音 · R")
+		if stop.Clicked() || shadowKey(c, ui.KeyR, true) {
 			a.finishRecording()
 		}
 	case shadowListening, shadowStarting, shadowScoring, shadowComparing:
@@ -157,7 +158,8 @@ func (a *app) shadowButtons(c *ui.Context, sh *shadow) {
 		if sh.stage == shadowDone {
 			label = "再读一遍"
 		}
-		if button(c, "shadow-start", label, "mic", primaryButton).Disabled(a.player == nil).Clicked() {
+		start := button(c, "shadow-start", label, "mic", primaryButton).Disabled(a.player == nil).KeyShortcuts(0, ui.KeyR).Tooltip(label + " · R")
+		if start.Clicked() || shadowKey(c, ui.KeyR, a.player != nil) {
 			a.startShadow()
 		}
 	}
@@ -168,10 +170,8 @@ func (a *app) shadowNext(c *ui.Context, sh *shadow, style buttonStyle) {
 	if sh.stage != shadowDone || sh.speech == nil || !gradePassed(&sh.speech.Grade) {
 		return
 	}
-	_, last := a.sentenceBounds()
-	finishing := a.practiceActive() && len(a.focus.units) > 0 && last >= a.focus.units[len(a.focus.units)-1].Last
 	button(c, "shadow-next", "读对了，跟读下一句", "next", style).AlignSelf(ui.Center).
-		Disabled(!a.canAdvanceSentence() || a.practiceActive() && !finishing && !a.focusReady()).OnClick(func() {
+		Disabled(!a.canAdvanceSentence()).OnClick(func() {
 		if a.advanceSentence(false) {
 			a.startShadow()
 		}
@@ -270,13 +270,17 @@ func (a *app) youSaid(c *ui.Context, sh *shadow) {
 			if comparing {
 				compareLabel = "停止对比"
 			}
-			a.saidAction(c, "shadow-play", playLabel, "play", playing, sh.file == "", func() {
+			togglePlay := func() {
 				if playing {
 					a.stopPlayback()
 				} else {
 					a.playRecording()
 				}
-			})
+			}
+			a.saidAction(c, "shadow-play", playLabel, "play", playing, sh.file == "", togglePlay)
+			if shadowKey(c, ui.KeyS, sh.stage == shadowDone && sh.file != "") {
+				togglePlay()
+			}
 			a.saidAction(c, "shadow-compare", compareLabel, "volume", comparing, sh.file == "", func() {
 				if comparing {
 					a.stopComparing()
@@ -297,6 +301,12 @@ func (a *app) youSaid(c *ui.Context, sh *shadow) {
 			caption(c, "正在对比：先听原句，随后播放你的录音").FillWidth()
 		}
 	})
+}
+
+// shadowKey says that the learner pressed key to run a shadowing action that
+// is enabled, unless a text field has the keyboard or the key is held down.
+func shadowKey(c *ui.Context, key ui.Key, enabled bool) bool {
+	return enabled && !c.FocusTakesText() && c.Shortcut(0, key) && !c.ShortcutRepeated()
 }
 
 // saidAction is a labelled result action that darkens while pressed, or while

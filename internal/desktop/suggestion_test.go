@@ -292,7 +292,7 @@ func TestSuggestionCardIsShownAnsweredAndLeftBehind(t *testing.T) {
 		if !tt.HasText("最近 3 句都有些吃力") {
 			t.Fatalf("%v: the suggestion is not on the page", size)
 		}
-		focusVideoScreenshot(t, tt, "suggestion-card", size)
+		saveScreenshot(t, tt, "suggestion-card", size)
 		if err := tt.Click("换成听音填空"); err != nil {
 			t.Fatalf("%v: %v", size, err)
 		}
@@ -322,12 +322,11 @@ func TestSuggestionCardIsShownAnsweredAndLeftBehind(t *testing.T) {
 	}
 }
 
-// On the focus page the card floats clear of the control row.
-func TestSuggestionCardClearsTheFocusToolbar(t *testing.T) {
+// The card floats clear of the check button.
+func TestSuggestionCardClearsTheCheckButton(t *testing.T) {
 	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
 		a := dictationApp(t)
 		a.listening.AnswerMode = fullDictation
-		a.enterFocus()
 		tt := ui.NewTester(a.view, size[0], size[1])
 		tt.Frame()
 		finish(a, 3, study.Struggled)
@@ -342,6 +341,6 @@ func TestSuggestionCardClearsTheFocusToolbar(t *testing.T) {
 			card.Bounds.X < check.Bounds.X+check.Bounds.W && card.Bounds.X+card.Bounds.W > check.Bounds.X {
 			t.Fatalf("%v: the suggestion %+v covers the check button %+v", size, card.Bounds, check.Bounds)
 		}
-		focusVideoScreenshot(t, tt, "suggestion-focus", size)
+		saveScreenshot(t, tt, "suggestion-study", size)
 	}
 }

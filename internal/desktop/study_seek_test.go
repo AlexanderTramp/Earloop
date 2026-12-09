@@ -57,8 +57,8 @@ func TestStudyControlsAndCaptionsFitTheWindow(t *testing.T) {
 					t.Fatalf("translation should fit below the controls: %+v, present %t, sidebar %t", translation, found, sidebar)
 				}
 				if sidebar {
-					focusVideoScreenshot(t, tt, "study-captions", size)
-					focusTransportClick(t, tt, "收起句子列表")
+					saveScreenshot(t, tt, "study-captions", size)
+					studyClick(t, tt, "收起句子列表")
 					subtitles, _ = tt.Find("双语")
 				}
 			}
@@ -85,7 +85,7 @@ func TestStudySpaceTogglesPlaybackAndPreservesTyping(t *testing.T) {
 	if a.player.Playing() {
 		t.Fatal("space did not pause playback")
 	}
-	focusTransportClick(t, tt, "字幕搜索")
+	studyClick(t, tt, "字幕搜索")
 	tt.Type("new")
 	tt.TypeKey(0, ui.KeySpace, " ")
 	tt.Type("idea")
@@ -94,7 +94,7 @@ func TestStudySpaceTogglesPlaybackAndPreservesTyping(t *testing.T) {
 	}
 	a.setMode(study.Dictation)
 	tt.Frame()
-	focusTransportClick(t, tt, "第 1 个词")
+	studyClick(t, tt, "第 1 个词")
 	tt.Type("a")
 	tt.TypeKey(0, ui.KeySpace, " ")
 	tt.Type("word")
@@ -103,7 +103,7 @@ func TestStudySpaceTogglesPlaybackAndPreservesTyping(t *testing.T) {
 	}
 	a.openSettings(settingsAI)
 	tt.Frame()
-	focusTransportClick(t, tt, "快捷键")
+	studyClick(t, tt, "快捷键")
 	if !tt.HasText("播放 / 暂停") || !tt.HasText("空格键") {
 		t.Fatal("playback shortcut is missing from settings")
 	}
@@ -149,7 +149,7 @@ func TestStudyClickOnVideoTogglesPlayback(t *testing.T) {
 	if a.player.Playing() {
 		t.Fatal("clicking the picture did not pause playback")
 	}
-	focusTransportClick(t, tt, "收起到播放栏")
+	studyClick(t, tt, "收起到播放栏")
 	if a.page == pageStudy || a.player.Playing() {
 		t.Fatal("the corner button should leave the playback page without toggling playback")
 	}

@@ -23,6 +23,9 @@ const (
 	blindHidden
 )
 
+// promptMaxWidth keeps a wrong fill word from stretching its line.
+const promptMaxWidth float32 = 880
+
 // practiceSwap fades and lifts practice content as the chosen mode changes.
 var practiceSwap = ui.ElementTransition{
 	Duration: 160 * time.Millisecond,
@@ -57,7 +60,7 @@ func (a *app) fillActive() bool {
 
 func (a *app) blindListeningActive() bool {
 	item := a.item()
-	return a.listening.Blind != blindOff && (a.page == pageStudy || a.practiceActive()) && item != nil && item.Session.Mode == study.Watch && isEnglish(item.Episode) && len(item.Episode.Segments) > 0
+	return a.listening.Blind != blindOff && a.page == pageStudy && item != nil && item.Session.Mode == study.Watch && isEnglish(item.Episode) && len(item.Episode.Segments) > 0
 }
 
 func (a *app) concealsPracticeAnswer() bool {
@@ -76,23 +79,6 @@ func (a *app) listeningPrompt(c *ui.Context, showCaptions func()) {
 		} else {
 			ui.Text(c, "字幕已隐藏").FillWidth().FontSize(fontTitle).TextAlign(ui.Center)
 		}
-	})
-}
-
-// blindActions are the per-sentence loop and reveal controls of blind
-// listening; both pages place them in their control row, not beside the
-// listening-mode selector.
-func (a *app) blindLoopToggle(c *ui.Context) {
-	ui.Toggle(c.Key("blind-loop"), &a.listening.BlindLoop, "循环本句").Label("循环本句").Height(heightLarge).Padding(0, space2).FontSize(fontTitle).Border(1, line).Radius(radiusControl)
-}
-
-func (a *app) blindRevealButton(c *ui.Context) {
-	label := "查看原句"
-	if a.listening.BlindReveal {
-		label = "重新隐藏原句"
-	}
-	button(c, "blind-reveal", label, "eye", secondaryButton).Height(heightLarge).Padding(0, space2).FontSize(fontTitle).OnClick(func() {
-		a.toggleBlindReveal()
 	})
 }
 
@@ -153,18 +139,12 @@ func (a *app) retryDictation() {
 	a.seek(a.index(), true)
 }
 
-// dictationSecondary draws the secondary actions of a dictation. With icons
-// set they are icon-only boxes, for the focus toolbar, where text buttons
-// would crowd the right-hand group; the labels stay as tooltips and names.
-func (a *app) dictationSecondary(c *ui.Context, icons bool) {
+// dictationSecondary draws the secondary actions of a dictation.
+func (a *app) dictationSecondary(c *ui.Context) {
 	if a.item().Session.Mode != study.Dictation {
 		return
 	}
 	secondary := func(key, label, glyph string, run func()) {
-		if icons {
-			boxedIconAction(c, key, label, glyph).Size(heightLarge, heightLarge).OnClick(run)
-			return
-		}
 		button(c, key, label, glyph, secondaryButton).Height(heightLarge).Padding(0, space2).FontSize(fontTitle).OnClick(run)
 	}
 	if a.fillActive() {
@@ -223,6 +203,7 @@ func (a *app) practiceMethod() (practiceMethod, bool) {
 			a.listening.BlindReveal = false
 			if a.listening.Blind != blindOff {
 				a.clearRange()
+				a.keepCursorInUnits()
 			}
 		}}, true
 	case study.Dictation:
@@ -234,7 +215,7 @@ func (a *app) practiceMethod() (practiceMethod, bool) {
 }
 
 // practiceMethodMenu is the one button that shows the chosen method and lists
-// the others, in the control row of both practice pages. style and height are
+// the others, in the control row of the study page. style and height are
 // those of the other buttons of the row.
 func (a *app) practiceMethodMenu(c *ui.Context, style buttonStyle, height float32) {
 	method, ok := a.practiceMethod()
@@ -314,7 +295,7 @@ func (a *app) fillPrompt(c *ui.Context) {
 				if study.FillMatches(word, attempt.Answers[i]) {
 					ui.Text(c, "✓ "+word).FontSize(fontHeading).Bold()
 				} else {
-					ui.Text(c, fmt.Sprintf("✕ %s（你填了 %s）", word, attempt.Answers[i])).FontSize(fontHeading).MaxWidth(focusPromptMaxWidth)
+					ui.Text(c, fmt.Sprintf("✕ %s（你填了 %s）", word, attempt.Answers[i])).FontSize(fontHeading).MaxWidth(promptMaxWidth)
 				}
 			} else if choice {
 				value := attempt.Answers[i]
@@ -394,12 +375,4 @@ func (a *app) fillAction(c *ui.Context) {
 	}
 	count := len(study.FillBlanks(seg.Text))
 	button(c, "fill-submit", "检查答案", "check", primaryButton).FontSize(fontTitle).Disabled(!fillReady(attempt, count)).OnClick(func() { a.submitFill(attempt, count) })
-}
-
-func (a *app) dictationPlayback(c *ui.Context) {
-	label, name := "播放原句", "play"
-	if a.player != nil && a.player.Playing() {
-		label, name = "暂停", "pause"
-	}
-	button(c, "focus-dictation-play", label, name, secondaryButton).MinWidth(112).Height(heightLarge).FontSize(fontTitle).Justify(ui.Center).Disabled(!a.focusReady()).OnClick(a.togglePlay)
 }

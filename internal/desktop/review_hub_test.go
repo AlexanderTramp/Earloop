@@ -37,11 +37,10 @@ func TestReviewTaskTextSaysWhatTodayHolds(t *testing.T) {
 func TestReviewListExplainsTodayFiltersAndShowsEmptyState(t *testing.T) {
 	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
 		t.Run(fmt.Sprintf("%dx%d", size[0], size[1]), func(t *testing.T) {
-			a := focusTransportApp(t)
-			a.exitFocus()
+			a := studyApp(t)
 			a.page = pageHome
 			tt := ui.NewTester(a.view, size[0], size[1])
-			focusTransportClick(t, tt, "复习清单")
+			studyClick(t, tt, "复习清单")
 			reviewText(t, tt, "还没有待复习的句子", true)
 			reviewText(t, tt, "去已下载选一集听写", true)
 			reviewScreenshot(t, tt, fmt.Sprintf("hub-empty-%dx%d", size[0], size[1]))
@@ -60,14 +59,14 @@ func TestReviewListExplainsTodayFiltersAndShowsEmptyState(t *testing.T) {
 			reviewText(t, tt, "等待复测 1", true)
 			reviewScreenshot(t, tt, fmt.Sprintf("hub-waiting-%dx%d", size[0], size[1]))
 
-			focusTransportClick(t, tt, "复习怎么安排")
+			studyClick(t, tt, "复习怎么安排")
 			reviewText(t, tt, reviewRules, true)
 			reviewScreenshot(t, tt, fmt.Sprintf("hub-rules-%dx%d", size[0], size[1]))
-			focusTransportClick(t, tt, "复习怎么安排")
+			studyClick(t, tt, "复习怎么安排")
 
-			focusTransportClick(t, tt, "难句 0")
+			studyClick(t, tt, "难句 0")
 			reviewText(t, tt, "这个分类下没有句子。", true)
-			focusTransportClick(t, tt, "等待复测 1")
+			studyClick(t, tt, "等待复测 1")
 			reviewText(t, tt, "重听原句", true)
 
 			card.Schedule(time.Now().AddDate(0, 0, -1))
@@ -84,7 +83,7 @@ func TestReviewListExplainsTodayFiltersAndShowsEmptyState(t *testing.T) {
 }
 
 func TestReviewRoundInstructsAndReportsOutcome(t *testing.T) {
-	a := focusTransportApp(t)
+	a := studyApp(t)
 	card := a.currentReviewCard()
 	bad := study.GradeDictation(card.Prompt.Text, "wrong words")
 	card.Baseline = &bad
@@ -92,15 +91,14 @@ func TestReviewRoundInstructsAndReportsOutcome(t *testing.T) {
 	if !a.saveReviews([]study.SentenceReview{card}, nil) {
 		t.Fatal(a.err)
 	}
-	a.exitFocus()
 	a.page = pageHome
 	tt := ui.NewTester(a.view, 1120, 760)
-	focusTransportClick(t, tt, "今日复习 · 1 句")
+	studyClick(t, tt, "今日复习 · 1 句")
 	reviewText(t, tt, "听原声，写下听到的英文。独立写对，这句就毕业；没写对，明天再测一次。", true)
 	reviewText(t, tt, a.item().Episode.Title+" · "+clock(card.Prompt.Start), true)
-	focusTransportClick(t, tt, "查看原句")
+	studyClick(t, tt, "查看原句")
 	reviewText(t, tt, "还没独立写对，明天再测一次", true)
-	focusTransportClick(t, tt, "继续")
+	studyClick(t, tt, "继续")
 	reviewText(t, tt, "本轮已结束", true)
 	reviewText(t, tt, "1 句明天再测。", true)
 	reviewScreenshot(t, tt, "round-done-1120x760")
@@ -144,7 +142,7 @@ func TestMissedWordsListsOnlyOmissionsAndCapsThem(t *testing.T) {
 func TestReviewAnswerIsOneBoxPerWordLikeTheDictation(t *testing.T) {
 	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
 		t.Run(fmt.Sprintf("%dx%d", size[0], size[1]), func(t *testing.T) {
-			a := focusTransportApp(t)
+			a := studyApp(t)
 			card := a.currentReviewCard()
 			bad := study.GradeDictation(card.Prompt.Text, "wrong words")
 			card.Baseline = &bad
@@ -152,18 +150,17 @@ func TestReviewAnswerIsOneBoxPerWordLikeTheDictation(t *testing.T) {
 			if !a.saveReviews([]study.SentenceReview{card}, nil) {
 				t.Fatal(a.err)
 			}
-			a.exitFocus()
 			a.page = pageHome
 			words := len(fieldsOf(card.Prompt.Text))
 			tt := ui.NewTester(a.view, size[0], size[1])
-			focusTransportClick(t, tt, "今日复习 · 1 句")
+			studyClick(t, tt, "今日复习 · 1 句")
 			reviewText(t, tt, fmt.Sprintf("第 %d 个词", words), true)
 			reviewText(t, tt, fmt.Sprintf("第 %d 个词", words+1), false)
 			reviewScreenshot(t, tt, fmt.Sprintf("round-boxes-%dx%d", size[0], size[1]))
 
 			// Space moves on to the next box, so a whole sentence can be typed
 			// in one go; Enter checks it.
-			focusTransportClick(t, tt, "第 1 个词")
+			studyClick(t, tt, "第 1 个词")
 			tt.Type(card.Prompt.Text)
 			if a.review.round.answer != card.Prompt.Text {
 				t.Fatalf("answer = %q, want %q", a.review.round.answer, card.Prompt.Text)
@@ -172,7 +169,7 @@ func TestReviewAnswerIsOneBoxPerWordLikeTheDictation(t *testing.T) {
 			if !tt.HasText("独立听写通过 · 上次漏写的 6 个词这次写出来了 · 已掌握，不再出现在复习里") {
 				t.Fatalf("feedback is not one line: %q", tt.Texts())
 			}
-			focusTransportClick(t, tt, "继续")
+			studyClick(t, tt, "继续")
 			reviewText(t, tt, "本轮已结束", true)
 		})
 	}

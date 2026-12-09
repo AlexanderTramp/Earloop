@@ -387,7 +387,7 @@ func mergeSubtitleCues(segments []Segment) Segment {
 		}
 		text.WriteString(segment.Text)
 		translation.WriteString(segment.Translation)
-		// Imported groups can themselves become part of a derived focus unit.
+		// Imported groups can themselves become part of a derived practice unit.
 		// Flatten references only; their prompt text/times remain untouched.
 		if len(segment.SourceCues) != 0 {
 			merged.SourceCues = append(merged.SourceCues, segment.SourceCues...)

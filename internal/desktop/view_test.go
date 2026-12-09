@@ -398,7 +398,10 @@ func TestPassedDictationOffersTheNextSentence(t *testing.T) {
 		t.Fatalf("segment %s, grade %+v, answer %q", a.segment().ID, a.grade, a.answer)
 	}
 	check("second one")
-	if tt.HasText("通过了，听下一句") {
-		t.Fatal("the last sentence has no next one")
+	if err := tt.Click("通过了，听下一句"); err != nil {
+		t.Fatal(err)
+	}
+	if !a.practice.Finished || !tt.HasText("整集已听完") {
+		t.Fatal("going on from the last sentence must end the episode")
 	}
 }

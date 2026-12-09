@@ -53,7 +53,7 @@ func TestHomeActionCoverAndFallbackKeepPracticeAvailable(t *testing.T) {
 				if !titleOK || !feedOK || title.X <= picture.X+picture.W || start.Bounds.X <= picture.X+picture.W || start.Bounds.Y+start.Bounds.H > feed.Y || choose.Bounds.X+choose.Bounds.W > float32(size[0]) || picture.Y+picture.H >= feed.Y {
 					t.Fatalf("cover disrupts content/actions: picture=%+v title=%+v start=%+v choose=%+v", picture, title, start.Bounds, choose.Bounds)
 				}
-				focusPageNear(t, "practice buttons align", start.Bounds.Y, choose.Bounds.Y)
+				assertNear(t, "practice buttons align", start.Bounds.Y, choose.Bounds.Y)
 				pixel := tt.Image().RGBAAt(int(picture.X+picture.W/4), int(picture.Y+picture.H/4))
 				if scene == "episode" || scene == "show" {
 					if pixel.R > 160 || fetched != 1 {
@@ -81,7 +81,7 @@ func TestHomeActionCoverAndFallbackKeepPracticeAvailable(t *testing.T) {
 					}
 				}
 				id := item.Episode.ID
-				if err := tt.Click("继续上次练习"); err != nil || a.page != pageFocus || a.item().Episode.ID != id {
+				if err := tt.Click("继续上次练习"); err != nil || a.page != pageStudy || a.item().Episode.ID != id {
 					t.Fatalf("cover state blocked practice: %v", err)
 				}
 			})

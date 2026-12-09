@@ -16,8 +16,7 @@ func TestRightWindowControlsKeepSidebarToggleInPlace(t *testing.T) {
 	bar := ui.TitleBar{Height: 32, Right: 138, Bottom: 32}
 	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
 		t.Run(fmt.Sprintf("%dx%d", size[0], size[1]), func(t *testing.T) {
-			a := focusTransportApp(t)
-			a.exitFocus()
+			a := studyApp(t)
 			tt := ui.NewTester(a.view, size[0], size[1])
 			tt.SetTitleBar(bar)
 			tt.Frame()
@@ -25,7 +24,7 @@ func TestRightWindowControlsKeepSidebarToggleInPlace(t *testing.T) {
 			if !ok || fold.Bounds.X+fold.Bounds.W > railWidth {
 				t.Fatalf("fold button is outside the top of the rail: %+v", fold.Bounds)
 			}
-			focusVideoScreenshot(t, tt, "chrome-windows-expanded", size)
+			saveScreenshot(t, tt, "chrome-windows-expanded", size)
 			x, y := fold.Bounds.X+fold.Bounds.W/2, fold.Bounds.Y+fold.Bounds.H/2
 			tt.ClickAt(x, y)
 			tt.Frame()
@@ -34,24 +33,18 @@ func TestRightWindowControlsKeepSidebarToggleInPlace(t *testing.T) {
 			if !a.prefs.CompactSidebar || !ok || expand.Bounds.Y != fold.Bounds.Y {
 				t.Fatalf("expand button moved out of the title band: %+v", expand.Bounds)
 			}
-			focusPageNear(t, "sidebar toggle centre", x, expand.Bounds.X+expand.Bounds.W/2)
-			focusVideoScreenshot(t, tt, "chrome-windows-collapsed", size)
+			assertNear(t, "sidebar toggle centre", x, expand.Bounds.X+expand.Bounds.W/2)
+			saveScreenshot(t, tt, "chrome-windows-collapsed", size)
 			tt.ClickAt(x, y)
 			tt.Frame()
 			tt.Advance(300 * time.Millisecond)
 			if a.prefs.CompactSidebar {
 				t.Fatal("the same location should reopen the sidebar")
 			}
-			for _, name := range []string{"专注", "普通"} {
-				if err := tt.Click(name); err != nil {
-					t.Fatal(err)
-				}
-				tt.Advance(300 * time.Millisecond)
-				for _, node := range tt.AccessAll() {
-					b := node.Bounds
-					if node.Role == ui.RoleButton && b.W > 0 && b.H > 0 && b.Y < bar.Bottom && b.X+b.W > float32(size[0])-bar.Right {
-						t.Fatalf("%q overlaps the Windows caption buttons: %+v", node.Name, b)
-					}
+			for _, node := range tt.AccessAll() {
+				b := node.Bounds
+				if node.Role == ui.RoleButton && b.W > 0 && b.H > 0 && b.Y < bar.Bottom && b.X+b.W > float32(size[0])-bar.Right {
+					t.Fatalf("%q overlaps the Windows caption buttons: %+v", node.Name, b)
 				}
 			}
 		})
@@ -65,8 +58,7 @@ func TestWindowControlsShareTheTopBandWithoutOverlap(t *testing.T) {
 	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
 		for _, compact := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%dx%d/compact=%t", size[0], size[1], compact), func(t *testing.T) {
-				a := focusTransportApp(t)
-				a.exitFocus()
+				a := studyApp(t)
 				a.setMode(study.Watch)
 				a.prefs.CompactSidebar = compact
 				tt := ui.NewTester(a.view, size[0], size[1])
@@ -92,19 +84,7 @@ func TestWindowControlsShareTheTopBandWithoutOverlap(t *testing.T) {
 						t.Fatalf("sidebar fold is not on the controls' centre line: %+v", fold.Bounds)
 					}
 				}
-				focusVideoScreenshot(t, tt, fmt.Sprintf("chrome-normal-compact-%t", compact), size)
-				if err := tt.Click("专注"); err != nil {
-					t.Fatal(err)
-				}
-				tt.Frame()
-				tt.Advance(300 * time.Millisecond)
-				for _, node := range tt.AccessAll() {
-					b := node.Bounds
-					if node.Role == ui.RoleButton && b.W > 0 && lights(b.X, b.Y, b.W, b.H) {
-						t.Fatalf("focus page: %q sits under the window controls: %+v", node.Name, b)
-					}
-				}
-				focusVideoScreenshot(t, tt, "chrome-focus", size)
+				saveScreenshot(t, tt, fmt.Sprintf("chrome-normal-compact-%t", compact), size)
 			})
 		}
 	}
@@ -115,8 +95,7 @@ func TestWindowControlsShareTheTopBandWithoutOverlap(t *testing.T) {
 func TestTopBandTipsOpenBelowTheWindowControls(t *testing.T) {
 	for _, compact := range []bool{false, true} {
 		t.Run(fmt.Sprintf("compact=%t", compact), func(t *testing.T) {
-			a := focusTransportApp(t)
-			a.exitFocus()
+			a := studyApp(t)
 			a.setMode(study.Watch)
 			a.prefs.CompactSidebar = compact
 			tt := ui.NewTester(a.view, 1340, 900)
@@ -142,7 +121,7 @@ func TestTopBandTipsOpenBelowTheWindowControls(t *testing.T) {
 			if tip.Y < icon.Bounds.Y+icon.Bounds.H {
 				t.Fatalf("the tip opens above its icon, under the window controls: %+v over %+v", tip, icon.Bounds)
 			}
-			focusVideoScreenshot(t, tt, fmt.Sprintf("chrome-tip-compact-%t", compact), [2]int{1340, 900})
+			saveScreenshot(t, tt, fmt.Sprintf("chrome-tip-compact-%t", compact), [2]int{1340, 900})
 		})
 	}
 }

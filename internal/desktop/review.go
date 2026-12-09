@@ -110,7 +110,7 @@ func (a *app) currentReviewCard() study.SentenceReview {
 		return card
 	}
 	var ids []string
-	if unit, ok := a.focusUnit(a.index()); ok && unit.First != unit.Last {
+	if unit, ok := a.practiceUnitAt(a.index()); ok && unit.First != unit.Last {
 		ids = a.exerciseSourceIDs(prompt.ID)
 	}
 	return study.SentenceReview{ReviewKey: key, Prompt: reviewPromptSnapshot(prompt), SourceIDs: ids}

@@ -16,8 +16,7 @@ func regroupApp(t *testing.T) *app {
 	if !ok {
 		t.Fatal("not a BBC page")
 	}
-	a := focusTransportApp(t)
-	a.exitFocus()
+	a := studyApp(t)
 	a.setMode(study.Watch)
 	a.player.Pause()
 	item := a.item()
@@ -49,7 +48,7 @@ func TestRegroupSentencesRewritesTheOpenEpisodeAndUndoes(t *testing.T) {
 		if _, ok := tt.AccessByRole(ui.RoleButton, "按整句重新分句"); !ok {
 			t.Fatalf("%v: the regroup action is not offered", size)
 		}
-		focusVideoScreenshot(t, tt, "subtitle-regroup", size)
+		saveScreenshot(t, tt, "subtitle-regroup", size)
 		if err := tt.Click("按整句重新分句"); err != nil {
 			t.Fatal(err)
 		}

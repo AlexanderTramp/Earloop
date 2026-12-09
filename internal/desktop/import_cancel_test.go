@@ -21,7 +21,7 @@ func TestRunningImportCancelsFromEitherControl(t *testing.T) {
 				ui.Box(c).Fill().Children(func() { a.jobOverlay(c, "show", "episode") })
 			}
 		}, 640, 160)
-		focusTransportClick(t, tt, "取消准备 Episode")
+		studyClick(t, tt, "取消准备 Episode")
 		a.jobReporter(job)("下载完成")
 		tt.Frame()
 		if ctx.Err() != context.Canceled || tt.HasText(job.status) || a.jobFor("show", "episode") != nil || a.notice != "已取消准备《Episode》。" {

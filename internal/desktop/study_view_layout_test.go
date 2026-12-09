@@ -16,8 +16,7 @@ import (
 func TestStudyTasksAreCentredInTheirArea(t *testing.T) {
 	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
 		t.Run(fmt.Sprintf("%dx%d", size[0], size[1]), func(t *testing.T) {
-			a := focusTransportApp(t)
-			a.exitFocus()
+			a := studyApp(t)
 			a.setMode(study.Dictation)
 			tt := ui.NewTester(a.view, size[0], size[1])
 			tt.Frame()
@@ -63,7 +62,7 @@ func TestStudyTasksAreCentredInTheirArea(t *testing.T) {
 				t.Fatal("the task's area was not found")
 			}
 			// The task has more room below than above by its bottom padding.
-			focusPageNear(t, "a short task's middle", hidden.Y+hidden.H/2, area.Y+(area.H-space3)/2)
+			assertNear(t, "a short task's middle", hidden.Y+hidden.H/2, area.Y+(area.H-space3)/2)
 			a.setMode(study.Dictation)
 			tt.Frame()
 			actions, _ := tt.Find("加入复习")
@@ -87,20 +86,30 @@ func TestStudySideListMatchesThePageBarWidth(t *testing.T) {
 			tt.SetTitleBar(macBar)
 			tt.Frame()
 			toggle, ok := tt.AccessByRole(ui.RoleButton, "收起句子列表")
-			scopeRight, scopeOK := float32(0), false
-			for _, node := range tt.AccessAll() {
-				if node.Name == "界面模式" {
-					scopeRight, scopeOK = node.Bounds.X+node.Bounds.W, true
-				}
-			}
+			modes := offeredModes()
+			lastMode, lastOK := tt.AccessByRole(ui.RoleButton, modes[len(modes)-1].name)
 			search, searchOK := tt.AccessByRole(ui.RoleTextField, "字幕搜索")
-			if !ok || !scopeOK || !searchOK {
-				t.Fatalf("missing controls: %v %v %v", ok, scopeOK, searchOK)
+			if !ok || !lastOK || !searchOK {
+				t.Fatalf("missing controls: %v %v %v", ok, lastOK, searchOK)
 			}
+			barRight := lastMode.Bounds.X + lastMode.Bounds.W + 2
 			// The panel's border and padding stand between its edge and the field.
 			inset := space3 + 1
-			focusPageNear(t, "left edges", search.Bounds.X-inset, toggle.Bounds.X)
-			focusPageNear(t, "right edges", search.Bounds.X+search.Bounds.W+inset, scopeRight)
+			assertNear(t, "left edges", search.Bounds.X-inset, toggle.Bounds.X)
+			assertNear(t, "right edges", search.Bounds.X+search.Bounds.W+inset, barRight)
 		})
+	}
+}
+
+// The page bar carries no 普通 / 专注 switch: the study page is the only
+// practice page.
+func TestStudyBarHasNoFocusSwitch(t *testing.T) {
+	a := studyApp(t)
+	tt := ui.NewTester(a.view, 1340, 900)
+	tt.Frame()
+	for _, label := range []string{"普通", "专注"} {
+		if _, ok := tt.Find(label); ok {
+			t.Fatalf("the page bar must not offer %q", label)
+		}
 	}
 }

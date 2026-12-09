@@ -29,7 +29,7 @@ type Item struct {
 type Attempt struct {
 	EpisodeID, Version, SegmentID, Answer string
 	Grade                                 study.Grade
-	// SourceIDs maps a derived focus attempt back to persisted transcript cues.
+	// SourceIDs maps an attempt on a derived practice unit back to persisted transcript cues.
 	SourceIDs    []string `json:",omitempty"`
 	ReviewResult string   `json:",omitempty"`
 }
