@@ -286,10 +286,10 @@ func (a *app) pictureStage(c *ui.Context, height float32) {
 		// The stage is the picture's own size, so no empty band is left above
 		// or below it.
 		ratio := videoRatio(a.player.Video())
-		stage.FillWidth().MaxWidth(height / 2 * ratio).AspectRatio(ratio).AlignSelf(ui.Center).MinHeight(0).Background(canvas)
+		stage.FillWidth().MaxWidth(stageMaxHeight(height) * ratio).AspectRatio(ratio).AlignSelf(ui.Center).MinHeight(0).Shrink(0).Background(canvas)
 	} else if a.hasIllustration(a.item().Episode) {
 		// An illustration has its own ratio as well, and no band either.
-		stage.FillWidth().MaxWidth(height / 2 * sceneRatio).AspectRatio(sceneRatio).AlignSelf(ui.Center).MinHeight(0).Background(canvas)
+		stage.FillWidth().MaxWidth(stageMaxHeight(height) * sceneRatio).AspectRatio(sceneRatio).AlignSelf(ui.Center).MinHeight(0).Shrink(0).Background(canvas)
 	} else {
 		stage.Height(height / 2).MinHeight(0).Shrink(1).FillWidth().Background(ink)
 	}
@@ -298,6 +298,19 @@ func (a *app) pictureStage(c *ui.Context, height float32) {
 		a.mediaStage(c)
 		a.collapseButton(c, hovered)
 	})
+}
+
+// studyStageReserve is the height of the study page that the picture never
+// takes: the title band, the controls under the picture, the option rows and
+// the shortest task area of the practice modes (260). The picture is capped by
+// the rest, so it has the same size in every mode and never shrinks to a box
+// of another ratio when the window is short.
+const studyStageReserve float32 = 488
+
+// stageMaxHeight is the tallest the picture of a window of this height may be:
+// half of the window, and what is left once studyStageReserve is kept.
+func stageMaxHeight(window float32) float32 {
+	return max(min(window/2, window-studyStageReserve), 120)
 }
 
 // coveredVideo keeps a native video, which must be built once to become ready,
