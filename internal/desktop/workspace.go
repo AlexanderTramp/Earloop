@@ -78,6 +78,9 @@ func (a *app) windowBody(c *ui.Context) {
 					mainTopBand(c, space4)
 				}
 				a.content(c)
+				if bleed {
+					studyDragBand(c)
+				}
 			})
 		})
 	})

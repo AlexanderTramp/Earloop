@@ -32,6 +32,13 @@ func dragBand(c *ui.Context, key string, height float32) ui.Element {
 	return ui.Box(c.Key(key)).FillWidth().Height(height).Shrink(0).DragWindow()
 }
 
+// The study page pads its panes independently. Give the empty strip above
+// them the same native title-bar behavior as the other pages.
+func studyDragBand(c *ui.Context) {
+	ui.Box(c.Key("study-drag-band")).Absolute().Top(0).Left(0).Right(c.TitleBar().Right).
+		Height(studyHeaderInset(c)).DragWindow()
+}
+
 // mainTopBand is the strip above every page's header, the same on all of them
 // so that headers start at one height. It replaces the page's top padding so
 // that the band is draggable, and grows to clear the window buttons at the top

@@ -12,6 +12,57 @@ import (
 // macBar is the room the traffic lights take at trafficLights.
 var macBar = ui.TitleBar{Height: topBarHeight, Left: 72, Bottom: topBarHeight/2 + 6}
 
+func TestWideWindowsStudyAudioLaneGrowsWithFoldedPanel(t *testing.T) {
+	a := laneApp(t, study.Watch, audioLaneVariants["plain"])
+	a.hideSidebar = true
+	var previousWidth, previousY float32
+	for _, size := range [][2]int{{1120, 760}, {1340, 900}, {1920, 1032}} {
+		tt := newTester(a, size[0], size[1])
+		tt.SetTitleBar(ui.TitleBar{Height: 32, Right: 138, Bottom: 32})
+		settle(tt)
+		seek, ok := tt.Find("播放位置")
+		if !ok || seek.W <= previousWidth || seek.Y <= previousY {
+			t.Fatalf("%v: expected the seek bar below %.0f and wider than %.0f, got %+v", size, previousY, previousWidth, seek)
+		}
+		previousWidth, previousY = seek.W, seek.Y
+		saveScreenshot(t, tt, "study-responsive-windows", size)
+	}
+}
+
+func TestWindowsStudyToolsSitBelowWindowControls(t *testing.T) {
+	bar := ui.TitleBar{Height: 32, Right: 138, Bottom: 32}
+	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
+		t.Run(fmt.Sprintf("%dx%d", size[0], size[1]), func(t *testing.T) {
+			a := laneApp(t, study.Watch, audioLaneVariants["plain"])
+			tt := newTester(a, size[0], size[1])
+			tt.SetTitleBar(bar)
+			settle(tt)
+			check := func(fold string) {
+				t.Helper()
+				back, ok := tt.Find("返回")
+				if !ok {
+					t.Fatal("missing study header")
+				}
+				for _, label := range []string{"本轮练习", fold} {
+					r, found := tt.Find(label)
+					if !found || r.Y < bar.Bottom || r.X+r.W > float32(size[0]) {
+						t.Fatalf("%s does not clear the window controls: %+v", label, r)
+					}
+					assertNear(t, label, back.Y+back.H/2, r.Y+r.H/2)
+				}
+			}
+			check("收起句子列表")
+			saveScreenshot(t, tt, "study-windows-panel", size)
+			studyClick(t, tt, "收起句子列表")
+			settle(tt)
+			check("展开句子列表")
+			studyClick(t, tt, "展开句子列表")
+			settle(tt)
+			check("收起句子列表")
+		})
+	}
+}
+
 func TestRightWindowControlsKeepSidebarToggleInPlace(t *testing.T) {
 	bar := ui.TitleBar{Height: 32, Right: 138, Bottom: 32}
 	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {

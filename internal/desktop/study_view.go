@@ -190,22 +190,26 @@ func (a *app) foldToggle(c *ui.Context) {
 	}
 }
 
-// windowControlsInset is the width at the right edge of the window that the
-// native controls take where the platform puts them there.
-func windowControlsInset(c *ui.Context) float32 { return c.TitleBar().Right }
-
 // studyTopInset is the room between the top edge of the window and the title
 // band of the study page, and the round menu on the list's side: the band is
 // not on the centre line of the window controls, which only the sidebar's
 // actions share, so that the title has air above it.
 const studyTopInset = space4
 
+func studyHeaderInset(c *ui.Context) float32 {
+	bar := c.TitleBar()
+	if bar.Right > 0 {
+		return max(studyTopInset, max(bar.Height, bar.Bottom)+space2)
+	}
+	return studyTopInset
+}
+
 // studyPanelHead heads the sentence list: the round menu and the button that
 // folds the list on the band's centre line, and under them the round's
 // segments.
 func (a *app) studyPanelHead(c *ui.Context) {
-	ui.Column(c.Key("panel-top")).FillWidth().Shrink(0).Gap(space1).Padding(studyTopInset, 0, 0, 0).Children(func() {
-		ui.Row(c.Key("panel-tools")).FillWidth().Height(topBarHeight).Shrink(0).AlignItems(ui.Center).Padding(0, windowControlsInset(c), 0, 0).DragWindow().Children(func() {
+	ui.Column(c.Key("panel-top")).FillWidth().Shrink(0).Gap(space1).Padding(studyHeaderInset(c), 0, 0, 0).Children(func() {
+		ui.Row(c.Key("panel-tools")).FillWidth().Height(topBarHeight).Shrink(0).AlignItems(ui.Center).DragWindow().Children(func() {
 			a.roundMenu(c)
 			ui.Box(c).Grow(1)
 			a.foldToggle(c)
@@ -222,7 +226,7 @@ const foldedToolsClearance float32 = 176
 // foldedPanelTools keeps the round menu and the unfold button at the top right
 // of the page while the sentence list is folded.
 func (a *app) foldedPanelTools(c *ui.Context) {
-	ui.Row(c.Key("folded-tools")).Absolute().Top(studyTopInset).Right(space4 + windowControlsInset(c)).Height(topBarHeight).Gap(space2).AlignItems(ui.Center).Children(func() {
+	ui.Row(c.Key("folded-tools")).Absolute().Top(studyHeaderInset(c)).Right(space4).Height(topBarHeight).Gap(space2).AlignItems(ui.Center).Children(func() {
 		a.roundMenu(c)
 		a.foldToggle(c)
 	})
@@ -314,17 +318,19 @@ func dictationTop(area float32) float32 {
 	return min(max(area/10, space4), 3*space4)
 }
 
-// studyLaneAudioWidth is the width of the practice column when the media has
-// no picture to set it.
-const studyLaneAudioWidth float32 = 760
+// The audio lane gets more room on wide windows. Its parent still limits it
+// to the space left by the sidebar and sentence panel.
+func studyAudioLaneWidth(viewport float32) float32 {
+	return max(760, viewport*0.66)
+}
 
 // studyLaneWidth is the width of the practice column: the title band, the
 // picture, the controls and the task all share it, so their edges line up. It
 // is the picture's own width, which the height of the window caps, but never
 // less than the controls need.
-func (a *app) studyLaneWidth(window float32) float32 {
+func (a *app) studyLaneWidth(viewport, window float32) float32 {
 	if a.vinylStage() {
-		return studyLaneAudioWidth
+		return studyAudioLaneWidth(viewport)
 	}
 	ratio, ok := a.pictureRatio()
 	if !ok {
@@ -343,7 +349,8 @@ func pictureLaneWidth(window, ratio float32) float32 {
 // options above a scrollable area for the current task, all of the width of
 // the picture.
 func (a *app) studyCard(c *ui.Context) {
-	_, height := c.Size()
+	viewport, height := c.Size()
+	height -= studyHeaderInset(c) - studyTopInset
 	mode := a.item().Session.Mode
 	// Keep the editor and its actions visible even when the controls use two rows.
 	taskMinHeight := float32(150)
@@ -357,7 +364,7 @@ func (a *app) studyCard(c *ui.Context) {
 	if a.hideSidebar {
 		right = foldedToolsClearance
 	}
-	practiceColumn(c, a.studyLaneWidth(height), right, space4, func() {
+	practiceColumn(c, a.studyLaneWidth(viewport, height), right, space4, func() {
 		a.studyLane(c, height, mode, taskMinHeight)
 	})
 }
@@ -388,7 +395,7 @@ func (a *app) listClearance(c *ui.Context) float32 {
 // top margin (studyTopInset). right and bottom are the room the page keeps
 // clear.
 func practiceColumn(c *ui.Context, width, right, bottom float32, body func()) {
-	ui.Column(c.Key("study-card")).Grow(1).MinWidth(0).FillHeight().Padding(studyTopInset, right, bottom, space5).Children(func() {
+	ui.Column(c.Key("study-card")).Grow(1).MinWidth(0).FillHeight().Padding(studyHeaderInset(c), right, bottom, space5).Children(func() {
 		ui.Column(c.Key("practice-lane")).Grow(1).FillWidth().MinWidth(0).MaxWidth(width).AlignSelf(ui.Center).Gap(space3).Children(body)
 	})
 }
@@ -397,8 +404,12 @@ func practiceColumn(c *ui.Context, width, right, bottom float32, body func()) {
 func (a *app) studyLane(c *ui.Context, height float32, mode study.Mode, taskMinHeight float32) {
 	a.studyHeader(c)
 	if a.vinylStage() && mode == study.Watch {
-		// The record sits on the page, with no box of its own.
-		ui.Box(c.Key("stage")).FillWidth().Shrink(0).Padding(space2, 0).Center().Children(func() { a.audioStage(c, vinylDiameter(height)) })
+		// Share the extra height of tall windows between the record and the
+		// reading area. The compact layout keeps its original spacing.
+		extra := max(height-760, 0)
+		ui.Box(c.Key("stage")).FillWidth().Shrink(0).
+			Padding(space2+extra/3, 0, space2+extra/6, 0).
+			Center().Children(func() { a.audioStage(c, vinylDiameter(height)) })
 	} else if a.vinylStage() {
 		// The practice modes put the task in the middle: the record shrinks to a header.
 		ui.Box(c.Key("stage")).FillWidth().Shrink(0).Padding(space1, 0).Center().Children(func() { a.compactAudioHeader(c) })

@@ -104,8 +104,9 @@ func (a *app) retryDownload(show library.Show, item library.ShowItem) {
 // moving.
 func (a *app) openingPage(c *ui.Context) {
 	o := a.opening
-	_, height := c.Size()
-	practiceColumn(c, min(pictureLaneWidth(height, stageRatio), studyLaneAudioWidth), max(a.listClearance(c), space5+windowControlsInset(c)), space4, func() {
+	viewport, height := c.Size()
+	height -= studyHeaderInset(c) - studyTopInset
+	practiceColumn(c, min(pictureLaneWidth(height, stageRatio), studyAudioLaneWidth(viewport)), a.listClearance(c), space4, func() {
 		ui.Row(c.Key("opening-header")).FillWidth().Height(topBarHeight).Shrink(0).Gap(space3).AlignItems(ui.Center).DragWindow().Children(func() {
 			if topBarAction(c, "back", "返回", "back").Clicked() {
 				a.leaveStudy()
