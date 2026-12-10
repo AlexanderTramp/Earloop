@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -270,5 +271,42 @@ not json
 	}
 	if !items[1].Published.IsZero() || items[1].Views != 0 {
 		t.Fatalf("a video without date or views keeps them empty: %+v", items[1])
+	}
+}
+
+// A channel's newest video is read from its own feed: the channel page, which
+// carries the avatar, banner and description a subscription keeps, is not read
+// for a line that says which video came last.
+func TestHeadReadsAChannelFeedNotItsPage(t *testing.T) {
+	const id = "UCajKaiBJSwYcDFbfMICpSpA"
+	var mu sync.Mutex
+	var asked []string
+	mux := http.NewServeMux()
+	mux.HandleFunc("/channel/"+id, func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		asked = append(asked, r.URL.Path)
+		mu.Unlock()
+		w.Write([]byte(`<meta property="og:image" content="https://yt3.example/avatar">`))
+	})
+	mux.HandleFunc("/feeds/videos.xml", func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		asked = append(asked, r.URL.RawQuery)
+		mu.Unlock()
+		w.Write([]byte(channelFeedXML))
+	})
+	s := httptest.NewServer(mux)
+	defer s.Close()
+	// The resolver routes by host, so the YouTube form is asked directly.
+	r := Resolver{HTTP: s.Client(), YouTubeSite: s.URL}
+	feed, ok, err := r.headYouTube(context.Background(), mustParse("https://www.youtube.com/channel/"+id))
+	if err != nil || !ok || feed.Title != "Daily English" || len(feed.Items) != 1 {
+		t.Fatalf("%q, %d items, ok %v, err %v", feed.Title, len(feed.Items), ok, err)
+	}
+	if len(asked) != 1 || asked[0] != "playlist_id=UULF"+id[2:] {
+		t.Fatalf("read %v, want only the channel's videos feed", asked)
+	}
+	// A handle names its channel number only on its page, so it is not read here.
+	if _, ok, err := r.headYouTube(context.Background(), mustParse("https://www.youtube.com/@daily")); ok || err != nil {
+		t.Fatalf("a handle was read as a feed: ok %v, err %v", ok, err)
 	}
 }

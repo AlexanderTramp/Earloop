@@ -3,6 +3,10 @@ package desktop
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -17,6 +21,16 @@ func TestEmbeddedRecommendationsAreValid(t *testing.T) {
 	}
 	if len(recommendations) == 0 {
 		t.Fatal("the list is empty")
+	}
+}
+
+// Every recommendation already knows its picture, so its card shows one without
+// waiting for the show's feed to be read, and a subscribed show keeps it.
+func TestEveryRecommendationCarriesItsOwnCover(t *testing.T) {
+	for _, r := range recommendations {
+		if !strings.HasPrefix(r.Cover, "https://") {
+			t.Fatalf("%s has no https cover: %q", r.Name, r.Cover)
+		}
 	}
 }
 
@@ -114,7 +128,9 @@ func TestDiscoverPageListsShowsWithTheirNewestEpisode(t *testing.T) {
 		}
 	}
 	tt.Frame()
-	if a.thumbs.images["https://example.com/news-now.png"] == nil {
+	// The picture of a show comes from the list, not from its feed, so the
+	// card shows one before the feed has been read.
+	if a.thumbs.images[coverOf("https://podcasts.files.bbci.co.uk/p02nq0gn.rss")] == nil {
 		t.Fatal("the cover of a recommended show is not shown")
 	}
 	if err := tt.Click("设置"); err != nil {
@@ -199,5 +215,49 @@ func TestDiscoverShowsEachShowWithoutWaitingForTheSlowest(t *testing.T) {
 	defer a.discover.mu.Unlock()
 	if _, ok := a.discover.latest[slow]; !ok || a.discover.loading {
 		t.Fatalf("the slow show must arrive too: %v loading=%v", ok, a.discover.loading)
+	}
+}
+
+// The recommendations page reads only the start of each show's feed, and still
+// names the newest episode and the show's picture.
+func TestDiscoverReadsOnlyTheHeadOfAFeed(t *testing.T) {
+	var b strings.Builder
+	b.WriteString(`<rss version="2.0"><channel><title>Show</title><image><url>https://example.com/cover.jpg</url></image>`)
+	now := time.Now()
+	for i := 0; i < 400; i++ {
+		// The newest is not always the first, so the head is compared by date.
+		age := time.Duration(i) * time.Hour
+		if i == 0 {
+			age = 2 * time.Hour
+		}
+		fmt.Fprintf(&b, `<item><title>Ep %d</title><guid>g%d</guid><pubDate>%s</pubDate><description>%s</description><enclosure url="https://x.test/%d.mp3" type="audio/mpeg"/></item>`,
+			i, i, now.Add(-age).Format(time.RFC1123Z), strings.Repeat("word ", 400), i)
+	}
+	b.WriteString(`</channel></rss>`)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/feed.xml" {
+			http.NotFound(w, r)
+			return
+		}
+		io.WriteString(w, b.String())
+	}))
+	defer srv.Close()
+	resolver := source.NewResolver()
+	resolver.HTTP = srv.Client()
+	latest, err := resolveLatest(resolver)(context.Background(), srv.URL+"/feed.xml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if latest.title != "Ep 1" {
+		t.Fatalf("newest episode is %q, want Ep 1", latest.title)
+	}
+	if latest.cover != "https://example.com/cover.jpg" {
+		t.Fatalf("cover %q", latest.cover)
+	}
+	if latest.published == 0 {
+		t.Fatal("the newest episode has no date")
+	}
+	if _, err := resolveLatest(resolver)(context.Background(), srv.URL+"/missing.xml"); err == nil {
+		t.Fatal("a feed that cannot be read was reported as fresh")
 	}
 }

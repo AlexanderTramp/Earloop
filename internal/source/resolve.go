@@ -67,16 +67,9 @@ func isMediaPath(raw string) bool { return mediaExts[urlExt(raw)] }
 // Resolve classifies input as a YouTube video, channel or playlist,
 // an Apple Podcasts page, a direct media link or an RSS feed. Feeds are fetched so a bad link fails here.
 func (r Resolver) Resolve(ctx context.Context, input string) (Resolved, error) {
-	input = strings.TrimSpace(input)
-	if input == "" {
-		return Resolved{}, errors.New("请先粘贴链接")
-	}
-	if !strings.Contains(input, "://") && strings.Contains(input, ".") && !strings.ContainsAny(input, " \t\n") {
-		input = "https://" + input
-	}
-	u, err := url.Parse(input)
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		return Resolved{}, errors.New("请输入 http(s) 链接，例如播客 RSS 或 YouTube 视频地址")
+	u, err := linkURL(input)
+	if err != nil {
+		return Resolved{}, err
 	}
 	host := strings.TrimPrefix(strings.ToLower(u.Hostname()), "www.")
 	switch host {
@@ -95,6 +88,62 @@ func (r Resolver) Resolve(ctx context.Context, input string) (Resolved, error) {
 		return Resolved{Kind: KindAudio, URL: input}, nil
 	}
 	return r.resolveFeedOrMedia(ctx, input)
+}
+
+// linkURL reads the http(s) address pasted text names: a bare domain gets its
+// scheme, and anything else is refused. It reads the address only, never the
+// page.
+func linkURL(input string) (*url.URL, error) {
+	input = strings.TrimSpace(input)
+	if input == "" {
+		return nil, errors.New("请先粘贴链接")
+	}
+	if !strings.Contains(input, "://") && strings.Contains(input, ".") && !strings.ContainsAny(input, " \t\n") {
+		input = "https://" + input
+	}
+	u, err := url.Parse(input)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return nil, errors.New("请输入 http(s) 链接，例如播客 RSS 或 YouTube 视频地址")
+	}
+	return u, nil
+}
+
+// Head reads only the start of a show's feed: its picture and its newest
+// episodes, for a page that says which episode came last. A feed is read to
+// its first episodes instead of to its end, which for a show such as The
+// Intelligence saves megabytes; and a channel's page, with its avatar, banner
+// and description, is not read for a line of text.
+func (r Resolver) Head(ctx context.Context, input string) (Feed, error) {
+	u, err := linkURL(input)
+	if err != nil {
+		return Feed{}, err
+	}
+	switch strings.TrimPrefix(strings.ToLower(u.Hostname()), "www.") {
+	case "youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be", "youtube-nocookie.com":
+		if feed, ok, err := r.headYouTube(ctx, u); ok {
+			return feed, err
+		}
+		return r.headOf(ctx, input)
+	case "podcasts.apple.com", "xiaoyuzhoufm.com":
+		// Their own page names the feed; there is nothing to read without it.
+		return r.headOf(ctx, input)
+	}
+	if isMediaPath(input) {
+		return Feed{}, fmt.Errorf("%s 是音频地址，不是节目源", input)
+	}
+	return FetchFeedHead(ctx, r.HTTP, input)
+}
+
+// headOf reads a show through Resolve, for a link whose page names its feed.
+func (r Resolver) headOf(ctx context.Context, input string) (Feed, error) {
+	resolved, err := r.Resolve(ctx, input)
+	if err != nil {
+		return Feed{}, err
+	}
+	if resolved.Kind != KindFeed {
+		return Feed{}, fmt.Errorf("%s 不是节目源", input)
+	}
+	return resolved.Feed, nil
 }
 
 func (r Resolver) resolveXiaoyuzhou(ctx context.Context, u *url.URL) (Resolved, error) {

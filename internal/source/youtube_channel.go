@@ -57,6 +57,27 @@ func (r Resolver) channelFeed(ctx context.Context, id string) (Resolved, error) 
 	return r.youtubeFeed(ctx, "channel_id="+id)
 }
 
+// headYouTube reads a channel's or playlist's newest videos from its own feed.
+// ok is false for a link whose channel number is only on its page (an @handle,
+// /c or /user link), which the caller reads with Resolve instead.
+func (r Resolver) headYouTube(ctx context.Context, u *url.URL) (feed Feed, ok bool, err error) {
+	if list := u.Query().Get("list"); list != "" {
+		feed, err := FetchFeedHead(ctx, r.HTTP, r.YouTubeSite+"/feeds/videos.xml?playlist_id="+url.QueryEscape(list))
+		return feed, true, err
+	}
+	parts := strings.Split(strings.Trim(u.Path, "/"), "/")
+	if len(parts) < 2 || parts[0] != "channel" || !channelID.MatchString(parts[1]) {
+		return Feed{}, false, nil
+	}
+	id := parts[1]
+	uploaded, err := FetchFeedHead(ctx, r.HTTP, r.YouTubeSite+"/feeds/videos.xml?playlist_id=UULF"+id[2:])
+	if err == nil || ctx.Err() != nil {
+		return uploaded, true, err
+	}
+	feed, err = FetchFeedHead(ctx, r.HTTP, r.YouTubeSite+"/feeds/videos.xml?channel_id="+id)
+	return feed, true, err
+}
+
 // FetchFeed downloads a subscription's feed. A YouTube channel's Atom feed has
 // no picture of the channel, so its avatar and the rest of its profile are read
 // from the channel page; the avatar replaces the latest video's thumbnail that
@@ -74,6 +95,14 @@ func (r Resolver) FetchFeed(ctx context.Context, feedURL string) (Feed, error) {
 		feed.Profile = profile
 	}
 	return feed, nil
+}
+
+// FetchFeedUpdates re-reads what is new in a subscription's listing, stopping
+// at the episodes the subscription already lists. A channel's page is not read:
+// its profile and picture are kept as they are, which costs a re-read of the
+// listing nothing.
+func (r Resolver) FetchFeedUpdates(ctx context.Context, feedURL string, known func(guid string) bool) (Feed, error) {
+	return FetchFeedUpdates(ctx, r.HTTP, feedURL, known)
 }
 
 // channelOfFeed names the channel a feed URL on the YouTube site follows, or "" for

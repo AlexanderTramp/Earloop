@@ -68,7 +68,13 @@ func (a *app) autoUpdate() {
 	if a.closed {
 		return
 	}
-	if a.autoUpdateDue(time.Now()) || a.needsCoverRepair() || a.needsDurationRepair() {
+	// A repair pass needs the whole listing; a regular check of what is new
+	// does not.
+	if a.needsCoverRepair() || a.needsDurationRepair() {
+		a.repairShows()
+		return
+	}
+	if a.autoUpdateDue(time.Now()) {
 		a.refreshAllShows(false)
 	}
 }
@@ -113,9 +119,19 @@ func (a *app) autoUpdateDue(now time.Time) bool {
 	return hours > 0 && now.Sub(a.autoUpdatedAt) >= time.Duration(hours)*time.Hour
 }
 
-// refreshAllShows re-reads every subscription in the background. A manual run
-// always reports; a scheduled one only speaks up when something is new.
-func (a *app) refreshAllShows(manual bool) {
+// refreshAllShows re-reads every subscription in the background, stopping at
+// the episodes each one already lists. A manual run always reports; a scheduled
+// one only speaks up when something is new.
+func (a *app) refreshAllShows(manual bool) { a.refreshAll(manual, false) }
+
+// repairShows re-reads every listing in full, for a pass that needs what only
+// the whole listing carries: every episode's length, or a channel's profile.
+func (a *app) repairShows() { a.refreshAll(false, true) }
+
+// refreshKnown bounds how many stored episodes name a re-read's stopping point.
+const refreshKnown = 50
+
+func (a *app) refreshAll(manual, full bool) {
 	if a.refreshing {
 		return
 	}
@@ -127,9 +143,13 @@ func (a *app) refreshAllShows(manual bool) {
 	}
 	a.refreshing = true
 	shows := append([]library.Show(nil), a.shows...)
+	var known []map[string]bool
+	if !full {
+		known = a.knownEpisodes(shows)
+	}
 	resolver := a.resolver
 	go func() {
-		results := fetchShows(context.Background(), resolver, shows)
+		results := fetchShows(context.Background(), resolver, shows, known)
 		a.post(func() {
 			a.refreshing = false
 			a.applyRefresh(shows, results, manual)
@@ -137,11 +157,33 @@ func (a *app) refreshAllShows(manual bool) {
 	}()
 }
 
-// fetchShows re-reads the listings of shows, several at a time.
-func fetchShows(ctx context.Context, resolver source.Resolver, shows []library.Show) []refreshed {
+// knownEpisodes names what each subscription lists already, which is where a
+// re-read of it stops.
+func (a *app) knownEpisodes(shows []library.Show) []map[string]bool {
+	known := make([]map[string]bool, len(shows))
+	for i, show := range shows {
+		guids, err := a.store.RecentGUIDs(show.ID, refreshKnown)
+		if err != nil {
+			a.reportError("订阅更新未保存：" + err.Error())
+			continue
+		}
+		known[i] = guids
+	}
+	return known
+}
+
+// fetchShows re-reads the listings of shows, several at a time. A show whose
+// stored episodes are given is read only up to them.
+func fetchShows(ctx context.Context, resolver source.Resolver, shows []library.Show, known []map[string]bool) []refreshed {
 	results := make([]refreshed, len(shows))
 	parallel(feedConcurrency, len(shows), func(i int) {
-		feed, err := resolver.FetchFeed(ctx, shows[i].FeedURL)
+		var feed source.Feed
+		var err error
+		if i < len(known) && known[i] != nil {
+			feed, err = resolver.FetchFeedUpdates(ctx, shows[i].FeedURL, func(guid string) bool { return known[i][guid] })
+		} else {
+			feed, err = resolver.FetchFeed(ctx, shows[i].FeedURL)
+		}
 		results[i].err = err
 		if err == nil {
 			results[i].show, results[i].items = newShow(shows[i].FeedURL, feed)

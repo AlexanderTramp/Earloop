@@ -93,32 +93,42 @@ type rssField struct {
 	Href string `xml:"href,attr"`
 }
 
-// rssChannel is the show's own data and its newest episodes.
-type rssChannel struct {
-	Title, Link, Author string
-	Images              []rssImage
-	Items               []rssItem
-}
-
 // maxFeedItems bounds how many episodes are read from a listing. Publishers
 // list the newest first, and some (CD Voice has two thousand) are larger than
 // is worth downloading.
 const maxFeedItems = 300
 
-// readRSSChannel reads the channel of an RSS document, stopping after
-// maxFeedItems episodes so that the rest of a huge listing is never parsed.
-func readRSSChannel(r io.Reader) (rssChannel, error) {
+const (
+	// maxHeadItems bounds how many episodes a head read takes. A listing that
+	// is not newest-first is the only reason to look past the first.
+	maxHeadItems = 20
+	// headBytes bounds how much of a listing a head read downloads, so that one
+	// unusually long episode cannot make it read a whole feed.
+	headBytes = 1 << 20
+)
+
+// readRSS reads an RSS document as it arrives, taking at most limit episodes
+// and stopping after the first one take refuses; take is nil to read them all.
+// The rest of a huge listing is never parsed, nor downloaded.
+func readRSS(r io.Reader, limit int, take func(FeedItem) bool) (Feed, error) {
 	decoder := xml.NewDecoder(r)
 	decoder.Strict = false
-	var ch rssChannel
-	inChannel := false
+	var (
+		feed      Feed
+		link      string
+		inChannel bool
+	)
+	done := func(err error) (Feed, error) {
+		// A listing cut short still has its first episodes.
+		if inChannel && len(feed.Items) > 0 {
+			return feed, nil
+		}
+		return Feed{}, fmt.Errorf("读取 RSS 节目源失败：%w", err)
+	}
 	for {
 		tok, err := decoder.Token()
 		if err != nil {
-			if inChannel && len(ch.Items) > 0 {
-				return ch, nil // a listing cut short still has its first episodes
-			}
-			return rssChannel{}, err
+			return done(err)
 		}
 		start, ok := tok.(xml.StartElement)
 		if !ok {
@@ -129,38 +139,91 @@ func readRSSChannel(r io.Reader) (rssChannel, error) {
 			continue
 		}
 		if start.Name.Local == "item" {
-			var item rssItem
-			if err := decoder.DecodeElement(&item, &start); err != nil {
-				return ch, nil
+			var raw rssItem
+			if err := decoder.DecodeElement(&raw, &start); err != nil {
+				return done(err)
 			}
-			ch.Items = append(ch.Items, item)
-			if len(ch.Items) >= maxFeedItems {
-				return ch, nil
+			item, ok := rssFeedItem(raw, link)
+			if !ok {
+				continue
+			}
+			feed.Items = append(feed.Items, item)
+			if take != nil && !take(item) {
+				return feed, nil
+			}
+			if len(feed.Items) >= limit {
+				return feed, nil
 			}
 			continue
 		}
 		var field rssField
 		if err := decoder.DecodeElement(&field, &start); err != nil {
-			return ch, nil
+			return done(err)
 		}
 		text := strings.TrimSpace(field.Text)
 		switch start.Name.Local {
 		case "title":
-			if ch.Title == "" {
-				ch.Title = text
+			if feed.Title == "" {
+				feed.Title = text
 			}
 		case "link":
-			if ch.Link == "" {
-				ch.Link = text
+			if link == "" {
+				link = text
 			}
 		case "author":
-			if ch.Author == "" {
-				ch.Author = text
+			if feed.Author == "" {
+				feed.Author = text
 			}
 		case "image":
-			ch.Images = append(ch.Images, rssImage{URL: field.URL, Href: field.Href})
+			if feed.Cover == "" {
+				feed.Cover = strings.TrimSpace(field.Href + field.URL)
+			}
 		}
 	}
+}
+
+// rssFeedItem turns one <item> into an episode; ok is false for an entry that
+// names no audio, such as the show's own page.
+func rssFeedItem(it rssItem, channelLink string) (FeedItem, bool) {
+	audio := ""
+	for _, enc := range it.Enclosures {
+		if isMediaLink(enc) {
+			audio = strings.TrimSpace(enc.URL)
+			break
+		}
+	}
+	if audio == "" {
+		// Some publishers, BBC Learning English among them, list only the
+		// episode's page; Download finds the audio on it.
+		audio = pageLink(it.Link)
+		if sameLink(audio, channelLink) {
+			// An entry for the show's own page, not an episode.
+			audio = ""
+		}
+	}
+	if audio == "" {
+		return FeedItem{}, false
+	}
+	item := FeedItem{GUID: strings.TrimSpace(it.GUID), Title: strings.TrimSpace(it.Title), AudioURL: audio, Published: parseDate(it.PubDate)}
+	if item.Published.IsZero() {
+		item.Published = dateInPage(it.Link)
+	}
+	if item.GUID == "" {
+		item.GUID = audio
+	}
+	if item.Title == "" {
+		item.Title = item.GUID
+	}
+	item.Duration = parseClock(it.Duration)
+	item.Description = plainText(it.Description + it.Summary)
+	item.Thumb = itemPicture(it.Images, it.Thumbnails)
+	for _, tr := range it.Transcripts {
+		if isSubtitleLink(tr) {
+			item.TranscriptURL = strings.TrimSpace(tr.URL)
+			break
+		}
+	}
+	return item, true
 }
 
 var htmlTags = regexp.MustCompile(`<[^>]*>`)
@@ -169,10 +232,37 @@ var spaces = regexp.MustCompile(`\s+`)
 // ParseFeed reads a show listing in any supported format: an RSS 2.0 podcast
 // feed, a YouTube Atom feed, or a 小宇宙 podcast page.
 func ParseFeed(r io.Reader) (Feed, error) {
+	return parseFeed(io.LimitReader(r, maxFeedBytes), maxFeedItems)
+}
+
+// parseFeedHead reads only the start of a listing: the show, its picture and
+// its first episodes.
+func parseFeedHead(r io.Reader) (Feed, error) {
+	return parseFeed(io.LimitReader(r, headBytes), maxHeadItems)
+}
+
+// parseFeedUntil reads a listing up to the episodes it already lists, for a
+// re-read that only wants what is new.
+func parseFeedUntil(r io.Reader, known func(guid string) bool) (Feed, error) {
 	buffered := bufio.NewReader(io.LimitReader(r, maxFeedBytes))
 	prefix, peekErr := buffered.Peek(buffered.Size())
 	if isRSS(prefix) {
-		return parseRSS(buffered)
+		return rssFeed(buffered, maxFeedItems, func(item FeedItem) bool { return !known(item.GUID) })
+	}
+	if peekErr != nil && !errors.Is(peekErr, io.EOF) {
+		return Feed{}, peekErr
+	}
+	// An Atom feed or a 小宇宙 page is read whole: its entries are not cut off
+	// as safely, and neither is large.
+	return parseFeed(buffered, maxFeedItems)
+}
+
+// parseFeed reads a listing, taking at most itemLimit of its episodes.
+func parseFeed(r io.Reader, itemLimit int) (Feed, error) {
+	buffered := bufio.NewReader(r)
+	prefix, peekErr := buffered.Peek(buffered.Size())
+	if isRSS(prefix) {
+		return parseRSSLimit(buffered, itemLimit)
 	}
 	if peekErr != nil && !errors.Is(peekErr, io.EOF) {
 		return Feed{}, peekErr
@@ -187,7 +277,7 @@ func ParseFeed(r io.Reader) (Feed, error) {
 	case isAtom(data):
 		return parseAtom(data)
 	}
-	return parseRSS(bytes.NewReader(data))
+	return parseRSSLimit(bytes.NewReader(data), itemLimit)
 }
 
 // isRSS identifies a normal RSS document without consuming its body.
@@ -204,60 +294,18 @@ func isRSS(prefix []byte) bool {
 	}
 }
 
-// parseRSS reads an RSS 2.0 feed. Namespaced elements such as itunes:author
-// and podcast:transcript are matched by local name.
-func parseRSS(r io.Reader) (Feed, error) {
-	ch, err := readRSSChannel(r)
+// parseRSSLimit reads an RSS 2.0 feed, taking at most itemLimit of its
+// episodes. Namespaced elements such as itunes:author and podcast:transcript
+// are matched by local name.
+func parseRSSLimit(r io.Reader, itemLimit int) (Feed, error) {
+	return rssFeed(r, itemLimit, nil)
+}
+
+// rssFeed reads one RSS document and refuses one that names nothing.
+func rssFeed(r io.Reader, itemLimit int, take func(FeedItem) bool) (Feed, error) {
+	feed, err := readRSS(r, itemLimit, take)
 	if err != nil {
-		return Feed{}, fmt.Errorf("读取 RSS 节目源失败：%w", err)
-	}
-	feed := Feed{Title: strings.TrimSpace(ch.Title), Author: strings.TrimSpace(ch.Author)}
-	for _, img := range ch.Images {
-		if cover := strings.TrimSpace(img.Href + img.URL); cover != "" {
-			feed.Cover = cover
-			break
-		}
-	}
-	for _, it := range ch.Items {
-		audio := ""
-		for _, enc := range it.Enclosures {
-			if isMediaLink(enc) {
-				audio = strings.TrimSpace(enc.URL)
-				break
-			}
-		}
-		if audio == "" {
-			// Some publishers, BBC Learning English among them, list only the
-			// episode's page; Download finds the audio on it.
-			audio = pageLink(it.Link)
-			if sameLink(audio, ch.Link) {
-				// An entry for the show's own page, not an episode.
-				audio = ""
-			}
-		}
-		if audio == "" {
-			continue
-		}
-		item := FeedItem{GUID: strings.TrimSpace(it.GUID), Title: strings.TrimSpace(it.Title), AudioURL: audio, Published: parseDate(it.PubDate)}
-		if item.Published.IsZero() {
-			item.Published = dateInPage(it.Link)
-		}
-		if item.GUID == "" {
-			item.GUID = audio
-		}
-		if item.Title == "" {
-			item.Title = item.GUID
-		}
-		item.Duration = parseClock(it.Duration)
-		item.Description = plainText(it.Description + it.Summary)
-		item.Thumb = itemPicture(it.Images, it.Thumbnails)
-		for _, tr := range it.Transcripts {
-			if isSubtitleLink(tr) {
-				item.TranscriptURL = strings.TrimSpace(tr.URL)
-				break
-			}
-		}
-		feed.Items = append(feed.Items, item)
+		return Feed{}, err
 	}
 	if feed.Title == "" && len(feed.Items) == 0 {
 		return Feed{}, errors.New("不是有效的 RSS 节目源")
@@ -406,6 +454,36 @@ func FetchFeed(ctx context.Context, client *http.Client, feedURL string) (Feed, 
 	}
 	defer resp.Body.Close()
 	return ParseFeed(resp.Body)
+}
+
+// FetchFeedHead downloads only the start of a feed: the show and its first
+// episodes. A page that says which episode came last does not need the rest,
+// and a listing of two thousand episodes makes FetchFeed read megabytes.
+func FetchFeedHead(ctx context.Context, client *http.Client, feedURL string) (Feed, error) {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	resp, err := get(ctx, client, feedURL)
+	if err != nil {
+		return Feed{}, err
+	}
+	defer resp.Body.Close()
+	return parseFeedHead(resp.Body)
+}
+
+// FetchFeedUpdates downloads a listing only up to the episodes that are stored
+// already: publishers list the newest first, so checking a subscription for
+// updates costs the new episodes and not the listing behind them. known says
+// whether an episode GUID is stored; a response that matches none is read in
+// full, as is a listing in another format (a channel's Atom feed).
+func FetchFeedUpdates(ctx context.Context, client *http.Client, feedURL string, known func(guid string) bool) (Feed, error) {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	resp, err := get(ctx, client, feedURL)
+	if err != nil {
+		return Feed{}, err
+	}
+	defer resp.Body.Close()
+	return parseFeedUntil(resp.Body, known)
 }
 
 // parseClock reads a length as itunes:duration writes it: seconds ("402"),

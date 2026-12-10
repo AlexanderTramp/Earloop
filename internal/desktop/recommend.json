@@ -41,7 +41,8 @@
     "region": "global",
     "group": "learning",
     "about": "两位美国老师聊日常英语和地道表达。",
-    "default": true
+    "default": true,
+    "cover": "https://yt3.googleusercontent.com/200BUon5hZ0oISIJ5N9r209LgJJEMQHTFKrg5jfb1PV6Xo9rUuMmg8r3Ieh-jyquq-a1bFQZzGI=s240-c-k-c0x00ffffff-no-rj"
   },
   {
     "name": "English with Evie",
@@ -49,7 +50,8 @@
     "region": "global",
     "group": "learning",
     "about": "英国老师 Evie 讲词汇、语法和日常表达的短视频。",
-    "default": true
+    "default": true,
+    "cover": "https://yt3.googleusercontent.com/qA-ixmUrXLc3oFdHzFHNFQA-Vx8EurpzfD9OTLFqRhGvHbzVU_XLt5kGLUam-in1O8ZOIU8YKg=s240-c-k-c0x00ffffff-no-rj"
   },
   {
     "name": "English by Jay",
@@ -57,7 +59,8 @@
     "region": "global",
     "group": "learning",
     "about": "用日常场景讲口语和发音的英语课。",
-    "default": true
+    "default": true,
+    "cover": "https://yt3.googleusercontent.com/ZDrbLYqeIyq0jOEsmdaAuGXUcg1xKx2eVckYzM_YRhvCvRApngw6RpfLw418JqdYYtQWuM6hmA=s240-c-k-c0x00ffffff-no-rj"
   },
   {
     "name": "Volka English",
@@ -65,7 +68,8 @@
     "region": "global",
     "group": "learning",
     "about": "用故事和对话练听力的英语频道。",
-    "default": true
+    "default": true,
+    "cover": "https://yt3.googleusercontent.com/1VNunCWJS2XjOpJBb0d1Zpqo29Wz29xDdfIa2vdMXfTZpk2Agf5pa6kDoHsIef6fte10B1sIKw=s240-c-k-c0x00ffffff-no-rj"
   },
   {
     "name": "6 Minute English",
@@ -73,7 +77,8 @@
     "region": "china",
     "group": "learning",
     "about": "BBC 学英语：每期 6 分钟，两个人聊一个话题。",
-    "default": true
+    "default": true,
+    "cover": "https://bts-image.xyzcdn.net/aHR0cDovL2ljaGVmLmJiY2kuY28udWsvaW1hZ2VzL2ljLzMwMDB4MzAwMC9wMGh4cWtkMC5qcGc=.jpg?imageView2/2/w/320"
   },
   {
     "name": "Learning English Conversations",
@@ -81,7 +86,8 @@
     "region": "china",
     "group": "learning",
     "about": "BBC 学英语：日常对话，语速适中。",
-    "default": true
+    "default": true,
+    "cover": "https://bts-image.xyzcdn.net/aHR0cDovL2ljaGVmLmJiY2kuY28udWsvaW1hZ2VzL2ljLzMwMDB4MzAwMC9wMGh4cWwyYy5qcGc=.jpg?imageView2/2/w/320"
   },
   {
     "name": "All Ears English",
@@ -89,7 +95,8 @@
     "region": "china",
     "group": "learning",
     "about": "两位美国老师聊日常英语和地道表达。",
-    "default": true
+    "default": true,
+    "cover": "https://bts-image.xyzcdn.net/aHR0cHM6Ly9tZWdhcGhvbmUtaW1hZ2VzLnNwb3RpZnljZG4uY29tL3BvZGNhc3RzLzg4Yjg1ZjEwLWEwYzAtMTFlYy05ZTUyLWJmY2Y5NDQxZjc0Mi9pbWFnZS9BbGxfRWFyc19FbmdsaXNoX05ld19Db3Zlcl93aXRoX01pY2hlbGxlX1VuZGVyXzUwMF9LQi5qcGc_bWF4LXc9MzAwMCZtYXgtaD0zMDAwJmZpdD1jcm9wJmF1dG89Zm9ybWF0LGNvbXByZXNz.jpg?imageView2/2/w/320"
   },
   {
     "name": "Luke's English Podcast",
@@ -97,7 +104,8 @@
     "region": "china",
     "group": "learning",
     "about": "英国老师 Luke 聊天式的长节目，适合进阶。",
-    "default": true
+    "default": true,
+    "cover": "https://bts-image.xyzcdn.net/aHR0cHM6Ly9hc3NldHMucGlwcGEuaW8vc2hvd3MvNjJiMGFkYTI1YzdlYTEwMDEyZjU0MWNiLzE2NTYzMjU4MjUxMzItOWFjNTQ1Mjc2YjViM2QxOTMwY2MyMWU1YTdlMTM5MWIuanBlZw==.jpeg?imageView2/2/w/320"
   },
   {
     "name": "TED Talks Daily",
@@ -105,7 +113,8 @@
     "region": "china",
     "group": "podcast",
     "about": "每天一场 TED 演讲，主题不限。",
-    "default": true
+    "default": true,
+    "cover": "https://bts-image.xyzcdn.net/aHR0cHM6Ly9hc3NldHMucGlwcGEuaW8vc2hvd3MvNjc1ODdlNzdjNzA1ZTQ0MTc5N2FmZjk2L3Nob3ctY292ZXIucG5n.png?imageView2/2/w/320"
   },
   {
     "name": "The Intelligence",
@@ -113,7 +122,8 @@
     "region": "global",
     "group": "podcast",
     "about": "《经济学人》每天一期的国际时政与财经，每期约 22 到 25 分钟。",
-    "default": true
+    "default": true,
+    "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/63/dd/cf/63ddcf01-0ea9-b6da-72f0-67fe5bba6ff7/mza_9059330379365777168.jpeg/300x300bb.jpg"
   },
   {
     "name": "FT News Briefing",
@@ -121,7 +131,8 @@
     "region": "global",
     "group": "news",
     "about": "《金融时报》每天一期的新闻快讯，每期约 11 到 14 分钟。",
-    "default": true
+    "default": true,
+    "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/60/fd/0c/60fd0c79-808e-cc79-e121-27527becbdc6/mza_1413179331890984538.jpeg/300x300bb.jpg"
   },
   {
     "name": "CNN 10",
@@ -129,7 +140,8 @@
     "region": "global",
     "group": "news",
     "about": "每天约 10 分钟的国际新闻，语速清楚，有画面。",
-    "default": false
+    "default": false,
+    "cover": "https://yt3.googleusercontent.com/FVw973DVqNFEula32rlRJ1jEoo4AJr5Hd7KDRfkQJAjweI2aerwiR07jNTBHxIcShVu2MHXmZZc=s240-c-k-c0x00ffffff-no-rj"
   },
   {
     "name": "BBC Global News Podcast",
@@ -137,7 +149,8 @@
     "region": "global",
     "group": "news",
     "about": "BBC 每天两期的国际新闻，覆盖面广，每期约 30 分钟。",
-    "default": false
+    "default": false,
+    "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/f1/4f/d1/f14fd1cf-7b5c-0bb7-683d-325c83bb089e/mza_17540730169954302156.jpg/300x300bb.jpg"
   },
   {
     "name": "BBC Business Daily",
@@ -145,7 +158,8 @@
     "region": "global",
     "group": "news",
     "about": "BBC World Service 的商业与经济报道，用故事讲金钱和工作，每期约 20 分钟。",
-    "default": false
+    "default": false,
+    "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/0c/a1/2b/0ca12b14-4682-a5e5-da3a-e79aa89e8b8f/mza_14965223976430597152.jpg/300x300bb.jpg"
   },
   {
     "name": "Up First",
@@ -153,7 +167,8 @@
     "region": "global",
     "group": "news",
     "about": "NPR 工作日早间新闻，美国视角，每期约 15 到 25 分钟。",
-    "default": false
+    "default": false,
+    "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/0e/35/25/0e352569-e694-81d9-ea55-5f935981c15a/mza_1788275989855583986.png/300x300bb.jpg"
   },
   {
     "name": "ABC News: Start Here",
@@ -161,7 +176,8 @@
     "region": "global",
     "group": "news",
     "about": "ABC News 工作日新闻播客，约 20 分钟梳理当天美国与国际头条。",
-    "default": false
+    "default": false,
+    "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts122/v4/2e/b5/e2/2eb5e266-1312-4e77-565d-5f7c28f61b24/mza_4079247101203743703.jpg/300x300bb.jpg"
   },
   {
     "name": "ABC News",
@@ -169,7 +185,8 @@
     "region": "global",
     "group": "news",
     "about": "ABC News 官方频道：全国新闻视频和 World News Tonight 片段，免费观看。",
-    "default": false
+    "default": false,
+    "cover": "https://yt3.googleusercontent.com/GJ8V0NX6NddGh9bf4zED4tsjPjjBK2hdp5FWHMy09pV7sdSkkE3yEhCRSch4waEb9ZavyUrWfw=s240-c-k-c0x00ffffff-no-rj"
   },
   {
     "name": "Eyewitness News ABC7NY",
@@ -177,7 +194,8 @@
     "region": "global",
     "group": "news",
     "about": "纽约本地台 ABC7（WABC）官方频道：纽约突发、交通和天气报道。",
-    "default": false
+    "default": false,
+    "cover": "https://yt3.googleusercontent.com/ytc/AIdro_k1_mRYQG-HAspwbSjYcshWT6yECtfxdmfmCfIchUZsWHB9=s240-c-k-c0x00ffffff-no-rj"
   },
   {
     "name": "The Daily",
@@ -185,7 +203,8 @@
     "region": "global",
     "group": "podcast",
     "about": "《纽约时报》工作日每天拆解一条主新闻，每期约 35 分钟。",
-    "default": false
+    "default": false,
+    "cover": "https://image.simplecastcdn.com/images/7f2f4c05-9c2f-4deb-82b7-b538062bc22d/73549bf1-94b3-40ff-8aeb-b4054848ec1b/3000x3000/the-daily-album-art-original.jpg?aid=rss_feed"
   },
   {
     "name": "CGTN Headline News",
@@ -193,7 +212,8 @@
     "region": "china",
     "group": "news",
     "about": "CGTN 一天多期的中国英文新闻快报，每期约 5 分钟。",
-    "default": true
+    "default": true,
+    "cover": "https://radio-res.cgtn.com/image/2112/1640241102016.jpg"
   },
   {
     "name": "CD Voice",
@@ -201,7 +221,8 @@
     "region": "china",
     "group": "news",
     "about": "《中国日报》每天更新的英语新闻音频，每期约 2 到 6 分钟；部分标题是中文。",
-    "default": true
+    "default": true,
+    "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/6b/8a/b2/6b8ab21b-f8b6-1c3c-1e10-9500b0d64a06/mza_1083506277674883853.jpeg/300x300bb.jpg"
   },
   {
     "name": "TED Talks Daily",
@@ -209,7 +230,8 @@
     "region": "global",
     "group": "podcast",
     "about": "每天一场 TED 演讲，主题不限，时长从 15 分钟到近一小时。",
-    "default": false
+    "default": false,
+    "cover": "https://assets.pippa.io/shows/67587e77c705e441797aff96/show-cover.png"
   },
   {
     "name": "Sinica Podcast",
@@ -217,7 +239,8 @@
     "region": "global",
     "group": "podcast",
     "about": "每周一期的中国时政、经济与社会访谈，篇幅长，适合进阶。",
-    "default": false
+    "default": false,
+    "cover": "https://substackcdn.com/image/fetch/$s_!hki0!,w_256,c_limit,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F2502d26c-e974-417b-878d-0571b80581f6_600x600.png"
   },
   {
     "name": "CNN 5 Things",
@@ -225,7 +248,8 @@
     "region": "global",
     "group": "news",
     "about": "CNN 工作日日更，每期约 7 到 9 分钟，速览当天 5 条头条。",
-    "default": false
+    "default": false,
+    "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/b4/bb/35/b4bb3524-380c-7e63-c799-5c0203559cf8/mza_13140286244608796188.jpg/300x300bb.jpg"
   },
   {
     "name": "Reuters World News",
@@ -233,7 +257,8 @@
     "region": "global",
     "group": "news",
     "about": "路透记者的全球快报，工作日日更，每期约 13 分钟，语气克制。",
-    "default": false
+    "default": false,
+    "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/37/79/ed/3779ed28-900c-fe28-3fd4-177873c3bba4/mza_6421898793909046859.jpg/300x300bb.jpg"
   },
   {
     "name": "WSJ What's News",
@@ -241,7 +266,8 @@
     "region": "global",
     "group": "news",
     "about": "《华尔街日报》一天两更的头条快讯，每期约 9 到 15 分钟，偏财经。",
-    "default": false
+    "default": false,
+    "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/1d/24/b0/1d24b0c2-4412-a301-bc4f-71bb99a8b0de/mza_17463252986028945340.jpg/300x300bb.jpg"
   },
   {
     "name": "Bloomberg Daybreak: Asia",
@@ -249,7 +275,8 @@
     "region": "global",
     "group": "news",
     "about": "彭博亚太开盘前后的市场、公司与政策简报，每期约 15 到 25 分钟。",
-    "default": false
+    "default": false,
+    "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts123/v4/51/35/8f/51358f33-b337-efa3-251b-2e785052263c/mza_1779122520823912689.jpg/300x300bb.jpg"
   },
   {
     "name": "Today in Focus",
@@ -257,7 +284,8 @@
     "region": "global",
     "group": "podcast",
     "about": "《卫报》每天深挖一条新闻，每期约 12 到 33 分钟，英国视角。",
-    "default": false
+    "default": false,
+    "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts126/v4/f1/13/71/f113715f-56e4-f542-a08c-b5890c0841bc/mza_18228009703397905678.jpg/300x300bb.jpg"
   },
   {
     "name": "Today, Explained",
@@ -265,7 +293,8 @@
     "region": "global",
     "group": "podcast",
     "about": "Vox 工作日日更，每期约 26 分钟，把一条核心新闻的来龙去脉讲清楚。",
-    "default": false
+    "default": false,
+    "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/57/bc/e4/57bce477-b6e7-ba7d-5bca-6289f3f32e26/mza_17986217629149107841.jpeg/300x300bb.jpg"
   },
   {
     "name": "Big Take",
@@ -273,7 +302,8 @@
     "region": "global",
     "group": "podcast",
     "about": "彭博接近日更的商业与市场特稿，每期约 15 到 60 分钟。",
-    "default": false
+    "default": false,
+    "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/ac/01/b8/ac01b8bb-211e-0778-9f90-bb58122861ba/mza_11830189738414095793.jpg/300x300bb.jpg"
   },
   {
     "name": "The AI Daily Brief",
@@ -281,7 +311,8 @@
     "region": "global",
     "group": "podcast",
     "about": "工作日日更的 AI 行业评论，每期约 22 到 30 分钟，信息密度高。",
-    "default": false
+    "default": false,
+    "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/9c/78/d8/9c78d82d-a2d1-a026-6ca2-f92ea61be9ae/mza_18421328158594577747.jpg/300x300bb.jpg"
   },
   {
     "name": "Daily Tech News Show",
@@ -289,7 +320,8 @@
     "region": "global",
     "group": "podcast",
     "about": "工作日日更的科技新闻对谈，每期约 26 到 36 分钟，语气轻松。",
-    "default": false
+    "default": false,
+    "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/44/53/dd/4453dde0-6830-63ca-737c-746884ff4155/mza_3673903811199429827.jpeg/300x300bb.jpg"
   },
   {
     "name": "The World Today",
@@ -297,7 +329,8 @@
     "region": "china",
     "group": "news",
     "about": "CGTN Radio 工作日日更的国内外要闻综述与演播室讨论，每期约 50 分钟。",
-    "default": false
+    "default": false,
+    "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/7b/76/5e/7b765ed2-c353-4ba6-c88f-7cb0cc7caaea/mza_12421948476157266701.jpg/300x300bb.jpg"
   },
   {
     "name": "The Beijing Hour",
@@ -305,6 +338,7 @@
     "region": "china",
     "group": "news",
     "about": "CGTN Radio 工作日傍晚更新的新闻杂志，每期约 1 小时，适合完整回顾当天。",
-    "default": false
+    "default": false,
+    "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts126/v4/08/f3/b6/08f3b6ee-e5c7-a0ce-19c1-c8a6a842366d/mza_12520058069258188771.jpg/300x300bb.jpg"
   }
 ]

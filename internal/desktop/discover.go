@@ -24,8 +24,10 @@ type recommendation struct {
 	Region string `json:"region"`
 	Group  string `json:"group"`
 	About  string `json:"about"`
-	// Cover is a fixed picture of the show, for feeds whose own picture is
-	// shared with other shows or missing; empty uses the feed's.
+	// Cover is the picture of the show, given here at the size its card
+	// shows it, so the page draws it without waiting for the show's feed to
+	// be read; a subscription keeps it too. Empty would wait for the feed,
+	// so every entry of the list carries one.
 	Cover string `json:"cover"`
 	// Default shows are subscribed to on the first launch of their region.
 	Default bool `json:"default"`
@@ -142,18 +144,17 @@ type fetchLatest func(ctx context.Context, link string) (latestEpisode, error)
 // resolveLatest is the real fetchLatest.
 func resolveLatest(resolver source.Resolver) fetchLatest {
 	return func(ctx context.Context, link string) (latestEpisode, error) {
-		resolved, err := resolver.Resolve(ctx, link)
+		// Only the start of the feed is read: which episode came last is its
+		// first line, and the rest can be megabytes.
+		head, err := resolver.Head(ctx, link)
 		if err != nil {
 			return latestEpisode{}, err
 		}
-		if resolved.Kind != source.KindFeed {
-			return latestEpisode{}, fmt.Errorf("%s 不是节目源", link)
-		}
-		item, ok := newestItem(showItems(resolved.Feed.Items))
+		item, ok := newestItem(showItems(head.Items))
 		if !ok {
 			return latestEpisode{}, fmt.Errorf("%s 没有节目", link)
 		}
-		return latestEpisode{title: item.Title, published: item.Published, cover: resolved.Feed.Cover}, nil
+		return latestEpisode{title: item.Title, published: item.Published, cover: head.Cover}, nil
 	}
 }
 

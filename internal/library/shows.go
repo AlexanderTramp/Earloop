@@ -79,12 +79,27 @@ func (s *Store) SaveShow(show Show, items []ShowItem) (int, error) {
 	return after - before, err
 }
 
+// countItems counts the episodes a show lists.
 func (s *Store) countItems(showID string) (int, error) {
 	r, err := s.db.Query(context.Background(), `SELECT COUNT(*) FROM show_items WHERE show_id=?`, showID)
 	if err != nil {
 		return 0, err
 	}
 	return int(r.Values[0][0].(int64)), nil
+}
+
+// RecentGUIDs names the episodes a show already lists, newest first, at most
+// limit of them: a re-read of its feed stops when it reaches one.
+func (s *Store) RecentGUIDs(showID string, limit int) (map[string]bool, error) {
+	r, err := s.db.Query(context.Background(), `SELECT guid FROM show_items WHERE show_id=? ORDER BY published DESC, rowid LIMIT ?`, showID, limit)
+	if err != nil {
+		return nil, err
+	}
+	guids := make(map[string]bool, len(r.Values))
+	for _, row := range r.Values {
+		guids[row[0].(string)] = true
+	}
+	return guids, nil
 }
 
 // Shows lists subscriptions by title with episode and import counts.

@@ -215,3 +215,34 @@ func TestPracticeUnitAttemptSourceMappingRoundTrip(t *testing.T) {
 		t.Fatalf("derived attempt lost original source IDs: %+v", got)
 	}
 }
+
+// A re-read of a subscription stops at the newest episodes it already lists,
+// so the store names them newest first.
+func TestRecentGUIDsNameTheNewestEpisodes(t *testing.T) {
+	s, err := Open(filepath.Join(t.TempDir(), "library.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	show := Show{ID: "show-1", FeedURL: "https://example.com/feed", Title: "Everyday English"}
+	items := []ShowItem{}
+	for i, guid := range []string{"old", "older", "newest", "middle"} {
+		items = append(items, ShowItem{GUID: guid, Title: guid, AudioURL: "https://x/" + guid + ".mp3", Published: int64(i)})
+	}
+	if _, err = s.SaveShow(show, items); err != nil {
+		t.Fatal(err)
+	}
+	guids, err := s.RecentGUIDs("show-1", 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !guids["newest"] || !guids["middle"] || len(guids) != 2 {
+		t.Fatalf("recent guids %v", guids)
+	}
+	if guids, err = s.RecentGUIDs("show-1", 10); err != nil || len(guids) != 4 {
+		t.Fatalf("all guids %v %v", guids, err)
+	}
+	if guids, err = s.RecentGUIDs("another-show", 10); err != nil || len(guids) != 0 {
+		t.Fatalf("guids of an unknown show %v %v", guids, err)
+	}
+}

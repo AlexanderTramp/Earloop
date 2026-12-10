@@ -2,6 +2,8 @@ package desktop
 
 import (
 	"context"
+	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -214,7 +216,7 @@ func TestRefreshAllStoresNewEpisodesAndReports(t *testing.T) {
 	a.reloadShows()
 
 	shows := append([]library.Show(nil), a.shows...)
-	a.applyRefresh(shows, fetchShows(context.Background(), source.Resolver{HTTP: srv.Client()}, shows), false)
+	a.applyRefresh(shows, fetchShows(context.Background(), source.Resolver{HTTP: srv.Client()}, shows, nil), false)
 	if !strings.Contains(a.notice, "新增 1 集") || !strings.Contains(a.notice, "Everyday English") {
 		t.Fatalf("a scheduled run reports new episodes: %q", a.notice)
 	}
@@ -223,11 +225,11 @@ func TestRefreshAllStoresNewEpisodesAndReports(t *testing.T) {
 	}
 
 	a.notice = ""
-	a.applyRefresh(shows, fetchShows(context.Background(), source.Resolver{HTTP: srv.Client()}, shows), false)
+	a.applyRefresh(shows, fetchShows(context.Background(), source.Resolver{HTTP: srv.Client()}, shows, nil), false)
 	if a.notice != "" {
 		t.Fatalf("a scheduled run with nothing new stays silent: %q", a.notice)
 	}
-	a.applyRefresh(shows, fetchShows(context.Background(), source.Resolver{HTTP: srv.Client()}, shows), true)
+	a.applyRefresh(shows, fetchShows(context.Background(), source.Resolver{HTTP: srv.Client()}, shows, nil), true)
 	if !strings.Contains(a.err, "1 个读取失败") {
 		t.Fatalf("a manual run reports failures: %q", a.err)
 	}
@@ -521,4 +523,60 @@ func TestDefaultShowsAppearAsEachListingArrives(t *testing.T) {
 	}
 	close(slow)
 	<-finished
+}
+
+// A refresh reads a listing only up to the episodes the subscription already
+// lists: a check for updates costs the episodes above them.
+func TestRefreshReadsOnlyTheEpisodesItDoesNotList(t *testing.T) {
+	var b strings.Builder
+	b.WriteString(`<rss version="2.0"><channel><title>Everyday English</title>`)
+	for i := 0; i < 5; i++ {
+		fmt.Fprintf(&b, `<item><title>Ep %d</title><guid>g%d</guid><enclosure url="https://x.test/%d.mp3" type="audio/mpeg"/></item>`, i, i, i)
+	}
+	b.WriteString(`</channel></rss>`)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, b.String()) }))
+	defer srv.Close()
+	show := library.Show{ID: "show-1", Title: "Everyday English", FeedURL: srv.URL + "/feed.xml"}
+	resolver := source.Resolver{HTTP: srv.Client()}
+
+	// g3 is the newest episode the subscription lists.
+	refreshed := fetchShows(context.Background(), resolver, []library.Show{show}, []map[string]bool{{"g3": true}})
+	if err := refreshed[0].err; err != nil {
+		t.Fatal(err)
+	}
+	if len(refreshed[0].items) != 4 || refreshed[0].items[3].GUID != "g3" {
+		t.Fatalf("read %d episodes: %+v", len(refreshed[0].items), refreshed[0].items)
+	}
+	// A listing the subscription has nothing of is read as usual.
+	full := fetchShows(context.Background(), resolver, []library.Show{show}, nil)
+	if len(full[0].items) != 5 {
+		t.Fatalf("read %d episodes in full", len(full[0].items))
+	}
+}
+
+// The app hands a refresh the newest episodes each subscription lists, taken
+// from the store.
+func TestKnownEpisodesComeFromTheStore(t *testing.T) {
+	srv := podcastServer(t)
+	a := newImportTestApp(t, srv)
+	feed, err := source.FetchFeed(context.Background(), srv.Client(), srv.URL+"/feed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	show, items := newShow(srv.URL+"/feed", feed)
+	if _, err = a.store.SaveShow(show, items); err != nil {
+		t.Fatal(err)
+	}
+	known := a.knownEpisodes([]library.Show{show})
+	if len(known) != 1 {
+		t.Fatalf("known %v", known)
+	}
+	for _, item := range items {
+		if !known[0][item.GUID] {
+			t.Fatalf("%s is listed but not known", item.GUID)
+		}
+	}
+	if len(known[0]) != len(items) {
+		t.Fatalf("known %d of %d listed episodes", len(known[0]), len(items))
+	}
 }
