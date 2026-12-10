@@ -42,12 +42,17 @@ func init() {
 		"expand":       `<path d="M14 4h6v6M10 20H4v-6m16-10-7 7M4 20l7-7"/>`,
 		"shrink":       `<path d="M20 10h-6V4M4 14h6v6m4-10 6-6M10 14l-6 6"/>`,
 		"search":       `<circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.9-4.9"/>`,
+		"undo":         `<path d="M9 14 4.5 9.5 9 5M4.5 9.5H15a4.5 4.5 0 0 1 0 9h-3"/>`,
+		"waveform":     `<path d="M5.5 10v4M9.25 6.5v11M13 8.5v7M16.75 5.5v13M20.5 10.5v3"/>`,
+		"check-circle": `<circle cx="12" cy="12" r="8.5"/><path d="m8.4 12.3 2.4 2.4 4.8-5"/>`,
+		"add-circle":   `<circle cx="12" cy="12" r="8.5"/><path d="M12 8.5v7M8.5 12h7"/>`,
 
 		// Places: what the sidebar and the settings tabs open.
 		"home":       `<path d="m4 11 8-7 8 7M6 9.5V20h12V9.5M10 20v-5h4v5"/>`,
 		"library":    `<rect x="4" y="4" width="5" height="16" rx="1.5"/><path d="M12.5 4v16m4-16 3.5 15.5"/>`,
 		"history":    `<path d="M3.5 12a8.5 8.5 0 1 0 2.5-6L3.5 8.5M3.5 3.5v5h5M12 8v4.5l3 1.5"/>`,
 		"headphones": `<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="13" width="4.5" height="7" rx="2.25"/><rect x="16.5" y="13" width="4.5" height="7" rx="2.25"/>`,
+		"review":     `<path d="M10.5 6H20M10.5 12H20M10.5 18H20M3.5 6l1.5 1.5L8 4.5M3.5 12l1.5 1.5L8 10.5M3.5 18l1.5 1.5L8 16.5"/>`,
 		"book":       `<path d="M5 4.5h11a3 3 0 0 1 3 3V20H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11"/>`,
 		"course":     `<path d="M12 6.5C10 5 7 4.5 4 4.5V18c3 0 6 .5 8 2 2-1.5 5-2 8-2V4.5c-3 0-6 .5-8 2zM12 6.5V20"/>`,
 		"star":       `<path d="M12 3.5 14.6 9l6 .8-4.4 4.1 1.2 5.9L12 16.8 6.6 19.8l1.2-5.9L3.4 9.8l6-.8z"/>`,
@@ -74,8 +79,10 @@ func init() {
 		"refresh":    `<path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4"/>`,
 		"volume-one": `<path d="M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7"/>`,
 		"volume":     `<path d="M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>`,
+		"pen":        `<path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19zM14 7l3 3"/>`,
 		"mic":        `<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>`,
 		"video":      `<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="m10.5 9 4.5 3-4.5 3z" fill="currentColor"/>`,
+		"tasks":      `<path d="M4 7h11M4 12h6M4 17h6"/><path d="m14 16.5 2.5 2.5 4.5-5"/>`,
 		"queue":      `<path d="M4 6h11M4 12h11M4 18h6m7.5-3v-5l4 2.5z"/>`,
 		"translate":  `<path d="M3 5.5h11M8.5 3.5v2m3 0c-1 4.5-3.5 7.5-7.5 9.5m2-7.5c1 2 3 4 6 5.5M13 21l4.5-11 4.5 11m-7.2-4h5.4"/>`,
 

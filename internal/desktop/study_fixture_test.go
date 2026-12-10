@@ -71,6 +71,18 @@ func studyClick(t *testing.T, tt *ui.Tester, label string) {
 	}
 }
 
+// hoverSentence rests the pointer on a sentence of the list, which is what
+// shows its tools (mark, analyse, more).
+func hoverSentence(t *testing.T, tt *ui.Tester, id string) {
+	t.Helper()
+	row, ok := tt.AccessByRole(ui.RoleButton, "定位句子 "+id)
+	if !ok {
+		t.Fatalf("sentence %s is not in the list", id)
+	}
+	tt.Move(row.Bounds.X+row.Bounds.W/2, row.Bounds.Y+row.Bounds.H/2)
+	tt.Frame()
+}
+
 func assertNear(t *testing.T, name string, got, want float32) {
 	t.Helper()
 	if delta := got - want; delta < -1 || delta > 1 {

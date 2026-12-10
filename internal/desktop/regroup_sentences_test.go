@@ -45,12 +45,15 @@ func TestRegroupSentencesRewritesTheOpenEpisodeAndUndoes(t *testing.T) {
 		a := regroupApp(t)
 		tt := ui.NewTester(a.view, size[0], size[1])
 		tt.Frame()
-		if _, ok := tt.AccessByRole(ui.RoleButton, "按整句重新分句"); !ok {
-			t.Fatalf("%v: the regroup action is not offered", size)
+		if _, ok := tt.AccessByRole(ui.RoleMenuButton, "更多字幕操作"); !ok {
+			t.Fatalf("%v: the correction menu is not offered", size)
 		}
 		saveScreenshot(t, tt, "subtitle-regroup", size)
-		if err := tt.Click("按整句重新分句"); err != nil {
+		if err := tt.Click("更多字幕操作"); err != nil {
 			t.Fatal(err)
+		}
+		if err := tt.ChooseMenuItem("按整句重新分句"); err != nil {
+			t.Fatalf("%v: the regroup action is not offered: %v", size, err)
 		}
 		tt.Frame()
 		got := a.item().Episode.Segments
@@ -63,18 +66,23 @@ func TestRegroupSentencesRewritesTheOpenEpisodeAndUndoes(t *testing.T) {
 		if a.item().Session.SegmentID != got[0].ID || !a.bookmarks[got[0].ID] || a.segmentation.undo == nil {
 			t.Fatalf("%v: learning state was not carried over: %+v", size, a.item().Session)
 		}
-		if _, ok := tt.AccessByRole(ui.RoleButton, "按整句重新分句"); ok {
+		if a.canRegroup() {
 			t.Fatalf("%v: the action must go away once nothing is left to regroup", size)
 		}
-		if _, ok := tt.AccessByRole(ui.RoleButton, "撤销纠正"); !ok {
-			t.Fatalf("%v: the regroup cannot be undone", size)
+		if err := tt.Click("更多字幕操作"); err != nil {
+			t.Fatal(err)
 		}
-		a.undoSegmentation()
+		if err := tt.ChooseMenuItem("撤销上次纠正"); err != nil {
+			t.Fatalf("%v: the regroup cannot be undone: %v", size, err)
+		}
 		tt.Frame()
+		if a.segmentation.undo != nil {
+			t.Fatalf("%v: the undo was not used", size)
+		}
 		if got := a.item().Episode.Segments; len(got) != 4 || got[0].Translation != "嗯，我只需要一件，" || a.item().Session.SegmentID != "b" {
 			t.Fatalf("%v: undo: %+v", size, got)
 		}
-		if _, ok := tt.AccessByRole(ui.RoleButton, "按整句重新分句"); !ok {
+		if !a.canRegroup() {
 			t.Fatalf("%v: the action does not come back after undo", size)
 		}
 	}

@@ -68,13 +68,13 @@ func TestWorksheetTabIsOnlyForBBCWorksheets(t *testing.T) {
 	a := panelApp(t)
 	tt := ui.NewTester(a.sentencePanel, 340, 700)
 	tt.Frame()
-	if tt.HasText("练习") {
+	if panelOffersPractice(t, tt) {
 		t.Fatal("an episode that is not from BBC has the practice tab")
 	}
 	a.items[0].Episode.SourceURL = "https://www.bbc.co.uk/learningenglish/english/features/the-english-we-speak/261130"
 	a.openWorksheet(&a.items[0])
 	tt.Frame()
-	if tt.HasText("练习") {
+	if panelOffersPractice(t, tt) {
 		t.Fatal("The English We Speak has no worksheet to practise, yet it has the tab")
 	}
 }
@@ -119,6 +119,9 @@ func TestWorksheetPracticeIsAnsweredAndKept(t *testing.T) {
 	}
 	if a.worksheet.progress.Quiz[0] != 1 {
 		t.Fatal("an answer was changed after it was given")
+	}
+	if !tt.HasText("答对了") || !tt.HasText("选错了，正确选项是") {
+		t.Fatalf("an answered question must say how it went: %v", tt.Texts())
 	}
 	if !tt.HasText("已完成 3 / 9 · 答对 1") || !tt.HasText("听原句") {
 		t.Fatalf("score or the hear-it-again button is missing: %v", tt.Texts())
@@ -212,7 +215,7 @@ func TestWorksheetTabGoesWhileAnswersAreHidden(t *testing.T) {
 	}
 	a.listening.Blind = blindHints
 	tt.Frame()
-	if tt.HasText("练习") || tt.HasText("词汇") {
+	if _, menu := tt.Find("面板视图"); menu && panelOffersPractice(t, tt) || tt.HasText("词汇") {
 		if a.concealsPracticeAnswer() {
 			t.Fatalf("vocabulary stays on screen during blind listening: %v", tt.Texts())
 		}

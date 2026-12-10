@@ -515,15 +515,16 @@ func TestGrammarTabButtonSwitchesTheAnalysisOn(t *testing.T) {
 	}
 }
 
-// A sentence's corner holds the bookmark, the analysis and the break
-// correction, in that order from the left.
+// A sentence's corner holds the bookmark, the analysis and the menu of the
+// rarer corrections, in that order from the left, on the sentence being
+// practised.
 func TestSentenceRowButtonsKeepTheirOrder(t *testing.T) {
 	a, _, _ := grammarTestApp(t)
 	tt := newTester(a, 1340, 900)
 	tt.Frame()
 	bookmark, bOK := tt.AccessByRole(ui.RoleButton, "标记句子 a")
 	grammar, gOK := tt.AccessByRole(ui.RoleButton, "分析句子 a")
-	boundary, fOK := tt.AccessByRole(ui.RoleButton, "修正这句的断句")
+	boundary, fOK := tt.AccessByRole(ui.RoleMenuButton, "更多句子操作 a")
 	if !bOK || !gOK || !fOK {
 		t.Fatalf("missing a row button: bookmark %t, grammar %t, boundary %t", bOK, gOK, fOK)
 	}

@@ -26,7 +26,7 @@ func TestSentenceListDividerIsDraggedLimitedAndRemembered(t *testing.T) {
 			if !ok {
 				t.Fatalf("%v: the search is missing", size)
 			}
-			return search.Bounds.W + 2*(space3+1)
+			return search.Bounds.W + 2*space3
 		}
 		if got := panel(); got < sentencePanelWidth-1 || got > sentencePanelWidth+1 {
 			t.Fatalf("%v: the list starts %.0f wide, not %.0f", size, got, sentencePanelWidth)

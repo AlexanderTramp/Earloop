@@ -62,8 +62,9 @@ func TestStudyTasksAreCentredInTheirArea(t *testing.T) {
 			if area.H == 0 {
 				t.Fatal("the task's area was not found")
 			}
-			// The task has more room below than above by its bottom padding.
-			assertNear(t, "a short task's middle", hidden.Y+hidden.H/2, area.Y+(area.H-space3)/2)
+			// The task has more room below than above by its bottom padding,
+			// and is centred in no more than studyTaskStageMax of the area.
+			assertNear(t, "a short task's middle", hidden.Y+hidden.H/2, area.Y+(min(area.H, studyTaskStageMax)-space3)/2)
 			a.setMode(study.Dictation)
 			tt.Frame()
 			actions, _ := tt.Find("加入复习")
@@ -90,13 +91,11 @@ func TestStudySideListMatchesThePageBarWidth(t *testing.T) {
 			if !ok {
 				t.Fatal("the button of the sentence list is missing")
 			}
-			// The panel's border and padding stand between its edge and the menu.
-			inset := space3 + 1
 			search, searchOK := tt.AccessByRole(ui.RoleTextField, "字幕搜索")
 			if !searchOK {
 				t.Fatal("the search is missing")
 			}
-			assertNear(t, "right edges", search.Bounds.X+search.Bounds.W+inset, toggle.Bounds.X+toggle.Bounds.W)
+			assertNear(t, "right edges", search.Bounds.X+search.Bounds.W, toggle.Bounds.X+toggle.Bounds.W)
 		})
 	}
 }
@@ -133,7 +132,14 @@ func TestStudyControlsStayOnOneLine(t *testing.T) {
 		tt.Frame()
 		tt.Advance(time.Second)
 		tt.Frame()
-		loop, ok := tt.AccessByRole(ui.RoleMenuButton, "学习方式")
+		first := "重听本句"
+		if tc.mode == study.Watch {
+			first = "聆听方式：带字幕听"
+		}
+		loop, ok := tt.AccessByRole(ui.RoleButton, first)
+		if !ok {
+			loop, ok = tt.AccessByRole(ui.RoleMenuButton, first)
+		}
 		captions, found := tt.AccessByRole(ui.RoleMenuButton, "双语")
 		if !ok || !found || loop.Bounds.Y != captions.Bounds.Y {
 			t.Fatalf("%s at %v: the controls wrap: %+v %+v", tc.mode, tc.size, loop.Bounds, captions.Bounds)
@@ -141,10 +147,10 @@ func TestStudyControlsStayOnOneLine(t *testing.T) {
 	}
 }
 
-// The study mode is a menu in the row of the playback buttons, next to the
-// method menu, with the list open and folded away; the page bar keeps only the
-// button of the list.
-func TestStudyModeMenuSitsBesideTheMethodMenu(t *testing.T) {
+// The study modes are three tabs in the study page's top band, always in view
+// whether the list is open or folded; the method menu stays in the control row
+// under the picture.
+func TestStudyModesAreTabsInTheTopBandAndTheMethodMenuStaysInTheControls(t *testing.T) {
 	for _, folded := range []bool{false, true} {
 		for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
 			a := docsApp(t)
@@ -155,18 +161,25 @@ func TestStudyModeMenuSitsBesideTheMethodMenu(t *testing.T) {
 			tt.SetTitleBar(macBar)
 			tt.Frame()
 			tt.Advance(time.Second)
-			mode, modeOK := tt.AccessByRole(ui.RoleMenuButton, "学习方式")
-			method, methodOK := tt.AccessByRole(ui.RoleMenuButton, "聆听方式：带字幕听")
-			if !modeOK || !methodOK {
-				t.Fatalf("%v folded %v: missing menus: %v %v", size, folded, modeOK, methodOK)
+			var last float32
+			for _, name := range []string{"观看聆听", "口语跟读", "听写练习"} {
+				tab, ok := tt.Find(name)
+				if !ok {
+					t.Fatalf("%v folded %v: the %s tab is missing", size, folded, name)
+				}
+				if tab.Y > topBarHeight+space3 || tab.X < last || tab.X+tab.W > float32(size[0]) {
+					t.Fatalf("%v folded %v: %s tab %+v is not in the top band, in order and in the window", size, folded, name, tab)
+				}
+				last = tab.X + tab.W
 			}
-			if mode.Bounds.Y != method.Bounds.Y || mode.Bounds.X+mode.Bounds.W > method.Bounds.X {
-				t.Fatalf("%v folded %v: mode %+v is not just before the method %+v", size, folded, mode.Bounds, method.Bounds)
+			method, ok := tt.AccessByRole(ui.RoleMenuButton, "聆听方式：带字幕听")
+			if !ok || method.Bounds.Y < 100 {
+				t.Fatalf("%v folded %v: the method menu %+v belongs in the control row under the picture", size, folded, method.Bounds)
 			}
-			if mode.Bounds.Y < 100 {
-				t.Fatalf("%v folded %v: the mode menu is still in the page bar: %+v", size, folded, mode.Bounds)
+			if _, ok := tt.AccessByRole(ui.RoleMenuButton, "学习方式"); ok {
+				t.Fatalf("%v folded %v: the study mode must not also be a menu", size, folded)
 			}
-			saveScreenshot(t, tt, fmt.Sprintf("study-mode-menu-folded-%v", folded), size)
+			saveScreenshot(t, tt, fmt.Sprintf("study-mode-tabs-folded-%v", folded), size)
 		}
 	}
 }

@@ -2,32 +2,13 @@ package desktop
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
 	"earloop/internal/study"
 	"github.com/egoist/mygo/ui"
 )
-
-func (a *app) homeReviews(c *ui.Context) {
-	if a.store == nil {
-		return
-	}
-	now := time.Now()
-	year, month, day := now.Date()
-	c.After(time.Until(time.Date(year, month, day+1, 0, 0, 0, 0, now.Location())))
-	keys := a.dailyReviewKeys(study.ReviewDay(now))
-	if len(keys) > 0 {
-		label := fmt.Sprintf("今日复习 · %d 句", len(keys))
-		if a.reviewResuming(study.ReviewDay(now)) {
-			label = fmt.Sprintf("继续复习 · %d 句", len(keys))
-		}
-		button(c, "home-review-start", label, "headphones", secondaryButton).Height(heightLarge).OnClick(func() { a.startReview(keys, true, false) })
-	}
-	if _, words := a.wordProgress(study.ReviewDay(now)); len(words) > 0 {
-		button(c, "home-word-review-start", fmt.Sprintf("复习生词 · %d 个", len(words)), "book", secondaryButton).Height(heightLarge).OnClick(func() { a.startWordReview(words) })
-	}
-}
 
 func (a *app) studyReviewAction(c *ui.Context) {
 	if a.store == nil || a.item() == nil || a.segment().ID == "" {
@@ -44,12 +25,12 @@ func (a *app) studyReviewAction(c *ui.Context) {
 		} else if card.Due == study.ReviewDay(time.Now())+1 {
 			msg = "已加入复习 · 明天再听"
 		}
-		button(c, "study-review-remove", "移出复习", "", secondaryButton).Height(heightLarge).Padding(0, space2).FontSize(fontTitle).Tooltip(msg).OnClick(func() {
+		button(c, "study-review-remove", "移出复习", "", groupedButton).Height(heightLarge).Padding(0, space2).FontSize(fontBody).Tooltip(msg).OnClick(func() {
 			card.Status = study.ReviewRemoved
 			a.saveReviews([]study.SentenceReview{card}, nil)
 		})
 	} else {
-		button(c, "study-review-add", "加入复习", "", secondaryButton).Height(heightLarge).Padding(0, space2).FontSize(fontTitle).OnClick(func() {
+		button(c, "study-review-add", "加入复习", "add-circle", groupedButton).Height(heightLarge).Padding(0, space2).FontSize(fontBody).OnClick(func() {
 			card.Manual, card.HardRetest, card.StuckDays = true, false, 0
 			card.Schedule(time.Now())
 			a.saveReviews([]study.SentenceReview{card}, nil)
@@ -71,7 +52,13 @@ func (a *app) reviewPanel(c *ui.Context) {
 	}
 	position, progress := "", 0.0
 	if !r.finished() {
-		position, progress = fmt.Sprintf("第 %d / %d 句", r.index+1, len(r.keys)), float64(r.index)/float64(max(len(r.keys), 1))
+		// A sentence counts as soon as its answer is saved, so the last one
+		// fills the bar on its result, and the next adds nothing twice.
+		done := r.index
+		if r.answered {
+			done++
+		}
+		position, progress = fmt.Sprintf("第 %d / %d 句", r.index+1, len(r.keys)), float64(done)/float64(max(len(r.keys), 1))
 	}
 	a.reviewFrame(c, reviewHeading(r), position, progress, func() { a.reviewRoundView(c, r) })
 }
@@ -117,21 +104,37 @@ func reviewHeading(r *reviewRound) string {
 
 func (a *app) reviewRoundView(c *ui.Context, r *reviewRound) {
 	if r.finished() {
+		if r.celebrate && r.celebrateAt.IsZero() {
+			r.celebrateAt = c.Now()
+		}
 		ui.Text(c, "本轮已结束").FontSize(fontHeading).Bold()
 		note(c, reviewRoundSummary(r)).FontSize(fontTitle)
-		_, words := a.wordProgress(study.ReviewDay(time.Now()))
-		style := primaryButton
-		if len(words) > 0 {
-			style = secondaryButton
+		reviewRoundStats(c, r)
+		more := a.moreDueKeys(r)
+		if len(more) > 0 {
+			note(c, fmt.Sprintf("今天还有 %d 句到期。", a.dueSentences(r))).FontSize(fontBody)
 		}
-		ui.Row(c.Key("review-round-actions")).Gap(space2).Children(func() {
+		_, words := a.wordProgress(study.ReviewDay(time.Now()))
+		primary := func(on bool) buttonStyle {
+			if on {
+				return primaryButton
+			}
+			return secondaryButton
+		}
+		ui.Row(c.Key("review-round-actions")).Gap(space2).Wrap().Children(func() {
+			if len(more) > 0 {
+				button(c, "review-round-more", fmt.Sprintf("接着复习 %d 句", len(more)), "", primaryButton).OnClick(func() {
+					a.closeReview()
+					a.startReview(more, true, false)
+				})
+			}
 			if len(words) > 0 {
-				button(c, "review-round-words", fmt.Sprintf("接着复习 %d 个生词", len(words)), "", primaryButton).OnClick(func() {
+				button(c, "review-round-words", fmt.Sprintf("接着复习 %d 个生词", len(words)), "", primary(len(more) == 0)).OnClick(func() {
 					a.closeReview()
 					a.startWordReview(words)
 				})
 			}
-			button(c, "review-round-done", "返回原页面", "", style).OnClick(a.closeReview)
+			button(c, "review-round-done", "返回原页面", "", primary(len(more) == 0 && len(words) == 0)).OnClick(a.closeReview)
 		})
 		return
 	}
@@ -157,6 +160,31 @@ func (a *app) reviewRoundView(c *ui.Context, r *reviewRound) {
 	})
 }
 
+// reviewRoundStats shows what a round put right as numbers: the sentences
+// written right on their own and the words missed last time that were
+// written right. A round that put nothing right shows none.
+func reviewRoundStats(c *ui.Context, r *reviewRound) {
+	type stat struct {
+		key, label string
+		count      int
+	}
+	stats := []stat{{"mastered", "句独立写对", r.outcome.mastered}, {"corrected", "个词纠正", r.outcome.corrected}}
+	if r.outcome.mastered == 0 && r.outcome.corrected == 0 {
+		return
+	}
+	ui.Row(c.Key("review-round-stats")).Gap(space3).Children(func() {
+		for _, s := range stats {
+			if s.count == 0 {
+				continue
+			}
+			ui.Row(c.Key("review-stat-"+s.key)).Gap(space2).AlignItems(ui.Center).Padding(space2, space3).Border(1, line).Radius(radiusControl).Children(func() {
+				ui.Text(c, fmt.Sprint(s.count)).FontSize(fontHeading).Bold().TextColor(good)
+				ui.Text(c, s.label).FontSize(fontBody)
+			})
+		}
+	})
+}
+
 // reviewRoundSummary tells what a finished round led to.
 func reviewRoundSummary(r *reviewRound) string {
 	t := r.outcome
@@ -169,6 +197,9 @@ func reviewRoundSummary(r *reviewRound) string {
 	}
 	if t.hard > 0 {
 		parts = append(parts, fmt.Sprintf("%d 句转入难句", t.hard))
+	}
+	if t.corrected > 0 {
+		parts = append(parts, fmt.Sprintf("纠正了 %d 个上次漏写的词", t.corrected))
 	}
 	if len(parts) == 0 {
 		return "这一轮没有计入复习进度。"
@@ -213,30 +244,16 @@ func reviewOutcome(r *reviewRound, card study.SentenceReview) string {
 	return "还没独立写对，明天再测一次"
 }
 
-// reviewFeedback is the one line under a revealed sentence: how this answer
-// went, what the learner fixed since last time, and what happens to the
-// sentence next.
-func reviewFeedback(r *reviewRound, card study.SentenceReview) string {
-	var parts []string
-	if r.grade != nil {
-		switch diff := gradeDiff(*r.grade); {
-		case diff != "":
-			parts = append(parts, "差异 · "+diff)
-		case r.independent:
-			parts = append(parts, "独立听写通过")
-		default:
-			parts = append(parts, "重练答对了")
-		}
-		if recovered := recoveredReviewText(r.before, r.grade); recovered != "" {
-			parts = append(parts, recovered)
-		}
+// coachingNote is the line under a hard sentence shown for practice: what
+// went wrong last time.
+func coachingNote(card study.SentenceReview) string {
+	if card.Baseline == nil {
+		return ""
 	}
-	if r.revealed && !(r.coaching && !r.hidePrompt) {
-		parts = append(parts, reviewOutcome(r, card))
-	} else if r.coaching && card.Baseline != nil {
-		parts = append(parts, "上次 · "+gradeDiff(*card.Baseline))
+	if diff := gradeDiff(*card.Baseline); diff != "" {
+		return "上次 · " + diff
 	}
-	return strings.Join(parts, " · ")
+	return ""
 }
 
 // reviewOrigin names where the sentence comes from and how it has gone.
@@ -269,10 +286,13 @@ func (a *app) reviewQuestion(c *ui.Context, r *reviewRound, card study.SentenceR
 	if !ready {
 		caption(c, "正在准备原声…").FillWidth().TextAlign(ui.Center)
 	}
-	if showPrompt {
+	showResult := r.revealed && !(r.coaching && !r.hidePrompt)
+	if showResult {
+		a.reviewResultView(c, r, card)
+	} else if showPrompt {
 		ui.Text(c, card.Prompt.Text).FontSize(fontTitle).Bold().FillWidth().TextAlign(ui.Center)
-		if feedback := reviewFeedback(r, card); feedback != "" {
-			note(c, feedback).FillWidth().TextAlign(ui.Center)
+		if text := coachingNote(card); text != "" {
+			note(c, text).FillWidth().TextAlign(ui.Center)
 		}
 	} else {
 		slotBoxes{
@@ -326,9 +346,62 @@ func (a *app) reviewQuestion(c *ui.Context, r *reviewRound, card study.SentenceR
 			button(c, "review-coach-open", "练刚才没听清的地方", "", primaryButton).Height(heightLarge).OnClick(func() { r.coaching = true })
 			a.reviewFollowUp(c, card)
 		default:
-			a.reviewFollowUp(c, card)
+			a.reviewResultActions(c, r, card)
 		}
 	})
+}
+
+// reviewNextLabel names the button that leaves a checked sentence: the next
+// sentence, or the end of the round, which is also the end of the review
+// when nothing else is due today.
+func (a *app) reviewNextLabel(r *reviewRound) string {
+	if r.index < len(r.keys)-1 {
+		return "下一句"
+	}
+	if r.daily && !r.coaching && a.dueSentences(r) == 0 {
+		if _, words := a.wordProgress(study.ReviewDay(time.Now())); len(words) == 0 {
+			return "完成复习"
+		}
+	}
+	return "完成本轮"
+}
+
+// dueSentences counts the sentences due today that are not in round r.
+func (a *app) dueSentences(r *reviewRound) int {
+	day, n := study.ReviewDay(time.Now()), 0
+	for _, card := range a.review.cards {
+		if !card.Ready(day) || slices.Contains(r.keys, card.ReviewKey) {
+			continue
+		}
+		if _, valid := a.reviewEpisode(card.ReviewKey); valid {
+			n++
+		}
+	}
+	return n
+}
+
+// moreDueKeys is the next batch of today's review once round r is over: none
+// for a round that is not the daily review.
+func (a *app) moreDueKeys(r *reviewRound) []study.ReviewKey {
+	if !r.daily || r.coaching {
+		return nil
+	}
+	return a.dailyReviewKeys(study.ReviewDay(time.Now()))
+}
+
+// reviewResultActions are the buttons of a checked sentence: the one filled
+// button goes on, and a sentence that has not graduated can still be taken
+// out of the review. The filled button takes the focus, so Enter goes on.
+func (a *app) reviewResultActions(c *ui.Context, r *reviewRound, card study.SentenceReview) {
+	if card.Status != study.ReviewDone {
+		button(c, "review-remove", "移出复习", "", secondaryButton).Height(heightLarge).OnClick(func() {
+			card.Status = study.ReviewRemoved
+			if a.saveReviews([]study.SentenceReview{card}, nil) {
+				a.nextReview()
+			}
+		})
+	}
+	button(c, fmt.Sprintf("review-next-%d", r.serial), a.reviewNextLabel(r), "", primaryButton).Height(heightLarge).AutoFocus().OnClick(a.nextReview)
 }
 
 // reviewFollowUp are the buttons that leave a revealed sentence: on to the

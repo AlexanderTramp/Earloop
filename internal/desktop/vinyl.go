@@ -18,12 +18,21 @@ import (
 // its `Draw` only paints from values the view hands it.
 
 const (
-	// vinylSize is the record's diameter, as large as the cover it replaces.
+	// vinylSize is the record's diameter at its largest, as large as the cover
+	// it replaces. A window too short for it gets a smaller record (see
+	// vinylDiameter).
 	vinylSize float32 = 176
-	// vinylWidth and vinylHeight are the drawing's box: the record, the halo
-	// around it and, above it, the room the tonearm swings in.
-	vinylWidth  = vinylSize * 1.12
-	vinylHeight = vinylSize * 1.38
+	// vinylMinSize is the smallest record the study page draws: under it the
+	// cover on the label is no longer recognisable.
+	vinylMinSize float32 = 96
+	// vinylWidthRatio and vinylHeightRatio give the drawing's box from the
+	// diameter: the record, the halo around it and, above it, the room the
+	// tonearm swings in.
+	vinylWidthRatio  float32 = 1.12
+	vinylHeightRatio float32 = 1.38
+	// vinylWidth and vinylHeight are that box at the full size.
+	vinylWidth  = vinylSize * vinylWidthRatio
+	vinylHeight = vinylSize * vinylHeightRatio
 	// vinylTurn is the time one turn takes; a real record turns far faster,
 	// but a turn every few seconds reads as calm rather than as a spinner.
 	vinylTurn = 12 * time.Second
@@ -112,20 +121,40 @@ func (a *app) vinylStage() bool {
 	return !owed && !a.hasIllustration(ep)
 }
 
-// audioStage is the record, with what the learner needs to know about the
-// sound below it. On the study page the record plays and pauses the sound.
-func (a *app) audioStage(c *ui.Context) {
+// audioStatusRoom is the height the record's budget keeps for its status line
+// (a failure, a conversion, a download), which is always one line, so that a
+// status arriving still leaves the task its room.
+const audioStatusRoom = space3 + 16
+
+// vinylDiameter is the record's diameter in a window of this height: the
+// largest one that, with its padding and the status line, fits in the height
+// the stage may take (stageMaxHeight). A short window therefore shrinks the
+// record before it takes room from the seek row, the toolbar or the task.
+func vinylDiameter(window float32) float32 {
+	room := stageMaxHeight(window) - 2*space2 - audioStatusRoom
+	return min(max(room/vinylHeightRatio, vinylMinSize), vinylSize)
+}
+
+// vinylBox is the size of the drawing of a record d across.
+func vinylBox(d float32) (w, h float32) { return d * vinylWidthRatio, d * vinylHeightRatio }
+
+// vinylFit is the diameter of the record that a drawing box r holds.
+func vinylFit(r ui.Rect) float32 { return min(r.W/vinylWidthRatio, r.H/vinylHeightRatio) }
+
+// audioStage is the record d across, with what the learner needs to know about
+// the sound below it. On the study page the record plays and pauses the sound.
+func (a *app) audioStage(c *ui.Context, d float32) {
 	p := a.player
 	ready, playing := p != nil && p.Ready(), p != nil && p.Playing()
 	a.vinyl.set(c.Now(), playing, !c.Preferences().ReduceMotion)
 	ui.Column(c.Key("audio-stage")).AlignItems(ui.Center).Gap(space3).Children(func() {
-		a.vinylRecord(c, ready, playing)
+		a.vinylRecord(c, ready, playing, d)
 		a.audioStatus(c)
 	})
 }
 
-// vinylRecord draws the record; it is a button on the study page.
-func (a *app) vinylRecord(c *ui.Context, ready, playing bool) {
+// vinylRecord draws the record d across; it is a button on the study page.
+func (a *app) vinylRecord(c *ui.Context, ready, playing bool, d float32) {
 	spin := a.vinyl
 	cover := a.thumbImage(a.episodeThumb(a.item().Episode))
 	face := func(p *ui.Painter, r ui.Rect) {
@@ -135,15 +164,54 @@ func (a *app) vinylRecord(c *ui.Context, ready, playing bool) {
 		}
 		paintVinyl(p, r, cover, spin.at(now), spin.armAt(now))
 	}
+	w, h := vinylBox(d)
 	if a.page != pageStudy {
-		ui.Box(c.Key("vinyl")).Size(vinylWidth, vinylHeight).Draw(face)
+		ui.Box(c.Key("vinyl")).Size(w, h).Draw(face)
 		return
 	}
 	label := "点击音频播放"
 	if playing {
 		label = "点击音频暂停"
 	}
-	ui.ButtonBase(c.Key("stage-audio-play")).Size(vinylWidth, vinylHeight).Radius(radiusCard).Label(label).Disabled(!ready).Draw(face).OnClick(a.togglePlay)
+	ui.ButtonBase(c.Key("stage-audio-play")).Size(w, h).Radius(radiusCard).Label(label).Disabled(!ready).Draw(face).OnClick(a.togglePlay)
+}
+
+// compactDisc is the diameter of the small record that stands in the header of
+// the practice modes, where the task, not the record, is the centre of the page.
+const (
+	compactDisc    float32 = 56
+	compactDiscBox         = compactDisc * 1.12
+)
+
+// compactAudioHeader is the media header of an audio episode in the practice
+// modes: a small record that still turns while the sound plays and plays and
+// pauses it, and beside it where the learner is and why there is no sound
+// yet. It takes a sixth of the height the full record does, so that the answer,
+// the feedback and the recording are in the middle of the page.
+func (a *app) compactAudioHeader(c *ui.Context) {
+	p := a.player
+	ready, playing := p != nil && p.Ready(), p != nil && p.Playing()
+	a.vinyl.set(c.Now(), playing, !c.Preferences().ReduceMotion)
+	ui.Row(c.Key("audio-stage")).AlignItems(ui.Center).Gap(space3).Children(func() {
+		spin := a.vinyl
+		cover := a.thumbImage(a.episodeThumb(a.item().Episode))
+		face := func(p *ui.Painter, r ui.Rect) {
+			now := p.Now()
+			if spin.spinning {
+				p.AnimationFrame()
+			}
+			paintRecord(p, ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2}, compactDisc, cover, spin.at(now))
+		}
+		label := "点击音频播放"
+		if playing {
+			label = "点击音频暂停"
+		}
+		ui.ButtonBase(c.Key("stage-audio-play")).Size(compactDiscBox, compactDiscBox).Radius(compactDiscBox / 2).Label(label).Disabled(!ready).Draw(face).OnClick(a.togglePlay)
+		ui.Column(c).Gap(2).Children(func() {
+			ui.Text(c, a.practicePositionLabel()).FontSize(fontTitle).Bold().SingleLine()
+			a.audioStatus(c)
+		})
+	})
 }
 
 // audioStatus is the one line under the record that says why there is no
@@ -152,7 +220,9 @@ func (a *app) audioStatus(c *ui.Context) {
 	p := a.player
 	switch {
 	case p != nil && p.Err() != nil:
-		note(c, p.Err().Error()).TextAlign(ui.Center)
+		// One line, whatever the message: the room under the record is
+		// budgeted for it (audioStatusRoom), and the full text is the tooltip.
+		note(c, p.Err().Error()).SingleLine().TextAlign(ui.Center).Tooltip(p.Err().Error())
 	case p != nil && !p.Ready():
 		ui.Spinner(c)
 	case p == nil && a.converting == a.item().Episode.ID:
@@ -170,7 +240,7 @@ func (a *app) audioStatus(c *ui.Context) {
 // vinylCenter is the middle of the record inside the drawing's box r, and
 // pivot the tonearm's axis, above it on the same vertical line.
 func vinylCenter(r ui.Rect) (center, pivot ui.Point) {
-	d := vinylSize
+	d := vinylFit(r)
 	pivot = ui.Point{X: r.X + r.W/2, Y: r.Y + d*0.06}
 	return ui.Point{X: pivot.X, Y: pivot.Y + d*0.28 + d/2}, pivot
 }
@@ -179,8 +249,16 @@ func vinylCenter(r ui.Rect) (center, pivot ui.Point) {
 // at arm degrees: the disc, its grooves and the label turn together, the
 // gleam across them stays put, and the tonearm is over all of it.
 func paintVinyl(p *ui.Painter, r ui.Rect, cover *ui.Bitmap, angle, arm float32) {
-	d := vinylSize
 	center, pivot := vinylCenter(r)
+	d := vinylFit(r)
+	paintRecord(p, center, d, cover, angle)
+	paintTonearm(p, pivot, d, arm)
+}
+
+// paintRecord draws the disc alone, d across, centred on center, at the given
+// angle: its halo and shadow, the grooves and the label that turn together,
+// and the gleam across them, which stays put.
+func paintRecord(p *ui.Painter, center ui.Point, d float32, cover *ui.Bitmap, angle float32) {
 	circle := func(at ui.Point, diameter float32) ui.Rect {
 		return ui.Rect{X: at.X - diameter/2, Y: at.Y - diameter/2, W: diameter, H: diameter}
 	}
@@ -209,13 +287,11 @@ func paintVinyl(p *ui.Painter, r ui.Rect, cover *ui.Bitmap, angle, arm float32) 
 		{Color: clear, At: .5}, {Color: gleam, At: .58}, {Color: clear, At: .66},
 		{Color: clear, At: 1},
 	}, Angle: 20}, d/2)
-	paintTonearm(p, pivot, arm)
 }
 
-// paintTonearm draws the arm about its pivot, turned arm degrees
-// counterclockwise from the pose that rests on the record.
-func paintTonearm(p *ui.Painter, pivot ui.Point, arm float32) {
-	d := vinylSize
+// paintTonearm draws the arm about its pivot, for a record d across, turned
+// arm degrees counterclockwise from the pose that rests on the record.
+func paintTonearm(p *ui.Painter, pivot ui.Point, d, arm float32) {
 	at := func(x, y float32) (float32, float32) { return pivot.X + x*d, pivot.Y + y*d }
 	p.Transform(ui.Rotation(arm), pivot.X, pivot.Y, func() {
 		var path ui.Path

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"earloop/internal/library"
@@ -105,7 +106,7 @@ func TestSentencePanelSearch(t *testing.T) {
 			}
 			tt.Type(test.query)
 			tt.Frame()
-			if !tt.HasText(fmt.Sprintf("字幕  %d / 6", a.index()+1)) || !tt.HasText("匹配 1 句") {
+			if !tt.HasText(fmt.Sprintf("%d / 6", a.index()+1)) || !tt.HasText("匹配 1 句") {
 				t.Fatal("search must keep the transcript count and show its own")
 			}
 			var hidden []string
@@ -142,6 +143,7 @@ func TestSentencePanelSavedTabs(t *testing.T) {
 	if !tt.HasText("匹配 1 句") {
 		t.Fatal("saved-analysis search must show its count")
 	}
+	hoverSentence(t, tt, "b")
 	if err := tt.Click("分析句子 b"); err != nil {
 		t.Fatal(err)
 	}
@@ -185,7 +187,7 @@ func TestSentencePanelDictationPrivacy(t *testing.T) {
 func TestSentencePanelHeaderWrap(t *testing.T) {
 	a := panelApp(t)
 	tt := ui.NewTester(a.sentencePanel, 390, 800)
-	for _, label := range []string{fmt.Sprintf("字幕  %d / 6", a.index()+1), "面板视图", "字幕搜索"} {
+	for _, label := range []string{fmt.Sprintf("%d / 6", a.index()+1), "面板视图", "字幕搜索"} {
 		r, ok := tt.Find(label)
 		if !ok || r.X < 0 || r.Y < 0 || r.X+r.W > 390 || r.Y+r.H > 800 {
 			t.Fatalf("header control %q overflows the compact column: %+v", label, r)
@@ -205,13 +207,34 @@ func choosePanelView(t *testing.T, tt *ui.Tester, item string) {
 	tt.Frame()
 }
 
-// chooseStudyMode picks an entry of the menu of the study modes.
-func chooseStudyMode(t *testing.T, tt *ui.Tester, name string) {
+// panelViewItems lists the entries of the menu of the panel's views, and
+// closes the menu again.
+func panelViewItems(t *testing.T, tt *ui.Tester) []string {
 	t.Helper()
-	if err := tt.Click("学习方式"); err != nil {
+	if err := tt.Click("面板视图"); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.ChooseMenuItem(name); err != nil {
+	items := tt.Menu()
+	tt.Key(0, ui.KeyEscape)
+	tt.Frame()
+	return items
+}
+
+// panelOffersPractice says that the panel's views include the practice tab.
+func panelOffersPractice(t *testing.T, tt *ui.Tester) bool {
+	t.Helper()
+	for _, item := range panelViewItems(t, tt) {
+		if strings.HasPrefix(item, "练习") {
+			return true
+		}
+	}
+	return false
+}
+
+// chooseStudyMode picks one of the three study modes with one click on its tab.
+func chooseStudyMode(t *testing.T, tt *ui.Tester, name string) {
+	t.Helper()
+	if err := tt.Click(name); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()

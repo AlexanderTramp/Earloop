@@ -40,10 +40,13 @@ func (a *app) view(c *ui.Context) {
 		}
 		a.eggOverlay(c)
 		a.appearanceWaveOverlay(c)
-		a.componentSetupOverlay(c)
+		a.componentAskModal(c)
 		a.setupOverlay(c)
 		if !a.review.open && a.page == pageStudy {
 			shadowFireworks(c, a.celebration)
+		}
+		if r := a.review.round; a.review.open && r != nil && r.celebrate {
+			shadowFireworks(c, r.celebrateAt)
 		}
 	})
 	a.saveSidePanel(c)
@@ -60,23 +63,26 @@ func (a *app) windowBody(c *ui.Context) {
 		ui.Column(c).Grow(1).FillHeight().Children(func() {
 			// The study page and the browsing pages are different boxes, so
 			// opening or leaving the study page fades and lifts the new one in.
-			page := ui.Column(c.Key(a.pageSwapKey())).Grow(1).FillWidth().Padding(0, space5, space5, space5).Gap(space4)
+			// The study page runs to the window's edges: its practice column
+			// and its sentence list pad themselves.
+			page := ui.Column(c.Key(a.pageSwapKey())).Grow(1).FillWidth()
+			bleed := a.page == pageStudy && !a.review.open
+			if !bleed {
+				page.Padding(0, space5, space5, space5).Gap(space4)
+			}
 			if a.pageSwapped {
 				page.Transition(practiceSwap)
 			}
 			page.Children(func() {
-				mainTopBand(c, space4)
+				if !bleed {
+					mainTopBand(c, space4)
+				}
 				a.content(c)
 			})
 		})
 	})
 	if a.review.open {
 		return
-	}
-	if a.page != pageStudy && a.tr.running {
-		ui.Box(c.Key("browse-translation-progress")).FillWidth().Shrink(0).Padding(space2, space4).Background(surface).Children(func() {
-			a.translationProgress(c, a.tr.episode)
-		})
 	}
 	a.playerBar(c)
 }
@@ -92,6 +98,7 @@ func (a *app) pageSwapKey() string {
 
 // content 根据侧边栏选中的入口渲染主区域。
 func (a *app) content(c *ui.Context) {
+	a.syncOpening()
 	if a.review.open {
 		a.reviewPanel(c)
 		return
@@ -129,11 +136,11 @@ func (a *app) content(c *ui.Context) {
 // pageHeader 渲染页面标题与可选的说明；所有页面共用。
 func pageHeader(c *ui.Context, heading, subtitle string) {
 	ui.Column(c).FillWidth().Gap(space1).Children(func() {
-		ui.Text(c, heading).FontSize(fontHeading).Bold().SingleLine()
+		ui.Text(c, heading).FontSize(fontHeading).LetterSpacing(trackingFor(fontHeading, heading)).Bold().SingleLine()
 		if subtitle != "" {
 			ui.Text(c, subtitle).FontSize(fontSmall).TextColor(muted).MaxLines(1)
 		}
-		rainbowRule(c)
+		titleRule(c)
 	})
 }
 
@@ -216,11 +223,7 @@ func (a *app) libraryColumns(c *ui.Context) int {
 // the main area, at most `most`; a narrow window gets one column.
 func (a *app) cardColumns(c *ui.Context, minWidth float32, most int) int {
 	width, _ := c.Size()
-	side := sidebarWidth
-	if a.prefs.CompactSidebar {
-		side = railWidth
-	}
-	room := width - side - 2*space5 - space4 // the page's padding and the scroll bar
+	room := width - a.sidebarSpan() - 2*space5 - space4 // the page's padding and the scroll bar
 	cols := int((room + libraryGap) / (minWidth + libraryGap))
 	return min(max(cols, 1), most)
 }

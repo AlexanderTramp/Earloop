@@ -41,6 +41,9 @@ type listeningPractice struct {
 	Blind       int
 	BlindReveal bool
 	BlindLoop   bool
+	// fillFocused is the blanks the keyboard was last moved to the check
+	// button for, so that it moves once.
+	fillFocused string
 }
 
 func (p *listeningPractice) hideRevealedAnswers() {
@@ -50,7 +53,7 @@ func (p *listeningPractice) hideRevealedAnswers() {
 
 func (a *app) practiceSentence(c *ui.Context) {
 	a.englishLine(c, "practice", a.segment(), func(line ui.Element) {
-		line.FillWidth().FontSize(fontHeading).LineHeight(1.6).Bold().TextAlign(ui.Center)
+		line.FillWidth().FontSize(fontHeading).LetterSpacing(trackingFor(fontHeading, a.segment().Text)).LineHeight(1.6).Bold().TextAlign(ui.Center)
 	})
 }
 
@@ -75,7 +78,8 @@ func (a *app) listeningPrompt(c *ui.Context, showCaptions func()) {
 		} else if a.listening.BlindReveal {
 			a.practiceSentence(c)
 		} else if a.listening.Blind == blindHints {
-			ui.Text(c, study.ListeningHints(a.segment().Text)).FillWidth().FontSize(fontHeading).TextAlign(ui.Center)
+			hints := study.ListeningHints(a.segment().Text)
+			ui.Text(c, hints).FillWidth().FontSize(fontHeading).LetterSpacing(trackingFor(fontHeading, hints)).TextAlign(ui.Center)
 		} else {
 			ui.Text(c, "字幕已隐藏").FillWidth().FontSize(fontTitle).TextAlign(ui.Center)
 		}
@@ -92,28 +96,25 @@ func (a *app) dictationPrompt(c *ui.Context) {
 			a.fillPrompt(c)
 			return
 		}
-		note(c, "听原声，写下你听到的句子。").FillWidth().FontSize(fontTitle).TextAlign(ui.Center)
+		note(c, "听原声，写下你听到的句子。").FillWidth().FontSize(fontBody).TextAlign(ui.Center)
 		a.dictationBoxes(c)
 	})
 }
 
+// dictationFeedback is the result of the dictation of a sentence, under the
+// row of actions: the badge and headline, the original with the words that were
+// missed marked. The boxes above carry the learner's own words, marked in place.
 func (a *app) dictationFeedback(c *ui.Context) {
 	if a.fillActive() {
+		a.fillFeedback(c)
 		return
 	}
 	if a.grade == nil && !a.revealed {
 		return
 	}
-	feedback := ui.Column(c.Key("dictation-feedback")).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
-		if a.grade != nil {
-			ui.Text(c, fmt.Sprintf("文本匹配率 %d%%", a.grade.Accuracy)).FillWidth().FontSize(fontTitle).Bold().TextAlign(ui.Center)
-			if diff := gradeDiff(*a.grade); diff != "" {
-				note(c, diff).FillWidth().FontSize(fontTitle).TextAlign(ui.Center)
-			}
-		}
-		if a.revealed {
-			a.practiceSentence(c)
-		}
+	res := dictationResultOf(a.segment().Text, a.grade, a.gradeHelped || a.grade == nil)
+	feedback := ui.Column(c.Key("dictation-feedback")).FillWidth().AlignItems(ui.Center).Children(func() {
+		resultView(c, fmt.Sprintf("dictation-result-%d", a.resultSerial), res, &a.resultAt, true)
 	})
 	if a.revealFeedback {
 		if a.page == pageStudy {
@@ -123,13 +124,32 @@ func (a *app) dictationFeedback(c *ui.Context) {
 	}
 }
 
+// dictationPrimary is the one filled button of the dictation: checking the
+// answer, then, once it is checked, going on after a right one and writing it
+// again after a missed one.
 func (a *app) dictationPrimary(c *ui.Context) {
-	if a.fillActive() {
+	switch {
+	case a.fillActive():
 		a.fillAction(c)
-	} else if a.dictationHasNextAction() {
-		button(c, "dictation-next", "通过了，听下一句", "next", primaryButton).MinWidth(96).FontSize(fontTitle).OnClick(func() { a.advanceSentence(true) })
-	} else {
-		button(c, "dictation-check", "检查答案", "check", primaryButton).MinWidth(96).FontSize(fontTitle).Disabled(strings.TrimSpace(a.answer) == "").OnClick(a.gradeAnswer)
+	case a.dictationHasNextAction():
+		button(c, "dictation-next", a.nextLabel("通过了，听下一句"), "next", primaryButton).MinWidth(96).FontSize(fontBody).AutoFocus().OnClick(a.dictationEnter)
+	case a.grade != nil:
+		button(c, "dictation-redo", "重新听写", "replay", primaryButton).MinWidth(96).FontSize(fontBody).AutoFocus().OnClick(a.dictationEnter)
+	default:
+		button(c, "dictation-check", "检查答案", "check", primaryButton).MinWidth(96).FontSize(fontBody).Disabled(strings.TrimSpace(a.answer) == "").OnClick(a.dictationEnter)
+	}
+}
+
+// dictationEnter is what the primary button does, and so what Enter does in a
+// box of the answer: check it, then go on or write it again.
+func (a *app) dictationEnter() {
+	switch {
+	case a.dictationHasNextAction():
+		a.advanceSentence(true)
+	case a.grade != nil:
+		a.retryDictation()
+	case strings.TrimSpace(a.answer) != "":
+		a.gradeAnswer()
 	}
 }
 
@@ -145,7 +165,7 @@ func (a *app) dictationSecondary(c *ui.Context) {
 		return
 	}
 	secondary := func(key, label, glyph string, run func()) {
-		button(c, key, label, glyph, secondaryButton).Height(heightLarge).Padding(0, space2).FontSize(fontTitle).OnClick(run)
+		button(c, key, label, glyph, groupedButton).Height(heightLarge).Padding(0, space2).FontSize(fontBody).OnClick(run)
 	}
 	if a.fillActive() {
 		attempt := a.fillAttempt(a.segment())
@@ -153,7 +173,14 @@ func (a *app) dictationSecondary(c *ui.Context) {
 		if a.listening.FillReveal {
 			label = "隐藏原句"
 		}
-		secondary("fill-reveal", label, "eye", func() { a.listening.FillReveal = !a.listening.FillReveal })
+		if !attempt.Submitted {
+			secondary("fill-reveal", label, "eye", func() {
+				a.listening.FillReveal = !a.listening.FillReveal
+				if a.listening.FillReveal {
+					a.noteRoundLooked(a.segment().ID)
+				}
+			})
+		}
 		if attempt.Submitted {
 			secondary("fill-retry", "重做本句", "replay", func() {
 				attempt.Answers, attempt.Submitted, a.listening.FillReveal = [2]string{}, false, false
@@ -162,11 +189,24 @@ func (a *app) dictationSecondary(c *ui.Context) {
 		}
 		return
 	}
-	secondary("dictation-reveal", "查看原句", "eye", func() {
-		a.revealStudyAnswer()
-		a.revealFeedback = true
-	})
-	secondary("dictation-retry", "重新听写", "replay", a.retryDictation)
+	switch {
+	case a.grade == nil:
+		if !a.revealed {
+			secondary("dictation-reveal", "查看原句", "eye", func() {
+				a.revealStudyAnswer()
+				a.revealFeedback = true
+			})
+		}
+		secondary("dictation-retry", "重新听写", "replay", a.retryDictation)
+	case a.dictationHasNextAction():
+		secondary("dictation-retry", "重新听写", "replay", a.retryDictation)
+	default:
+		// A missed answer is written again with the primary button; the
+		// sentence can also be left for the next.
+		if a.canAdvanceSentence() {
+			secondary("dictation-skip", a.nextLabel("下一句"), "next", func() { a.advanceSentence(true) })
+		}
+	}
 }
 
 func (a *app) dictationHasNextAction() bool {
@@ -275,46 +315,36 @@ func (a *app) fillAttempt(seg study.Segment) *study.FillAttempt {
 	return attempt
 }
 
+// fillPrompt is the listening practice with blanks: before it is checked, the
+// sentence with its blanks, each numbered, the one to fill next marked, and for
+// the choice of words the bank of words, those used marked; once it is checked,
+// the result.
 func (a *app) fillPrompt(c *ui.Context) {
 	seg := a.segment()
 	blanks := study.FillBlanks(seg.Text)
 	attempt := a.fillAttempt(seg)
 	choice := a.listening.AnswerMode == fillByChoice
+	if attempt.Submitted {
+		resultView(c, fmt.Sprintf("fill-result-%s-%d", seg.ID, a.resultSerial), fillResultOf(seg.Text, blanks, attempt.Answers, a.fillHelped(seg.ID)), &a.resultAt, true)
+		return
+	}
 	instruction := "听原声，填入缺少的词。"
 	if choice {
 		instruction = "听原声，从词库选词填空。"
 	}
-	note(c, instruction).FillWidth().FontSize(fontTitle).TextAlign(ui.Center)
-	ui.Row(c.Key(fmt.Sprintf("fill-line-%d-%s", a.listening.AnswerMode, seg.ID))).FillWidth().Wrap().Justify(ui.Center).Gap(space1).AlignItems(ui.Center).Children(func() {
+	note(c, instruction).FillWidth().FontSize(fontBody).TextAlign(ui.Center)
+	next := slices.Index(attempt.Answers[:len(blanks)], "")
+	ui.Row(c.Key(fmt.Sprintf("fill-line-%d-%s", a.listening.AnswerMode, seg.ID))).FillWidth().Wrap().Justify(ui.Center).Gap(space1).AlignItems(ui.End).Children(func() {
 		end := 0
 		for i, blank := range blanks {
 			fillContext(c, seg.Text[end:blank[0]])
-			label := fmt.Sprintf("第 %d 空", i+1)
-			if attempt.Submitted {
-				word := seg.Text[blank[0]:blank[1]]
-				if study.FillMatches(word, attempt.Answers[i]) {
-					ui.Text(c, "✓ "+word).FontSize(fontHeading).Bold()
-				} else {
-					ui.Text(c, fmt.Sprintf("✕ %s（你填了 %s）", word, attempt.Answers[i])).FontSize(fontHeading).MaxWidth(promptMaxWidth)
-				}
-			} else if choice {
-				value := attempt.Answers[i]
-				if value == "" {
-					value = "____"
-				}
-				button(c, fmt.Sprintf("word-slot-%d", i), value, "", secondaryButton).Height(heightLarge).FontSize(fontHeading).Label(label).Disabled(attempt.Answers[i] == "").OnClick(func() { attempt.Answers[i] = "" })
-			} else {
-				input := ui.TextInput(c.Key(fmt.Sprintf("fill-slot-%d", i)), &attempt.Answers[i]).Label(label).Width(132).Height(heightLarge).FontSize(fontHeading).MaxLength(80)
-				if i == 0 {
-					input.AutoFocus()
-				}
-				input.OnSubmit(func() { a.submitFill(attempt, len(blanks)) })
-			}
+			a.fillSlot(c, attempt, i, len(blanks), next == i, choice)
 			end = blank[1]
 		}
 		fillContext(c, seg.Text[end:])
 	})
-	if choice && !attempt.Submitted {
+	if choice {
+		a.fillStatus(c, attempt, len(blanks))
 		a.wordBank(c, seg.Text, blanks, attempt)
 	}
 	if a.listening.FillReveal {
@@ -322,12 +352,97 @@ func (a *app) fillPrompt(c *ui.Context) {
 	}
 }
 
+// fillSlot is blank i of the listening practice, with its number above it. The
+// blank to fill next is marked with the accent; a blank that holds a word shows
+// it, and in the choice of words it takes the word back when clicked.
+func (a *app) fillSlot(c *ui.Context, attempt *study.FillAttempt, i, count int, current, choice bool) {
+	label := fmt.Sprintf("第 %d 空", i+1)
+	ui.Column(c.Key(fmt.Sprintf("fill-blank-%d", i))).Gap(2).AlignItems(ui.Center).Children(func() {
+		tone := muted
+		if current {
+			tone = accentText()
+		}
+		caption(c, label).TextColor(tone)
+		if !choice {
+			input := ui.TextInput(c.Key(fmt.Sprintf("fill-slot-%d", i)), &attempt.Answers[i]).Label("填写" + label).Width(132).Height(heightLarge).FontSize(fontHeading).MaxLength(80)
+			if i == 0 {
+				input.AutoFocus()
+			}
+			input.OnSubmit(func() { a.submitFill(attempt, count) })
+			return
+		}
+		value, filled := attempt.Answers[i], attempt.Answers[i] != ""
+		if !filled {
+			value = "____"
+		}
+		slot := ui.ButtonBase(c.Key(fmt.Sprintf("word-slot-%d", i))).Label(label+"："+value).Height(heightLarge).MinWidth(88).Padding(0, space3).Gap(space2).Radius(radiusControl).Border(1, line).TextColor(muted).Disabled(!filled)
+		switch {
+		case filled:
+			slot.Background(accentSoft).Border(1, withAlpha(accent, .45)).TextColor(ink).Tooltip("撤销" + label)
+		case current:
+			slot.Border(2, accent).Background(accentSoft)
+		}
+		slot.Children(func() {
+			ui.Text(c, value).FontSize(fontHeading).SingleLine()
+			if filled {
+				ui.Icon(c, icons["close"]).Size(12, 12).TextColor(muted)
+			}
+		})
+		if slot.Clicked() {
+			attempt.Answers[i] = ""
+		}
+	})
+}
+
+// fillStatus is how many blanks are filled and the button that takes the last
+// word back, under the sentence of the choice of words.
+func (a *app) fillStatus(c *ui.Context, attempt *study.FillAttempt, count int) {
+	filled := count - countEmpty(attempt.Answers[:count])
+	ui.Row(c.Key("fill-status")).FillWidth().Justify(ui.Center).Gap(space2).AlignItems(ui.Center).Children(func() {
+		note(c, fmt.Sprintf("已填 %d / %d 空", filled, count))
+		if button(c, "fill-undo", "撤销", "undo", groupedButton).Height(heightControl).Padding(0, space2).Disabled(filled == 0).Clicked() {
+			for i := count - 1; i >= 0; i-- {
+				if attempt.Answers[i] != "" {
+					attempt.Answers[i] = ""
+					break
+				}
+			}
+		}
+	})
+}
+
+// countEmpty is how many of the answers are still empty.
+func countEmpty(answers []string) int {
+	n := 0
+	for _, answer := range answers {
+		if strings.TrimSpace(answer) == "" {
+			n++
+		}
+	}
+	return n
+}
+
+// fillHelped says that the original of the sentence was shown, so that its
+// answer is not one given on its own.
+func (a *app) fillHelped(segmentID string) bool {
+	return a.listening.FillReveal || a.lookedInRound(segmentID)
+}
+
+// lookedInRound says that the round has the original of the sentence as looked
+// at, which stays so however the answer is edited afterwards.
+func (a *app) lookedInRound(segmentID string) bool {
+	r := a.item().Session.Round
+	return r != nil && r.Looked[segmentID]
+}
+
 func fillContext(c *ui.Context, text string) {
 	for _, word := range strings.Fields(text) {
-		ui.Text(c, word).FontSize(fontHeading)
+		ui.Text(c, word).FontSize(fontHeading).Margin(0, 0, space2, 0)
 	}
 }
 
+// wordBank is the words to choose from. A word is taken by the blank to fill
+// next; a word that has been used is dimmed and says which blank holds it.
 func (a *app) wordBank(c *ui.Context, text string, blanks [][2]int, attempt *study.FillAttempt) {
 	bank := study.FillChoices(text, blanks)
 	remaining := make(map[string]int, len(bank))
@@ -342,9 +457,25 @@ func (a *app) wordBank(c *ui.Context, text string, blanks [][2]int, attempt *stu
 	next := slices.Index(attempt.Answers[:len(blanks)], "")
 	ui.Row(c.Key("word-bank")).FillWidth().Wrap().Justify(ui.Center).Gap(space2).Children(func() {
 		for _, word := range slices.Sorted(maps.Keys(remaining)) {
-			button(c, "word-choice-"+word, word, "", secondaryButton).Height(heightLarge).FontSize(fontHeading).Disabled(remaining[word] < 1 || next < 0).OnClick(func() {
-				attempt.Answers[next] = word
+			used := remaining[word] < 1
+			b := ui.ButtonBase(c.Key("word-choice-"+word)).Label(word).Height(heightLarge).Padding(0, space3).Gap(space2).Radius(radiusControl).Border(1, line).TextColor(ink).Disabled(used || next < 0)
+			switch {
+			case used:
+				b.Background(well).TextColor(muted).Border(1, ui.Color{})
+			case b.Hovered():
+				b.Background(well)
+			}
+			b.Children(func() {
+				ui.Text(c, word).FontSize(fontHeading).SingleLine()
+				if used {
+					if at := slices.Index(attempt.Answers[:len(blanks)], word); at >= 0 {
+						caption(c, fmt.Sprintf("第 %d 空", at+1))
+					}
+				}
 			})
+			if b.Clicked() && next >= 0 {
+				attempt.Answers[next] = word
+			}
 		}
 	})
 }
@@ -358,21 +489,44 @@ func fillReady(attempt *study.FillAttempt, count int) bool {
 	return true
 }
 
+// submitFill checks the blanks. A checked attempt is not checked again, so a
+// second click or Enter changes nothing and sounds nothing.
 func (a *app) submitFill(attempt *study.FillAttempt, count int) {
-	if fillReady(attempt, count) {
-		attempt.Submitted = true
-		a.persistPractice()
-		a.noteOutcome(a.segment().ID, study.OutcomeOfAccuracy(fillAccuracy(attempt.Prompt, attempt)))
+	if attempt.Submitted || !fillReady(attempt, count) {
+		return
+	}
+	attempt.Submitted = true
+	accuracy := fillAccuracy(attempt.Prompt, attempt)
+	a.noteRoundAnswer(a.segment().ID, accuracy == 100)
+	a.persistPractice()
+	a.noteOutcome(a.segment().ID, study.OutcomeOfAccuracy(accuracy))
+	a.newResult()
+	if accuracy == 100 {
+		a.resultCue(soundCorrect)
+	} else {
+		a.resultCue(soundMissed)
 	}
 }
 
+// fillFeedback is empty: the result of a checked fill takes the place of its
+// blanks (fillPrompt).
+func (a *app) fillFeedback(c *ui.Context) {}
+
+// fillAction is the one filled button of the blanks: checking them once all
+// are filled, then going on. When the last blank is filled the keyboard moves
+// to the button, so that Enter checks.
 func (a *app) fillAction(c *ui.Context) {
 	seg := a.segment()
 	attempt := a.fillAttempt(seg)
 	if attempt.Submitted {
-		button(c, "fill-next", "听下一句", "next", primaryButton).FontSize(fontTitle).Disabled(!a.canAdvanceSentence()).OnClick(func() { a.advanceSentence(true) })
+		button(c, "fill-next", a.nextLabel("听下一句"), "next", primaryButton).FontSize(fontBody).Disabled(!a.canAdvanceSentence()).AutoFocus().OnClick(func() { a.advanceSentence(true) })
 		return
 	}
 	count := len(study.FillBlanks(seg.Text))
-	button(c, "fill-submit", "检查答案", "check", primaryButton).FontSize(fontTitle).Disabled(!fillReady(attempt, count)).OnClick(func() { a.submitFill(attempt, count) })
+	ready := fillReady(attempt, count)
+	b := button(c, "fill-submit", "检查答案", "check", primaryButton).FontSize(fontBody).Disabled(!ready).OnClick(func() { a.submitFill(attempt, count) })
+	if marker := fmt.Sprint(seg.ID, attempt.Answers); ready && a.listening.fillFocused != marker && a.listening.AnswerMode == fillByChoice {
+		a.listening.fillFocused = marker
+		b.Focus()
+	}
 }

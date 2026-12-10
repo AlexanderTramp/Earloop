@@ -1,10 +1,16 @@
 // Package dict is the offline English–Chinese dictionary behind click-to-look-up:
-// ECDICT (MIT, by Linwei) trimmed to the words learners meet, with the exam
-// lists each word is on and how common it is.
+// the words learners meet, with their senses ordered by how common they are,
+// a CEFR level and bilingual examples, the exam lists each word is on and how
+// common it is.
 //
-// The data is built from ECDICT by scripts/build_dict.py (ECDICT's licence is
-// in LICENSE.ecdict): entries keyed by headword, plus a table that folds
-// inflections ("emerging") into their headword ("emerge").
+// The data is built by scripts/build_dict.py from two sources. open-learner-dict
+// (CC BY-SA 4.0, see LICENSE.open-learner-dict) gives the senses, the phonetic,
+// the CEFR level and the examples. ECDICT (MIT, see LICENSE.ecdict) picks the
+// headwords and gives the inflections, the exam lists and the frequency rank
+// behind the "new word" marking, and the meaning of a headword that
+// open-learner-dict does not have. en.json.gz is therefore distributed under
+// CC BY-SA 4.0 (see NOTICE.md). Entries are keyed by headword, with a table
+// that folds inflections ("emerging") into their headword ("emerge").
 package dict
 
 import (
@@ -77,13 +83,18 @@ var labels = []struct {
 	{tagKaoyan, "考研"}, {tagTOEFL, "托福"}, {tagIELTS, "雅思"}, {tagGRE, "GRE"},
 }
 
+// Example is a sentence that uses a word, with its Chinese.
+type Example struct{ En, Zh string }
+
 // Entry is what the dictionary knows about one headword.
 type Entry struct {
-	Lemma   string
-	IPA     string
-	Meaning string // senses, one per line, each starting with its part of speech
-	Tags    int
-	Rank    int // frequency rank; 0 when unknown
+	Lemma    string
+	IPA      string
+	Meaning  string // senses, one per line, the commonest first, each starting with its part of speech
+	Tags     int
+	Rank     int       // frequency rank; 0 when unknown
+	CEFR     string    // A1 to C2; "" for a headword that only ECDICT has
+	Examples []Example // at most two; none for a headword that only ECDICT has
 }
 
 // Label is the easiest exam list the word is on, or "" when it is on none.
@@ -116,16 +127,20 @@ type Dict struct {
 	forms map[string]string
 }
 
-// rawWord is [phonetic, meaning, exam-list bits, frequency rank] in the data.
+// rawWord is [phonetic, meaning, exam-list bits, frequency rank, CEFR level,
+// examples] in the data. The last two are left out of a row that has neither,
+// and version 2 data has only the first four.
 type rawWord struct {
-	IPA     string
-	Meaning string
-	Tags    int
-	Rank    int
+	IPA      string
+	Meaning  string
+	Tags     int
+	Rank     int
+	CEFR     string
+	Examples []Example
 }
 
 func (w *rawWord) UnmarshalJSON(b []byte) error {
-	var parts [4]json.RawMessage
+	var parts [6]json.RawMessage
 	var raw []json.RawMessage
 	if err := json.Unmarshal(b, &raw); err != nil {
 		return err
@@ -135,6 +150,12 @@ func (w *rawWord) UnmarshalJSON(b []byte) error {
 	_ = json.Unmarshal(parts[1], &w.Meaning)
 	_ = json.Unmarshal(parts[2], &w.Tags)
 	_ = json.Unmarshal(parts[3], &w.Rank)
+	_ = json.Unmarshal(parts[4], &w.CEFR)
+	var pairs [][2]string
+	_ = json.Unmarshal(parts[5], &pairs)
+	for _, p := range pairs {
+		w.Examples = append(w.Examples, Example{En: p[0], Zh: p[1]})
+	}
 	return nil
 }
 
@@ -208,13 +229,30 @@ func (d *Dict) Lookup(token string) (Entry, bool) {
 		return Entry{}, false
 	}
 	w := d.words[lemma]
-	return Entry{Lemma: lemma, IPA: w.IPA, Meaning: strings.ReplaceAll(w.Meaning, `\r`, ""), Tags: w.Tags, Rank: w.Rank}, true
+	return Entry{
+		Lemma: lemma, IPA: w.IPA, Meaning: strings.ReplaceAll(w.Meaning, `\r`, ""), Tags: w.Tags, Rank: w.Rank,
+		CEFR: w.CEFR, Examples: w.Examples,
+	}, true
 }
 
-// Sense is one line of a meaning: the part of speech set apart from the text.
-type Sense struct{ Pos, Text string }
+// Sense is one line of a meaning: the part of speech and the register or
+// domain label ("口语", "法律") set apart from the text.
+type Sense struct{ Pos, Label, Text string }
 
-var senseRE = regexp.MustCompile(`^([a-z]+\.(?:\s*&\s*[a-z]+\.)?|\[[^\]]+\])\s*(.*)$`)
+// String is the line the sense was read from, for a place that shows a
+// meaning on one line.
+func (s Sense) String() string {
+	label := ""
+	if s.Label != "" {
+		label = "[" + s.Label + "] "
+	}
+	return strings.TrimSpace(s.Pos + " " + label + s.Text)
+}
+
+var (
+	posRE   = regexp.MustCompile(`^([a-z]+\.(?:\s*&\s*[a-z]+\.)?)\s*(.*)$`)
+	labelRE = regexp.MustCompile(`^\[([^\]]+)\]\s*(.*)$`)
+)
 
 // Senses splits a meaning into its lines.
 func Senses(meaning string) []Sense {
@@ -224,11 +262,15 @@ func Senses(meaning string) []Sense {
 		if line == "" {
 			continue
 		}
-		if m := senseRE.FindStringSubmatch(line); m != nil {
-			out = append(out, Sense{Pos: m[1], Text: m[2]})
-		} else {
-			out = append(out, Sense{Text: line})
+		var s Sense
+		if m := posRE.FindStringSubmatch(line); m != nil {
+			s.Pos, line = m[1], m[2]
 		}
+		if m := labelRE.FindStringSubmatch(line); m != nil {
+			s.Label, line = m[1], m[2]
+		}
+		s.Text = line
+		out = append(out, s)
 	}
 	return out
 }

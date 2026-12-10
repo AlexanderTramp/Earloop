@@ -331,7 +331,7 @@ func (a *app) wordCardBody(c *ui.Context, target *wordTarget) {
 
 	ui.Column(c).FillWidth().Children(func() {
 		ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, lemma).FontSize(fontHeading).Bold().SingleLine()
+			ui.Text(c, lemma).FontSize(fontHeading).LetterSpacing(trackingFor(fontHeading, lemma)).Bold().SingleLine()
 			ui.Box(c).Grow(1)
 			if a.canSpeak() {
 				loading, playing := a.wordAudioState(id, false)
@@ -344,11 +344,19 @@ func (a *app) wordCardBody(c *ui.Context, target *wordTarget) {
 				}).Margin(0, -space2, 0, 0)
 			}
 		})
-		if entry.IPA != "" {
-			ui.Text(c, "/"+entry.IPA+"/").FontSize(fontSmall).TextColor(muted).Margin(2, 0, 0, 0)
+		if entry.IPA != "" || entry.CEFR != "" {
+			ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Margin(2, 0, 0, 0).Children(func() {
+				if entry.IPA != "" {
+					ui.Text(c, "/"+entry.IPA+"/").FontSize(fontSmall).TextColor(muted).SingleLine()
+				}
+				if entry.CEFR != "" {
+					cefrBadge(c, entry.CEFR)
+				}
+			})
 		}
 		if found {
 			senseList(c, entry.Meaning)
+			exampleList(c, entry.Examples)
 		} else {
 			note(c, "词典里没有这个词").Margin(space3, 0, 0, 0)
 		}
@@ -357,15 +365,45 @@ func (a *app) wordCardBody(c *ui.Context, target *wordTarget) {
 	})
 }
 
-// senseList draws a meaning's lines, the part of speech set apart.
+// cefrBadge is a word's CEFR level, a quiet tag beside its phonetic: text on
+// the neutral well, so that it reads the same in every theme.
+func cefrBadge(c *ui.Context, level string) {
+	ui.Box(c.Key("cefr")).Padding(1, space1+1).Background(well).Radius(space1).Label("CEFR " + level).Children(func() {
+		ui.Text(c, level).FontSize(fontCaption).Bold().TextColor(muted).SingleLine()
+	})
+}
+
+// senseList draws a meaning's lines, the part of speech and the register or
+// domain label set apart.
 func senseList(c *ui.Context, meaning string) {
 	ui.Column(c).FillWidth().Gap(2).Margin(space3, 0, 0, 0).Children(func() {
 		for _, s := range dict.Senses(meaning) {
-			spans := []ui.Span{{Text: s.Text}}
+			var spans []ui.Span
 			if s.Pos != "" {
-				spans = []ui.Span{{Text: s.Pos + "  ", Italic: true, Color: muted, Size: fontSmall}, {Text: s.Text}}
+				spans = append(spans, ui.Span{Text: s.Pos + "  ", Italic: true, Color: muted, Size: fontSmall})
 			}
+			if s.Label != "" {
+				spans = append(spans, ui.Span{Text: s.Label + "  ", Color: muted, Size: fontSmall})
+			}
+			spans = append(spans, ui.Span{Text: s.Text})
 			ui.RichText(c, spans...).FillWidth().FontSize(fontBody).LineHeight(lineHeight)
+		}
+	})
+}
+
+// exampleList draws the dictionary's bilingual examples under the senses: the
+// English sentence, and its Chinese quieter below it.
+func exampleList(c *ui.Context, examples []dict.Example) {
+	if len(examples) == 0 {
+		return
+	}
+	ui.Column(c.Key("word-examples")).FillWidth().Gap(space2).Margin(space3, 0, 0, 0).Children(func() {
+		divider(c)
+		for i, ex := range examples {
+			ui.Column(c.Key(fmt.Sprintf("word-example-%d", i))).FillWidth().Gap(2).Children(func() {
+				ui.Text(c, ex.En).FillWidth().FontSize(fontSmall).LineHeight(lineHeight)
+				ui.Text(c, ex.Zh).FillWidth().FontSize(fontSmall).LineHeight(lineHeight).TextColor(muted)
+			})
 		}
 	})
 }

@@ -121,37 +121,49 @@ func TestStudyPageOffersToTranslateAnEpisodeWithoutChinese(t *testing.T) {
 	a.current, a.page = 0, pageStudy
 	a.items[0].Session = study.Session{Mode: study.Watch, Rate: 1, SegmentID: "s0"}
 	tt := newTester(a, 1340, 900)
-	if !tt.HasText("翻译成中文") {
-		t.Fatal("the button must be offered")
+	if !tt.HasText("暂无译文") || !tt.HasText("翻译本句") || !tt.HasText("翻译全文") {
+		t.Fatalf("the sentence must say it has no Chinese and offer both choices: %v", tt.Texts())
 	}
-	if err := tt.Click("翻译成中文"); err != nil {
+	if tr.calls != 0 {
+		t.Fatalf("nothing may be translated before the learner chooses: %d calls", tr.calls)
+	}
+	if err := tt.Click("双语"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.ChooseMenuItem("翻译全文"); err != nil {
 		t.Fatal(err)
 	}
 	if tr.calls != 1 || untranslated(a.items[0].Episode) != 0 {
 		t.Fatalf("calls = %d", tr.calls)
 	}
-	if tt = newTester(a, 1340, 900); tt.HasText("翻译成中文") {
+	if a.translationIntent("ep") != intentFull {
+		t.Fatal("a whole-episode request must be kept")
+	}
+	tt = newTester(a, 1340, 900)
+	if tt.HasText("暂无译文") {
 		t.Fatal("nothing is left to translate")
 	}
 }
 
-func TestTranslationProgressFollowsTheEpisodeAcrossPracticePages(t *testing.T) {
+func TestTranslationProgressFollowsTheEpisodeInTheTaskCentre(t *testing.T) {
 	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
 		t.Run(fmt.Sprintf("%dx%d", size[0], size[1]), func(t *testing.T) {
 			a := lookupApp(t)
 			id := a.item().Episode.ID
 			a.tr = translation{running: true, loading: true, episode: id, total: 5}
+			a.tasksOpen = true
 			tt := newTester(a, size[0], size[1])
+			tt.Frame()
 			if !tt.HasText("正在加载离线翻译模型") {
-				t.Fatal("the playback page should show model loading")
+				t.Fatalf("the task centre should show model loading: %v", tt.Texts())
 			}
 			a.tr.loading, a.tr.done = false, 2
 			tt.Frame()
-			const progress = "正在翻译 · 2 / 5 句"
+			const progress = "已翻译 2 / 5 句"
 			if !tt.HasText(progress) {
 				t.Fatal("translation progress should replace loading once inference starts")
 			}
-			saveScreenshot(t, tt, "translation-progress-study", size)
+			saveScreenshot(t, tt, "translation-progress-tasks-study", size)
 
 			a.page = pageHome
 			tt.Frame()
@@ -159,24 +171,13 @@ func TestTranslationProgressFollowsTheEpisodeAcrossPracticePages(t *testing.T) {
 			if !tt.HasText(progress) {
 				t.Fatal("background translation progress should be visible while browsing")
 			}
-
-			a.page = pageStudy
-			tt.Frame()
-			tt.Advance(200 * time.Millisecond)
-			if !tt.HasText(progress) {
-				t.Fatal("translation progress should follow the episode back into the study page")
+			if tt.HasText("翻译中 · 2 / 5 句") {
+				t.Fatal("the subtitle menu is closed and its progress must not show")
 			}
 			a.tr.running = false
 			tt.Frame()
-			tt.Advance(200 * time.Millisecond)
 			if tt.HasText(progress) {
-				t.Fatal("finished progress should disappear")
-			}
-			a.tr = translation{queue: []string{id}}
-			tt.Frame()
-			tt.Advance(200 * time.Millisecond)
-			if !tt.HasText("等待翻译") {
-				t.Fatal("a later job should show its queued state")
+				t.Fatal("a finished translation leaves the task centre")
 			}
 		})
 	}

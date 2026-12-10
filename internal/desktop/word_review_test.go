@@ -41,9 +41,9 @@ func TestWordReviewAsksDueWordsAndSchedulesThem(t *testing.T) {
 			a.saveWords()
 			a.page = pageHome
 			tt := ui.NewTester(a.view, size[0], size[1])
-			reviewText(t, tt, "复习生词 · 2 个", true)
+			reviewText(t, tt, "复习 2 个生词", true)
 
-			studyClick(t, tt, "复习生词 · 2 个")
+			studyClick(t, tt, "复习 2 个生词")
 			reviewText(t, tt, "生词复习", true)
 			reviewText(t, tt, "第 1 / 2 个", true)
 			reviewText(t, tt, "第 1 个词", true)
@@ -57,7 +57,7 @@ func TestWordReviewAsksDueWordsAndSchedulesThem(t *testing.T) {
 			if w := a.words().Words[first]; w.Step != 0 || w.Due != study.ReviewDay(now)+1 {
 				t.Fatalf("a wrong answer brings the word back tomorrow: %+v", w)
 			}
-			if !tt.HasText("没写对 · 明天再问一次") {
+			if !tt.HasText("没写对") || !tt.HasText("明天再问一次") || !tt.HasText("你的答案") || !tt.HasText("wrong") {
 				t.Fatalf("texts = %q", tt.Texts())
 			}
 			reviewScreenshot(t, tt, fmt.Sprintf("word-wrong-%dx%d", size[0], size[1]))
@@ -70,14 +70,14 @@ func TestWordReviewAsksDueWordsAndSchedulesThem(t *testing.T) {
 			if w := a.words().Words[second]; w.Step != 1 || w.Due != study.ReviewDay(now)+3 {
 				t.Fatalf("a right answer moves the word to the next interval: %+v", w)
 			}
-			if !tt.HasText("写对了 · 3 天后再问") {
+			if !tt.HasText("写对了") || !tt.HasText("3 天后再问") {
 				t.Fatalf("texts = %q", tt.Texts())
 			}
 			studyClick(t, tt, "继续")
 			reviewText(t, tt, "本轮已结束", true)
 			reviewText(t, tt, "1 个写对了，1 个明天再问。", true)
 			studyClick(t, tt, "返回原页面")
-			reviewText(t, tt, "复习生词 · 2 个", false)
+			reviewText(t, tt, "复习 2 个生词", false)
 			if _, due := a.wordProgress(study.ReviewDay(now)); len(due) != 0 {
 				t.Fatalf("answered words are not due again today: %v", due)
 			}
@@ -93,9 +93,10 @@ func TestWordReviewCanGiveUpAndSkip(t *testing.T) {
 	a.saveWords()
 	a.page = pageHome
 	tt := ui.NewTester(a.view, 1120, 760)
-	studyClick(t, tt, "复习生词 · 2 个")
+	studyClick(t, tt, "复习 2 个生词")
 	studyClick(t, tt, "不记得")
-	reviewText(t, tt, "没记起来 · 明天再问一次", true)
+	reviewText(t, tt, "没记起来", true)
+	reviewText(t, tt, "明天再问一次", true)
 	studyClick(t, tt, "继续")
 	studyClick(t, tt, "跳过")
 	reviewText(t, tt, "本轮已结束", true)
@@ -124,7 +125,7 @@ func TestReviewListOffersWordsAndSentencesTogether(t *testing.T) {
 	reviewScreenshot(t, tt, "hub-words-1120x760")
 	studyClick(t, tt, "开始今日复习 · 1 句")
 	studyClick(t, tt, "查看原句")
-	studyClick(t, tt, "继续")
+	studyClick(t, tt, "完成本轮")
 	reviewText(t, tt, "接着复习 1 个生词", true)
 	reviewScreenshot(t, tt, "round-then-words-1120x760")
 	studyClick(t, tt, "接着复习 1 个生词")

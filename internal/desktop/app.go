@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"earloop/internal/library"
@@ -32,10 +33,23 @@ type app struct {
 	youtube         *youtubeLogin
 	youtubeRequests youtubeRequests
 	// media says whether the open episode's media file can be played.
-	media  mediaState
-	tr     translation
-	rec    recognition
-	shadow shadow
+	media mediaState
+	tr    translation
+	rec   recognition
+	// trFocus is where the learner is in the episode being translated, for the
+	// translation worker.
+	trFocus atomic.Pointer[translationFocus]
+	// opening is the episode the learner waits for on a page that opens it
+	// when it is ready.
+	opening *opening
+	// failures are the stages of the background that stopped, kept until they
+	// are retried or dismissed; tasksOpen shows the task centre.
+	failures  []taskFailure
+	tasksOpen bool
+	// componentAsk is the large component the learner is asked to fetch, or
+	// nil.
+	componentAsk *componentAsk
+	shadow       shadow
 	// difficulty is how hard the episodes are, estimated and as the learner
 	// judged.
 	difficulty difficultyBook
@@ -78,6 +92,9 @@ type app struct {
 	slots               dictationSlots
 	draftID             string // identity of the answer currently loaded in the editor
 	grade               *study.Grade
+	gradeHelped         bool      // the original was shown before the grade was made
+	resultAt            time.Time // when the result on show was first drawn
+	resultSerial        int       // names the result on show, so each plays its entrance once
 	revealed            bool
 	revealFeedback      bool
 	listening           listeningPractice
@@ -96,13 +113,22 @@ type app struct {
 	importing, closed   bool
 	// needsSetup is set while the first-run setup, which asks for the learner's
 	// region, is on screen.
-	needsSetup   bool
-	page         page
-	review       reviewState
-	practice     practiceState
-	segmentation segmentationState
-	settingsTab  settingsTab
-	dataDir      string
+	needsSetup bool
+	// firstLesson is the GUID of the first lesson being brought in for a new
+	// learner, or empty.
+	firstLesson string
+	// homeUnits are the sentences of the episodes the home page asks about,
+	// by episode ID.
+	homeUnits map[string]unitCache
+	// firstLessonFailed is set when the download of the first lesson failed,
+	// so that its card offers a retry.
+	firstLessonFailed bool
+	page              page
+	review            reviewState
+	practice          practiceState
+	segmentation      segmentationState
+	settingsTab       settingsTab
+	dataDir           string
 	// configBase is the user's config directory, where the choice of the data
 	// folder is kept; it is empty when the folder cannot be changed, such as
 	// when it was given on the command line.
@@ -154,6 +180,9 @@ type app struct {
 	followed           string // segment the sentence list last scrolled to
 	forceFollow        bool   // the next frame scrolls to the current sentence
 	hideSidebar        bool
+	// studySidebarOpen says that the learner unfolded the sidebar on the study
+	// page, which otherwise shows the rail; opening the study page resets it.
+	studySidebarOpen bool
 	// pageSwapped is set once the learner has opened or left the study page,
 	// which is when the page change animates; the first page the app opens
 	// does not fade in.
@@ -242,13 +271,19 @@ func Run(dataDir, media, subtitle string) (runErr error) {
 			}
 			a.seedDefaults()
 			a.resumeRecognition()
-			if a.wantsOfflineModel() {
-				a.downloadOfflineModel()
-			}
+			a.resumeTranslations()
 			a.stopAutoUpdate = a.startAutoUpdate()
 			a.autoUpdate()
 		}
-		a.prepareComponents()
+		// Components are fetched when a task needs them (consent); only a
+		// learner who asked for it has them prepared ahead.
+		a.refreshComponents()
+		after := a.components.after
+		a.components.after = nil
+		after()
+		if a.prefs.PrepareAll {
+			a.prepareAhead()
+		}
 	})
 	mygo.App.OnWillQuit(func(e *mygo.QuitEvent) {
 		if err := a.save(); err != nil {
@@ -421,7 +456,7 @@ func (a *app) seek(i int, play bool) {
 		return
 	}
 	a.stopAfterCaption = false
-	a.practice.Finished = false
+	a.practice.Finished, a.practice.RoundEnd = false, false
 	if play {
 		a.stopWordAudio()
 	}
@@ -507,8 +542,12 @@ func (a *app) tick(c *ui.Context) {
 		a.togglePlay()
 	}
 	blind := a.blindListeningActive()
+	if p.Ended() {
+		a.stopRoundPlayback(p.Position().Seconds(), true)
+	}
 	if p.Ready() && p.Playing() && time.Now().After(a.seekSettles) {
 		pos := p.Position().Seconds()
+		a.stopRoundPlayback(pos, false)
 		s := a.segment()
 		// Compare on the player's clock so rounding a source timestamp to a
 		// seek target cannot leave its endpoint just beyond that target.

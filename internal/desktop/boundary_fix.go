@@ -153,22 +153,26 @@ func (a *app) applyBoundaryFix(split int) {
 	}
 }
 
-// subtitleFixEntry is the visible speech-to-text repair control in the
-// subtitle panel. It renders inline in the row of the panel's search, so the caller owns
-// the row.
+// subtitleFixEntry is the menu of subtitle corrections in the panel's head:
+// one labelled button, so the rarer repairs are found in one place, with the
+// whole-episode correction first. It renders inline in the row of the panel's
+// view menu, so the caller owns the row.
 func (a *app) subtitleFixEntry(c *ui.Context) {
-	if a.segmentation.undo != nil {
-		if button(c, "subtitle-undo", "撤销纠正", "replay", secondaryButton).Height(heightControl).Clicked() {
-			a.undoSegmentation()
-		}
+	menu := ui.ButtonBase(c.Key("subtitle-fix")).Label("更多字幕操作").Tooltip("更多").Size(heightControl, heightControl).Radius(radiusControl).TextColor(muted)
+	if menu.Hovered() {
+		menu.Background(pressed).TextColor(ink)
 	}
-	if a.canRegroup() {
-		if button(c, "subtitle-regroup", "按整句重新分句", "", secondaryButton).Height(heightControl).Clicked() {
+	menu.Children(func() { icon(c, "more", 16) })
+	menu.PopoverMenuButton(func(m *ui.Menu) {
+		if m.Item("纠正整集断句").Chosen() {
+			a.resetSegmentation()
+			a.subtitleFixOpen = true
+		}
+		if a.canRegroup() && m.Item("按整句重新分句").Chosen() {
 			a.regroupSentences()
 		}
-	}
-	if button(c, "subtitle-fix", "纠正断句", "spark", secondaryButton).Height(heightControl).Clicked() {
-		a.resetSegmentation()
-		a.subtitleFixOpen = true
-	}
+		if a.segmentation.undo != nil && m.Item("撤销上次纠正").Chosen() {
+			a.undoSegmentation()
+		}
+	})
 }

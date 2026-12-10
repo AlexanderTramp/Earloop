@@ -260,7 +260,7 @@ go test ./... -count=1
 
 [Echo-Loop](https://github.com/echo-loop/Echo-Loop)、[SubCast](https://github.com/echo-loop/SubCast)、[Trancy](https://www.trancy.org/)、[VidBee](https://github.com/nexmoe/VidBee)、[magpie](https://github.com/yetone/magpie) 和 [Read Frog](https://github.com/mengxi-ream/read-frog) 提供了产品和交互参考。
 
-离线词典、图标、媒体处理与转写使用 [ECDICT](https://github.com/skywind3000/ECDICT)、[Lobe Icons](https://github.com/lobehub/lobe-icons)、[yt-dlp](https://github.com/yt-dlp/yt-dlp)、[FFmpeg](https://github.com/FFmpeg/FFmpeg)、[CrispASR](https://github.com/CrispStrobe/CrispASR) 和 [whisper.cpp](https://github.com/ggml-org/whisper.cpp)。图标来源及许可见 [图标来源记录](docs/project-icons/SOURCES.md) 和 [使用与开发说明](docs/details.md#许可)。
+离线词典、图标、媒体处理与转写使用 [open-learner-dict](https://github.com/greypapl/open-learner-dict)（CC BY-SA 4.0）、[ECDICT](https://github.com/skywind3000/ECDICT)、[Lobe Icons](https://github.com/lobehub/lobe-icons)、[yt-dlp](https://github.com/yt-dlp/yt-dlp)、[FFmpeg](https://github.com/FFmpeg/FFmpeg)、[CrispASR](https://github.com/CrispStrobe/CrispASR) 和 [whisper.cpp](https://github.com/ggml-org/whisper.cpp)。图标来源及许可见 [图标来源记录](docs/project-icons/SOURCES.md) 和 [使用与开发说明](docs/details.md#许可)。
 
 「新概念英语」的课文音频和中英对照 LRC 字幕使用 [iChochy/NCE](https://github.com/iChochy/NCE)（MIT License）整理并托管的资源，Earloop 只内置课文目录，音频和字幕在打开课文时从其站点下载，不随安装包分发。该项目说明内容来自互联网、仅供个人学习研究，中文字幕由 Gemini AI 生成，可能有少量错误，美音音频来自 [tangx/New-Concept-English](https://github.com/tangx/New-Concept-English)。请支持正版教材与音频，如有侵权请联系原项目处理。
 

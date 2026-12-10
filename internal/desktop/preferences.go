@@ -34,6 +34,8 @@ type preferences struct {
 	// StepHints lets the app suggest an easier or harder way of practising from
 	// how the latest sentences went.
 	StepHints bool `json:"stepHints"`
+	// RoundSize is how many sentences the learner's last round had, 5 or 10.
+	RoundSize int `json:"roundSize,omitempty"`
 	// MarkNew underlines the words above Level.
 	MarkNew bool `json:"markNew"`
 	// WordAI asks the model what a word means in the sentence it was met in.
@@ -43,6 +45,12 @@ type preferences struct {
 	// dictation is typed: an id of keySwitches, keySwitchOff, or "" for the
 	// default.
 	KeySwitch string `json:"keySwitch"`
+	// ReviewSounds plays a short soft cue when a reviewed sentence is checked
+	// and when a round comes to something.
+	ReviewSounds bool `json:"reviewSounds"`
+	// PrepareAll fetches every component the app may need ahead of time,
+	// instead of when a task needs it.
+	PrepareAll bool `json:"prepareAll"`
 	// SidePanelWidth is the width the learner dragged the sentence list of
 	// the study page to, 0 for the default.
 	SidePanelWidth float32 `json:"sidePanelWidth,omitempty"`
@@ -71,7 +79,7 @@ type preferences struct {
 	Region string `json:"region,omitempty"`
 }
 
-var defaultPreferences = preferences{AutoUpdateHours: 6, Transcribe: true, AutoTranslate: true, Model: "small.en", Lookup: true, Level: string(dict.CET4), MarkNew: true, StepHints: true, WordAI: true, EdgeSpeech: true}
+var defaultPreferences = preferences{AutoUpdateHours: 6, Transcribe: true, AutoTranslate: true, Model: "small.en", Lookup: true, Level: string(dict.CET4), MarkNew: true, StepHints: true, WordAI: true, EdgeSpeech: true, ReviewSounds: true}
 
 var asrModels = []struct{ id, name, size string }{
 	{"base.en", "快速", "约 60 MB"},

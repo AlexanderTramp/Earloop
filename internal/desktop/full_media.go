@@ -126,6 +126,7 @@ func (a *app) queueRest(episodeID, rawURL string, partial *source.Partial) {
 	startPath := item.Episode.MediaPath
 	ctx, cancel := context.WithCancel(withPrefs(context.Background(), a.prefs))
 	a.pictures.cancels[episodeID] = cancel
+	a.clearFailure(failureKey{taskMedia, episodeID})
 	a.pictures.status[episodeID] = "正在下载完整音频"
 	report := a.progressReporter(func(text string) {
 		if _, busy := a.pictures.cancels[episodeID]; busy {
@@ -142,11 +143,13 @@ func (a *app) queueRest(episodeID, rawURL string, partial *source.Partial) {
 		delete(a.pictures.status, episodeID)
 		switch {
 		case err == nil:
+			a.clearFailure(failureKey{taskMedia, episodeID})
 			a.finishRest(episodeID, startPath, file)
 		case errors.Is(err, context.Canceled):
 		default:
 			recordError(a.dataDir, "完整音频下载失败："+err.Error())
 			a.notice = "完整音频没有下载成功，转写停在开头。" + err.Error()
+			a.noteFailure(failureKey{taskMedia, episodeID}, "完整音频："+err.Error(), func() { a.queueRest(episodeID, rawURL, nil) })
 		}
 	})
 }

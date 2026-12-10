@@ -51,17 +51,17 @@ func TestHomeActionEmptyImportsThenReturnsWithoutConfiguration(t *testing.T) {
 	a := homeActionApp(t)
 	a.items = nil
 	tt := ui.NewTester(a.view, 1120, 760)
-	homeAction(t, tt, "添加第一份素材")
-	if err := tt.Click("添加第一份素材"); err != nil || a.page != pageImport || a.needsSetup {
+	homeAction(t, tt, "选择其他素材")
+	if err := tt.Click("选择其他素材"); err != nil || a.page != pageImport || a.needsSetup {
 		t.Fatalf("first import: %v, page=%d setup=%v", err, a.page, a.needsSetup)
 	}
 	if err := tt.Click("首页"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	homeAction(t, tt, "添加第一份素材")
-	if _, ok := tt.AccessByRole(ui.RoleButton, "开始练习"); ok {
-		t.Fatal("an empty library must not offer a fake practice")
+	homeAction(t, tt, "选择其他素材")
+	if _, ok := tt.AccessByRole(ui.RoleButton, "开始练习 5 句"); ok {
+		t.Fatal("an empty library offers the first lesson, not a practice of its own")
 	}
 }
 
@@ -70,7 +70,7 @@ func TestHomeActionReadyStartsSuggestedMediaAndOffersLibrary(t *testing.T) {
 		t.Run(fmt.Sprintf("%dx%d", size[0], size[1]), func(t *testing.T) {
 			a := homeActionApp(t)
 			tt := ui.NewTester(a.view, size[0], size[1])
-			action := homeAction(t, tt, "开始练习")
+			action := homeAction(t, tt, "开始练习 5 句")
 			if !tt.HasText(a.items[0].Episode.Title) || !tt.HasText(a.items[0].Episode.Source) || !tt.HasText("第 1 / 5 句 · 00:00") {
 				t.Fatal("the suggestion must identify its actual media and starting position")
 			}
@@ -84,7 +84,7 @@ func TestHomeActionReadyStartsSuggestedMediaAndOffersLibrary(t *testing.T) {
 			if err := tt.Click("首页"); err != nil {
 				t.Fatal(err)
 			}
-			if err := tt.Click("开始练习"); err != nil {
+			if err := tt.Click("开始练习 5 句"); err != nil {
 				t.Fatal(err)
 			}
 			if a.page != pageStudy || a.item() == nil || a.item().Episode.ID != "synthetic-study" || a.player == nil || a.player.Playing() || a.playWhenReady {
@@ -123,7 +123,7 @@ func TestHomeActionRestoresUnfinishedSavedEpisodeInsteadOfCurrentSelection(t *te
 	if !tt.HasText("第 3 / 5 句 · 00:11") {
 		t.Fatal("resume must describe the saved sentence and position")
 	}
-	if err := tt.Click("继续上次练习"); err != nil {
+	if err := tt.Click(startLabel(a)); err != nil {
 		t.Fatal(err)
 	}
 	if a.page != pageStudy || a.item().Episode.ID != unfinished.Episode.ID || a.answer != unfinished.Session.Drafts["3"] ||
@@ -154,7 +154,7 @@ func TestHomeActionPlayingEpisodeKeepsPlayerDraftAndRange(t *testing.T) {
 	}
 	a.page = pageHome
 	tt := ui.NewTester(a.view, 1340, 900)
-	if err := tt.Click("继续上次练习"); err != nil {
+	if err := tt.Click(startLabel(a)); err != nil {
 		t.Fatal(err)
 	}
 	if a.page != pageStudy || a.current != 0 || a.player != player || !player.Playing() || a.answer != "the current unsaved answer" || a.item().Session.Position != 11.25 {
@@ -200,7 +200,7 @@ func TestHomeActionAvailableMediaWinsOverMissingRecentTaskAndPendingJobs(t *test
 	a.items = append(a.items, missing)
 	a.jobs = []*importJob{{item: library.ShowItem{GUID: "waiting", Title: "Downloading episode"}, status: "排队中"}}
 	tt := ui.NewTester(a.view, 1120, 760)
-	if err := tt.Click("开始练习"); err != nil || a.page != pageStudy || a.item().Episode.ID != "synthetic-study" {
+	if err := tt.Click("开始练习 5 句"); err != nil || a.page != pageStudy || a.item().Episode.ID != "synthetic-study" {
 		t.Fatalf("available media must win over missing task and pending download: %v", err)
 	}
 	if len(a.jobs) != 1 {
@@ -229,7 +229,7 @@ func TestHomeActionPendingOnlyShowsRealPreparationStatus(t *testing.T) {
 			if status != "" && !tt.HasText(status) {
 				t.Fatalf("actual preparation status %q is hidden", status)
 			}
-			for _, label := range []string{"开始练习", "继续上次练习", "添加第一份素材"} {
+			for _, label := range []string{"开始练习 5 句", "继续练习 4 句", "开始练习", "选择其他素材"} {
 				if _, ok := tt.AccessByRole(ui.RoleButton, label); ok {
 					t.Fatalf("pending content must not offer %q", label)
 				}
@@ -257,7 +257,7 @@ func TestHomeActionSidebarImportUsesNavigationSelectionInBothSizes(t *testing.T)
 			if info := homeAction(t, tt, "添加素材"); info.Current != ui.CurrentPage || info.Checked {
 				t.Fatal("import must report its selected page")
 			}
-			if err := tt.Click("已下载"); err != nil {
+			if err := tt.Click("素材库"); err != nil {
 				t.Fatal(err)
 			}
 			if info := homeAction(t, tt, "添加素材"); info.Current != ui.CurrentNone || info.Checked {
@@ -315,7 +315,7 @@ func TestHomeActionLegacySessionKeepsItsActualPositionAndDraft(t *testing.T) {
 		Drafts: map[string]string{"3": "legacy saved answer"}}
 	saveHomeItem(t, a, a.items[0])
 	tt := ui.NewTester(a.view, 1340, 900)
-	if err := tt.Click("继续上次练习"); err != nil {
+	if err := tt.Click(startLabel(a)); err != nil {
 		t.Fatal(err)
 	}
 	if a.page != pageStudy || a.item().Session.Position != 11.25 || a.segment().ID != "3" || a.answer != "legacy saved answer" ||
@@ -352,7 +352,7 @@ func TestHomeActionPlayingEpisodeAdvertisesWhereItIsPlaying(t *testing.T) {
 	if !tt.HasText("第 5 / 5 句 · 00:22") {
 		t.Fatal("the homepage must describe the sentence being played")
 	}
-	if err := tt.Click("继续上次练习"); err != nil {
+	if err := tt.Click(startLabel(a)); err != nil {
 		t.Fatal(err)
 	}
 	if a.page != pageStudy || a.player != player || a.segment().ID != "5" {

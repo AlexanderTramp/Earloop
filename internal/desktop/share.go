@@ -102,7 +102,7 @@ func shareCard(c *ui.Context, d shareData) {
 	ui.Column(c).Fill().Background(shareBackground).TextColor(ink).Padding(40).Gap(space5).AlignItems(ui.Center).Children(func() {
 		ui.Row(c).Gap(space2).AlignItems(ui.Center).Children(func() {
 			brandIcon(c, 26, d.total >= progress.LoopLevel)
-			ui.Text(c, "Earloop").FontSize(fontHeading).Bold().TextColor(ink)
+			ui.Text(c, "Earloop").FontSize(fontHeading).LetterSpacing(trackingFor(fontHeading, "Earloop")).Bold().TextColor(ink)
 		})
 		ui.Column(c).Gap(space2).AlignItems(ui.Center).Padding(space5, 0, 0, 0).Children(func() {
 			ui.Text(c, fmt.Sprintf("Lv.%d", progress.Level(d.total))).FontSize(64).Bold().TextColor(shareLevelColor(rank))

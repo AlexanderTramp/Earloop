@@ -1,0 +1,46 @@
+open-learner-dict — dictionary data
+
+Source: https://github.com/greypapl/open-learner-dict (release v1.1.0, jsonl package)
+Copyright (c) 2026 greypapl / open-learner-dict contributors
+License: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
+         https://creativecommons.org/licenses/by-sa/4.0/legalcode
+
+The senses, phonetics, CEFR levels and bilingual examples in en.json.gz come from
+this dataset. Its definitions, English glosses, register labels, CEFR estimates
+and examples were written and reviewed by large language models (see the
+dataset's NOTICE.md and each entry's `meta`).
+
+Changes made by Earloop (scripts/build_dict.py): only the headwords ECDICT
+selects are kept; each entry is cut to at most six sense lines of 90 characters
+and at most two examples of 140 characters; register and domain labels are
+shortened to a bracketed word; the phonetic is the dataset's US pronunciation.
+No sense or example was rewritten.
+
+Under CC BY-SA 4.0 the adapted data (internal/dict/en.json.gz) is distributed
+under the same licence. The Earloop source code stays under the MIT License.
+
+The full text of the dataset's own licence notice follows.
+
+----------------------------------------------------------------------------
+
+Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
+
+Copyright (c) 2026 greypapl / open-learner-dict contributors
+
+The dictionary data in this repository (`data/`, `work/merged/`, and all generated
+release packages: SQLite, JSONL, CSV, wordlists) is licensed under the
+Creative Commons Attribution-ShareAlike 4.0 International License.
+
+You are free to:
+- Share — copy and redistribute the material in any medium or format for any purpose, even commercially.
+- Adapt — remix, transform, and build upon the material for any purpose, even commercially.
+
+Under the following terms:
+- Attribution — You must give appropriate credit, provide a link to the license, and indicate if changes were made.
+- ShareAlike — If you remix, transform, or build upon the material, you must distribute your contributions under the same license as the original.
+
+Full legal text: https://creativecommons.org/licenses/by-sa/4.0/legalcode
+Human-readable summary: https://creativecommons.org/licenses/by-sa/4.0/
+
+Third-party upstream data attributions are listed in NOTICE.md.
+Code in this repository (`scripts/`) is separately licensed under the MIT License (see LICENSE).

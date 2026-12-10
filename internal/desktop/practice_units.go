@@ -12,8 +12,13 @@ type practiceState struct {
 	// Finished is set once the last sentence has been practised; the task
 	// area then shows the end screen until the learner goes on from it.
 	Finished bool
+	// RoundEnd is set when a round is done; the task area then shows what the
+	// round came to until the learner chooses another round or stops.
+	RoundEnd bool
 
 	cache unitCache
+	// sentences are the units that rounds count, in every mode.
+	sentences unitCache
 }
 
 // unitCache remembers the sentences derived from one transcript, so that the
@@ -24,7 +29,17 @@ type unitCache struct {
 	version string
 	count   int
 	pending bool
+	gaps    int
 	units   []study.PracticeUnit
+}
+
+// gapsOf is how many stretches of an episode's transcript are still to be
+// made, which change the sentences around them.
+func gapsOf(ep study.Episode) int {
+	if ep.Pending == nil {
+		return 0
+	}
+	return len(ep.Pending.Skipped)
 }
 
 // practiceUnitsActive says that the study page practises by whole sentences:
@@ -46,8 +61,8 @@ func (a *app) practiceUnits() []study.PracticeUnit {
 	ep := a.item().Episode
 	cache := &a.practice.cache
 	pending := ep.Pending != nil
-	if !cache.valid || cache.episode != ep.ID || cache.version != ep.TranscriptVersion || cache.count != len(ep.Segments) || cache.pending != pending {
-		*cache = unitCache{valid: true, episode: ep.ID, version: ep.TranscriptVersion, count: len(ep.Segments), pending: pending, units: practiceUnitsOf(ep)}
+	if !cache.valid || cache.episode != ep.ID || cache.version != ep.TranscriptVersion || cache.count != len(ep.Segments) || cache.pending != pending || cache.gaps != gapsOf(ep) {
+		*cache = unitCache{valid: true, episode: ep.ID, version: ep.TranscriptVersion, count: len(ep.Segments), pending: pending, gaps: gapsOf(ep), units: practiceUnitsOf(ep)}
 	}
 	return cache.units
 }
@@ -56,10 +71,15 @@ func (a *app) practiceUnits() []study.PracticeUnit {
 // after translations arrive, which the sentences carry.
 func (a *app) invalidatePracticeUnits() {
 	a.practice.cache = unitCache{}
+	a.practice.sentences = unitCache{}
 }
 
 func practiceUnitsOf(ep study.Episode) []study.PracticeUnit {
-	units := study.PracticeUnits(ep.Segments)
+	var gaps []study.Span
+	if ep.Pending != nil {
+		gaps = ep.Pending.Skipped
+	}
+	units := study.PracticeUnitsAround(ep.Segments, gaps)
 	if ep.Pending != nil && len(units) > 0 && !study.PracticeTailReady(units[len(units)-1]) {
 		units = units[:len(units)-1]
 	}

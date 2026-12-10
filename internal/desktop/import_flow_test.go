@@ -104,7 +104,7 @@ func TestSubscribeThenImportEpisodeFromLink(t *testing.T) {
 	if err := tt.Click("首页"); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.Click("开始练习"); err != nil || a.page != pageStudy || a.player != player || a.player == nil || a.player.Playing() || a.playWhenReady {
+	if err := tt.Click(startLabel(a)); err != nil || a.page != pageStudy || a.player != player || a.player == nil || a.player.Playing() || a.playWhenReady {
 		t.Fatalf("imported media must open the normal page, paused, with its existing player: %v, page %d", err, a.page)
 	}
 	a.openShow(show.ID)
@@ -192,6 +192,16 @@ func TestSidebarShowsImportProgressOnEveryPage(t *testing.T) {
 	for _, p := range []page{pageStudy, pageLibrary, pageSettings} {
 		a.page = p
 		tt := newTester(a, 1120, 760)
+		if p == pageStudy {
+			// The study page shows the rail: its spinner names the progress and unfolds the sidebar.
+			if _, ok := tt.AccessByRole(ui.RoleButton, "正在准备素材：正在下载音频 1.0 / 9.0 MB"); !ok {
+				t.Fatal("the rail hides the import progress")
+			}
+			if err := tt.Click("正在准备素材：正在下载音频 1.0 / 9.0 MB"); err != nil {
+				t.Fatal(err)
+			}
+			tt.Frame()
+		}
 		if !tt.HasText("正在下载音频 1.0 / 9.0 MB") {
 			t.Fatalf("page %d hides the import progress", p)
 		}

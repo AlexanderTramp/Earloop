@@ -74,6 +74,7 @@ func (a *app) queuePicture(episodeID string, video source.Video) {
 	episode := item.Episode
 	ctx, cancel := context.WithCancel(withPrefs(context.Background(), a.prefs))
 	a.pictures.cancels[episodeID] = cancel
+	a.clearFailure(failureKey{taskMedia, episodeID})
 	a.pictures.status[episodeID] = "正在准备视频画面"
 	report := a.progressReporter(func(text string) {
 		if _, busy := a.pictures.cancels[episodeID]; busy {
@@ -90,12 +91,14 @@ func (a *app) queuePicture(episodeID string, video source.Video) {
 		delete(a.pictures.status, episodeID)
 		switch {
 		case err == nil:
+			a.clearFailure(failureKey{taskMedia, episodeID})
 			a.pictures.ready[episodeID] = file
 			a.applyPictures()
 		case errors.Is(err, context.Canceled):
 		default:
 			recordError(a.dataDir, "视频画面下载失败："+err.Error())
 			a.notice = "视频画面没有下载成功，仍可听音频。" + err.Error()
+			a.noteFailure(failureKey{taskMedia, episodeID}, "视频画面（仍可听音频）："+err.Error(), func() { a.queuePicture(episodeID, video) })
 		}
 	})
 }

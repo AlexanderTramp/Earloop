@@ -93,12 +93,13 @@ func TestReviewRoundInstructsAndReportsOutcome(t *testing.T) {
 	}
 	a.page = pageHome
 	tt := ui.NewTester(a.view, 1120, 760)
-	studyClick(t, tt, "今日复习 · 1 句")
+	studyClick(t, tt, "复习 1 句")
 	reviewText(t, tt, "听原声，写下听到的英文。独立写对，这句就毕业；没写对，明天再测一次。", true)
 	reviewText(t, tt, a.item().Episode.Title+" · "+clock(card.Prompt.Start), true)
 	studyClick(t, tt, "查看原句")
 	reviewText(t, tt, "还没独立写对，明天再测一次", true)
-	studyClick(t, tt, "继续")
+	reviewText(t, tt, "已查看原句", true)
+	studyClick(t, tt, "完成复习")
 	reviewText(t, tt, "本轮已结束", true)
 	reviewText(t, tt, "1 句明天再测。", true)
 	reviewScreenshot(t, tt, "round-done-1120x760")
@@ -153,7 +154,7 @@ func TestReviewAnswerIsOneBoxPerWordLikeTheDictation(t *testing.T) {
 			a.page = pageHome
 			words := len(fieldsOf(card.Prompt.Text))
 			tt := ui.NewTester(a.view, size[0], size[1])
-			studyClick(t, tt, "今日复习 · 1 句")
+			studyClick(t, tt, "复习 1 句")
 			reviewText(t, tt, fmt.Sprintf("第 %d 个词", words), true)
 			reviewText(t, tt, fmt.Sprintf("第 %d 个词", words+1), false)
 			reviewScreenshot(t, tt, fmt.Sprintf("round-boxes-%dx%d", size[0], size[1]))
@@ -166,10 +167,12 @@ func TestReviewAnswerIsOneBoxPerWordLikeTheDictation(t *testing.T) {
 				t.Fatalf("answer = %q, want %q", a.review.round.answer, card.Prompt.Text)
 			}
 			tt.Key(0, ui.KeyEnter)
-			if !tt.HasText("独立听写通过 · 上次漏写的 6 个词这次写出来了 · 已掌握，不再出现在复习里") {
-				t.Fatalf("feedback is not one line: %q", tt.Texts())
+			for _, want := range []string{"本句已掌握", "上次漏写的 We、can、practise 等 6 个词，这次都写对了"} {
+				if !tt.HasText(want) {
+					t.Fatalf("feedback lacks %q: %q", want, tt.Texts())
+				}
 			}
-			studyClick(t, tt, "继续")
+			studyClick(t, tt, "完成复习")
 			reviewText(t, tt, "本轮已结束", true)
 		})
 	}

@@ -8,7 +8,9 @@ import (
 	"strings"
 	"testing"
 
+	"earloop/internal/library"
 	"earloop/internal/providers"
+	"earloop/internal/study"
 	"earloop/internal/tools"
 	"github.com/egoist/mygo/ui"
 )
@@ -130,7 +132,7 @@ func TestOfflineModelRowShowsPendingAndHidesWithoutRuntime(t *testing.T) {
 		a.openSettings(settingsTools)
 		tt := newTester(a, size[0], size[1])
 		tt.Frame()
-		if !tt.HasText("离线翻译模型  未下载，约 1.1 GB；启动应用时会自动下载") || !tt.HasText("立即下载") {
+		if !tt.HasText("离线翻译模型  未下载，约 1.1 GB；需要时会先询问") || !tt.HasText("立即下载") {
 			t.Fatalf("%v: pending model not shown: %v", size, tt.Texts())
 		}
 		saveScreenshot(t, tt, "offline-model-row", size)
@@ -143,13 +145,14 @@ func TestOfflineModelRowShowsPendingAndHidesWithoutRuntime(t *testing.T) {
 	}
 }
 
-func TestQueuedTranslationShowsTheModelDownload(t *testing.T) {
+func TestQueuedTranslationShowsTheModelDownloadInTheTaskCentre(t *testing.T) {
 	a := offlineModelApp(t)
+	a.items = []library.Item{{Episode: study.Episode{ID: "ep", Title: "Held", Segments: []study.Segment{{ID: "s1", Text: "Hello."}}}}}
 	a.model.running, a.model.done, a.model.total = true, 250, 1000
 	a.tr.queue = []string{"ep"}
-	tt := ui.NewTester(func(c *ui.Context) { a.translationProgress(c, "ep") }, 600, 80)
+	tt := ui.NewTester(func(c *ui.Context) { a.taskPanel(c, a.taskGroups()) }, 600, 420)
 	tt.Frame()
-	if !tt.HasText("正在下载离线翻译模型 · 25%") {
+	if !tt.HasText("离线翻译模型 · 25%") || !tt.HasText("等待离线翻译模型") {
 		t.Fatalf("a held translation does not show why it waits: %v", tt.Texts())
 	}
 }

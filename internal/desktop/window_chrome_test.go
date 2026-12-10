@@ -17,6 +17,7 @@ func TestRightWindowControlsKeepSidebarToggleInPlace(t *testing.T) {
 	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
 		t.Run(fmt.Sprintf("%dx%d", size[0], size[1]), func(t *testing.T) {
 			a := studyApp(t)
+			a.studySidebarOpen = true
 			tt := ui.NewTester(a.view, size[0], size[1])
 			tt.SetTitleBar(bar)
 			tt.Frame()
@@ -30,7 +31,7 @@ func TestRightWindowControlsKeepSidebarToggleInPlace(t *testing.T) {
 			tt.Frame()
 			tt.Advance(300 * time.Millisecond)
 			expand, ok := tt.AccessByRole(ui.RoleButton, "展开侧边栏")
-			if !a.prefs.CompactSidebar || !ok || expand.Bounds.Y != fold.Bounds.Y {
+			if !a.sidebarCompact() || !ok || expand.Bounds.Y != fold.Bounds.Y {
 				t.Fatalf("expand button moved out of the title band: %+v", expand.Bounds)
 			}
 			assertNear(t, "sidebar toggle centre", x, expand.Bounds.X+expand.Bounds.W/2)
@@ -38,7 +39,7 @@ func TestRightWindowControlsKeepSidebarToggleInPlace(t *testing.T) {
 			tt.ClickAt(x, y)
 			tt.Frame()
 			tt.Advance(300 * time.Millisecond)
-			if a.prefs.CompactSidebar {
+			if a.sidebarCompact() {
 				t.Fatal("the same location should reopen the sidebar")
 			}
 			for _, node := range tt.AccessAll() {
@@ -60,7 +61,7 @@ func TestWindowControlsShareTheTopBandWithoutOverlap(t *testing.T) {
 			t.Run(fmt.Sprintf("%dx%d/compact=%t", size[0], size[1], compact), func(t *testing.T) {
 				a := studyApp(t)
 				a.setMode(study.Watch)
-				a.prefs.CompactSidebar = compact
+				a.studySidebarOpen = !compact
 				tt := ui.NewTester(a.view, size[0], size[1])
 				tt.SetTitleBar(macBar)
 				tt.Frame()
@@ -97,7 +98,7 @@ func TestTopBandTipsOpenBelowTheWindowControls(t *testing.T) {
 		t.Run(fmt.Sprintf("compact=%t", compact), func(t *testing.T) {
 			a := studyApp(t)
 			a.setMode(study.Watch)
-			a.prefs.CompactSidebar = compact
+			a.studySidebarOpen = !compact
 			tt := ui.NewTester(a.view, 1340, 900)
 			tt.SetTitleBar(macBar)
 			tt.Frame()

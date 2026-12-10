@@ -11,12 +11,27 @@ import "github.com/egoist/mygo/ui"
 // 时，设置项保持原样，不加内边距和分隔线。
 var settingsCardRows = -1
 
-// settingsNav 渲染设置页左侧的分类导航。
+// settingsNav 渲染设置页顶部的分类标签：一行可换行的标签，选中项用品牌色底和描边，
+// 不再占用第二列左侧导航。
 func (a *app) settingsNav(c *ui.Context) {
-	ui.Column(c).Width(settingsNavWidth).Gap(space1).Children(func() {
+	ui.Row(c.Key("settings-tabs")).FillWidth().Wrap().Gap(space1).Children(func() {
 		for _, tab := range settingsTabs {
 			active := a.settingsTab == tab.value
-			if navItem(c, "settings-"+tab.name, tab.name, active, func() { sidebarIcon(c, tab.icon) }).Clicked() {
+			b := ui.ButtonBase(c.Key("settings-"+tab.name)).Label(tab.name).Height(heightControl).Padding(0, space3).Gap(space2).Radius(radiusControl).Border(1, ui.Transparent).TextColor(muted)
+			if active {
+				selectedStyle(b).TextColor(ink)
+			} else if b.Hovered() {
+				b.Background(well).TextColor(ink)
+			}
+			hue := muted
+			if active {
+				hue = accent
+			}
+			b.Children(func() {
+				ui.Icon(c, icons[tab.icon]).Size(15, 15).TextColor(hue)
+				ui.Text(c, tab.name).FontSize(fontSmall).Bold().SingleLine()
+			})
+			if b.Clicked() {
 				a.openSettings(tab.value)
 			}
 		}

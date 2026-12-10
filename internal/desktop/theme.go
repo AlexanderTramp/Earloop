@@ -1,12 +1,17 @@
 package desktop
 
-import "github.com/egoist/mygo/ui"
+import (
+	"unicode"
+
+	"github.com/egoist/mygo/ui"
+)
 
 // Design tokens. The app has one visual language: a white, grayscale
 // interface in the manner of the Codex desktop app. Colour carries no
 // meaning here; hierarchy comes from weight, size, fills and borders.
-// The one exception is the grammar analysis (grammar_sentence.go), whose
-// colours mark the roles of the words.
+// The exceptions are few: the grammar analysis (grammar_sentence.go), whose
+// colours mark the roles of the words, and the semantic pair good and bad
+// below, which tell right from wrong in the feedback of a reviewed sentence.
 // Views use only these tokens, never literal sizes or colours.
 
 // Colours: neutral grays only.
@@ -28,6 +33,7 @@ var (
 	accentActive = classicSkin.accentActive
 	onAccent     = classicSkin.onAccent   // text on accent
 	accentSoft   = classicSkin.accentSoft // fill of the selected entry
+	accentFg     = classicSkin.accent     // the accent as text: tuned to 4.5:1 on the grounds and on accentSoft
 	branded      = classicSkin.branded    // the accent is a colour, not the ink
 	shade        = classicSkin.shade      // shadows, see shadowOf
 	line         = classicSkin.line       // hairlines and borders
@@ -39,6 +45,17 @@ var (
 	veil         = ui.Hex("#FFFFFFF5") // covers a row while its episode is imported; setSkin sets it
 
 	onInkMuted = ui.Hex("#A6A6A6") // fine print on ink
+
+	// good and bad are the semantic colours, soft and quiet: good is right,
+	// mastered, and a word missed last time and written right now; bad is a
+	// mistake or a missed word. They colour text, a thin underline, a small
+	// badge and the wash behind a word, never a large surface, a button,
+	// progress or a selection, which keep the accent. A meaning always has
+	// a second cue (an icon, a word, an underline), so colour is never alone.
+	// goodSoft and badSoft are the washes behind a word. setSkin sets all
+	// four for the appearance, whatever the palette.
+	good, goodSoft = ui.Hex("#0F6B47"), ui.RGBA(15, 107, 71, .09)
+	bad, badSoft   = ui.Hex("#A82E1C"), ui.RGBA(168, 46, 28, .08)
 )
 
 // Type scale. Body text is 13 px, as in Codex; each step has one job.
@@ -52,6 +69,34 @@ const (
 )
 
 const lineHeight float32 = 1.5
+
+// Tracking of large type. Letters set big look loose, so the spacing of large
+// Latin type is tightened by a share of its size, as SF Pro does for its larger
+// optical sizes: 2% at fontHeading, growing to 4% at trackingFullSize, so that
+// the eye reads a headline as one shape and not as single letters. Body and
+// small type keep the font's own spacing.
+const (
+	trackingFrom     = fontHeading // the smallest size that is tightened
+	trackingFullSize = 40          // the size from which the tightening stops growing
+	trackingLeast    = 0.02
+	trackingMost     = 0.04
+)
+
+// trackingFor is the letter spacing, in DIPs, of text set at size: negative for
+// large Latin type, 0 for smaller type and for text with Han characters, which
+// sit in boxes of their own and read worse tightened.
+func trackingFor(size float32, text string) float32 {
+	if size < trackingFrom {
+		return 0
+	}
+	for _, r := range text {
+		if unicode.Is(unicode.Han, r) {
+			return 0
+		}
+	}
+	t := min((size-trackingFrom)/(trackingFullSize-trackingFrom), 1)
+	return -size * (trackingLeast + t*(trackingMost-trackingLeast))
+}
 
 // Spacing scale on a 4 px grid.
 const (
@@ -72,7 +117,6 @@ const (
 	railWidth     float32 = 64       // the sidebar folded into icons
 	stageRatio    float32 = 16.0 / 9 // the video stage
 
-	settingsNavWidth     float32 = 168 // category list on the settings page
 	settingsContentWidth float32 = 720 // the settings form never gets wider
 )
 

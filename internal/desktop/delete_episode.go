@@ -126,6 +126,14 @@ func (a *app) dropEpisode(id string) (gone study.Episode, ok bool) {
 	}
 	a.stopRecognition(id)
 	a.stopPicture(id)
+	a.pauseTranslation(id)
+	a.clearFailures(id)
+	delete(a.rec.paused, id)
+	delete(a.tr.paused, id)
+	delete(a.tr.intents, id)
+	if a.store != nil {
+		_ = a.store.Set("translate:"+id, "")
+	}
 	if err := a.store.DeleteEpisode(id); err != nil {
 		a.reportError("删除失败：" + err.Error())
 		return gone, false

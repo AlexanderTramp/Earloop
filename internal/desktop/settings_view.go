@@ -10,13 +10,13 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-const appVersion = "1.0.0"
+const appVersion = "1.1.0"
 
-// settingsPage 渲染设置：左侧是二级页面导航，右侧是当前页面的表单。
+// settingsPage 渲染设置：顶部是二级页面的分类标签，其下是当前页面的表单。
 func (a *app) settingsPage(c *ui.Context) {
-	ui.Row(c).Grow(1).FillWidth().Gap(space5).AlignItems(ui.Start).Children(func() {
+	ui.Column(c).Grow(1).FillWidth().Gap(space4).Children(func() {
 		a.settingsNav(c)
-		ui.Scroll(c.Key("settings-scroll")).Grow(1).FillHeight().Children(func() {
+		ui.Scroll(c.Key("settings-scroll")).Grow(1).FillWidth().Children(func() {
 			ui.Column(c).FillWidth().MaxWidth(settingsContentWidth).Gap(space5).Padding(space2, space3, space5, 0).Children(func() {
 				switch a.settingsTab {
 				case settingsLearn:
@@ -79,7 +79,26 @@ func (a *app) aboutSettings(c *ui.Context) {
 		settingRow(c, "应用版本", "", func() { ui.Text(c, appVersion).Font("monospace").FontSize(fontSmall) })
 		settingRow(c, "MyGo", "", func() { ui.Text(c, mygoVersion()).Font("monospace").FontSize(fontSmall) })
 	})
+	dictionarySources(c)
 	a.appUpdateSettings(c)
+}
+
+// dictionarySources credits the data behind the word card: CC BY-SA 4.0 asks
+// for the attribution, and the licence of the adapted data is named with it.
+func dictionarySources(c *ui.Context) {
+	sources := []struct{ id, name, status, url string }{
+		{"open-learner-dict", "释义、等级和例句", "open-learner-dict · CC BY-SA 4.0", "https://github.com/greypapl/open-learner-dict"},
+		{"ecdict", "词条、词形和考试词表", "ECDICT · MIT", "https://github.com/skywind3000/ECDICT"},
+	}
+	settingsSection(c, "词典数据", func() {
+		for _, s := range sources {
+			settingRow(c, s.name, s.status, func() {
+				if button(c, "dict-source-"+s.id, "查看来源", "", secondaryButton).Label("查看来源：" + s.status).Clicked() {
+					c.OpenURLThen(s.url, func(error) {})
+				}
+			})
+		}
+	})
 }
 
 func (a *app) clearAICache() {

@@ -20,38 +20,46 @@ type skin struct {
 	accentSoft                                    ui.Color // the fill of what is selected: the accent washed into the canvas
 	shade                                         ui.Color // the colour of shadows, before their opacity
 	branded                                       bool     // the accent is a colour of its own, not the ink
+	roles                                         roleSet  // the supporting hues (roles.go)
 }
 
 // Keep large surfaces white; reserve light gray for the sidebar and interaction
 // states so the interface stays bright without losing its visual hierarchy.
-var classicSkin = skin{
+var classicSkin = withGrayRoles(skin{
 	ink: ui.Hex("#0D0D0D"), inkHover: ui.Hex("#333333"), inkActive: ui.Hex("#4D4D4D"), onInk: ui.Hex("#FFFFFF"), muted: ui.Hex("#6B6B6B"),
 	line: ui.Hex("#E5E5E5"), canvas: ui.Hex("#FFFFFF"), sidebarBg: ui.Hex("#F4F4F4"), surface: ui.Hex("#FFFFFF"), well: ui.Hex("#F5F5F5"), press: ui.Hex("#EBEBEB"),
 	accent: ui.Hex("#0D0D0D"), accentHover: ui.Hex("#333333"), accentActive: ui.Hex("#4D4D4D"), onAccent: ui.Hex("#FFFFFF"), accentSoft: ui.Hex("#F5F5F5"), shade: ui.Hex("#000000"),
-}
+})
 
 // rainbowSkin keeps the grounds white and the text neutral, so that colour is
 // carried by what is on them: the top edge, primary buttons, the selected entry
 // of the sidebar, the page titles, progress bars and the calendar wear the
 // colours of the rainbow.
-var rainbowSkin = skin{
+var rainbowSkin = withRainbowRoles(skin{
 	ink: ui.Hex("#1F1E1C"), inkHover: ui.Hex("#3B3A37"), inkActive: ui.Hex("#55534F"), onInk: ui.Hex("#FFFFFF"), muted: ui.Hex("#6B6963"),
 	line: ui.Hex("#E5E5E5"), canvas: ui.Hex("#FFFFFF"), sidebarBg: ui.Hex("#FAFAFA"), surface: ui.Hex("#FFFFFF"), well: ui.Hex("#F5F5F5"), press: ui.Hex("#EBEBEB"),
 	accent: ui.Hex("#1F1E1C"), accentHover: ui.Hex("#3B3A37"), accentActive: ui.Hex("#55534F"), onAccent: ui.Hex("#FFFFFF"), accentSoft: ui.Hex("#F5F5F5"), shade: ui.Hex("#000000"),
-}
+})
 
 // classicDarkSkin is the grayscale in the dark appearance.
-var classicDarkSkin = skin{
+var classicDarkSkin = withGrayRoles(skin{
 	ink: ui.Hex("#F2F2F2"), inkHover: ui.Hex("#D9D9D9"), inkActive: ui.Hex("#BFBFBF"), onInk: ui.Hex("#0D0D0D"), muted: ui.Hex("#A3A3A3"),
 	line: ui.Hex("#333333"), canvas: ui.Hex("#141414"), sidebarBg: ui.Hex("#1B1B1B"), surface: ui.Hex("#1B1B1B"), well: ui.Hex("#242424"), press: ui.Hex("#2E2E2E"),
 	accent: ui.Hex("#F2F2F2"), accentHover: ui.Hex("#D9D9D9"), accentActive: ui.Hex("#BFBFBF"), onAccent: ui.Hex("#0D0D0D"), accentSoft: ui.Hex("#242424"), shade: ui.Hex("#000000"),
+})
+
+// withRainbowRoles gives the rainbow skin the blue, cyan, orange and violet of
+// the rainbow as its supporting hues.
+func withRainbowRoles(s skin) skin {
+	s.roles = rolesFrom(s, [roleCount]ui.Color{rainbowColors[5], rainbowColors[4], rainbowColors[1], rainbowColors[6]})
+	return s
 }
 
-// Ids of two colour themes: the grayscale, and the one a learner who has not
-// chosen gets: both are the grayscale.
+// Ids of two colour themes: the grayscale, which a learner chooses, and the
+// one a learner who has not chosen gets, Earloop's own colourful scheme.
 const (
 	themeClassic = "classic"
-	themeDefault = themeClassic
+	themeDefault = "earloop"
 )
 
 // themeID is the id of the colour theme in use: the chosen one, else the default.
@@ -184,6 +192,8 @@ func setSkin(s skin, dark bool) {
 	ink, inkHover, inkActive, onInk, muted = s.ink, s.inkHover, s.inkActive, s.onInk, s.muted
 	line, canvas, sidebarBg, surface, well, pressed = s.line, s.canvas, s.sidebarBg, s.surface, s.well, s.press
 	accent, accentHover, accentActive, onAccent, accentSoft, shade, branded = s.accent, s.accentHover, s.accentActive, s.onAccent, s.accentSoft, s.shade, s.branded
+	roles = s.roles
+	accentFg = tuned(toRGB(s.accent), toRGB(s.ink), roleTextContrast, s.canvas, s.sidebarBg, s.surface, s.accentSoft, s.well)
 	if dark {
 		veil, onInkMuted = withAlpha(s.canvas, .96), ui.Hex("#5C5C5C")
 		grammarGreen, grammarBlue, grammarRed = ui.Hex("#4FC48D"), ui.Hex("#95B6E7"), ui.Hex("#FF8470")
@@ -191,6 +201,8 @@ func setSkin(s skin, dark bool) {
 		grammarTints = []ui.Color{ui.RGBA(79, 196, 141, .10), ui.RGBA(79, 196, 141, .14), ui.RGBA(79, 196, 141, .18)}
 		grammarOpener = ui.RGBA(79, 196, 141, .28)
 		dayFew, daySome = ui.Hex("#4A3F1A"), ui.Hex("#7A5F12")
+		good, goodSoft = ui.Hex("#74DCAC"), ui.RGBA(116, 220, 172, .10)
+		bad, badSoft = ui.Hex("#FFB2A3"), ui.RGBA(255, 178, 163, .10)
 		return
 	}
 	veil, onInkMuted = withAlpha(s.canvas, .96), ui.Hex("#A6A6A6")
@@ -199,6 +211,8 @@ func setSkin(s skin, dark bool) {
 	grammarTints = []ui.Color{ui.RGBA(23, 122, 83, .08), ui.RGBA(23, 122, 83, .11), ui.RGBA(23, 122, 83, .13)}
 	grammarOpener = ui.RGBA(23, 122, 83, .2)
 	dayFew, daySome = ui.Hex("#FFF1C2"), ui.Hex("#FFDD7A")
+	good, goodSoft = ui.Hex("#0F6B47"), ui.RGBA(15, 107, 71, .09)
+	bad, badSoft = ui.Hex("#A82E1C"), ui.RGBA(168, 46, 28, .08)
 }
 
 // setRainbowTheme shows or hides the rainbow theme and remembers the choice.
@@ -224,10 +238,15 @@ func tintOf(key string) ui.Color {
 	return rainbowPastels[int(n%uint32(len(rainbowPastels)))]
 }
 
-// rainbowRule is the short bar under a page title in the rainbow theme.
-func rainbowRule(c *ui.Context) {
-	if rainbowOn {
+// titleRule is the short bar under a page title: the colours of the rainbow in
+// the rainbow theme, the accent in a colour theme, and nothing in the
+// grayscale.
+func titleRule(c *ui.Context) {
+	switch {
+	case rainbowOn:
 		ui.Box(c).Size(56, 3).Radius(2).LinearGradient(rainbowGradient(90))
+	case branded:
+		ui.Box(c).Size(40, 3).Radius(2).Background(accent)
 	}
 }
 
@@ -316,3 +335,8 @@ func (a *app) themeChip(c *ui.Context, theme themeChoice) {
 		a.savePreferences()
 	}
 }
+
+// accentText is the accent where it is text or a thin icon on a ground or on
+// the selected fill: the accent itself when it reads there, else nudged toward
+// the ink until it does.
+func accentText() ui.Color { return accentFg }

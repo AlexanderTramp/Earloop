@@ -56,7 +56,7 @@ type sentenceView struct {
 // drawSentence puts the sentence, marked up, in a line of rich text.
 func (a *app) drawSentence(c *ui.Context, sentence string, marks []grammar.Annotation) {
 	v := &sentenceView{runes: []rune(sentence), trunk: a.grammar.trunkOnly, slashes: a.grammar.slashes, words: 2, last: '.'}
-	line := ui.RichText(c.Key("grammar-sentence")).FillWidth().FontSize(fontHeading).LineHeight(2).TextAlign(ui.Center)
+	line := ui.RichText(c.Key("grammar-sentence")).FillWidth().FontSize(fontHeading).LetterSpacing(trackingFor(fontHeading, sentence)).LineHeight(2).TextAlign(ui.Center)
 	line.Children(func() { v.walk(c, 0, len(v.runes), grammar.Tree(marks), markContext{}) })
 }
 

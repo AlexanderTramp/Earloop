@@ -34,13 +34,13 @@ func TestSidebarHeaderAndFooterStayAvailableWhileSourcesScroll(t *testing.T) {
 			add, addOK := tt.AccessByRole(ui.RoleButton, "添加素材")
 			fold, foldOK := tt.AccessByRole(ui.RoleButton, "收起侧边栏")
 			settings, settingsOK := tt.AccessByRole(ui.RoleButton, "设置")
-			if !addOK || !foldOK || !settingsOK || add.Bounds.Y+add.Bounds.H > 80 || fold.Bounds.Y+fold.Bounds.H > 80 || settings.Bounds.Y < float32(size[1])/2 {
+			if !addOK || !foldOK || !settingsOK || add.Bounds.Y+add.Bounds.H > 160 || fold.Bounds.Y+fold.Bounds.H > 80 || settings.Bounds.Y < float32(size[1])/2 {
 				t.Fatal("sidebar header/footer actions are not anchored")
 			}
 			if !tt.HasText("实时新闻  8") || !tt.HasText("其他  12") {
 				t.Fatal("source groups did not retain their category counts")
 			}
-			libraryNav, libraryOK := tt.AccessByRole(ui.RoleButton, "已下载")
+			libraryNav, libraryOK := tt.AccessByRole(ui.RoleButton, "素材库")
 			subscriptions, subscriptionsOK := tt.AccessByRole(ui.RoleDisclosure, "订阅  20")
 			overview, overviewOK := tt.AccessByRole(ui.RoleButton, "订阅总览")
 			if !libraryOK || !subscriptionsOK || !overviewOK ||
@@ -51,7 +51,10 @@ func TestSidebarHeaderAndFooterStayAvailableWhileSourcesScroll(t *testing.T) {
 			assertNear(t, "subscriptions overview edge", overview.Bounds.X+overview.Bounds.W, libraryNav.Bounds.X+libraryNav.Bounds.W)
 			collection, _ := tt.AccessByRole(ui.RoleButton, "收藏")
 			reviews, _ := tt.AccessByRole(ui.RoleButton, "复习清单")
-			assertNear(t, "subscription row gap", subscriptions.Bounds.Y-collection.Bounds.Y-collection.Bounds.H, collection.Bounds.Y-reviews.Bounds.Y-reviews.Bounds.H)
+			assertNear(t, "navigation row gap", libraryNav.Bounds.H, collection.Bounds.H)
+			if reviews.Bounds.Y >= collection.Bounds.Y || libraryNav.Bounds.Y <= collection.Bounds.Y || subscriptions.Bounds.Y <= libraryNav.Bounds.Y {
+				t.Fatal("sections must run learning, material, discovery, then subscriptions")
+			}
 			if err := tt.Click("订阅  20"); err != nil || a.page != pageLibrary {
 				t.Fatalf("collapsing subscriptions must not navigate: %v", err)
 			}
@@ -73,7 +76,7 @@ func TestSidebarHeaderAndFooterStayAvailableWhileSourcesScroll(t *testing.T) {
 				t.Fatalf("subscriptions overview navigation failed: %v", err)
 			}
 			sidebarLayoutScreenshot(t, tt, "sidebar-subscriptions", size)
-			if err := tt.Click("已下载"); err != nil || a.page != pageLibrary {
+			if err := tt.Click("素材库"); err != nil || a.page != pageLibrary {
 				t.Fatalf("resource navigation failed: %v", err)
 			}
 			sidebarLayoutScreenshot(t, tt, "sidebar-grouped", size)

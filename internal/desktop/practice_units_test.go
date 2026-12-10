@@ -67,7 +67,7 @@ func TestPracticeUnitsGroupWithoutTranscriptOrLearningMutation(t *testing.T) {
 		t.Fatal("old fragment draft was lost or mistaken for a complete-sentence answer")
 	}
 	tt := ui.NewTester(a.view, 1120, 760)
-	if !tt.HasText("字幕  2 / 4") {
+	if !tt.HasText("2 / 4") {
 		t.Fatal("existing episode did not render its sentence position")
 	}
 	after, _ := json.Marshal(a.item().Episode)

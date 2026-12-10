@@ -63,7 +63,6 @@ func learningComponents(model, region string) []learningComponent {
 // It checks existing copies first; retry never downloads a completed step.
 func (a *app) prepareComponents() {
 	s := &a.components
-	s.visible = true
 	if s.busy || a.closed {
 		return
 	}
@@ -129,30 +128,6 @@ func (a *app) prepareComponents() {
 	})
 }
 
-func (a *app) componentSetupOverlay(c *ui.Context) {
-	if !a.components.visible || a.needsSetup {
-		return
-	}
-	ui.Overlay(c, func() {
-		ui.Box(c.Key("component-setup")).Absolute().Left(0).Right(0).Top(0).Bottom(0).Background(canvas).Center().Children(func() {
-			ui.Column(c).Width(560).Gap(space4).Children(func() {
-				ui.Text(c, "准备学习组件").FontSize(fontDisplay).Bold()
-				a.componentRows(c)
-				ui.Row(c).Gap(space2).Children(func() {
-					if !a.components.busy {
-						if button(c, "retry-components", "重试未完成的组件", "download", primaryButton).Clicked() {
-							a.prepareComponents()
-						}
-					}
-					if button(c, "browse-during-setup", "先浏览已有内容", "", secondaryButton).Clicked() {
-						a.components.visible = false
-					}
-				})
-			})
-		})
-	})
-}
-
 func (a *app) componentRows(c *ui.Context) {
 	for _, step := range a.components.steps {
 		settingsItem(c, func() { a.componentRow(c, step) })
@@ -193,6 +168,12 @@ func (a *app) componentSettings(c *ui.Context) {
 		return
 	}
 	settingsSection(c, "学习组件", func() {
+		if settingCheck(c, "prepare-all", "提前准备全部组件", &a.prefs.PrepareAll) {
+			a.savePreferences()
+			if a.prefs.PrepareAll {
+				a.prepareAhead()
+			}
+		}
 		a.componentRows(c)
 		if a.components.busy {
 			settingsNote(c, "正在准备，完成后即可添加素材。")

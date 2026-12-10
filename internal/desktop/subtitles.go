@@ -172,6 +172,9 @@ func (a *app) speechEngine(ctx context.Context, report func(string), language st
 		// Without a hint Whisper may answer in Traditional characters.
 		engine.Prompt = "以下是普通话的句子。"
 	}
+	if err = a.consent(ctx, report, tools.CrispASR, "model:"+model); err != nil {
+		return engine, model, err
+	}
 	for _, step := range []struct {
 		name string
 		path *string

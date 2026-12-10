@@ -205,9 +205,12 @@ func (a *app) worksheetQuiz(c *ui.Context) {
 			for i, option := range choice.Options {
 				a.worksheetOption(c, q, i, option, choice.Answer)
 			}
-			if _, answered := w.progress.Quiz[q]; !answered {
+			picked, answered := w.progress.Quiz[q]
+			if !answered {
 				return
 			}
+			verdictLine(c, fmt.Sprintf("worksheet-quiz-verdict-%d", q), picked == choice.Answer,
+				"答对了", "选错了，正确选项是 "+optionLetter(choice.Answer))
 			term, linked := choice.LinkedTerm()
 			if !linked {
 				return
@@ -234,9 +237,9 @@ func (a *app) worksheetOption(c *ui.Context, q, i int, option string, answer int
 		FillWidth().MinHeight(heightLarge).Padding(space2, space3).Radius(radiusControl).Border(1, line).TextColor(ink)
 	switch {
 	case right:
-		b.Border(2, ink)
+		b.Border(2, good).Background(goodSoft)
 	case wrong:
-		b.Background(well)
+		b.Border(2, bad).Background(badSoft)
 	case !answered && b.Hovered():
 		b.Background(well)
 	}
@@ -246,9 +249,9 @@ func (a *app) worksheetOption(c *ui.Context, q, i int, option string, answer int
 			ui.Text(c, option).Grow(1).FontSize(fontSmall).LineHeight(lineHeight).TextAlign(ui.Start)
 			switch {
 			case right:
-				icon(c, "check", 14)
+				ui.Icon(c, icons["check"]).Size(16, 16).TextColor(good)
 			case wrong:
-				icon(c, "close", 14)
+				ui.Icon(c, icons["close"]).Size(16, 16).TextColor(bad)
 			}
 		})
 	})
@@ -272,7 +275,12 @@ func (a *app) worksheetMatch(c *ui.Context) {
 			}
 			b := ui.ButtonBase(c.Key(fmt.Sprintf("worksheet-match-pick-%d", q))).Label(fmt.Sprintf("问题 %s 的回答：%s", optionLetter(q), label)).
 				FillWidth().MinHeight(heightControl).Padding(space1, space3).Radius(radiusControl).Border(1, line).TextColor(ink)
-			if b.Hovered() {
+			switch {
+			case answered && picked == match.Answers[q]:
+				b.Border(2, good).Background(goodSoft)
+			case answered:
+				b.Border(2, bad).Background(badSoft)
+			case b.Hovered():
 				b.Background(well)
 			}
 			b.Children(func() {
@@ -280,9 +288,9 @@ func (a *app) worksheetMatch(c *ui.Context) {
 					ui.Text(c, label).Grow(1).FontSize(fontSmall).LineHeight(lineHeight).TextColor(tone).TextAlign(ui.Start)
 					if answered {
 						if picked == match.Answers[q] {
-							icon(c, "check", 14)
+							ui.Icon(c, icons["check"]).Size(16, 16).TextColor(good)
 						} else {
-							icon(c, "close", 14)
+							ui.Icon(c, icons["close"]).Size(16, 16).TextColor(bad)
 						}
 					}
 					icon(c, "arrow-down", 14)
@@ -296,6 +304,10 @@ func (a *app) worksheetMatch(c *ui.Context) {
 					}
 				}
 			})
+			if answered {
+				verdictLine(c, fmt.Sprintf("worksheet-match-verdict-%d", q), picked == match.Answers[q],
+					"配对正确", "配错了，应为 "+match.Replies[match.Answers[q]])
+			}
 		})
 	}
 }
@@ -344,14 +356,19 @@ func (a *app) worksheetGapInput(c *ui.Context, i int, gap worksheet.Gap) {
 	if !answered {
 		return
 	}
-	ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
-		if gap.Accepts(typed) {
-			icon(c, "check", 14)
-			note(c, "正确")
-		} else {
-			icon(c, "close", 14)
-			note(c, "不对，正确答案是 "+gap.Answer)
-		}
+	verdictLine(c, fmt.Sprintf("worksheet-gap-verdict-%d", i), gap.Accepts(typed), "正确", "不对，正确答案是 "+gap.Answer)
+}
+
+// verdictLine is the verdict of an answered part of the worksheet: an icon, in
+// green or red, and a word, so that it reads without the colour.
+func verdictLine(c *ui.Context, key string, right bool, yes, no string) {
+	name, tone, text := "check-circle", good, yes
+	if !right {
+		name, tone, text = "close", bad, no
+	}
+	ui.Row(c.Key(key)).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
+		ui.Icon(c, icons[name]).Size(16, 16).TextColor(tone)
+		ui.Text(c, text).FontSize(fontSmall).TextColor(tone).Bold()
 	})
 }
 

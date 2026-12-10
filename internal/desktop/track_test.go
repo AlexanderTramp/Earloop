@@ -65,6 +65,8 @@ func TestBookmarkFromSentenceList(t *testing.T) {
 	tt := ui.NewTester(a.view, 1340, 900)
 
 	// A bookmark on another row saves that sentence and leaves playback where it was.
+	tt.Frame()
+	hoverSentence(t, tt, "b")
 	if err = tt.Click("标记句子 b"); err != nil {
 		t.Fatal(err)
 	}

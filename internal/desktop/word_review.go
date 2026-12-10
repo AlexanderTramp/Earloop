@@ -26,6 +26,9 @@ type wordRound struct {
 	slots     dictationSlots // the boxes of the answer, as in the dictation
 	revealed  bool
 	correct   bool
+	gaveUp    bool      // the learner chose 不记得, or left the answer empty
+	serial    int       // names the result on show, so each plays its entrance once
+	resultAt  time.Time // when the result on show was first drawn
 	right     int
 	forgotten int
 }
@@ -45,7 +48,7 @@ func (r *wordRound) progress() float64 { return float64(r.index) / float64(max(l
 
 func (r *wordRound) advance() {
 	r.index++
-	r.answer, r.revealed, r.correct = "", false, false
+	r.answer, r.revealed, r.correct, r.gaveUp = "", false, false, false
 }
 
 // wordProgress counts the saved words on day and lists the ids a round asks.
@@ -67,6 +70,7 @@ func (a *app) startWordReview(ids []string) {
 	if len(ids) == 0 {
 		return
 	}
+	a.noteWordBatch(study.ReviewDay(time.Now()), ids)
 	a.showReview()
 	a.review.round = nil
 	a.review.words = &wordRound{ids: ids}
@@ -97,7 +101,7 @@ func wordMeaning(w wordbook.Word) string {
 	}
 	var senses []string
 	for _, s := range dict.Senses(w.Meaning) {
-		senses = append(senses, strings.TrimSpace(s.Pos+" "+s.Text))
+		senses = append(senses, s.String())
 	}
 	return strings.Join(senses, "；")
 }
@@ -121,6 +125,11 @@ func wordOutcome(w wordbook.Word, correct bool, day int) string {
 }
 
 func (a *app) finishWordAnswer(r *wordRound, reveal bool) {
+	if r.revealed {
+		// The answer is checked: a second click, or Enter, does not check it
+		// again or sound again.
+		return
+	}
 	book := a.words()
 	w, ok := book.Words[r.id()]
 	if !ok {
@@ -131,10 +140,15 @@ func (a *app) finishWordAnswer(r *wordRound, reveal bool) {
 	a.saveWords()
 	a.stopWordAudio()
 	r.revealed, r.correct = true, correct
+	r.gaveUp = reveal || strings.TrimSpace(r.answer) == ""
+	r.serial++
+	r.resultAt = time.Time{}
 	if correct {
 		r.right++
+		a.resultCue(soundCorrect)
 	} else {
 		r.forgotten++
+		a.resultCue(soundMissed)
 	}
 }
 
@@ -203,24 +217,13 @@ func (a *app) wordRoundView(c *ui.Context, r *wordRound) {
 	})
 }
 
-// wordAnswerView is a word after its answer: the word, how the answer went
-// and the sentence it came from, in full.
+// wordAnswerView is a word after its answer: how it went, the word with its
+// reading, what was written against it, the sentence it came from in full and
+// what the answer did to the word's schedule.
 func (a *app) wordAnswerView(c *ui.Context, r *wordRound, w wordbook.Word, day int) {
-	head := w.ID
-	if w.IPA != "" {
-		head += "  /" + w.IPA + "/"
-	}
-	ui.Text(c, head).FillWidth().FontSize(fontHeading).Bold().TextAlign(ui.Center)
-	result := "没写对"
-	if r.correct {
-		result = "写对了"
-	} else if strings.TrimSpace(r.answer) == "" {
-		result = "没记起来"
-	}
-	note(c, result+" · "+wordOutcome(w, r.correct, day)).FillWidth().TextAlign(ui.Center)
-	if w.Sentence != "" {
-		ui.Text(c, w.Sentence).FillWidth().FontSize(fontBody).LineHeight(lineHeight).TextAlign(ui.Center)
-	}
+	res := wordResultOf(w, r.answer, r.correct, r.gaveUp, wordOutcome(w, r.correct, day))
+	res.reading = w.IPA
+	resultView(c, fmt.Sprintf("word-result-%s-%d", w.ID, r.serial), res, &r.resultAt, true)
 }
 
 // wordRoundActions is the one row of a word's task: hearing it on the left,
@@ -245,7 +248,7 @@ func (a *app) wordRoundActions(c *ui.Context, r *wordRound, w wordbook.Word) {
 		}
 		ui.Box(c).Grow(1)
 		if r.revealed {
-			button(c, "word-review-next", "继续", "next", secondaryButton).Height(heightLarge).OnClick(func() { a.nextWord(r) })
+			button(c, "word-review-next", "继续", "next", primaryButton).Height(heightLarge).AutoFocus().OnClick(func() { a.nextWord(r) })
 			return
 		}
 		button(c, "word-review-submit", "检查答案", "check", primaryButton).Height(heightLarge).Disabled(strings.TrimSpace(r.answer) == "").OnClick(func() { a.finishWordAnswer(r, false) })

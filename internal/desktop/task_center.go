@@ -1,0 +1,148 @@
+package desktop
+
+import (
+	"fmt"
+
+	"github.com/egoist/mygo/ui"
+)
+
+// taskPanelWidth is the width of the task centre's panel.
+const taskPanelWidth float32 = 360
+
+// taskEntry is the entry to the task centre at the foot of the sidebar: an
+// icon and a count, whichever way the sidebar is folded, and nothing when no
+// material has anything in the background. It opens the panel of every
+// material's stages (taskPanel) above itself.
+func (a *app) taskEntry(c *ui.Context, rail bool) {
+	groups := a.taskGroups()
+	if len(groups) == 0 {
+		a.tasksOpen = false
+		return
+	}
+	label := fmt.Sprintf("后台任务，%d 项", len(groups))
+	var entry ui.Element
+	if rail {
+		entry = railItemWith(c, "open-tasks", label, "tasks", a.tasksOpen, -1, func() {
+			ui.Box(c.Key("open-tasks-count")).Absolute().Top(-space1).Right(-space1).IgnoreInput(true).Children(func() { countPill(c, len(groups)) })
+		})
+	} else {
+		entry = sidebarNavStyle(ui.ButtonBase(c.Key("open-tasks")).Label(label), a.tasksOpen)
+		entry.Children(func() {
+			ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
+				sidebarIcon(c, "tasks", muted)
+				ui.Text(c, "后台任务").FontSize(fontBody).SingleLine().Grow(1).TextAlign(ui.Start)
+				countPill(c, len(groups))
+			})
+		})
+	}
+	entry.Shrink(0)
+	if entry.Clicked() {
+		a.tasksOpen = !a.tasksOpen
+	}
+	ui.Popover(c.Key("tasks-popover"), entry, &a.tasksOpen, func() {
+		a.taskPanel(c, groups)
+	})
+}
+
+// taskPanel lists the materials with something in the background, each with
+// its stages: what the stage is, where it stands, and the actions that apply.
+func (a *app) taskPanel(c *ui.Context, groups []taskGroup) {
+	ui.Scroll(c.Key("tasks-scroll")).Width(taskPanelWidth).MaxHeight(420).Children(func() {
+		ui.Column(c.Key("tasks")).FillWidth().Children(func() {
+			for i, g := range groups {
+				if i > 0 {
+					divider(c)
+				}
+				a.taskGroupView(c, g)
+			}
+		})
+	})
+}
+
+// taskGroupView is one material of the task centre.
+func (a *app) taskGroupView(c *ui.Context, g taskGroup) {
+	ui.Column(c.Key("task-group-" + g.key)).FillWidth().Padding(space3).Gap(space2).Children(func() {
+		ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
+			ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+				ui.Text(c, g.title).FontSize(fontBody).Bold().SingleLine().Tooltip(g.title)
+				if g.source != "" {
+					caption(c, g.source).SingleLine()
+				}
+			})
+			if g.enter != nil && !a.studyOpenOn(g.key) {
+				button(c, "task-enter-"+g.key, "进入学习", "", groupedButton).Height(28).Padding(0, space2).OnClick(func() {
+					a.tasksOpen = false
+					g.enter()
+				})
+			}
+		})
+		for _, stage := range g.stages {
+			a.taskStageView(c, g, stage)
+		}
+	})
+}
+
+// taskStageView is one stage: its name and state, the line saying where it
+// stands, a thin line of progress when the progress is known, and its actions.
+func (a *app) taskStageView(c *ui.Context, g taskGroup, s taskStage) {
+	key := fmt.Sprintf("task-%s-%d", g.key, s.kind)
+	ui.Column(c.Key(key)).FillWidth().Gap(space1).Children(func() {
+		ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, s.kind.label()).FontSize(fontSmall).Bold().SingleLine()
+			caption(c, s.state.label()).SingleLine().Grow(1)
+			a.taskActions(c, key, g.title, s)
+		})
+		if s.detail != "" {
+			caption(c, s.detail).SingleLine().Tooltip(s.detail)
+		}
+		if s.state == taskRunning && s.fraction >= 0 {
+			progressBar(c, float32(s.fraction))
+		}
+		if len(s.extras) > 0 {
+			ui.Row(c).FillWidth().Gap(space1).Wrap().Children(func() {
+				for i, extra := range s.extras {
+					button(c, fmt.Sprintf("%s-extra-%d", key, i), extra.label, "", groupedButton).Height(28).Padding(0, space2).OnClick(func() {
+						a.tasksOpen = false
+						extra.do()
+					})
+				}
+			})
+		}
+	})
+}
+
+// taskActions are the actions that apply to a stage, icons together at its end.
+func (a *app) taskActions(c *ui.Context, key, title string, s taskStage) {
+	type action struct {
+		suffix, label, icon string
+		do                  func()
+	}
+	var actions []action
+	if s.pause != nil {
+		actions = append(actions, action{"pause", "暂停" + s.kind.label() + " " + title, "pause", s.pause})
+	}
+	if s.resume != nil {
+		actions = append(actions, action{"resume", "继续" + s.kind.label() + " " + title, "play", s.resume})
+	}
+	if s.retry != nil {
+		actions = append(actions, action{"retry", "重试" + s.kind.label() + " " + title, "refresh", s.retry})
+	}
+	if s.cancel != nil {
+		actions = append(actions, action{"cancel", "取消" + s.kind.label() + " " + title, "close", s.cancel})
+	}
+	if s.dismiss != nil {
+		actions = append(actions, action{"dismiss", "忽略" + s.kind.label() + "失败 " + title, "close", s.dismiss})
+	}
+	for _, act := range actions {
+		if iconAction(c, key+"-"+act.suffix, act.label, act.icon).Size(24, 24).Clicked() {
+			act.do()
+		}
+	}
+}
+
+// studyOpenOn reports whether the study page is showing the episode of the
+// material with this key, which has no use for a way in.
+func (a *app) studyOpenOn(key string) bool {
+	item := a.item()
+	return a.page == pageStudy && item != nil && item.Episode.ID == key
+}

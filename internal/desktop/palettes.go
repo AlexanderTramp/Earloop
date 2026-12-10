@@ -28,10 +28,19 @@ type tones struct {
 // settings shows them. The first is the default.
 var colorPalettes = []colorPalette{
 	{
+		// Earloop's own scheme: a deep orange brand on white paper with a
+		// light gray reading column, and sky, teal, gold and magenta as its
+		// supporting hues.
+		id: "earloop", name: "Earloop",
+		light:  tones{canvas: "#FFFFFF", sidebar: "#F6F5F4", surface: "#FFFFFF", ink: "#1F1B18", accent: "#C45116"},
+		dark:   tones{canvas: "#171513", sidebar: "#1F1C1A", surface: "#252220", ink: "#F3EEE9", accent: "#C45116"},
+		others: []string{"#1B7FD1", "#0E8F86", "#B7850B", "#C0307F"},
+	},
+	{
 		id: "gruvbox", name: "Gruvbox",
-		light:  tones{canvas: "#FBF1C7", sidebar: "#EBDBB2", surface: "#F9F5D7", ink: "#3C3836", accent: "#D65D0E"},
-		dark:   tones{canvas: "#282828", sidebar: "#32302F", surface: "#3C3836", ink: "#EBDBB2", accent: "#D65D0E"},
-		others: []string{"#CC241D", "#D79921", "#98971A", "#689D6A", "#458588", "#B16286"},
+		light:  tones{canvas: "#FBF1C7", sidebar: "#EBDBB2", surface: "#F9F5D7", ink: "#3C3836", accent: "#79740E"},
+		dark:   tones{canvas: "#282828", sidebar: "#32302F", surface: "#3C3836", ink: "#EBDBB2", accent: "#79740E"},
+		others: []string{"#CC241D", "#D65D0E", "#D79921", "#98971A", "#689D6A", "#458588", "#B16286"},
 	},
 	{
 		id: "solarized", name: "Solarized",
@@ -170,6 +179,7 @@ func (p colorPalette) skinOf(dark bool) skin {
 		s.well, s.press, s.line = mix(sidebar, s.ink, wellDark), mix(sidebar, s.ink, pressDark), mix(sidebar, s.ink, lineDark)
 		s.muted = tuned(mixRGB(toRGB(s.ink), toRGB(canvas), .38), white, mutedContrast, canvas, sidebar, s.well, s.press, s.accentSoft)
 		s.shade = mix(canvas, black.color(), .6)
+		s.roles = rolesFrom(s, pickHues(p.colors()))
 		return s
 	}
 	s.surface = mix(canvas, white.color(), .5)
@@ -183,6 +193,7 @@ func (p colorPalette) skinOf(dark bool) skin {
 	s.well, s.press, s.line = mix(sidebar, s.ink, wellLight), mix(sidebar, s.ink, pressLight), mix(sidebar, s.ink, lineLight)
 	s.muted = tuned(mixRGB(toRGB(s.ink), toRGB(canvas), .4), black, mutedContrast, canvas, sidebar, s.well, s.press, s.accentSoft)
 	s.shade = mix(s.ink, black.color(), .5)
+	s.roles = rolesFrom(s, pickHues(p.colors()))
 	return s
 }
 

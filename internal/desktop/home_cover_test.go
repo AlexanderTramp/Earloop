@@ -46,7 +46,7 @@ func TestHomeActionCoverAndFallbackKeepPracticeAvailable(t *testing.T) {
 				if !ok || picture.W <= 0 || picture.H <= 0 {
 					t.Fatal("practice card has no cover/placeholder")
 				}
-				start := homeAction(t, tt, "继续上次练习")
+				start := homeAction(t, tt, startLabel(a))
 				choose := homeAction(t, tt, "换一份素材")
 				title, titleOK := tt.Find(item.Episode.Title)
 				feed, feedOK := tt.Find("订阅更新")
@@ -81,7 +81,7 @@ func TestHomeActionCoverAndFallbackKeepPracticeAvailable(t *testing.T) {
 					}
 				}
 				id := item.Episode.ID
-				if err := tt.Click("继续上次练习"); err != nil || a.page != pageStudy || a.item().Episode.ID != id {
+				if err := tt.Click(startLabel(a)); err != nil || a.page != pageStudy || a.item().Episode.ID != id {
 					t.Fatalf("cover state blocked practice: %v", err)
 				}
 			})

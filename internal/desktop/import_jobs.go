@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"earloop/internal/library"
-	"github.com/egoist/mygo/ui"
 )
 
 // maxRunningImports is how many episodes download and transcribe at once;
@@ -20,10 +19,15 @@ const maxRunningImports = 2
 // side, each with its own progress, so that the rows of the episodes and the
 // sidebar can show every one of them.
 type importJob struct {
-	show       library.Show
-	item       library.ShowItem
-	status     string
-	fraction   float64
+	show     library.Show
+	item     library.ShowItem
+	status   string
+	fraction float64
+	// known says the fraction is what the download reported, not a guess
+	// from the stage.
+	known bool
+	// open says the learner waits for the episode on a page that opens it.
+	open       bool
 	running    bool
 	cancelling bool
 	cancel     context.CancelFunc
@@ -51,7 +55,8 @@ func (a *app) enqueueImport(show library.Show, item library.ShowItem) {
 	if a.jobFor(show.ID, item.GUID) != nil {
 		return
 	}
-	a.jobs = append(a.jobs, &importJob{show: show, item: item, status: "排队中"})
+	a.clearFailure(downloadKey(show.ID, item.GUID))
+	a.jobs = append(a.jobs, &importJob{show: show, item: item, status: "排队中", open: a.opening.matches(show, item)})
 	a.pumpJobs()
 }
 
@@ -64,7 +69,7 @@ func (a *app) pumpJobs() {
 			switch {
 			case j.running:
 				running++
-			case next == nil && !a.importCleanupPending(j):
+			case !a.importCleanupPending(j) && (next == nil || j.open && !next.open):
 				next = j
 			}
 		}
@@ -117,31 +122,62 @@ func (a *app) jobReporter(j *importJob) func(string) {
 		}
 		j.status = text
 		j.fraction = max(j.fraction, jobFraction(text))
+		j.known = j.known || progressReported(text)
 	})
 }
 
-// finishJob stores a finished job's episode and starts the next one.
+// finishJob stores a finished job's episode and starts the next one. The
+// episode opens only for a learner who is still waiting for it on the page they
+// asked from (see opening); otherwise it is added to the library and nothing
+// else changes, whatever is playing or open.
 func (a *app) finishJob(j *importJob, out outcome, err error) {
 	a.removeJob(j)
 	title := j.item.Title
+	wanted := a.wanted(j)
 	switch {
 	case j.cancelling:
 		// The click already reported cancellation. Ignore late results.
 	case errors.Is(err, context.Canceled):
+		a.dropFirstLesson(j.item.GUID)
+		a.clearOpening(j)
 		a.notice = "已取消准备《" + title + "》。"
 	case err != nil:
+		a.failFirstLesson(j.item.GUID)
 		a.reportError(fmt.Sprintf("准备《%s》失败：%s", title, err.Error()))
+		a.keepFailure(taskFailure{key: downloadKey(j.show.ID, j.item.GUID), title: title, source: j.show.Title, message: err.Error(),
+			retry: func() { a.retryDownload(j.show, j.item) }})
 	default:
-		// An episode the user asked for opens when it is ready, unless
-		// something else is playing.
-		out.stay = a.player != nil && a.player.Playing()
+		a.clearFailure(downloadKey(j.show.ID, j.item.GUID))
+		out.stay = !wanted
 		before := a.err
 		a.applyOutcome(out)
+		if wanted {
+			a.opening = nil
+		}
 		if a.err == before {
 			a.notice = "素材已添加：《" + title + "》。"
 		}
+		a.beginFirstLesson(j.item.GUID, importedEpisodeID(out, j.item.GUID))
 	}
 	a.pumpJobs()
+}
+
+// clearOpening ends the wait for the episode of j.
+func (a *app) clearOpening(j *importJob) {
+	if a.opening.matches(j.show, j.item) {
+		a.opening = nil
+	}
+}
+
+// importedEpisodeID is the ID of the episode an outcome brought for the show
+// item with this GUID, or empty if it brought none.
+func importedEpisodeID(out outcome, guid string) string {
+	for _, imported := range out.episodes {
+		if imported.guid == guid {
+			return imported.episode.ID
+		}
+	}
+	return ""
 }
 
 func (a *app) removeJob(j *importJob) {
@@ -158,6 +194,8 @@ func (a *app) cancelJob(j *importJob) {
 	if j.cancelling {
 		return
 	}
+	a.dropFirstLesson(j.item.GUID)
+	a.clearOpening(j)
 	if j.running {
 		j.cancelling = true
 		j.cancel()
@@ -181,6 +219,12 @@ var (
 	percentInText  = regexp.MustCompile(`(\d+)%`)
 	streamProgress = regexp.MustCompile(`^正在下载(视频|音频) (\d+(?:\.\d+)?)%`)
 )
+
+// progressReported says that the status of a download carries a figure it
+// measured, and not only the stage it is in.
+func progressReported(text string) bool {
+	return streamProgress.MatchString(text) || megabytes.MatchString(text) || percentInText.MatchString(text)
+}
 
 // jobFraction estimates how far an import is from what its status says, in
 // [0, 1], or 0 when the text says nothing about progress. The stages are
@@ -213,64 +257,4 @@ func jobFraction(text string) float64 {
 		return .1
 	}
 	return 0
-}
-
-// jobOverlay veils an episode's row while it is queued or importing, with its
-// progress. The veil takes the clicks, so the row cannot start the import a
-// second time. Draw it as the last child of a box holding the row.
-func (a *app) jobOverlay(c *ui.Context, showID, guid string) {
-	j := a.jobFor(showID, guid)
-	if j == nil {
-		return
-	}
-	key := "job-" + showID + guid
-	ui.ButtonBase(c.Key(key)).Label("正在准备 " + j.item.Title).Absolute().Top(0).Right(0).Bottom(0).Left(0).Background(veil).Children(func() {
-		ui.Row(c).FillWidth().Padding(0, space4+heightControl, 0, space4).Gap(space3).AlignItems(ui.Center).Children(func() {
-			if !j.running {
-				ui.Spinner(c)
-			}
-			ui.Column(c).Grow(1).Gap(space2).Children(func() {
-				ui.Text(c, j.status).FontSize(fontSmall).TextColor(ink).SingleLine().TextAlign(ui.Start)
-				progressBar(c, float32(j.fraction))
-			})
-		})
-	})
-	iconAction(c, "cancel-"+key, "取消准备 "+j.item.Title, "close").Absolute().Right(space2).Top(space2).OnClick(func() { a.cancelJob(j) })
-}
-
-// jobList shows every queued and running import in the sidebar, whichever
-// page is open.
-func (a *app) jobList(c *ui.Context) {
-	count := a.visibleImportCount()
-	if count == 0 {
-		return
-	}
-	const shown = 4
-	ui.Column(c.Key("job-list")).FillWidth().Padding(space3).Gap(space3).Margin(0, 0, space2, 0).Background(canvas).Border(1, line).Radius(radiusControl).Children(func() {
-		ui.Text(c, fmt.Sprintf("准备素材  %d", count)).FontSize(fontSmall).Bold()
-		visible := 0
-		for _, j := range a.jobs {
-			if j.cancelling {
-				continue
-			}
-			if visible == shown {
-				caption(c, fmt.Sprintf("还有 %d 个在等待…", count-shown))
-				break
-			}
-			visible++
-			a.jobRow(c, j)
-		}
-	})
-}
-
-func (a *app) jobRow(c *ui.Context, j *importJob) {
-	key := "sidebar-job-" + j.show.ID + j.item.GUID
-	ui.Column(c.Key(key)).FillWidth().Gap(space1).Children(func() {
-		ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, j.item.Title).FontSize(fontSmall).SingleLine().Grow(1)
-			iconAction(c, "sidebar-cancel-"+j.show.ID+j.item.GUID, "取消准备 "+j.item.Title, "close").Size(24, 24).OnClick(func() { a.cancelJob(j) })
-		})
-		progressBar(c, float32(j.fraction))
-		caption(c, j.status).SingleLine()
-	})
 }

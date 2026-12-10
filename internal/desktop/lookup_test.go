@@ -59,7 +59,7 @@ func TestClickingAWordOpensItsCardAndSavesIt(t *testing.T) {
 	if err := tt.Click("emerging"); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"emerge", "/i'mə:dʒ/", "浮现", "认识", "加入生词本"} {
+	for _, want := range []string{"emerge", "/ɪˈmɝdʒ/", "B2", "出现, 浮现, 露出", "太阳从云层后面露了出来。", "认识", "加入生词本"} {
 		if !tt.HasText(want) {
 			t.Fatalf("the card lacks %q; texts: %q", want, tt.Texts())
 		}

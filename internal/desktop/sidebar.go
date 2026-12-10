@@ -9,6 +9,7 @@ import (
 	"earloop/internal/library"
 	"earloop/internal/study"
 	"github.com/egoist/mygo/ui"
+	"time"
 )
 
 // page 表示主区域当前展示的一级页面，所有入口都集中在左侧边栏。
@@ -75,49 +76,116 @@ func (a *app) openSettings(tab settingsTab) {
 	a.settingsTab = tab
 }
 
+// navEntry is one destination of the sidebar and of its folded rail.
+type navEntry struct {
+	key, label, icon string
+	active           bool
+	badge            int // a count to show beside the label; 0 shows none
+	open             func()
+}
+
+// navSection groups destinations under one name and one supporting hue.
+type navSection struct {
+	name    string
+	role    int
+	entries []navEntry
+}
+
+// navSections are the destinations of the sidebar in the order of the learner's
+// day: 学习 (what to practise), 资料 (where the material is), 发现 (where more
+// comes from). The subscriptions, which are a list of their own, follow them.
+func (a *app) navSections() []navSection {
+	learn := []navEntry{
+		{"open-reviews", "复习清单", "review", a.page == pageReviews, a.reviewDueCount(), func() { a.page = pageReviews }},
+		{"open-collection", "收藏", "bookmark", a.page == pageCollection, 0, func() { a.openCollection(a.collectTab) }},
+	}
+	if a.prefs.StarMode {
+		learn = append(learn, navEntry{"open-profile", "学习星星", "star", a.page == pageProfile, 0, func() { a.page = pageProfile }})
+	}
+	return []navSection{
+		{"学习", roleReview, learn},
+		{"资料", roleMaterial, []navEntry{
+			{"open-library", "素材库", "library", a.page == pageLibrary, 0, func() { a.page = pageLibrary }},
+			{"open-history", "播放记录", "history", a.page == pageHistory, 0, func() { a.page = pageHistory }},
+		}},
+		{"发现", roleDiscover, []navEntry{
+			{"open-discover", "推荐订阅", "compass", a.page == pageDiscover, 0, a.openDiscover},
+			{"open-nce", "新概念英语", "course", a.nceOpen(), 0, a.openNCE},
+		}},
+	}
+}
+
+// reviewDueCount is how many sentences and words are due for review today.
+func (a *app) reviewDueCount() int {
+	if a.store == nil {
+		return 0
+	}
+	day := study.ReviewDay(time.Now())
+	n := 0
+	for _, card := range a.review.cards {
+		if !card.Ready(day) {
+			continue
+		}
+		if _, valid := a.reviewEpisode(card.ReviewKey); valid {
+			n++
+		}
+	}
+	return n + a.words().Progress(day).Due
+}
+
 // sidebar keeps the header actions and settings fixed around one scrolling
-// source list. Resources and subscription groups share the same row rhythm.
+// list of destinations. Destinations and subscription groups share one row
+// rhythm; each section wears the hue of its job.
 func (a *app) sidebar(c *ui.Context) {
-	if a.prefs.CompactSidebar {
+	if a.sidebarCompact() {
 		a.sidebarRail(c)
 		return
 	}
 	ui.Column(c.Key("sidebar")).Width(sidebarWidth).FillHeight().Padding(0, space3, space3, space3).Gap(space1).Background(sidebarBg).Children(func() {
 		a.sidebarTopBar(c)
 		a.brand(c)
+		a.addMaterialEntry(c)
 		ui.Scroll(c.Key("sidebar-content")).FillWidth().Grow(1).Children(func() {
 			ui.Column(c).FillWidth().Gap(space1).Children(func() {
-				sectionLabel(c, "资源")
-				if navItem(c, "open-discover", "推荐订阅", a.page == pageDiscover, func() { sidebarIcon(c, "compass") }).Clicked() {
-					a.openDiscover()
-				}
-				if navItem(c, "open-nce", "新概念英语", a.nceOpen(), func() { sidebarIcon(c, "course") }).Clicked() {
-					a.openNCE()
-				}
-				if navItem(c, "open-library", "已下载", a.page == pageLibrary, func() { sidebarIcon(c, "library") }).Clicked() {
-					a.page = pageLibrary
-				}
-				if navItem(c, "open-history", "播放记录", a.page == pageHistory, func() { sidebarIcon(c, "history") }).Clicked() {
-					a.page = pageHistory
-				}
-				if navItem(c, "open-reviews", "复习清单", a.page == pageReviews, func() { sidebarIcon(c, "headphones") }).Clicked() {
-					a.page = pageReviews
-				}
-				if navItem(c, "open-collection", "收藏", a.page == pageCollection, func() { sidebarIcon(c, "bookmark") }).Clicked() {
-					a.openCollection(a.collectTab)
-				}
-				if a.prefs.StarMode && navItem(c, "open-profile", "学习星星", a.page == pageProfile, func() { sidebarIcon(c, "star") }).Clicked() {
-					a.page = pageProfile
+				for _, section := range a.navSections() {
+					sectionLabel(c, section.name, section.role)
+					for _, entry := range section.entries {
+						if navEntryItem(c, entry, section.role).Clicked() {
+							entry.open()
+						}
+					}
 				}
 				a.subscriptionList(c)
 			})
 		})
-		a.jobList(c)
+		a.taskEntry(c, false)
 		a.importProgress(c)
-		if navItem(c, "open-settings", "设置", a.page == pageSettings, func() { sidebarIcon(c, "settings") }).Shrink(0).Clicked() {
+		if navItem(c, "open-settings", "设置", a.page == pageSettings, func() { sidebarIcon(c, "settings", muted) }).Shrink(0).Clicked() {
 			a.openSettings(a.settingsTab)
 		}
 	})
+}
+
+// addMaterialEntry is the standing entry to add material: a tinted row under
+// Home, kept outside the scrolling list.
+func (a *app) addMaterialEntry(c *ui.Context) {
+	b := ui.ButtonBase(c.Key("import")).Label("添加素材").FillWidth().Height(heightControl).Padding(0, space2).Radius(radiusControl).Border(1, ui.Transparent).Shrink(0).TextColor(ink)
+	switch {
+	case a.page == pageImport:
+		selectedStyle(b)
+	case b.Hovered():
+		b.Background(pressed)
+	}
+	if b.Children(func() {
+		ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
+			ui.Box(c).Size(20, 20).Radius(6).Background(accent).Center().Children(func() {
+				ui.Icon(c, icons["plus"]).Size(14, 14).TextColor(onAccent)
+			})
+			ui.Text(c, "添加素材").FontSize(fontBody).Bold().SingleLine()
+		})
+	}).Clicked() {
+		a.page = pageImport
+	}
 }
 
 var (
@@ -145,7 +213,7 @@ func brandIcon(c *ui.Context, size float32, golden bool) {
 	}
 }
 
-// sidebarTopBar keeps fold and import clear of any controls over the sidebar.
+// sidebarTopBar keeps the fold action clear of any controls over the sidebar.
 func (a *app) sidebarTopBar(c *ui.Context) {
 	bar := c.TitleBar()
 	row := ui.Row(c.Key("sidebar-top")).FillWidth().Height(topBarHeight).Shrink(0).Gap(space1).AlignItems(ui.Center).DragWindow()
@@ -158,13 +226,6 @@ func (a *app) sidebarTopBar(c *ui.Context) {
 		}
 		if topBarAction(c, "collapse-sidebar", "收起侧边栏", "sidebar-left").Clicked() {
 			a.setCompactSidebar(true)
-		}
-		add := topBarAction(c, "import", "添加素材", "plus").Border(1, ui.Transparent)
-		if a.page == pageImport {
-			selectedStyle(add).TextColor(ink)
-		}
-		if add.Clicked() {
-			a.page = pageImport
 		}
 	})
 }
@@ -187,11 +248,36 @@ func (a *app) brand(c *ui.Context) {
 	}
 }
 
-// setCompactSidebar folds the sidebar into the rail, or unfolds it, and
-// remembers the choice.
+// sidebarCompact says that the sidebar is folded into the rail this frame.
+// The study page opens with the rail, whatever the learner prefers while
+// browsing, to give the task the width; the learner may unfold it there, and
+// that choice lasts only until the study page is left, when the browsing
+// preference is back.
+func (a *app) sidebarCompact() bool {
+	if a.page == pageStudy && !a.review.open {
+		return !a.studySidebarOpen
+	}
+	return a.prefs.CompactSidebar
+}
+
+// setCompactSidebar folds the sidebar into the rail, or unfolds it. On the
+// study page the choice is the page's own; elsewhere it is the browsing
+// preference and is remembered.
 func (a *app) setCompactSidebar(compact bool) {
+	if a.page == pageStudy && !a.review.open {
+		a.studySidebarOpen = !compact
+		return
+	}
 	a.prefs.CompactSidebar = compact
 	a.savePreferences()
+}
+
+// sidebarSpan is the width the sidebar takes this frame.
+func (a *app) sidebarSpan() float32 {
+	if a.sidebarCompact() {
+		return railWidth
+	}
+	return sidebarWidth
 }
 
 // sidebarRail keeps the same destinations in icon form. Unfold stays at the
@@ -221,66 +307,104 @@ func (a *app) sidebarRail(c *ui.Context) {
 			a.page = pageHome
 		}
 		ui.Box(c).Height(space2)
-		if railItem(c, "import", "添加素材", "plus", a.page == pageImport).Clicked() {
+		if railItem(c, "import", "添加素材", "plus", a.page == pageImport, 0).Clicked() {
 			a.page = pageImport
 		}
 		if a.importing {
-			ui.Spinner(c)
+			// The progress and its cancel are in the unfolded sidebar; the
+			// spinner unfolds it.
+			busy := ui.ButtonBase(c.Key("import-progress-rail")).Label("正在准备素材："+a.importStatus).Tooltip("正在准备素材，点击查看进度").Size(heightLarge, heightControl).Radius(radiusControl)
+			if busy.Children(func() { ui.Spinner(c) }).Clicked() {
+				a.setCompactSidebar(false)
+			}
 		}
-		if railItem(c, "open-discover", "推荐订阅", "compass", a.page == pageDiscover).Clicked() {
-			a.openDiscover()
+		for i, section := range a.navSections() {
+			ui.Box(c.Key(fmt.Sprintf("rail-rule-%d", i))).Width(space5).Height(1).Background(line).Margin(space1, 0)
+			for _, entry := range section.entries {
+				if railEntry(c, entry, section.role).Clicked() {
+					entry.open()
+				}
+			}
 		}
-		if railItem(c, "open-nce", "新概念英语", "course", a.nceOpen()).Clicked() {
-			a.openNCE()
-		}
-		if railItem(c, "open-library", "已下载", "library", a.page == pageLibrary).Clicked() {
-			a.page = pageLibrary
-		}
-		if railItem(c, "open-history", "播放记录", "history", a.page == pageHistory).Clicked() {
-			a.page = pageHistory
-		}
-		if railItem(c, "open-reviews", "复习清单", "headphones", a.page == pageReviews).Clicked() {
-			a.page = pageReviews
-		}
-		if railItem(c, "open-collection", "收藏", "bookmark", a.page == pageCollection).Clicked() {
-			a.openCollection(a.collectTab)
-		}
-		if a.prefs.StarMode && railItem(c, "open-profile", "学习星星", "star", a.page == pageProfile).Clicked() {
-			a.page = pageProfile
-		}
-		if railItem(c, "open-shows", fmt.Sprintf("订阅 %d", len(a.shows)), "rss", a.page == pageShows).Clicked() {
+		ui.Box(c.Key("rail-rule-shows")).Width(space5).Height(1).Background(line).Margin(space1, 0)
+		if railItem(c, "open-shows", fmt.Sprintf("订阅 %d", len(a.shows)), "rss", a.page == pageShows, roleSubscribe).Clicked() {
 			a.page = pageShows
 			a.showID = ""
 		}
 		ui.Box(c).Grow(1)
-		if railItem(c, "open-settings", "设置", "settings", a.page == pageSettings).Clicked() {
+		a.taskEntry(c, true)
+		if railItem(c, "open-settings", "设置", "settings", a.page == pageSettings, -1).Clicked() {
 			a.openSettings(a.settingsTab)
 		}
 	})
 }
 
 // railItem is an entry of the folded sidebar: an icon that is named for
-// assistive technology, filled when its page is open.
-func railItem(c *ui.Context, key, label, name string, active bool) ui.Element {
+// assistive technology, filled when its page is open. A role of -1 keeps the
+// icon muted; any other tints it with that supporting hue.
+func railItem(c *ui.Context, key, label, name string, active bool, role int) ui.Element {
+	return railItemWith(c, key, label, name, active, role, nil)
+}
+
+// railItemWith is railItem with a mark drawn over the icon's corner, which
+// belongs to the button: it is placed against the button, not against the
+// rail, and takes no input.
+func railItemWith(c *ui.Context, key, label, name string, active bool, role int, mark func()) ui.Element {
 	b := ui.ButtonBase(c.Key(key)).Label(label).Size(heightLarge, heightControl).Radius(radiusControl).Border(1, ui.Transparent).TextColor(muted)
 	if active {
 		selectedStyle(b).TextColor(ink)
 	} else if b.Hovered() {
 		b.Background(pressed).TextColor(ink)
 	}
-	b.Children(func() { sidebarIcon(c, name) })
+	b.Children(func() {
+		sidebarIcon(c, name, iconHue(role, active))
+		if mark != nil {
+			mark()
+		}
+	})
 	return b
 }
 
-func sectionLabel(c *ui.Context, text string) {
-	caption(c, text).Padding(space4, space2, space1, space2)
+// railEntry is a destination of the rail; a due count shows as a dot.
+func railEntry(c *ui.Context, entry navEntry, role int) ui.Element {
+	label := entry.label
+	if entry.badge > 0 {
+		label = fmt.Sprintf("%s，%d 项到期", entry.label, entry.badge)
+	}
+	var mark func()
+	if entry.badge > 0 {
+		mark = func() {
+			ui.Box(c.Key(entry.key+"-dot")).Absolute().Top(space1).Right(space1).Size(8, 8).Radius(4).Background(accent).Border(1, sidebarBg).IgnoreInput(true)
+		}
+	}
+	return railItemWith(c, entry.key, label, entry.icon, entry.active, role, mark)
 }
 
-func sidebarIcon(c *ui.Context, name string) {
-	ui.Icon(c, icons[name]).Size(16, 16)
+// iconHue is the colour of a sidebar icon: the hue of its section, the ink
+// when its entry is open, and muted for an entry with no section.
+func iconHue(role int, active bool) ui.Color {
+	switch {
+	case role < 0:
+		return muted
+	case active:
+		return accent
+	}
+	return roleOf(role).fg
 }
 
-// navItem shares the sidebar's white selected surface and neutral hover fill.
+// sectionLabel heads a group of destinations: its name behind a dot of its hue.
+func sectionLabel(c *ui.Context, text string, role int) {
+	ui.Row(c.Key("section-"+text)).FillWidth().Gap(space2).AlignItems(ui.Center).Padding(space4, space2, space1, space2).Children(func() {
+		ui.Box(c).Size(6, 6).Radius(3).Background(roleOf(role).bar)
+		caption(c, text).Bold().TextColor(roleOf(role).fg)
+	})
+}
+
+func sidebarIcon(c *ui.Context, name string, tone ui.Color) {
+	ui.Icon(c, icons[name]).Size(16, 16).TextColor(tone)
+}
+
+// navItem shares the sidebar's selected surface and neutral hover fill.
 func navItem(c *ui.Context, key, label string, active bool, lead func()) ui.Element {
 	b := sidebarNavStyle(ui.ButtonBase(c.Key(key)).Label(label), active)
 	b.Children(func() {
@@ -290,6 +414,37 @@ func navItem(c *ui.Context, key, label string, active bool, lead func()) ui.Elem
 		})
 	})
 	return b
+}
+
+// navEntryItem is a destination of the expanded sidebar: its icon in the hue
+// of its section and, for a count, a pill at the end of the row.
+func navEntryItem(c *ui.Context, entry navEntry, role int) ui.Element {
+	label := entry.label
+	if entry.badge > 0 {
+		label = fmt.Sprintf("%s，%d 项到期", entry.label, entry.badge)
+	}
+	b := sidebarNavStyle(ui.ButtonBase(c.Key(entry.key)).Label(label), entry.active)
+	b.Children(func() {
+		ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
+			sidebarIcon(c, entry.icon, iconHue(role, entry.active))
+			ui.Text(c, entry.label).FontSize(fontBody).SingleLine().Grow(1).TextAlign(ui.Start)
+			if entry.badge > 0 {
+				countPill(c, entry.badge)
+			}
+		})
+	})
+	return b
+}
+
+// countPill is a small filled count: the learner has this many to do.
+func countPill(c *ui.Context, n int) {
+	text := fmt.Sprint(n)
+	if n > maxBadge {
+		text = fmt.Sprintf("%d+", maxBadge)
+	}
+	ui.Box(c).Padding(0, space2).MinWidth(20).Height(18).Radius(9).Background(accent).Center().Children(func() {
+		ui.Text(c, text).FontSize(fontCaption).Bold().TextColor(onAccent).SingleLine()
+	})
 }
 
 func sidebarNavStyle(b ui.Element, active bool) ui.Element {
@@ -358,7 +513,7 @@ func (a *app) subscriptionList(c *ui.Context) {
 			groups := groupByKind(a.shows)
 			for _, group := range groups {
 				if len(groups) > 1 {
-					sectionLabel(c, fmt.Sprintf("%s  %d", group.name, len(group.shows)))
+					sectionLabel(c, fmt.Sprintf("%s  %d", group.name, len(group.shows)), roleSubscribe)
 				}
 				for _, i := range group.shows {
 					a.subscriptionRow(c, a.shows[i], entry, row)

@@ -18,6 +18,19 @@
 按原项目的说明，这些内容来自互联网，仅供个人学习研究、非商业用途，Earloop 不拥有其版权。
 请支持正版教材与音频；如有侵权，请联系原项目（qim.dev@icloud.com）处理。
 
+## 离线词典
+
+点词查词用的词典数据（`internal/dict/en.json.gz`）由两个来源生成，见 `internal/dict/NOTICE.md`：
+
+- [open-learner-dict](https://github.com/greypapl/open-learner-dict) v1.1.0（greypapl / open-learner-dict
+  contributors，CC BY-SA 4.0）：释义（按常用度排序）、美音音标、CEFR 等级和中英例句。释义和例句由大语言模型
+  写作并审校。Earloop 只保留需要的词条，并截短释义和例句，没有改写内容。
+- [ECDICT](https://github.com/skywind3000/ECDICT)（Copyright (c) 2025 Linwei，MIT License）：词条选择、词形变化、
+  考试词表、词频，以及 open-learner-dict 没有的词条的释义。
+
+按 CC BY-SA 4.0 的相同方式共享条款，`en.json.gz` 作为改编后的数据仍以 CC BY-SA 4.0 发布，
+许可说明见 `internal/dict/LICENSE.open-learner-dict`；Earloop 的源代码仍为 MIT License。
+
 ## 听写按键声
 
 听写时的按键声（`internal/desktop/keysounds`）取自 [Battuta](https://github.com/wormforce/battuta)

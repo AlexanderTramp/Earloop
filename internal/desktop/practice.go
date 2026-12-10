@@ -101,6 +101,7 @@ func (a *app) finishPractice() {
 		}
 	}
 	a.practice.Finished = true
+	item.Session.Finishes++
 	a.persistPractice()
 }
 
@@ -117,7 +118,7 @@ func (a *app) canAdvanceSentence() bool {
 	if item == nil {
 		return false
 	}
-	if len(a.practiceUnits()) > 0 {
+	if len(a.practiceUnits()) > 0 || a.atRoundEnd() {
 		return true
 	}
 	_, last := a.sentenceBounds()
@@ -125,10 +126,15 @@ func (a *app) canAdvanceSentence() bool {
 }
 
 // advanceSentence is the only forward practice action. At the last sentence
-// of the whole-sentence practice it ends the episode instead.
+// of a round it ends the round, and at the last sentence of the
+// whole-sentence practice it ends the episode, instead.
 func (a *app) advanceSentence(play bool) bool {
+	if a.atRoundEnd() {
+		a.completeRound()
+		return false
+	}
 	_, last := a.sentenceBounds()
-	if units := a.practiceUnits(); len(units) > 0 && units[len(units)-1].Last <= last {
+	if units := a.practiceUnits(); len(units) > 0 && units[len(units)-1].Last <= last || a.atGeneratedEdge() {
 		a.finishPractice()
 		return false
 	}
@@ -141,11 +147,11 @@ func (a *app) advanceSentence(play bool) bool {
 
 // practiceCompletion is the end screen of the episode.
 func (a *app) practiceCompletion(c *ui.Context) {
-	ui.Text(c, "整集已听完").FillWidth().FontSize(fontHeading).Bold().TextAlign(ui.Center)
-	status := "可以从头再练一遍，或结束练习。"
+	title, status := "整集已听完", "可以从头再练一遍，或结束练习。"
 	if a.item().Episode.Pending != nil {
-		status = "后面的字幕还在准备，准备好后可以继续练习。"
+		title, status = "已练完现有字幕", "后面的字幕还在准备，准备好后可以继续练习。"
 	}
+	ui.Text(c, title).FillWidth().FontSize(fontHeading).Bold().TextAlign(ui.Center)
 	caption(c, status).FillWidth().TextAlign(ui.Center)
 	ui.Row(c.Key("practice-completion-actions")).FillWidth().Wrap().Gap(space3).Justify(ui.Center).AlignItems(ui.Center).Children(func() {
 		if keys := a.episodeReviewKeys(); len(keys) > 0 {
@@ -166,4 +172,12 @@ func (a *app) practiceCompletion(c *ui.Context) {
 // mediaReady says that the episode's media can be played.
 func (a *app) mediaReady() bool {
 	return a.player != nil && a.player.Ready() && a.media == mediaUsable
+}
+
+// atGeneratedEdge says that the sentence the learner is on is the last before
+// a stretch whose subtitles are not made yet, which is not the end of the
+// episode.
+func (a *app) atGeneratedEdge() bool {
+	unit, ok := a.practiceUnitAt(a.index())
+	return ok && unit.GapAfter
 }

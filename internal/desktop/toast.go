@@ -99,6 +99,17 @@ func (a *app) toastLink(c *ui.Context, text string, isError bool) {
 	}
 }
 
+// toastBottom is the distance of the toast from the window's bottom edge: the
+// window margin, plus the player bar where one stands at the foot of the page.
+// The study page has none, so the toast keeps to the margin there and stays
+// below the sentences of the list, not on top of them.
+func (a *app) toastBottom() float32 {
+	if a.page == pageStudy {
+		return space4
+	}
+	return playerBarHeight + space4
+}
+
 // toastBox draws the card. An error is inverted (white on black) to keep its
 // rank in a grayscale interface; a notice is a white card.
 func (a *app) toastBox(c *ui.Context, text string, isError bool) {
@@ -108,7 +119,7 @@ func (a *app) toastBox(c *ui.Context, text string, isError bool) {
 		fg, bg = onInk, ink
 		tone = iconTone{rest: onInk, hover: onInk, hoverFill: inkHover}
 	}
-	ui.Row(c.Key("toast")).Absolute().Right(space4).Bottom(playerBarHeight+space4).MinWidth(toastMinWidth).MaxWidth(toastMaxWidth).Padding(space2, space2, space2, space4).Gap(space3).
+	ui.Row(c.Key("toast")).Absolute().Right(space4).Bottom(a.toastBottom()).MinWidth(toastMinWidth).MaxWidth(toastMaxWidth).Padding(space2, space2, space2, space4).Gap(space3).
 		Background(bg).Border(1, line).Radius(radiusCard).Shadow(0, 8, 24, 0, shadowOf(.16)).AlignItems(ui.Center).Children(func() {
 		ui.Text(c, toastText(text)).Grow(1).Basis(0).MinWidth(0).FontSize(fontSmall).LineHeight(lineHeight).TextColor(fg).MaxLines(3)
 		a.toastLink(c, text, isError)

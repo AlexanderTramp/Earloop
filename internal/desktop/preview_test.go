@@ -9,6 +9,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -240,7 +241,13 @@ func TestWorkspaceLayouts(t *testing.T) {
 					if err = tt.Click("检查答案"); err != nil {
 						t.Fatal(err)
 					}
-					if r, ok := tt.Find("文本匹配率 80%"); !ok || r.Y < 0 || r.Y+r.H > float32(size.height) {
+					var r ui.Rect
+					for _, node := range tt.AccessAll() {
+						if strings.HasPrefix(node.Name, "文本匹配率") {
+							r = node.Bounds
+						}
+					}
+					if r.W == 0 || r.Y < 0 || r.Y+r.H > float32(size.height) {
 						t.Fatalf("dictation feedback not visible: %+v", r)
 					}
 				}

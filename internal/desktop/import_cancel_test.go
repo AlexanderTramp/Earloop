@@ -13,15 +13,22 @@ func TestRunningImportCancelsFromEitherControl(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		job := &importJob{show: library.Show{ID: "show"}, item: library.ShowItem{GUID: "episode", Title: "Episode"}, running: true, cancel: cancel, status: "正在获取视频和字幕…"}
-		a := &app{jobs: []*importJob{job}}
+		a := &app{jobs: []*importJob{job}, tasksOpen: fromSidebar}
 		tt := ui.NewTester(func(c *ui.Context) {
-			if fromSidebar {
-				a.jobList(c)
-			} else {
-				ui.Box(c).Fill().Children(func() { a.jobOverlay(c, "show", "episode") })
-			}
-		}, 640, 160)
-		studyClick(t, tt, "取消准备 Episode")
+			ui.Box(c).Fill().Padding(space4).Children(func() {
+				if fromSidebar {
+					a.taskEntry(c, false)
+				} else {
+					a.downloadControl(c, job.show, job.item)
+				}
+			})
+		}, 640, 360)
+		if fromSidebar {
+			tt.Frame()
+			studyClick(t, tt, "取消下载 Episode")
+		} else {
+			studyClick(t, tt, "正在下载，取消下载《Episode》")
+		}
 		a.jobReporter(job)("下载完成")
 		tt.Frame()
 		if ctx.Err() != context.Canceled || tt.HasText(job.status) || a.jobFor("show", "episode") != nil || a.notice != "已取消准备《Episode》。" {

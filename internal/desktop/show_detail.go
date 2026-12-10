@@ -114,7 +114,7 @@ func (a *app) showHead(c *ui.Context, show library.Show) {
 		ui.Row(c).FillWidth().Gap(space5).AlignItems(ui.Center).Children(func() {
 			a.avatar(c, show.Cover, "rss", showAvatar)
 			ui.Column(c).Grow(1).Gap(space2).Children(func() {
-				ui.Text(c, show.Title).FontSize(fontDisplay).Bold().LineHeight(1.2).MaxLines(2)
+				ui.Text(c, show.Title).FontSize(fontDisplay).LetterSpacing(trackingFor(fontDisplay, show.Title)).Bold().LineHeight(1.2).MaxLines(2)
 				if meta := showMeta(show); meta != "" {
 					ui.Text(c, meta).FontSize(fontSmall).TextColor(muted).MaxLines(1)
 				}
@@ -350,7 +350,11 @@ func (a *app) episodeListItem(c *ui.Context, show library.Show, item library.Sho
 	}
 	box.Children(func() {
 		listRow(c, item.Title, item.GUID == a.showFocus, func() {
-			ui.Row(c).FillWidth().Gap(space4).Children(func() {
+			row := ui.Row(c).FillWidth().Gap(space4)
+			if !imported {
+				row.Padding(0, heightLarge, 0, 0)
+			}
+			row.Children(func() {
 				a.thumb(c, itemThumb(&show, item), "headphones", 96, 96)
 				ui.Column(c).Grow(1).Gap(space1).Children(func() {
 					if line := a.episodeLine(item, now, true); line != "" {
@@ -369,6 +373,7 @@ func (a *app) episodeListItem(c *ui.Context, show library.Show, item library.Sho
 							ui.Text(c, tag).FontSize(fontCaption).TextColor(muted).Padding(1, space2).Background(well).Radius(space1).SingleLine()
 						}
 					})
+					a.downloadLine(c, show, item)
 				})
 			})
 		}).OnClick(func() {
@@ -376,15 +381,19 @@ func (a *app) episodeListItem(c *ui.Context, show library.Show, item library.Sho
 				a.selectEpisode(idx)
 				a.showStudy()
 			} else {
-				a.importItem(show, item)
+				a.studyNow(show, item)
 			}
 		})
-		a.jobOverlay(c, show.ID, item.GUID)
+		if !imported {
+			a.downloadControl(c, show, item).Absolute().Top(space3).Right(space3)
+		}
 	})
 }
 
 // episodeCard is one episode: its picture with progress, title, and how often
-// and when it was published. Clicking imports it, or opens it once imported.
+// and when it was published. Clicking opens its study page at once, whether it
+// is in the library or still to be downloaded (studyNow); the download icon at
+// the corner only prepares it in the background.
 func (a *app) episodeCard(c *ui.Context, show library.Show, item library.ShowItem, now time.Time, entry listEntry, row, column, columns int) {
 	idx := a.libraryIndexOf(item)
 	imported := idx >= 0
@@ -412,16 +421,19 @@ func (a *app) episodeCard(c *ui.Context, show library.Show, item library.ShowIte
 						ui.Text(c, tag).FontSize(fontCaption).TextColor(muted).Padding(1, space2).Background(well).Radius(space1).SingleLine()
 					}
 				})
+				a.downloadLine(c, show, item)
 			})
 		}).OnClick(func() {
 			if imported {
 				a.selectEpisode(idx)
 				a.showStudy()
 			} else {
-				a.importItem(show, item)
+				a.studyNow(show, item)
 			}
 		})
-		a.jobOverlay(c, show.ID, item.GUID)
+		if !imported {
+			a.downloadControl(c, show, item).Absolute().Top(space3).Right(space3)
+		}
 	})
 }
 

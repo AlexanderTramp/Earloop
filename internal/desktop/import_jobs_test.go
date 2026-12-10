@@ -62,22 +62,25 @@ func TestAnEpisodeAlreadyBeingImportedIsNotQueuedAgain(t *testing.T) {
 	}
 }
 
-func TestEpisodeRowsShowTheirImportProgressUnderAVeilThatTakesTheClick(t *testing.T) {
+func TestEpisodeRowsShowTheirDownloadInPlaceAndStillOpen(t *testing.T) {
 	a, show, item := episodeApp(t)
 	tt := newTester(a, 1340, 900)
 	if tt.HasText("正在下载音频") {
 		t.Fatal("no import yet")
 	}
-	a.jobs = []*importJob{{show: show, item: item, running: true, status: "正在下载音频 3.0 / 9.0 MB", fraction: .2}}
+	a.jobs = []*importJob{{show: show, item: item, running: true, status: "正在下载音频 3.0 / 9.0 MB", fraction: .2, known: true, cancel: func() {}}}
 	tt = newTester(a, 1340, 900)
 	if !tt.HasText("正在下载音频 3.0 / 9.0 MB") {
-		t.Fatal("the row must show the progress")
+		t.Fatal("the row must show the progress in place")
 	}
-	if err := tt.Click("正在准备 " + item.Title); err != nil {
+	if _, found := tt.Find("正在准备 " + item.Title); found {
+		t.Fatal("no veil may cover the row any more")
+	}
+	if err := tt.Click(item.Title); err != nil {
 		t.Fatal(err)
 	}
-	if len(a.jobs) != 1 || a.notice != "" || a.err != "" {
-		t.Fatalf("a click on the veil must do nothing: jobs=%d notice=%q err=%q", len(a.jobs), a.notice, a.err)
+	if len(a.jobs) != 1 || !a.jobs[0].open || a.page != pageStudy || a.opening == nil {
+		t.Fatalf("a click on the row must open its study page and wait on the same download: jobs=%d page=%v opening=%v", len(a.jobs), a.page, a.opening)
 	}
 }
 
@@ -99,19 +102,25 @@ func TestCancellingAQueuedImportRemovesItAndLetsTheNextRun(t *testing.T) {
 	}
 }
 
-func TestSidebarListsEveryImportWithItsProgress(t *testing.T) {
+func TestTaskCentreListsEveryImportWithItsProgress(t *testing.T) {
 	a, show, _ := episodeApp(t)
 	a.jobs = []*importJob{
-		{show: show, item: library.ShowItem{GUID: "a", Title: "First episode"}, running: true, status: "正在下载音频 5.0 / 10.0 MB", fraction: .35},
+		{show: show, item: library.ShowItem{GUID: "a", Title: "First episode"}, running: true, status: "正在下载音频 5.0 / 10.0 MB", fraction: .35, known: true, cancel: func() {}},
 		{show: show, item: library.ShowItem{GUID: "b", Title: "Second episode"}, status: "排队中"},
 	}
 	tt := newTester(a, 1340, 900)
-	for _, want := range []string{"准备素材  2", "First episode", "Second episode", "正在下载音频 5.0 / 10.0 MB", "排队中"} {
+	if !tt.HasText("后台任务") {
+		t.Fatalf("the sidebar must carry the entry of the task centre: %v", tt.Texts())
+	}
+	if err := tt.Click("后台任务，2 项"); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"First episode", "Second episode", "正在下载音频 5.0 / 10.0 MB", "进行中", "排队中"} {
 		if !tt.HasText(want) {
-			t.Fatalf("the sidebar is missing %q", want)
+			t.Fatalf("the task centre is missing %q: %v", want, tt.Texts())
 		}
 	}
-	if err := tt.Click("取消准备 Second episode"); err != nil {
+	if err := tt.Click("取消下载 Second episode"); err != nil {
 		t.Fatal(err)
 	}
 	if len(a.jobs) != 1 || a.jobs[0].item.GUID != "a" {
@@ -146,14 +155,26 @@ func TestBackgroundImportReportsWhySubtitlesAreMissing(t *testing.T) {
 	}
 }
 
-func TestAnEpisodeTheUserAskedForOpensWhenReady(t *testing.T) {
+func TestADownloadAskedForInTheBackgroundOpensNothing(t *testing.T) {
 	a, show, item := episodeApp(t)
 	a.page = pageHome
 	a.importItem(show, item)
 	if len(a.items) != 1 || len(a.jobs) != 0 {
 		t.Fatalf("items = %d, jobs = %d", len(a.items), len(a.jobs))
 	}
-	if a.page != pageStudy || a.item() == nil || a.item().Episode.ID != a.items[0].Episode.ID {
-		t.Fatalf("the episode must open on the study page: page %v", a.page)
+	if a.page != pageHome || a.item() != nil && a.item().Episode.ID == a.items[0].Episode.ID {
+		t.Fatalf("a background download must not take the learner anywhere: page %v", a.page)
+	}
+}
+
+func TestAnEpisodeOpenedFromItsCoverOpensWhenReady(t *testing.T) {
+	a, show, item := episodeApp(t)
+	a.page = pageHome
+	a.studyNow(show, item)
+	if len(a.items) != 1 || len(a.jobs) != 0 {
+		t.Fatalf("items = %d, jobs = %d", len(a.items), len(a.jobs))
+	}
+	if a.page != pageStudy || a.item() == nil || a.item().Episode.ID != a.items[0].Episode.ID || a.opening != nil {
+		t.Fatalf("the episode must open on the study page: page %v, opening %v", a.page, a.opening)
 	}
 }

@@ -45,31 +45,27 @@ func TestComponentPreparationRetriesOnlyMissingComponentsBeforeImporting(t *test
 	started := 0
 	a.components.after = func() { started++ }
 	a.prepareComponents()
-	if a.components.busy || !a.components.visible || started != 0 {
-		t.Fatalf("a failed component must keep setup open and defer imports: %+v, started=%d", a.components, started)
+	if a.components.busy || started != 0 || len(a.components.missing()) == 0 {
+		t.Fatalf("a failed component must defer what waits for it: %+v, started=%d", a.components, started)
 	}
 	if engineCalls.Load() != 1 || modelCalls.Load() != 2 {
 		t.Fatalf("other components should still be prepared after one fails: engine=%d, model=%d", engineCalls.Load(), modelCalls.Load())
 	}
+	a.openSettings(settingsTools)
 	tt := newTester(a, 1120, 760)
-	for _, want := range []string{"准备学习组件", "准备失败", "重试未完成的组件"} {
+	tt.Frame()
+	for _, want := range []string{"学习组件", "准备失败", "准备学习组件"} {
 		if !tt.HasText(want) {
-			t.Fatalf("setup must show %q", want)
+			t.Fatalf("settings must show %q: %v", want, tt.Texts())
 		}
 	}
 	data, err := os.ReadFile(errorLogPath(a.dataDir))
 	if err != nil || !strings.Contains(string(data), "503") {
 		t.Fatalf("the download error must be logged: %s, %v", data, err)
 	}
-	if err := tt.Click("先浏览已有内容"); err != nil {
-		t.Fatal(err)
-	}
-	if a.components.visible || started != 0 {
-		t.Fatal("browsing existing content must not start automatic imports")
-	}
 	failEngine.Store(false)
 	a.prepareComponents()
-	if a.components.visible || a.components.busy || started != 1 || a.components.after != nil {
+	if a.components.busy || started != 1 || a.components.after != nil {
 		t.Fatalf("successful setup must start imports once: %+v, started=%d", a.components, started)
 	}
 	if engineCalls.Load() != 2 || modelCalls.Load() != 2 {

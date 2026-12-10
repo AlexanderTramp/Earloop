@@ -72,13 +72,13 @@ func TestPracticeListeningModes(t *testing.T) {
 			}
 			tt.Advance(200 * time.Millisecond)
 			saveScreenshot(t, tt, "fill-listening", size)
-			studyClick(t, tt, "第 1 空")
+			studyClick(t, tt, "填写第 1 空")
 			tt.Type("wrong")
 			tt.Key(0, ui.KeyTab)
 			tt.Type(seg.Text[blanks[1][0]:blanks[1][1]])
 			tt.Key(0, ui.KeyEnter)
-			if !tt.HasText(fmt.Sprintf("✕ %s（你填了 wrong）", seg.Text[blanks[0][0]:blanks[0][1]])) || !tt.HasText("✓ "+seg.Text[blanks[1][0]:blanks[1][1]]) {
-				t.Fatal("keyboard fill did not report both outcomes")
+			if !tt.HasText("答对 1 / 2 空") || !tt.HasText("第 1 空") || !tt.HasText("wrong") || !tt.HasText(seg.Text[blanks[0][0]:blanks[0][1]]) {
+				t.Fatalf("keyboard fill did not report both outcomes: %q", tt.Texts())
 			}
 			tt.Advance(200 * time.Millisecond)
 			saveScreenshot(t, tt, "fill-listening-feedback", size)
@@ -87,13 +87,19 @@ func TestPracticeListeningModes(t *testing.T) {
 			saveScreenshot(t, tt, "word-choice", size)
 			first := seg.Text[blanks[0][0]:blanks[0][1]]
 			studyClick(t, tt, first)
-			studyClick(t, tt, "第 1 空")
+			if !tt.HasText("已填 1 / 2 空") {
+				t.Fatalf("a chosen word did not fill the first blank: %q", tt.Texts())
+			}
+			studyClick(t, tt, "撤销")
+			if !tt.HasText("已填 0 / 2 空") {
+				t.Fatal("undo did not take the word back")
+			}
 			for _, blank := range blanks {
 				studyClick(t, tt, seg.Text[blank[0]:blank[1]])
 			}
 			studyClick(t, tt, "检查答案")
-			if !tt.HasText("✓ " + first) {
-				t.Fatal("word bank did not grade selected words")
+			if !tt.HasText("独立答对") {
+				t.Fatalf("word bank did not grade selected words: %q", tt.Texts())
 			}
 			saved := persistedPracticeSession(t, a)
 			if saved.FillAttempts[seg.ID] == nil || saved.WordAttempts[seg.ID] == nil || !saved.WordAttempts[seg.ID].Submitted {
@@ -104,11 +110,11 @@ func TestPracticeListeningModes(t *testing.T) {
 				t.Fatal("assisted practice altered the full dictation draft or grade")
 			}
 			chooseMethod(t, a, tt, "听音填空")
-			if !tt.HasText(fmt.Sprintf("✕ %s（你填了 wrong）", first)) {
+			if !tt.HasText("wrong") || !tt.HasText("答对 1 / 2 空") {
 				t.Fatal("switching modes lost the typed attempt")
 			}
 			studyClick(t, tt, "重做本句")
-			if tt.HasText(fmt.Sprintf("✕ %s（你填了 wrong）", first)) || strings.TrimSpace(a.item().Session.FillAttempts[seg.ID].Answers[0]) != "" {
+			if tt.HasText("wrong") || strings.TrimSpace(a.item().Session.FillAttempts[seg.ID].Answers[0]) != "" {
 				t.Fatal("retry did not clear prior answers")
 			}
 		})

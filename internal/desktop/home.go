@@ -18,10 +18,41 @@ const updateEntries = 20 // subscription episodes shown under 订阅更新
 func (a *app) homePage(c *ui.Context) {
 	ui.Scroll(c.Key("home-scroll")).Grow(1).FillWidth().Children(func() {
 		ui.Column(c).FillWidth().Gap(space5).Padding(0, space3, space5, 0).Children(func() {
-			a.homePracticeCard(c)
+			a.homeTop(c)
+			a.homeRecentSection(c)
 			a.updatesSection(c)
 		})
 	})
+}
+
+// homeSplitMinWidth is the page width from which the card to continue and the
+// review that is due stand side by side; narrower, the review is under it.
+const homeSplitMinWidth float32 = 840
+
+// homeTop is the head of the home page: the card that goes on with the
+// practice and, when something is due, the review of the day, beside it in a
+// wide window and under it in a narrow one. With nothing due the review is
+// one quiet line.
+func (a *app) homeTop(c *ui.Context) {
+	h, known := a.homeReviewState(c)
+	task := known && (h.sentences > 0 || h.words > 0)
+	switch {
+	case task && a.homeRoom(c) >= homeSplitMinWidth:
+		ui.Row(c.Key("home-top")).FillWidth().Gap(space4).AlignItems(ui.Stretch).Children(func() {
+			ui.Column(c).Grow(3).Basis(0).MinWidth(0).Children(func() { a.homePracticeCard(c, true) })
+			ui.Column(c).Grow(2).Basis(0).MinWidth(280).MaxWidth(420).Children(func() { a.homeReviewCard(c, h, true) })
+		})
+	case task:
+		ui.Column(c.Key("home-top")).FillWidth().Gap(space4).Children(func() {
+			a.homePracticeCard(c, false)
+			a.homeReviewCard(c, h, false)
+		})
+	default:
+		a.homePracticeCard(c, false)
+		if known {
+			a.homeReviewIdle(c, h)
+		}
+	}
 }
 
 type homePractice struct {
@@ -116,7 +147,7 @@ func (a *app) openHomePractice(suggestion homePractice) {
 	a.showStudy()
 }
 
-func (a *app) homePracticeCard(c *ui.Context) {
+func (a *app) homePracticeCard(c *ui.Context, stretch bool) {
 	suggestion := a.suggestedPractice()
 	preparing := a.importing || a.visibleImportCount() > 0
 	for _, item := range a.items {
@@ -124,49 +155,26 @@ func (a *app) homePracticeCard(c *ui.Context) {
 			preparing = true
 		}
 	}
-	panel(c.Key("home-practice")).FillWidth().Padding(space5).Gap(space3).Children(func() {
+	card := panel(c.Key("home-practice")).FillWidth().Padding(space5).Gap(space3)
+	if stretch {
+		card.FillHeight()
+	}
+	if branded {
+		card.Background(accentSoft).BorderColor(withAlpha(accent, .3))
+	}
+	card.Children(func() {
 		if suggestion.index >= 0 {
-			item := a.items[suggestion.index]
-			label := "开始练习"
-			if suggestion.resume {
-				label = "继续上次练习"
-			}
-			heading := "挑一份素材，练一小段"
-			if suggestion.resume {
-				heading = "接着上次的位置"
-			}
-			ui.Row(c).FillWidth().Gap(space5).AlignItems(ui.Center).Children(func() {
-				const coverHeight float32 = 112
-				coverWidth := coverHeight
-				if videoExts[strings.ToLower(filepath.Ext(item.Episode.MediaPath))] {
-					coverWidth *= stageRatio
-				}
-				ui.Box(c.Key("home-practice-cover")).Size(coverWidth, coverHeight).Shrink(0).Label("练习素材封面").Children(func() {
-					a.thumb(c, a.episodeThumb(item.Episode), "headphones", coverWidth, coverHeight)
-				})
-				ui.Column(c).Grow(1).MinWidth(0).Gap(space3).Children(func() {
-					caption(c, heading)
-					ui.Text(c, item.Episode.Title).FillWidth().FontSize(fontHeading).Bold().MaxLines(2)
-					caption(c, sourceLabel(item.Episode)).FillWidth().MaxLines(2)
-					ui.Text(c, fmt.Sprintf("第 %d / %d 句 · %s", suggestion.segment+1, len(item.Episode.Segments), clock(suggestion.position))).FontSize(fontBody).TextColor(muted)
-					ui.Row(c).Wrap().Gap(space2).Children(func() {
-						button(c, "home-practice-start", label, "play", primaryButton).OnClick(func() { a.openHomePractice(suggestion) })
-						button(c, "home-practice-choose", "换一份素材", "library", secondaryButton).Height(heightLarge).OnClick(func() { a.page = pageLibrary })
-						a.homeReviews(c)
-					})
-					if preparing {
-						caption(c, "新素材仍在准备，可以先练习这份。")
-					}
-				})
-			})
+			a.homeMainCard(c, suggestion, preparing)
+			return
+		}
+		if len(a.items) == 0 && (a.firstLessonJob() != nil || !preparing) {
+			a.firstLessonCard(c)
 			return
 		}
 		ui.Icon(c, icons["headphones"]).Size(28, 28)
-		a.homeReviews(c)
 		switch {
 		case preparing:
 			ui.Text(c, "素材准备中").FontSize(fontHeading).Bold()
-			note(c, "下载和字幕准备完成后，就能开始练习。")
 			if a.importing && a.importStatus != "" {
 				caption(c, a.importStatus).MaxLines(2)
 			}
@@ -182,10 +190,6 @@ func (a *app) homePracticeCard(c *ui.Context) {
 				}
 			}
 			button(c, "home-pending-import", "添加其他素材", "plus", secondaryButton).OnClick(func() { a.page = pageImport })
-		case len(a.items) == 0:
-			ui.Text(c, "从一份真实的英语开始").FontSize(fontHeading).Bold()
-			note(c, "添加音视频和配套字幕，开始第一段练习。")
-			button(c, "home-first-import", "添加第一份素材", "plus", primaryButton).OnClick(func() { a.page = pageImport })
 		default:
 			ui.Text(c, "还没有可练习的素材").FontSize(fontHeading).Bold()
 			note(c, "已有素材的媒体或字幕尚不可用。学习记录仍保留在已下载中。")
@@ -193,6 +197,83 @@ func (a *app) homePracticeCard(c *ui.Context) {
 				button(c, "home-check-library", "查看已下载", "library", secondaryButton).OnClick(func() { a.page = pageLibrary })
 				button(c, "home-other-import", "添加其他素材", "plus", secondaryButton).OnClick(func() { a.page = pageImport })
 			})
+		}
+	})
+}
+
+// homeMainCard is the card of the episode to practise: its title first, then
+// where it comes from and how it is practised, where the learner is, and the
+// action that goes on.
+func (a *app) homeMainCard(c *ui.Context, suggestion homePractice, preparing bool) {
+	item := a.items[suggestion.index]
+	card := a.homeCardOf(suggestion)
+	ui.Row(c).FillWidth().Gap(space5).AlignItems(ui.Center).Children(func() {
+		const coverHeight float32 = 128
+		coverWidth := coverHeight
+		if videoExts[strings.ToLower(filepath.Ext(item.Episode.MediaPath))] {
+			coverWidth *= stageRatio
+		}
+		ui.Box(c.Key("home-practice-cover")).Size(coverWidth, coverHeight).Shrink(0).Label("练习素材封面").Children(func() {
+			a.thumb(c, a.episodeThumb(item.Episode), "headphones", coverWidth, coverHeight)
+		})
+		ui.Column(c).Grow(1).MinWidth(0).Gap(space3).Children(func() {
+			homeTag(c, "continue-tag", "play", "继续学习", accent)
+			ui.Text(c, item.Episode.Title).FillWidth().FontSize(fontHeading).LetterSpacing(trackingFor(fontHeading, item.Episode.Title)).Bold().MaxLines(2).Tooltip(item.Episode.Title)
+			caption(c, card.source).FillWidth().MaxLines(2)
+			homeProgress(c, card)
+			ui.Row(c).Wrap().Gap(space2).Children(func() {
+				button(c, "home-practice-start", card.action, "play", primaryButton).OnClick(func() { a.startHomeRound(suggestion) })
+				if card.free {
+					button(c, "home-practice-free", "自由练习", "headphones", secondaryButton).Height(heightLarge).OnClick(func() { a.openFreePractice(suggestion) })
+				}
+				button(c, "home-practice-choose", "换一份素材", "library", secondaryButton).Height(heightLarge).OnClick(func() { a.page = pageLibrary })
+			})
+			if preparing {
+				caption(c, "新素材仍在准备，可以先练习这份。")
+			}
+		})
+	})
+}
+
+// homeTag is the small label that says what a card of the home page is: an
+// icon and a word in one colour, on a wash of it.
+func homeTag(c *ui.Context, key, glyph, text string, hue ui.Color) {
+	ui.Row(c.Key(key + "-line")).FillWidth().Children(func() {
+		ui.Row(c.Key(key)).Gap(space1).AlignItems(ui.Center).Padding(2, space2, 2, space2).Radius(space3).Background(withAlpha(hue, .12)).Children(func() {
+			ui.Icon(c, icons[glyph]).Size(12, 12).TextColor(hue)
+			ui.Text(c, text).FontSize(fontCaption).Bold().TextColor(hue).SingleLine()
+		})
+	})
+}
+
+// homeProgress shows where the learner is: the sentences of the round as a
+// row of marks, the sentence they are on among them, or the whole episode as
+// a bar, and the same in words under it.
+func homeProgress(c *ui.Context, card homeCardModel) {
+	ui.Column(c.Key("home-progress")).FillWidth().Gap(space2).Children(func() {
+		switch {
+		case card.roundSize > 0:
+			roundMarks(c, card.roundDone, card.roundSize)
+		case card.fraction > 0:
+			ui.Box(c.Key("episode-bar")).FillWidth().MaxWidth(360).Children(func() { progressBar(c, card.fraction) })
+		}
+		ui.Text(c, card.progress).FillWidth().FontSize(fontBody).TextColor(muted).MaxLines(2)
+	})
+}
+
+// roundMarks is one mark for each sentence of a round: done ones in the
+// accent, the one the learner is on half lit, the rest empty.
+func roundMarks(c *ui.Context, at, size int) {
+	ui.Row(c.Key("round-marks")).FillWidth().MaxWidth(360).Gap(3).Children(func() {
+		for i := range size {
+			fill := well
+			switch {
+			case i < at-1:
+				fill = accent
+			case i == at-1:
+				fill = withAlpha(accent, .45)
+			}
+			ui.Box(c.Key(i)).Grow(1).Height(6).Radius(3).Background(fill)
 		}
 	})
 }
@@ -261,6 +342,15 @@ func progressBar(c *ui.Context, fraction float32) {
 func (a *app) updatesSection(c *ui.Context) {
 	ui.Column(c).FillWidth().Gap(space2).Children(func() {
 		// The heading, when the feeds were last checked and the actions share one row.
+		if len(a.shows) == 0 {
+			// Nothing to check yet: the way to find something to subscribe to.
+			ui.Row(c.Key("home-no-shows")).FillWidth().Gap(space3).AlignItems(ui.Center).Children(func() {
+				title(c, "订阅更新")
+				ui.Box(c).Grow(1)
+				button(c, "home-find-shows", "浏览推荐订阅", "compass", secondaryButton).OnClick(a.openDiscover)
+			})
+			return
+		}
 		ui.Row(c).FillWidth().Gap(space3).AlignItems(ui.Center).Children(func() {
 			title(c, "订阅更新")
 			ui.Box(c).Grow(1)
@@ -278,11 +368,7 @@ func (a *app) updatesSection(c *ui.Context) {
 			}
 		})
 		if len(a.updates) == 0 {
-			if len(a.shows) == 0 {
-				note(c, "还没有订阅。")
-			} else {
-				note(c, "订阅里没有待下载的新内容。")
-			}
+			note(c, "订阅里没有待下载的新内容。")
 			return
 		}
 		day := "\x00"
@@ -306,7 +392,8 @@ func updateDay(t time.Time, ok bool) string {
 }
 
 // updateCard is one new episode in the feed: who published it and when, then
-// the episode itself. Clicking either the card body or 下载 downloads it.
+// the episode itself. Clicking the card body opens its study page at once; the
+// download icon prepares it in the background.
 func (a *app) updateCard(c *ui.Context, u library.RecentItem, t time.Time, dated bool) {
 	show := a.showByID(u.ShowID)
 	name := ""
@@ -338,8 +425,8 @@ func (a *app) updateCard(c *ui.Context, u library.RecentItem, t time.Time, dated
 					}
 					caption(c, kind).SingleLine()
 				})
-				if button(c, "update-import-"+u.ShowID+u.Item.GUID, "下载", "download", secondaryButton).Clicked() && show != nil {
-					a.importItem(*show, u.Item)
+				if show != nil && a.libraryIndexOf(u.Item) < 0 {
+					a.downloadControl(c, *show, u.Item)
 				}
 			})
 			listRowPlain(c, u.Item.Title, func() {
@@ -352,11 +439,13 @@ func (a *app) updateCard(c *ui.Context, u library.RecentItem, t time.Time, dated
 				})
 			}).OnClick(func() {
 				if show != nil {
-					a.importItem(*show, u.Item)
+					a.studyNow(*show, u.Item)
 				}
 			})
+			if show != nil {
+				ui.Box(c).FillWidth().Padding(0, space4, space3, space4).Children(func() { a.downloadLine(c, *show, u.Item) })
+			}
 		})
-		a.jobOverlay(c, u.ShowID, u.Item.GUID)
 	})
 }
 

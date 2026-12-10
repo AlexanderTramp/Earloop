@@ -1,6 +1,9 @@
 package dict
 
-import "testing"
+import (
+	"encoding/json"
+	"testing"
+)
 
 func load(t *testing.T) *Dict {
 	t.Helper()
@@ -68,9 +71,12 @@ func TestIsNewDependsOnTheLevel(t *testing.T) {
 	}
 }
 
-func TestSensesSetThePartOfSpeechApart(t *testing.T) {
-	got := Senses("n. 影像, 肖像\nvt. 作...的像\n  \n没有词性")
-	want := []Sense{{"n.", "影像, 肖像"}, {"vt.", "作...的像"}, {"", "没有词性"}}
+func TestSensesSetThePartOfSpeechAndTheLabelApart(t *testing.T) {
+	got := Senses("n. 影像, 肖像\nvt. 作...的像\n  \n没有词性\nadj. [口语] 年长的, 大的\n[计] 存储器回收程序\nn. （常用复数）烈酒")
+	want := []Sense{
+		{"n.", "", "影像, 肖像"}, {"vt.", "", "作...的像"}, {"", "", "没有词性"},
+		{"adj.", "口语", "年长的, 大的"}, {"", "计", "存储器回收程序"}, {"n.", "", "（常用复数）烈酒"},
+	}
 	if len(got) != len(want) {
 		t.Fatalf("got %+v", got)
 	}
@@ -81,27 +87,73 @@ func TestSensesSetThePartOfSpeechApart(t *testing.T) {
 	}
 }
 
-func TestTokenizeKeepsEveryCharacterAndMarksNewWords(t *testing.T) {
-	d := load(t)
-	text := `"Tell me," said Chang. It's emerging!`
-	var joined string
-	words := map[string]Part{}
-	for _, p := range Tokenize(d, text, CET4) {
-		joined += p.Text
-		if p.Word {
-			words[p.Text] = p
+func TestASenseReadsBackAsItsLine(t *testing.T) {
+	for _, line := range []string{"n. 影像, 肖像", "adj. [口语] 年长的, 大的", "[计] 存储器回收程序", "没有词性"} {
+		if got := Senses(line)[0].String(); got != line {
+			t.Fatalf("%q reads back as %q", line, got)
 		}
 	}
-	if joined != text {
-		t.Fatalf("parts rejoin to %q", joined)
+}
+
+func TestEntriesCarryTheLevelAndTheExamples(t *testing.T) {
+	d := load(t)
+	for _, word := range []string{"image", "emerge", "happy", "contract"} {
+		e, ok := d.Lookup(word)
+		if !ok {
+			t.Fatalf("%s is missing", word)
+		}
+		if e.CEFR == "" || len(e.Examples) == 0 || len(e.Examples) > 2 {
+			t.Fatalf("%s: level %q, examples %+v", word, e.CEFR, e.Examples)
+		}
+		for _, ex := range e.Examples {
+			if ex.En == "" || ex.Zh == "" {
+				t.Fatalf("%s has a half example: %+v", word, ex)
+			}
+		}
 	}
-	if words["Chang"].New {
-		t.Fatal("a name was marked new")
+	e, _ := d.Lookup("contract")
+	if senses := Senses(e.Meaning); len(senses) < 3 || senses[0].Pos != "n." {
+		t.Fatalf("contract's senses should be several, the commonest first: %+v", senses)
 	}
-	if words["emerging"].Lemma != "emerge" {
-		t.Fatalf("emerging = %+v", words["emerging"])
+}
+
+func TestAHeadwordOnlyECDICTHasKeepsItsMeaningWithoutLevelOrExamples(t *testing.T) {
+	d := load(t)
+	e, ok := d.Lookup("aging")
+	if !ok || e.Meaning == "" || e.CEFR != "" || len(e.Examples) != 0 {
+		t.Fatalf("aging = %+v, %v", e, ok)
 	}
-	if p := Tokenize(nil, "hello", CET4); len(p) != 1 || !p[0].Word || p[0].Lemma != "" {
-		t.Fatalf("without a dictionary: %+v", p)
+}
+
+func TestLearnerDataCoversMostHeadwordsWithoutChangingTheMarking(t *testing.T) {
+	d := load(t)
+	withLevel, withExamples := 0, 0
+	for _, w := range d.words {
+		if w.CEFR != "" {
+			withLevel++
+		}
+		if len(w.Examples) > 0 {
+			withExamples++
+		}
+	}
+	if n := len(d.words); withLevel*100 < n*90 || withExamples*100 < n*30 {
+		t.Fatalf("%d headwords: %d with a level, %d with examples", n, withLevel, withExamples)
+	}
+	// The exam lists and the rank still come from ECDICT: these are on the
+	// lists they were on before open-learner-dict joined.
+	for _, word := range []string{"image", "emerge"} {
+		if e, _ := d.Lookup(word); e.Label() == "" || e.Rank == 0 {
+			t.Fatalf("%s lost its list or its rank: %+v", word, e)
+		}
+	}
+}
+
+func TestOlderDataWithFourFieldsStillLoads(t *testing.T) {
+	var w rawWord
+	if err := json.Unmarshal([]byte(`["ei","n. 字母",3,5]`), &w); err != nil || w.Meaning != "n. 字母" || w.Rank != 5 || w.CEFR != "" || w.Examples != nil {
+		t.Fatalf("%+v, %v", w, err)
+	}
+	if err := json.Unmarshal([]byte(`["ə","det. 一",3,5,"A1",[["I saw a cat.","我看见一只猫。"]]]`), &w); err != nil || w.CEFR != "A1" || len(w.Examples) != 1 || w.Examples[0].Zh != "我看见一只猫。" {
+		t.Fatalf("%+v, %v", w, err)
 	}
 }

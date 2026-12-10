@@ -40,22 +40,6 @@ func TestEveryPaletteKeepsItsHierarchyInGreyscale(t *testing.T) {
 	}
 }
 
-// oklab is a colour in Oklab, where the Euclidean distance is the perceived one.
-func oklab(c ui.Color) (l, a, b float64) {
-	lin := func(v uint8) float64 {
-		x := float64(v) / 255
-		if x <= .04045 {
-			return x / 12.92
-		}
-		return math.Pow((x+.055)/1.055, 2.4)
-	}
-	r, g, bl := lin(c.R), lin(c.G), lin(c.B)
-	lm := math.Cbrt(.4122214708*r + .5363325363*g + .0514459929*bl)
-	m := math.Cbrt(.2119034982*r + .6806995451*g + .1073969566*bl)
-	s := math.Cbrt(.0883024619*r + .2817188376*g + .6299787005*bl)
-	return .2104542553*lm + .7936177850*m - .0040720468*s, 1.9779984951*lm - 2.4285922050*m + .4505937099*s, .0259040371*lm + .7827717662*m - .8086757660*s
-}
-
 // A colour theme is its accent: no two palettes may share one, or the picker
 // offers the same colour twice.
 func TestEveryPaletteHasAnAccentOfItsOwn(t *testing.T) {

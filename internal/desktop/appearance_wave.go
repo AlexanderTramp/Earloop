@@ -42,7 +42,7 @@ type appearanceWave struct {
 
 // currentSkin is the colour tokens in use.
 func currentSkin() skin {
-	return skin{ink, inkHover, inkActive, onInk, muted, line, canvas, sidebarBg, surface, well, pressed, accent, accentHover, accentActive, onAccent, accentSoft, shade, branded}
+	return skin{ink, inkHover, inkActive, onInk, muted, line, canvas, sidebarBg, surface, well, pressed, accent, accentHover, accentActive, onAccent, accentSoft, shade, branded, roles}
 }
 
 // chooseAppearance sets the appearance preference. When it changes how the

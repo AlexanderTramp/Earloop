@@ -35,7 +35,9 @@ func (a *app) shadowPanel(c *ui.Context) {
 	s := a.segment()
 	sh := a.shadowOf(s)
 	ui.Column(c.Key("shadow-panel")).FillWidth().Gap(space3).AlignItems(ui.Center).Padding(space2, 0, 0, 0).Children(func() {
-		ui.Row(c.Key("shadow-actions")).FillWidth().Gap(space3).AlignItems(ui.Center).Wrap().Justify(ui.Center).Children(func() {
+		// The steps and the button that runs them stay at the foot of the
+		// visible task while the result under them scrolls.
+		ui.Row(c.Key("shadow-actions")).FillWidth().Gap(space3).AlignItems(ui.Center).Wrap().Justify(ui.Center).Padding(space2, 0).Background(canvas).Sticky().Bottom(0).Children(func() {
 			a.shadowStepLine(c, sh.stage)
 			a.shadowButtons(c, sh)
 		})
@@ -68,7 +70,7 @@ func shadowRecordingStatus(c *ui.Context, sh *shadow) {
 		ui.Row(c.Key("recording-wave")).Height(space5).Gap(space1).AlignItems(ui.Center).Children(func() {
 			reduceMotion := c.Preferences().ReduceMotion
 			for i, height := range [...]float32{6, 10, 7, 15, 22, 16, 9, 6, 12, 8, 18, 24, 14, 9, 6, 12, 7, 16, 21, 11, 7} {
-				bar := ui.Box(c.Key(i)).Size(2, height).Radius(1).Background(accent)
+				bar := ui.Box(c.Key(i)).Size(2, height).Radius(1).Background(roleOf(roleSpeak).bar)
 				if !reduceMotion {
 					scale := bar.Keyframes("pulse", recordingWaveFrames, ui.KeyframeOptions{
 						Run: uint64(sh.started.UnixNano()), Repeat: ui.RepeatForever,
@@ -130,7 +132,7 @@ func (a *app) shadowStepLine(c *ui.Context, stage shadowStage) {
 		for i, name := range shadowSteps {
 			color, weight := muted, false
 			if i == stage.step() {
-				color, weight = ink, true
+				color, weight = roleOf(roleSpeak).fg, true
 			}
 			if i > 0 {
 				ui.Text(c.Key(fmt.Sprintf("arrow-%d", i)), "→").FontSize(fontSmall).TextColor(muted)
@@ -170,7 +172,7 @@ func (a *app) shadowNext(c *ui.Context, sh *shadow, style buttonStyle) {
 	if sh.stage != shadowDone || sh.speech == nil || !gradePassed(&sh.speech.Grade) {
 		return
 	}
-	button(c, "shadow-next", "读对了，跟读下一句", "next", style).AlignSelf(ui.Center).
+	button(c, "shadow-next", a.nextLabel("读对了，跟读下一句"), "next", style).AlignSelf(ui.Center).
 		Disabled(!a.canAdvanceSentence()).OnClick(func() {
 		if a.advanceSentence(false) {
 			a.startShadow()

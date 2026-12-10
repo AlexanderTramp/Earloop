@@ -272,8 +272,8 @@ func TestColorThemeIsChosenInSettingsAndPersists(t *testing.T) {
 	a.settingsTab = settingsAppearance
 	tt := newTester(a, 1340, 900)
 	tt.Frame()
-	if ink != classicSkin.ink {
-		t.Fatal("the grayscale is the default")
+	if ink != themeSkin(themeDefault, false).ink || !branded {
+		t.Fatal("Earloop's own colours are the default")
 	}
 	want := themeSkin("nord", false)
 	if err := tt.Click("Nord"); err != nil {

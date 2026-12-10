@@ -80,6 +80,7 @@ func TestManualYouTubeRetryClearsOnlyTheLocalPause(t *testing.T) {
 	requests := a.youtubeRequestState()
 	next := time.Now().Add(time.Minute)
 	requests.next = next
+	tt.Scroll(700, 400, 0, 10000)
 	if err := tt.Click("提前解除暂停"); err != nil {
 		t.Fatal(err)
 	}

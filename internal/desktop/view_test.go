@@ -85,7 +85,7 @@ func TestSidebarNavigationAndSettingsSubpages(t *testing.T) {
 	for _, step := range []struct {
 		click string
 		page  page
-	}{{"添加素材", pageImport}, {"首页", pageHome}, {"已下载", pageLibrary}, {"订阅总览", pageShows}, {"设置", pageSettings}} {
+	}{{"添加素材", pageImport}, {"首页", pageHome}, {"素材库", pageLibrary}, {"订阅总览", pageShows}, {"设置", pageSettings}} {
 		if err = tt.Click(step.click); err != nil {
 			t.Fatalf("%s: %v", step.click, err)
 		}
@@ -390,7 +390,7 @@ func TestPassedDictationOffersTheNextSentence(t *testing.T) {
 		t.Fatalf("segment %s, grade %+v, answer %q", a.segment().ID, a.grade, a.answer)
 	}
 	check("second one")
-	if err := tt.Click("通过了，听下一句"); err != nil {
+	if err := tt.Click("完成本集"); err != nil {
 		t.Fatal(err)
 	}
 	if !a.practice.Finished || !tt.HasText("整集已听完") {

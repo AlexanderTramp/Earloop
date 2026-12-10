@@ -2,6 +2,7 @@ package desktop
 
 import (
 	"context"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -36,7 +37,7 @@ func TestLongRecordingOpensWithItsFirstSentences(t *testing.T) {
 		t.Fatalf("a sentence cut off by the end of the piece must wait for the next one: %s", texts(ep))
 	}
 	want := study.Pending{Done: 55, Total: 90, Language: "en"}
-	if ep.Pending == nil || *ep.Pending != want || ep.TranscriptVersion != study.RecognizedVersion(ep.ID) {
+	if ep.Pending == nil || !reflect.DeepEqual(*ep.Pending, want) || ep.TranscriptVersion != study.RecognizedVersion(ep.ID) {
 		t.Fatalf("pending = %+v, version %q", ep.Pending, ep.TranscriptVersion)
 	}
 }

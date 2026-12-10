@@ -116,6 +116,7 @@ func TestCardRowsSplitEntriesIntoLines(t *testing.T) {
 // the word book and the grammar book are one column, at the default two.
 func TestWordAndGrammarBooksKeepCardsWideEnoughToRead(t *testing.T) {
 	a := studyApp(t)
+	a.page = pageCollection // the sidebar is unfolded on a browsing page
 	for _, c := range []struct {
 		width, cols int
 	}{{1120, 1}, {1340, 2}} {

@@ -99,6 +99,9 @@ func (a *app) learnSettings(c *ui.Context) {
 	})
 	settingsSection(c, "听写", func() {
 		a.keySwitchSetting(c)
+		if settingCheck(c, "review-sounds", "复习反馈音", &a.prefs.ReviewSounds) {
+			a.savePreferences()
+		}
 	})
 	settingsSection(c, "查词", func() {
 		if settingCheck(c, "lookup", "点字幕里的单词查词", &a.prefs.Lookup) {

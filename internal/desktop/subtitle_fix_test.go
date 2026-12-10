@@ -14,10 +14,13 @@ func TestSubtitleCorrectionEntryMovedToPlayback(t *testing.T) {
 	a.setMode(study.Watch)
 	tt := ui.NewTester(a.view, 1340, 900)
 	tt.Frame()
-	if _, ok := tt.AccessByRole(ui.RoleButton, "纠正断句"); !ok {
+	if _, ok := tt.AccessByRole(ui.RoleMenuButton, "更多字幕操作"); !ok {
 		t.Fatal("the subtitle panel must offer subtitle correction")
 	}
-	if err := tt.Click("纠正断句"); err != nil {
+	if err := tt.Click("更多字幕操作"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.ChooseMenuItem("纠正整集断句"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -34,7 +37,7 @@ func TestSubtitleCorrectionSharesTheViewMenuRow(t *testing.T) {
 		a.setMode(study.Watch)
 		tt := ui.NewTester(a.view, size[0], size[1])
 		tt.Frame()
-		fix, ok := tt.AccessByRole(ui.RoleButton, "纠正断句")
+		fix, ok := tt.AccessByRole(ui.RoleMenuButton, "更多字幕操作")
 		if !ok {
 			t.Fatalf("%v: the correction button is missing", size)
 		}

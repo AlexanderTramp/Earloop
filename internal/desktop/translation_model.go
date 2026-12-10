@@ -23,6 +23,9 @@ type modelDownload struct {
 	err string
 	// cancel stops a running download.
 	cancel context.CancelFunc
+	// after are what waits for the model: they run once it is there, and are
+	// dropped when it is not.
+	after []func()
 	// Tests replace the download and the check for the shipped runtime.
 	fetch      func(ctx context.Context, progress tools.Progress) error
 	hasRuntime func() bool
@@ -117,6 +120,13 @@ func (a *app) downloadOfflineModel() {
 			a.model.err = err.Error()
 			recordError(a.dataDir, "下载离线翻译模型失败："+err.Error())
 		}
+		after := a.model.after
+		a.model.after = nil
+		if err == nil {
+			for _, then := range after {
+				then()
+			}
+		}
 		a.translateNext()
 	})
 }
@@ -161,7 +171,7 @@ func (a *app) offlineModelStatus() string {
 	if a.hasTranslationProvider() {
 		return fmt.Sprintf("未下载，约 %.1f GB；已配置 AI 翻译模型，暂时用不到", float64(size)/1e9)
 	}
-	return fmt.Sprintf("未下载，约 %.1f GB；启动应用时会自动下载", float64(size)/1e9)
+	return fmt.Sprintf("未下载，约 %.1f GB；需要时会先询问", float64(size)/1e9)
 }
 
 // offlineModelRow shows whether the offline translation model is on this

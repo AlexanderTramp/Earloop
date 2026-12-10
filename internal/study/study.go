@@ -63,6 +63,11 @@ type Pending struct {
 	Total float64 `json:"total,omitempty"`
 	// Language is the spoken language the recogniser was told.
 	Language string `json:"language"`
+	// Skipped are the stretches before Done that recognition left for later
+	// because the learner jumped ahead: they are filled in once the tail has
+	// been reached. Reached says the recogniser got to the end of the media.
+	Skipped []Span `json:"skipped,omitempty"`
+	Reached bool   `json:"reached,omitempty"`
 }
 
 // RecognizedVersion is the transcript version of an episode that speech
@@ -89,6 +94,15 @@ type Session struct {
 	Drafts       map[string]string       `json:"drafts,omitempty"`
 	FillAttempts map[string]*FillAttempt `json:"fillAttempts,omitempty"`
 	WordAttempts map[string]*FillAttempt `json:"wordAttempts,omitempty"`
+	// Round is the short run of sentences being practised, or the last one
+	// finished; nil when the learner practises freely.
+	Round *Round `json:"round,omitempty"`
+	// Rounds counts the rounds finished and Finishes the times the learner
+	// went through the whole episode; the two are kept apart.
+	Rounds   int `json:"rounds,omitempty"`
+	Finishes int `json:"finishes,omitempty"`
+	// Opened is set once the learner has opened the episode on the study page.
+	Opened bool `json:"opened,omitempty"`
 }
 
 func Digest(data []byte) string {

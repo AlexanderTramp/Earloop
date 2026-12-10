@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"fmt"
 	"slices"
-	"strings"
 	"time"
 
 	"earloop/internal/library"
@@ -20,6 +19,7 @@ type reviewState struct {
 	from         page // the page the round was opened in
 	round, daily *reviewRound
 	words        *wordRound // a round of word review, instead of round
+	wordBatch    *wordBatch // the round of word review started today
 	list         ui.ListState
 	filter       int  // index into reviewFilters
 	rulesOpen    bool // the schedule rules on the list are unfolded
@@ -35,11 +35,25 @@ type reviewRound struct {
 	audio                                 reviewAudio
 	outcome                               reviewTally
 	slots                                 dictationSlots // the boxes of the answer
+	// answered is set once the sentence's answer, or its original, is saved,
+	// and counts the sentence in the progress; serial numbers the results
+	// shown, so each plays its feedback once; resultAt is when the view first
+	// showed the latest one.
+	answered bool
+	serial   int
+	resultAt time.Time
+	// celebrate is set once, when the round ends with something to show, and
+	// celebrateAt is when the view first showed it.
+	celebrate   bool
+	celebrateAt time.Time
+	celebrated  bool
 }
 
 // reviewTally counts what the independent answers of a round led to.
 type reviewTally struct {
 	mastered, retest, hard int
+	// corrected counts the words missed last time that were written right.
+	corrected int
 }
 
 func (t *reviewTally) add(status study.ReviewStatus) {
@@ -91,6 +105,15 @@ func (a *app) saveReviews(cards []study.SentenceReview, attempt *library.Attempt
 	}
 	for _, card := range cards {
 		index := slices.IndexFunc(a.review.cards, func(old study.SentenceReview) bool { return old.ReviewKey == card.ReviewKey })
+		if item := a.item(); item != nil && card.EpisodeID == item.Episode.ID {
+			wasIn := index >= 0 && inReview(a.review.cards[index].Status)
+			switch {
+			case !inReview(card.Status):
+				a.noteRoundReview(card.SegmentID, false)
+			case !wasIn:
+				a.noteRoundReview(card.SegmentID, true)
+			}
+		}
 		if index >= 0 {
 			a.review.cards[index] = card
 		} else {
@@ -101,6 +124,11 @@ func (a *app) saveReviews(cards []study.SentenceReview, attempt *library.Attempt
 		a.sortReviews()
 	}
 	return true
+}
+
+// inReview says that a card with this status is waiting to be reviewed.
+func inReview(status study.ReviewStatus) bool {
+	return status == study.ReviewPending || status == study.ReviewHard
 }
 
 func (a *app) currentReviewCard() study.SentenceReview {
@@ -149,6 +177,14 @@ func (a *app) revealStudyAnswer() {
 		if !a.saveReviews([]study.SentenceReview{card}, nil) {
 			return
 		}
+	}
+	// Looking before answering means the answer is not independent.
+	a.noteRoundLooked(a.segment().ID)
+	if a.grade == nil {
+		a.noteRoundAnswer(a.segment().ID, false)
+	}
+	if !a.revealed {
+		a.newResult()
 	}
 	a.revealed = true
 }
@@ -309,23 +345,41 @@ func (a *app) nextReview() {
 	r.advance()
 	if !r.finished() {
 		a.openReviewAudio(r)
+		return
 	}
+	a.celebrateRound(r)
+}
+
+// celebrateRound marks the end of a round that came to something: a sentence
+// mastered or a word put right. It cues the round's sound and sets the
+// fireworks once, and says nothing of a round that came to nothing.
+func (a *app) celebrateRound(r *reviewRound) {
+	if r.celebrated || r.outcome.mastered == 0 && r.outcome.corrected == 0 {
+		return
+	}
+	r.celebrated, r.celebrate = true, true
+	a.resultCue(soundRoundDone)
 }
 
 func (r *reviewRound) advance() {
 	r.audio.close()
 	r.index++
 	r.answer, r.before, r.grade = "", nil, nil
-	r.revealed, r.independent = false, false
+	r.revealed, r.independent, r.answered = false, false, false
 	r.coaching, r.hidePrompt, r.assisted = false, false, false
 }
 
 func (a *app) finishReviewAnswer(card study.SentenceReview, reveal bool) {
 	r := a.review.round
+	if r.revealed {
+		// The sentence is checked: a second click does not check it again.
+		return
+	}
 	now := time.Now()
 	day := study.ReviewDay(now)
 	isDaily := r.daily && !r.coaching && !r.assisted && card.Ready(day)
 	before := card.Baseline
+	first := !r.coaching && !r.assisted
 	var grade *study.Grade
 	var attempt *library.Attempt
 	if !reveal {
@@ -355,22 +409,20 @@ func (a *app) finishReviewAnswer(card study.SentenceReview, reveal bool) {
 		return
 	}
 	r.audio.pause()
-	r.before, r.grade, r.revealed = before, grade, true
+	r.before, r.grade, r.revealed, r.answered = before, grade, true, true
 	r.assisted, r.independent = true, isDaily
-}
-
-// recoveredWordsShown is how many recovered words are named; more are counted.
-const recoveredWordsShown = 3
-
-func recoveredReviewText(before, after *study.Grade) string {
-	if before == nil || after == nil {
-		return ""
+	r.serial++
+	r.resultAt = time.Time{}
+	res := reviewResultOf(r, card)
+	if first {
+		r.outcome.corrected += len(res.recovered)
 	}
-	if words := study.RecoveredWords(*before, *after); len(words) > 0 {
-		if len(words) > recoveredWordsShown {
-			return fmt.Sprintf("上次漏写的 %d 个词这次写出来了", len(words))
-		}
-		return "上次漏写的 " + strings.Join(words, "、") + " 这次写出来了"
+	switch res.kind {
+	case resultMastered:
+		a.resultCue(soundMastered)
+	case resultPassed:
+		a.resultCue(soundCorrect)
+	case resultMissed:
+		a.resultCue(soundMissed)
 	}
-	return ""
 }

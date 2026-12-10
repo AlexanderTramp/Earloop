@@ -8,32 +8,53 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// modeSwitch is the menu that chooses between watching, shadowing and
-// dictation, and shows the chosen one. An ability opens when the one before it
-// is done: until then the menu marks it, and choosing it says what is left to
-// do instead of opening it. style and height are those of the other buttons
-// of the row it stands in.
-func (a *app) modeSwitch(c *ui.Context, style buttonStyle, height float32) {
+// modeIcons are the drawings of the three study modes.
+var modeIcons = map[study.Mode]string{study.Watch: "headphones", study.Shadow: "mic", study.Dictation: "pen"}
+
+// modeSwitchWidth is the width of the mode switch: three equal text segments.
+const modeSwitchWidth float32 = 228
+
+// modeSwitch is the three study modes as equal-width text segments on a quiet
+// gray track, one click apart. Only the chosen one is filled, with the theme's
+// accent; the others carry no icon, outline or colour of their own. An ability
+// opens when the one before it is done: until then its segment shows a lock,
+// and choosing it says what is left to do instead of opening it. The finer
+// choice within a mode stays in a menu (practiceMethodMenu).
+func (a *app) modeSwitch(c *ui.Context) {
 	modes := offeredModes()
 	current := a.item().Session.Mode
-	name := modeName(current)
-	b := selectButtonIn(c, "study-mode", name, style).Height(height).Label("学习方式").Tooltip("学习方式：" + name)
-	if style == groupedButton {
-		b.Padding(0, space2)
+	selected := 0
+	for i, mode := range modes {
+		if mode.value == current {
+			selected = i
+		}
 	}
-	b.PopoverMenuButton(func(m *ui.Menu) {
-		for _, mode := range modes {
-			item := m.Item(mode.name).Radio(mode.value == current)
-			if !a.modeUnlocked(mode.value) {
-				item.Subtitle("未解锁")
+	shown := selected
+	parts := ui.SegmentedBase(c.Key("study-mode"), &selected, len(modes))
+	parts.Track.Label("学习方式").Padding(space1).Gap(space1).Radius(radiusControl + space1).Background(well).Shrink(0).Children(func() {
+		for i, mode := range modes {
+			locked := !a.modeUnlocked(mode.value)
+			seg := parts.Segment(i).Label(mode.name).Height(heightControl-space1).Padding(0, space2).Gap(space1).Radius(radiusControl).TextColor(muted).Transition(practiceColors)
+			switch {
+			case i == shown:
+				seg.Background(accent).TextColor(onAccent)
+			case seg.Hovered():
+				seg.TextColor(ink).Background(pressed)
 			}
-			if item.Chosen() {
-				a.chooseMode(mode.value)
-			}
+			seg.Children(func() {
+				if locked {
+					ui.Icon(c, icons["lock"]).Size(12, 12).TextColor(muted)
+				}
+				ui.Text(c, mode.name).FontSize(fontSmall).Bold().SingleLine()
+			})
 		}
 	})
+	parts.Track.FillEqually().Width(modeSwitchWidth)
+	if selected != shown {
+		a.chooseMode(modes[selected].value)
+	}
 	if a.lockHint != "" {
-		a.lockHintCard(c, b, a.lockHint)
+		a.lockHintCard(c, parts.Track, a.lockHint)
 	}
 }
 
@@ -82,13 +103,4 @@ func (a *app) unlockRequirement(need, unlocks study.Mode) string {
 	segments := a.item().Episode.Segments
 	done := int(a.fractionOf(need)*float64(len(segments)) + .5)
 	return fmt.Sprintf("需要 %d 句跟读达标才能解锁「%s」，目前 %d / %d 句。", progress.Needed(len(segments)), modeName(unlocks), done, len(segments))
-}
-
-// modeTint is the fill of the selected ability: white, or in the rainbow theme
-// a colour of its own for each of the three.
-func modeTint(i int) ui.Color {
-	if rainbowOn {
-		return []ui.Color{rainbowPastels[3], rainbowPastels[5], rainbowPastels[1]}[i%3]
-	}
-	return canvas
 }

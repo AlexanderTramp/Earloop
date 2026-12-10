@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"path/filepath"
+	"sync/atomic"
 	"time"
 
 	"earloop/internal/library"
@@ -19,6 +21,15 @@ type recognition struct {
 	running bool
 	episode string
 	cancel  context.CancelFunc
+	// restart says the running piece was stopped to start again where the
+	// learner is, not to end the recognition.
+	restart bool
+	// around is where the learner is in the media, in seconds as float bits,
+	// read by the worker to fill the stretch they are in first.
+	around atomic.Uint64
+	// paused are the episodes whose recognition the learner stopped; it goes
+	// on only when they say so.
+	paused map[string]bool
 }
 
 // recognizing reports whether the rest of an episode is being recognised or
@@ -73,15 +84,19 @@ func (a *app) recognizeNext() {
 // recognizeRest recognises what follows the sentences an episode has, piece by
 // piece in the background. Each piece is stored as it arrives, so the learner
 // can study the start while the rest is written, and a closed app loses at most
-// the piece in progress.
+// the piece in progress. It works at the frontier, or where the learner has
+// jumped to, and fills the stretches it skipped once the media is done.
 func (a *app) recognizeRest(id string) {
 	item, ok := a.itemByID(id)
-	if !ok || item.Episode.Pending == nil {
+	if !ok || item.Episode.Pending == nil || a.rec.paused[id] {
 		return
 	}
 	pending, media := *item.Episode.Pending, item.Episode.MediaPath
+	pending.Skipped = append([]study.Span(nil), pending.Skipped...)
+	version := item.Episode.TranscriptVersion
 	ctx, cancel := context.WithCancel(withPrefs(context.Background(), a.prefs))
-	a.rec.running, a.rec.episode, a.rec.cancel = true, id, cancel
+	a.rec.running, a.rec.episode, a.rec.cancel, a.rec.restart = true, id, cancel, false
+	a.clearFailure(failureKey{taskSubtitle, id})
 	var err error
 	a.background(func() {
 		defer cancel()
@@ -99,27 +114,44 @@ func (a *app) recognizeRest(id string) {
 			err = e
 			return
 		}
-		for from, done := pending.Done, false; !done && err == nil; {
-			var srt []byte
-			var next float64
-			window := pieceSeconds(from)
-			pieceStarted := time.Now()
-			srt, next, done, err = recognizeSentences(ctx, engine, media, from, window, func(string, int) {})
-			a.logTranscriptionPiece(media, model, from, window, next, srt, done, time.Since(pieceStarted), err)
-			if err != nil {
+		for {
+			span, more := pending.Next(math.Float64frombits(a.rec.around.Load()))
+			if !more {
 				return
 			}
-			from = next
-			last := done
-			a.post(func() { a.appendRecognized(id, srt, next, last) })
+			from := span.From
+			window := pieceSeconds(from)
+			pieceStarted := time.Now()
+			srt, next, done, e := recognizeSentences(ctx, engine, media, from, window, func(string, int) {})
+			a.logTranscriptionPiece(media, model, from, window, next, srt, done, time.Since(pieceStarted), e)
+			if e != nil {
+				err = e
+				return
+			}
+			finished := pending.Advance(from, next, done)
+			a.post(func() { a.applyRecognized(id, version, srt, from, next, done) })
+			if finished {
+				return
+			}
 		}
 	}, func() {
-		a.rec.running, a.rec.cancel = false, nil
-		if err != nil && !errors.Is(err, context.Canceled) {
-			a.reportError(fmt.Sprintf("语音转写中断：%s", err.Error()))
+		restart := a.rec.restart
+		a.rec.running, a.rec.cancel, a.rec.restart = false, nil, false
+		switch {
+		case restart && errors.Is(err, context.Canceled):
+			a.queueRecognition(id)
+		case err != nil && !errors.Is(err, context.Canceled):
+			a.failRecognition(id, err)
 		}
 		a.recognizeNext()
 	})
+}
+
+// failRecognition keeps why the recognition of an episode stopped, where the
+// learner can see it and try again.
+func (a *app) failRecognition(id string, err error) {
+	a.reportError(fmt.Sprintf("语音转写中断：%s", err.Error()))
+	a.noteFailure(failureKey{taskSubtitle, id}, err.Error(), func() { a.queueRecognition(id) })
 }
 
 // itemByID finds an episode of the library.
@@ -135,34 +167,75 @@ func (a *app) itemByID(id string) (item library.Item, ok bool) {
 // appendRecognized adds a recognised piece to the end of its episode and
 // stores it. next is where recognition reached; done says the media ended.
 func (a *app) appendRecognized(id string, srt []byte, next float64, done bool) {
+	from := 0.0
+	if item, ok := a.itemByID(id); ok && item.Episode.Pending != nil {
+		from = item.Episode.Pending.Done
+		a.applyRecognized(id, item.Episode.TranscriptVersion, srt, from, next, done)
+	}
+}
+
+// applyRecognized stores a piece of the transcript that began at from, in the
+// episode it was asked for and only while that transcript is the one it was
+// made for. The piece joins in time order, and the episode's account of what
+// is still missing moves on.
+func (a *app) applyRecognized(id, version string, srt []byte, from, next float64, done bool) {
 	if a.closed {
 		return
 	}
 	for i := range a.items {
 		ep := &a.items[i].Episode
-		if ep.ID != id || ep.Pending == nil {
+		if ep.ID != id || ep.Pending == nil || ep.TranscriptVersion != version {
 			continue
 		}
 		more, err := study.ParseChunk(srt, ep.TranscriptVersion, len(ep.Segments))
 		if err != nil {
-			a.reportError("语音转写失败：" + err.Error())
+			a.failRecognition(id, err)
 			return
 		}
-		ep.Segments = append(ep.Segments, more...)
-		if done {
+		ep.Segments = study.MergeChunk(ep.Segments, more)
+		if ep.Pending.Advance(from, next, done) {
 			ep.Pending = nil
-		} else {
-			ep.Pending.Done = next
+			a.clearFailure(failureKey{taskSubtitle, id})
+		}
+		if i == a.current {
+			a.invalidatePracticeUnits()
 		}
 		if err := a.store.SaveEpisode(*ep); err != nil {
 			a.reportError("转写结果未保存：" + err.Error())
 			return
 		}
-		if len(more) > 0 && (a.prefs.AutoTranslate || a.translating(id)) {
+		if len(more) > 0 && (a.prefs.AutoTranslate || a.translating(id) || a.translationIntent(id) != "") {
 			a.queueTranslation(id)
 		}
 		return
 	}
+}
+
+// watchCoverage runs each frame on the study page: when the learner has gone
+// past what is recognised, recognition goes to them first, and the stretch it
+// leaves is filled in later. It needs the whole media.
+func (a *app) watchCoverage() {
+	item := a.item()
+	if item == nil || a.player == nil || a.media != mediaUsable || item.Episode.Pending == nil {
+		return
+	}
+	at := a.player.Position().Seconds()
+	a.rec.around.Store(math.Float64bits(at))
+	if source.IsHead(item.Episode.MediaPath) || a.rec.paused[item.Episode.ID] {
+		return
+	}
+	if !item.Episode.Pending.Jump(at) {
+		return
+	}
+	if err := a.store.SaveEpisode(item.Episode); err != nil {
+		a.reportError("转写进度未保存：" + err.Error())
+	}
+	if a.rec.running && a.rec.episode == item.Episode.ID && a.rec.cancel != nil {
+		a.rec.restart = true
+		a.rec.cancel()
+		return
+	}
+	a.queueRecognition(item.Episode.ID)
 }
 
 // stopRecognition ends the recognition of one episode, such as when it is

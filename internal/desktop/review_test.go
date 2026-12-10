@@ -45,7 +45,7 @@ func TestReviewFromPracticeToIndependentRetest(t *testing.T) {
 			}
 			a.loadReviews()
 			tt.Frame()
-			studyClick(t, tt, "今日复习 · 1 句")
+			studyClick(t, tt, "复习 1 句")
 			reviewText(t, tt, prompt.Text, false)
 			if answer, ok := tt.Find("第 1 个词"); !ok || answer.Y+answer.H >= float32(size[1]) {
 				t.Fatalf("answer box = %v, present = %v", answer, ok)
@@ -54,14 +54,16 @@ func TestReviewFromPracticeToIndependentRetest(t *testing.T) {
 			studyClick(t, tt, "第 1 个词")
 			tt.Type(prompt.Text)
 			studyClick(t, tt, "返回")
-			studyClick(t, tt, "继续复习 · 1 句")
+			studyClick(t, tt, "继续本轮 · 剩 1 句")
 			reviewText(t, tt, "独立听写通过", false)
 			studyClick(t, tt, "检查答案")
-			reviewText(t, tt, "独立听写通过 · 上次漏写的 one 这次写出来了 · 已掌握，不再出现在复习里", true)
+			reviewText(t, tt, "本句已掌握", true)
+			reviewText(t, tt, "上次漏写的 one，这次都写对了", true)
+			reviewText(t, tt, "移出复习", false)
 			reviewScreenshot(t, tt, fmt.Sprintf("feedback-%dx%d", size[0], size[1]))
-			studyClick(t, tt, "继续")
+			studyClick(t, tt, "完成复习")
 			studyClick(t, tt, "返回原页面")
-			reviewText(t, tt, "今日复习 · 1 句", false)
+			reviewText(t, tt, "复习 1 句", false)
 			a.loadReviews()
 			if got, _ := a.reviewCard(card.ReviewKey); got.Status != study.ReviewDone {
 				t.Fatalf("reopened card = %+v", got)
@@ -82,7 +84,7 @@ func TestReviewHardSentenceAndArchiveRoutes(t *testing.T) {
 	}
 	a.page = pageHome
 	tt := ui.NewTester(a.view, 1120, 760)
-	studyClick(t, tt, "今日复习 · 1 句")
+	studyClick(t, tt, "复习 1 句")
 	studyClick(t, tt, "查看原句")
 	studyClick(t, tt, "练刚才没听清的地方")
 	reviewText(t, tt, "难句练习", true)
@@ -93,8 +95,10 @@ func TestReviewHardSentenceAndArchiveRoutes(t *testing.T) {
 	studyClick(t, tt, "第 1 个词")
 	tt.Type(card.Prompt.Text)
 	studyClick(t, tt, "检查答案")
-	if !tt.HasText("重练答对了 · 上次漏写的 6 个词这次写出来了 · 难句练习不计入进度，可安排明天复测") {
-		t.Fatalf("feedback = %q", tt.Texts())
+	for _, want := range []string{"写对了", "上次漏写的 We、can、practise 等 6 个词，这次写对了", "难句练习不计入进度，可安排明天复测"} {
+		if !tt.HasText(want) {
+			t.Fatalf("feedback lacks %q: %q", want, tt.Texts())
+		}
 	}
 	studyClick(t, tt, "明天再测一次")
 	studyClick(t, tt, "返回原页面")
@@ -109,7 +113,7 @@ func TestReviewHardSentenceAndArchiveRoutes(t *testing.T) {
 		t.Fatal(a.err)
 	}
 	tt.Frame()
-	reviewText(t, tt, "今日复习 · 1 句", false)
+	reviewText(t, tt, "复习 1 句", false)
 	if entry, ok := tt.Find("复习清单"); !ok || entry.X+entry.W > sidebarWidth {
 		t.Fatalf("review list must be in the sidebar: %+v", entry)
 	}

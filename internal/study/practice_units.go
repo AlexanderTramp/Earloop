@@ -13,6 +13,9 @@ type PracticeUnit struct {
 	Segment Segment
 	First   int
 	Last    int
+	// GapAfter says that sentences are still missing after this one, so it is
+	// the last of its part, not of the episode.
+	GapAfter bool
 }
 
 // PracticeUnits joins adjacent English captions up to a sentence boundary. A

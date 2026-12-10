@@ -31,7 +31,7 @@ func TestStudyControlsAndCaptionsFitTheWindow(t *testing.T) {
 			if !found {
 				t.Fatal("the subtitle toggle is missing")
 			}
-			for _, label := range []string{"继续转写 1:13:03 / 2:00:04", "翻译成中文", "双语"} {
+			for _, label := range []string{"继续转写 1:13:03 / 2:00:04", "双语"} {
 				control, found := tt.Find(label)
 				if !found || control.W <= 0 || control.X+control.W > search.X-space3*2 || control.Y >= subtitles.Y+subtitles.H || control.Y+control.H <= subtitles.Y {
 					t.Fatalf("%q must fit in the subtitle control row: %+v, subtitles %+v, sidebar %+v", label, control, subtitles, search)
@@ -47,7 +47,7 @@ func TestStudyControlsAndCaptionsFitTheWindow(t *testing.T) {
 				tt.Frame()
 			}
 			if size[0] == 1568 {
-				loop, found := tt.Find("学习方式")
+				loop, found := tt.Find("聆听方式：带字幕听")
 				if !found || subtitles.Y >= loop.Y+loop.H {
 					t.Fatalf("all controls should share one row in the reported window size: loop %+v, subtitles %+v", loop, subtitles)
 				}
@@ -63,10 +63,10 @@ func TestStudyControlsAndCaptionsFitTheWindow(t *testing.T) {
 					subtitles, _ = tt.Find("双语")
 				}
 			}
-			chooseErr := tt.Click("双语")
-			if chooseErr == nil {
-				chooseErr = tt.ChooseMenuItem("原文")
+			if err := tt.Click("双语"); err != nil || !tt.HasText("翻译中 · 140 / 395 句") || !tt.HasText("暂停翻译") {
+				t.Fatalf("the subtitle menu must carry the translation progress and its pause: %v, %v", err, tt.Texts())
 			}
+			chooseErr := tt.ChooseMenuItem("原文")
 			if chooseErr != nil || a.subtitleView != 1 {
 				t.Fatalf("subtitle display menu should still work: %v, mode %d", chooseErr, a.subtitleView)
 			}
