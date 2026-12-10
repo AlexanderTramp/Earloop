@@ -43,9 +43,13 @@ func TestRoundRunsToItsEndAndOffersAnother(t *testing.T) {
 		if !a.player.Playing() {
 			t.Fatalf("%v: a round starts playing", size)
 		}
+		// The player runs in real time; hold it so that a slow frame cannot
+		// carry the round past the sentence the test looks at.
+		a.player.Pause()
 		saveScreenshot(t, tt, "round-status", size)
 		for _, want := range []string{"本轮 2 / 4 句 · 全篇第 3 句", "本轮 3 / 4 句 · 全篇第 4 句", "本轮 4 / 4 句 · 全篇第 5 句"} {
 			studyClick(t, tt, "下一句")
+			a.player.Pause()
 			tt.Frame()
 			if !tt.HasText(want) {
 				t.Fatalf("%v: want %q", size, want)
@@ -71,6 +75,7 @@ func TestRoundRunsToItsEndAndOffersAnother(t *testing.T) {
 
 		// Another round after the last sentence begins at the top.
 		studyClick(t, tt, "从头练 5 句")
+		a.player.Pause()
 		tt.Advance(time.Second)
 		tt.Frame()
 		if !tt.HasText("本轮 1 / 5 句 · 全篇第 1 句") || a.practice.RoundEnd {

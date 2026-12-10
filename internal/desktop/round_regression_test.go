@@ -91,12 +91,15 @@ func TestRoundEndsOnceWhenTheMediaPlaysToItsEnd(t *testing.T) {
 	}
 }
 
+// The player runs in real time while the tester's clock is virtual, so the test
+// plays only for a few coarse steps and never lets the media come near its end
+// by the wall clock alone (the race detector makes every frame slow).
 func TestRoundDoesNotEndWhenThePlaybackIsPaused(t *testing.T) {
 	a, tt := roundApp(t)
 	a.startRound(5, true)
-	playUntil(tt, 2*time.Second, func() bool { return false })
+	playSteps(tt, 500*time.Millisecond, 2*time.Second, func() bool { return false })
 	a.player.Pause()
-	playUntil(tt, 3*time.Second, func() bool { return false })
+	playSteps(tt, 500*time.Millisecond, 3*time.Second, func() bool { return false })
 	if a.practice.RoundEnd || a.item().Session.Rounds != 0 {
 		t.Fatal("a pause in the middle of the round must not end it")
 	}
@@ -104,15 +107,14 @@ func TestRoundDoesNotEndWhenThePlaybackIsPaused(t *testing.T) {
 	// Paused in the last sentence, short of the end of the media.
 	a.player.Seek(26500 * time.Millisecond)
 	a.player.Play()
-	playUntil(tt, 5*time.Second, func() bool { return a.player.Position() >= 26800*time.Millisecond })
 	a.player.Pause()
-	playUntil(tt, 2*time.Second, func() bool { return false })
+	playSteps(tt, 500*time.Millisecond, 2*time.Second, func() bool { return false })
 	if a.practice.RoundEnd || a.item().Session.Rounds != 0 {
 		t.Fatalf("a pause just before the end must not end the round: position %v", a.player.Position())
 	}
 
 	a.player.Play()
-	playUntil(tt, 5*time.Second, func() bool { return a.practice.RoundEnd })
+	playSteps(tt, 500*time.Millisecond, 5*time.Second, func() bool { return a.practice.RoundEnd })
 	if !a.practice.RoundEnd || a.item().Session.Rounds != 1 {
 		t.Fatalf("playing on to the end must end it once: %+v", a.item().Session)
 	}

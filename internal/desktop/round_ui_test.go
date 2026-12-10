@@ -29,6 +29,8 @@ func TestRoundMenuShowsOnlyThePlaceInTheRound(t *testing.T) {
 		if err := tt.ChooseMenuItem("练 5 句"); err != nil {
 			t.Fatal(err)
 		}
+		// The round starts playing in real time; hold it where it began.
+		a.player.Pause()
 		tt.Frame()
 		tt.Advance(time.Second)
 		tt.Frame()
