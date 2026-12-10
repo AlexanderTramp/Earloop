@@ -46,6 +46,8 @@ type app struct {
 	// are retried or dismissed; tasksOpen shows the task centre.
 	failures  []taskFailure
 	tasksOpen bool
+	// accessResetting is set while the grants of a browser are being cleared.
+	accessResetting bool
 	// componentAsk is the large component the learner is asked to fetch, or
 	// nil.
 	componentAsk *componentAsk

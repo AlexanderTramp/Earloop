@@ -2,6 +2,7 @@ package source
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -19,6 +20,8 @@ func TestMain(m *testing.M) {
 	}
 	// Diagnosis must not list the machine's real browser profiles.
 	userHome = func() (string, error) { return dir, nil }
+	// A test must never change the machine's real permissions.
+	resetService = func(context.Context, string) error { return errors.New("tccutil is not run by tests") }
 	code := m.Run()
 	os.RemoveAll(dir)
 	os.Exit(code)
@@ -282,5 +285,62 @@ func TestBrowserAccessGuideNamesTheBrowserAndThePath(t *testing.T) {
 	}
 	if url, ok := BrowserAccessSettingsURL("请在「系统设置 → 隐私与安全性」查看"); ok {
 		t.Errorf("a message that names no pane opens nothing: %q", url)
+	}
+}
+
+func TestResetBrowserAccessClearsThisAppsGrantsOnly(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("grants are a macOS permission")
+	}
+	withHome(t, t.TempDir())
+	for browser, want := range map[string][]string{
+		"chrome": {"SystemPolicyAppDataDetailed", "SystemPolicyAppData"},
+		"safari": {"SystemPolicyAllFiles"},
+	} {
+		var got []string
+		prev := resetService
+		resetService = func(_ context.Context, service string) error { got = append(got, service); return nil }
+		err := ResetBrowserAccess(context.Background(), browser)
+		resetService = prev
+		if err != nil || strings.Join(got, ",") != strings.Join(want, ",") {
+			t.Errorf("%s: cleared %v (%v), want %v", browser, got, err, want)
+		}
+	}
+}
+
+func TestResetBrowserAccessNeedsOneServiceToSucceed(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("grants are a macOS permission")
+	}
+	withHome(t, t.TempDir())
+	prev := resetService
+	t.Cleanup(func() { resetService = prev })
+	resetService = func(_ context.Context, service string) error {
+		if service == "SystemPolicyAppDataDetailed" {
+			return errors.New("unknown service")
+		}
+		return nil
+	}
+	if err := ResetBrowserAccess(context.Background(), "chrome"); err != nil {
+		t.Fatalf("an older macOS knows only one of the two services: %v", err)
+	}
+	resetService = func(context.Context, string) error { return errors.New("denied") }
+	if err := ResetBrowserAccess(context.Background(), "chrome"); err == nil {
+		t.Fatal("nothing was cleared and that must be reported")
+	}
+}
+
+// TestBundleIDMatchesTheApp keeps the identifier macOS grants are keyed by in
+// step with the one the app is built with.
+func TestBundleIDMatchesTheApp(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "..", "mygo.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cfg struct {
+		Identifier string `json:"identifier"`
+	}
+	if err := json.Unmarshal(data, &cfg); err != nil || cfg.Identifier != bundleID {
+		t.Fatalf("mygo.json identifier %q (%v), want %q", cfg.Identifier, err, bundleID)
 	}
 }

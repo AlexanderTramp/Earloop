@@ -80,38 +80,46 @@ func settingsLink(text string) (settingsTab, string, bool) {
 	}
 }
 
-// toastLink is the button the message calls for: the settings page it names,
-// or the system pane of a browser access guide. It is outlined like every
-// secondary button, in the colours of the card it sits on.
-func (a *app) toastLink(c *ui.Context, text string, isError bool) {
-	label, open := "", func() {}
+// toastAction is a button of the toast: its label and what it does.
+type toastAction struct {
+	key, label string
+	do         func()
+}
+
+// toastActions are the buttons the message calls for: the settings page it
+// names, or for a browser access guide the system pane.
+func (a *app) toastActions(c *ui.Context, text string) []toastAction {
 	if tab, name, ok := settingsLink(text); ok {
-		label = "前往" + name
-		open = func() {
+		return []toastAction{{"toast-open-settings", "前往" + name, func() {
 			a.err, a.notice, a.noticeShown = "", "", ""
 			a.openSettings(tab)
-		}
-	} else if _, ok := source.BrowserAccessSettingsURL(text); ok {
+		}}}
+	}
+	if _, ok := source.BrowserAccessSettingsURL(text); ok {
 		// The steps stay on the card while the learner is in System Settings.
-		label = browserAccessLabel
-		open = func() { a.openBrowserAccessSettings(c, text) }
+		return []toastAction{{"toast-open-settings", browserAccessLabel, func() { a.openBrowserAccessSettings(c, text) }}}
 	}
-	if label == "" {
-		return
-	}
-	b := ui.ButtonBase(c.Key("toast-open-settings")).Label(label).Height(heightControl).Padding(0, space3).Radius(radiusControl).FontSize(fontSmall)
-	hover := well
-	if isError {
-		b.TextColor(onInk).Border(1, onInkMuted)
-		hover = inkHover
-	} else {
-		b.TextColor(ink).Border(1, line)
-	}
-	if b.Hovered() {
-		b.Background(hover)
-	}
-	if b.Children(func() { ui.Text(c, label).SingleLine() }).Clicked() {
-		open()
+	return nil
+}
+
+// toastLink draws the buttons of the message. They are outlined like every
+// secondary button, in the colours of the card they sit on.
+func (a *app) toastLink(c *ui.Context, text string, isError bool) {
+	for _, act := range a.toastActions(c, text) {
+		b := ui.ButtonBase(c.Key(act.key)).Label(act.label).Height(heightControl).Padding(0, space3).Radius(radiusControl).FontSize(fontSmall).Shrink(0)
+		hover := well
+		if isError {
+			b.TextColor(onInk).Border(1, onInkMuted)
+			hover = inkHover
+		} else {
+			b.TextColor(ink).Border(1, line)
+		}
+		if b.Hovered() {
+			b.Background(hover)
+		}
+		if b.Children(func() { ui.Text(c, act.label).SingleLine() }).Clicked() {
+			act.do()
+		}
 	}
 }
 

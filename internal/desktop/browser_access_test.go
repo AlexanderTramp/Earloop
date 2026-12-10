@@ -1,6 +1,7 @@
 package desktop
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"math"
@@ -212,5 +213,101 @@ func TestOrdinaryFailuresHaveNoSystemSettingsButton(t *testing.T) {
 	studyClick(t, tt, "后台任务，1 项")
 	if tt.HasText("打开系统设置") {
 		t.Fatalf("the task centre offers the system settings for an ordinary error: %v", tt.Texts())
+	}
+}
+
+// fakeReset replaces the reset of the system grants and records the browsers
+// it was asked for. The real one changes the machine's permissions.
+func fakeReset(t *testing.T, fail error) *[]string {
+	t.Helper()
+	var browsers []string
+	prev := resetBrowserAccess
+	resetBrowserAccess = func(_ context.Context, browser string) error {
+		browsers = append(browsers, browser)
+		return fail
+	}
+	t.Cleanup(func() { resetBrowserAccess = prev })
+	return &browsers
+}
+
+func TestOpeningTheSystemPaneClearsThisAppsStaleGrantsFirst(t *testing.T) {
+	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
+		browsers := fakeReset(t, nil)
+		a := newImportTestApp(t, podcastServer(t))
+		a.prefs.Browser = "chrome"
+		msg := "准备《Talk About Your Memories in English | Comprehensible Input》失败：" + chromeAccessGuide
+		a.err = msg
+		tt := newTester(a, size[0], size[1])
+		tt.Frame()
+		if tt.HasText("重置授权") {
+			t.Fatalf("%v: the reset has no button of its own: %v", size, tt.Texts())
+		}
+		studyClick(t, tt, "打开系统设置")
+		tt.Frame()
+		if len(*browsers) != 1 || (*browsers)[0] != "chrome" {
+			t.Fatalf("%v: the grants of the chosen browser are cleared once: %v", size, *browsers)
+		}
+		if urls := tt.OpenedURLs(); len(urls) != 1 || urls[0] != filesAndFoldersURL {
+			t.Fatalf("%v: the pane opens after the reset: %v", size, urls)
+		}
+		if a.err != msg || a.accessResetting {
+			t.Fatalf("%v: the steps stay on screen: err=%q resetting=%v", size, a.err, a.accessResetting)
+		}
+	}
+}
+
+func TestAFailedResetStillOpensTheSystemPane(t *testing.T) {
+	fakeReset(t, errors.New("tccutil 失败"))
+	a := newImportTestApp(t, podcastServer(t))
+	a.err = chromeAccessGuide
+	tt := newTester(a, 1120, 760)
+	tt.Frame()
+	studyClick(t, tt, "打开系统设置")
+	tt.Frame()
+	if urls := tt.OpenedURLs(); len(urls) != 1 || urls[0] != filesAndFoldersURL || a.err != chromeAccessGuide || a.accessResetting {
+		t.Fatalf("the learner can still turn the switch on by hand: %v err=%q", urls, a.err)
+	}
+}
+
+func TestOpeningFromTheTaskCentreAndTheFailurePageResetsToo(t *testing.T) {
+	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
+		browsers := fakeReset(t, nil)
+		a, show, item := episodeApp(t)
+		a.prefs.Browser = "edge"
+		job := &importJob{show: show, item: item, running: true, cancel: func() {}, open: true}
+		a.jobs = []*importJob{job}
+		a.opening = &opening{show: show, item: item, page: pageStudy}
+		a.page = pageStudy
+		a.finishJob(job, outcome{}, errors.New(chromeAccessGuide))
+		a.err = ""
+		tt := newTester(a, size[0], size[1])
+		tt.Frame()
+		studyClick(t, tt, "打开系统设置")
+		tt.Frame()
+		if len(*browsers) != 1 || (*browsers)[0] != "edge" || len(tt.OpenedURLs()) != 1 {
+			t.Fatalf("%v: failure page: %v %v", size, *browsers, tt.OpenedURLs())
+		}
+		if a.failureOf(downloadKey(show.ID, item.GUID)) == nil {
+			t.Fatalf("%v: the failure stays until the learner retries", size)
+		}
+		a.page, a.opening = pageHome, nil
+		tt = newTester(a, size[0], size[1])
+		studyClick(t, tt, "后台任务，1 项")
+		studyClick(t, tt, "打开系统设置")
+		tt.Frame()
+		if len(*browsers) != 2 || len(tt.OpenedURLs()) != 1 {
+			t.Fatalf("%v: task centre: %v %v", size, *browsers, tt.OpenedURLs())
+		}
+	}
+}
+
+func TestOrdinaryErrorsNeverResetGrants(t *testing.T) {
+	browsers := fakeReset(t, nil)
+	a := newImportTestApp(t, podcastServer(t))
+	a.err = "网络连接已断开"
+	tt := newTester(a, 1120, 760)
+	tt.Frame()
+	if tt.HasText("重置授权") || tt.HasText("打开系统设置") || len(*browsers) != 0 {
+		t.Fatalf("an ordinary error has neither: %v", tt.Texts())
 	}
 }
