@@ -91,13 +91,13 @@ func TestRoundEndsOnceWhenTheMediaPlaysToItsEnd(t *testing.T) {
 	}
 }
 
-// The player runs in real time while the tester's clock is virtual, so the test
-// plays only for a few coarse steps and never lets the media come near its end
-// by the wall clock alone (the race detector makes every frame slow).
+// The player runs in real time while the tester's clock is virtual, and a
+// frame of a playing page costs seconds under the race detector. The pause
+// therefore comes right after the play, with no frame between, and the test
+// never lets the wall clock carry the media near its end by itself.
 func TestRoundDoesNotEndWhenThePlaybackIsPaused(t *testing.T) {
 	a, tt := roundApp(t)
 	a.startRound(5, true)
-	playSteps(tt, 500*time.Millisecond, 2*time.Second, func() bool { return false })
 	a.player.Pause()
 	playSteps(tt, 500*time.Millisecond, 3*time.Second, func() bool { return false })
 	if a.practice.RoundEnd || a.item().Session.Rounds != 0 {
