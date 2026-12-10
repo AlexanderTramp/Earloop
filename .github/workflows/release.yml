@@ -95,6 +95,10 @@ jobs:
     uses: ./.github/workflows/package.yml
     secrets:
       MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
+      EARLOOP_MACOS_SIGN_IDENTITY: ${{ secrets.EARLOOP_MACOS_SIGN_IDENTITY }}
+      EARLOOP_MACOS_TEAM_ID: ${{ secrets.EARLOOP_MACOS_TEAM_ID }}
+      MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+      MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
 
   draft:
     name: Upload draft release
@@ -139,11 +143,16 @@ jobs:
           Offline subtitle translation downloads its model (about 1.1 GB) once, in the
           background after the first launch; the installer does not contain it.
 
-          The macOS builds are ad hoc signed and not notarized by Apple, and the
-          Windows installer is not code signed, so the system may warn on first
-          launch. Speaking practice (recording) works on macOS and Windows. Apps
-          from this release on can update themselves: Settings > About > Check for
-          updates downloads the signed update and restarts into it.
+          The macOS disk image is not notarized, and the Windows installer is not
+          code signed, so the system may warn on first launch. Without a Developer
+          ID, the macOS build is ad hoc signed: each build is a different program,
+          and the Files and Folders permission to read another app's data has to
+          be granted again. That permission is not control of Chrome. A Developer
+          ID signs the disk image and the update with one identity, and still
+          does not guarantee that macOS keeps the permission. Speaking practice
+          (recording) works on macOS and Windows. Apps from this release on can
+          update themselves: Settings > About > Check for updates downloads the
+          update, checks the publisher's update signature, and restarts into it.
           NOTES
 
           if draft=$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft 2>/dev/null); then

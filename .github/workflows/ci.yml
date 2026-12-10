@@ -47,6 +47,9 @@ jobs:
             exit 1
           fi
 
+      - name: Test macOS signing identity rules
+        run: ./scripts/macos-sign_test.sh
+
       - name: Verify dependencies
         run: go mod verify
 
@@ -141,3 +144,7 @@ jobs:
     uses: ./.github/workflows/package.yml
     secrets:
       MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
+      EARLOOP_MACOS_SIGN_IDENTITY: ${{ secrets.EARLOOP_MACOS_SIGN_IDENTITY }}
+      EARLOOP_MACOS_TEAM_ID: ${{ secrets.EARLOOP_MACOS_TEAM_ID }}
+      MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+      MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}

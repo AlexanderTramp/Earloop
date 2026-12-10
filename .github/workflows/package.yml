@@ -11,6 +11,18 @@ on:
       MYGO_UPDATER_PRIVATE_KEY:
         description: The key that signs updates, so installed apps can update themselves.
         required: false
+      EARLOOP_MACOS_SIGN_IDENTITY:
+        description: 'Developer ID Application identity, for example "Developer ID Application: Name (TEAMID)".'
+        required: false
+      EARLOOP_MACOS_TEAM_ID:
+        description: Apple team ID, the 10 characters in the Developer ID identity.
+        required: false
+      MACOS_CERTIFICATE:
+        description: Base64-encoded Developer ID Application .p12, including its private key.
+        required: false
+      MACOS_CERTIFICATE_PASSWORD:
+        description: Password for MACOS_CERTIFICATE.
+        required: false
 
 permissions:
   contents: read
@@ -81,12 +93,26 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends nsis
 
-      # With the key, MyGo also signs the build and writes the files that
-      # installed apps update from. A release without them cannot be updated to,
-      # so a tag stops here when the key is missing.
+      # The updater key signs update manifests on every platform. A release
+      # without it cannot be updated to, so a tag stops here when it is missing.
+      # Developer ID signing is separate and macOS-only. The certificate and its
+      # password are used only to import a temporary keychain. The identity and
+      # team are read again by the macOS package step. Any subset of the four
+      # fails that job instead of falling back to ad hoc.
+      - name: Import Developer ID certificate
+        if: runner.os == 'macOS'
+        env:
+          MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          EARLOOP_MACOS_SIGN_IDENTITY: ${{ secrets.EARLOOP_MACOS_SIGN_IDENTITY }}
+          EARLOOP_MACOS_TEAM_ID: ${{ secrets.EARLOOP_MACOS_TEAM_ID }}
+        run: ./scripts/macos-sign-ci.sh
+
       - name: Package ${{ matrix.name }} with the offline translation runtime
         env:
           MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
+          EARLOOP_MACOS_SIGN_IDENTITY: ${{ runner.os == 'macOS' && secrets.EARLOOP_MACOS_SIGN_IDENTITY || '' }}
+          EARLOOP_MACOS_TEAM_ID: ${{ runner.os == 'macOS' && secrets.EARLOOP_MACOS_TEAM_ID || '' }}
         run: |
           if [[ "$GITHUB_REF_TYPE" == "tag" && -z "$MYGO_UPDATER_PRIVATE_KEY" ]]; then
             echo "A release needs the MYGO_UPDATER_PRIVATE_KEY secret to sign updates." >&2
