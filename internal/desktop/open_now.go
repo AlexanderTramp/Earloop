@@ -6,6 +6,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"earloop/internal/library"
+	"earloop/internal/source"
 )
 
 // opening is a subscription episode the learner opened before it was in the
@@ -168,12 +169,20 @@ func (a *app) downloadStatus(c *ui.Context, show library.Show, item library.Show
 					progressBar(c, float32(j.fraction))
 				}
 			default:
-				ui.Text(c, "下载失败："+failure.message).FontSize(fontTitle).MaxLines(3)
+				text := ui.Text(c, "下载失败："+failure.message).FontSize(fontTitle)
+				if !source.IsBrowserAccessGuide(failure.message) {
+					text.MaxLines(3)
+				}
 			}
 		})
 		if j != nil {
 			button(c, "download-cancel-"+item.GUID, "取消", "close", secondaryButton).Shrink(0).OnClick(func() { a.cancelJob(j) })
 		} else {
+			if _, system := source.BrowserAccessSettingsURL(failure.message); system {
+				button(c, "download-system-settings-"+item.GUID, browserAccessLabel, "settings", secondaryButton).Shrink(0).OnClick(func() {
+					a.openBrowserAccessSettings(c, failure.message)
+				})
+			}
 			button(c, "download-retry-"+item.GUID, "重试", "refresh", primaryButton).Shrink(0).OnClick(func() { a.retryDownload(show, item) })
 		}
 	})

@@ -2,8 +2,11 @@ package source
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -98,5 +101,150 @@ func TestPictureAsksAgainWhenTheSavedDetailsAreGone(t *testing.T) {
 	}
 	if _, err = FetchPicture(context.Background(), script, video, dir, YouTubeOptions{}); err == nil {
 		t.Fatal("a picture cannot be merged without ffmpeg")
+	}
+}
+
+func savedPictureDetails(t *testing.T, dir string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(dir, "dQw4w9WgXcQ.info.json"), []byte(`{"title":"Saved"}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "dQw4w9WgXcQ.m4a"), []byte("audio"), 0600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestPictureAsksAgainWhenTheSavedDetailsFail records an anonymous retry that
+// cannot use the old info URL, then the fresh request that replaces it.
+func TestPictureAsksAgainWhenTheSavedDetailsFail(t *testing.T) {
+	dir := t.TempDir()
+	savedPictureDetails(t, dir)
+	calls := filepath.Join(t.TempDir(), "calls")
+	script := filepath.Join(t.TempDir(), "yt-dlp")
+	body := fmt.Sprintf(`#!/bin/sh
+printf '%%s\n' "$*" >> %q
+case "$*" in
+*cookies-from-browser*)
+  echo 'ERROR: could not find chrome cookies database in "/no/such/chrome"' >&2
+  exit 1 ;;
+esac
+case "$*" in
+*load-info-json*)
+  echo 'ERROR: [youtube] x: Requested format is not available. Use --list-formats for a list of available formats' >&2
+  exit 1 ;;
+esac
+printf fresh > %q
+`, calls, filepath.Join(dir, "dQw4w9WgXcQ.mp4"))
+	if err := os.WriteFile(script, []byte(body), 0700); err != nil {
+		t.Fatal(err)
+	}
+	path, err := FetchPicture(context.Background(), script, YouTubeVideo("dQw4w9WgXcQ"), dir, YouTubeOptions{
+		FFmpeg: fakeFFmpeg(t), Login: YouTubeLogin{Browser: "chrome"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(path); string(data) != "fresh" {
+		t.Fatalf("the fresh download must replace the expired details: %q", data)
+	}
+	lines := callLines(t, calls)
+	if len(lines) < 2 || !strings.Contains(lines[len(lines)-1], "v=dQw4w9WgXcQ") || strings.Contains(lines[len(lines)-1], "--load-info-json") {
+		t.Fatalf("the last call must read the video again:\n%v", lines)
+	}
+	if !strings.Contains(strings.Join(lines[:len(lines)-1], "\n"), "--load-info-json") {
+		t.Fatalf("the saved details must be tried before asking again:\n%v", lines)
+	}
+}
+
+func TestPictureKeepsTheRateLimitWhenFreshDetailsAlsoFail(t *testing.T) {
+	dir := t.TempDir()
+	savedPictureDetails(t, dir)
+	calls := filepath.Join(t.TempDir(), "calls")
+	script := filepath.Join(t.TempDir(), "yt-dlp")
+	body := fmt.Sprintf(`#!/bin/sh
+printf '%%s\n' "$*" >> %q
+case "$*" in
+*cookies-from-browser*)
+  echo 'ERROR: could not find chrome cookies database in "/no/such/chrome"' >&2
+  exit 1 ;;
+esac
+echo 'ERROR: [youtube] x: Requested format is not available. Use --list-formats for a list of available formats' >&2
+exit 1
+`, calls)
+	if err := os.WriteFile(script, []byte(body), 0700); err != nil {
+		t.Fatal(err)
+	}
+	_, err := FetchPicture(context.Background(), script, YouTubeVideo("dQw4w9WgXcQ"), dir, YouTubeOptions{
+		FFmpeg: fakeFFmpeg(t), Login: YouTubeLogin{Browser: "chrome"},
+	})
+	if err == nil || !errors.Is(err, ErrYouTubeRateLimited) {
+		t.Fatalf("the fresh failure must stay a rate limit: %v", err)
+	}
+	if !strings.HasPrefix(err.Error(), "未找到 Chrome 登录数据，已尝试未登录下载") {
+		t.Fatalf("the browser reason must lead: %q", err.Error())
+	}
+	lines := callLines(t, calls)
+	joined := strings.Join(lines, "\n")
+	if !strings.Contains(joined, "--load-info-json") || !strings.Contains(joined, "v=dQw4w9WgXcQ") {
+		t.Fatalf("expired details must be followed by a fresh request:\n%s", joined)
+	}
+}
+
+func TestPictureStopsWhenSignInCannotBeRecovered(t *testing.T) {
+	dir := t.TempDir()
+	savedPictureDetails(t, dir)
+	calls := filepath.Join(t.TempDir(), "calls")
+	script := filepath.Join(t.TempDir(), "yt-dlp")
+	body := fmt.Sprintf(`#!/bin/sh
+printf '%%s\n' "$*" >> %q
+case "$*" in
+*cookies-from-browser*)
+  echo 'ERROR: could not find chrome cookies database in "/no/such/chrome"' >&2
+  exit 1 ;;
+esac
+echo 'ERROR: [youtube] x: Sign in to confirm you are not a bot' >&2
+exit 1
+`, calls)
+	if err := os.WriteFile(script, []byte(body), 0700); err != nil {
+		t.Fatal(err)
+	}
+	_, err := FetchPicture(context.Background(), script, YouTubeVideo("dQw4w9WgXcQ"), dir, YouTubeOptions{
+		FFmpeg: fakeFFmpeg(t), Login: YouTubeLogin{Browser: "chrome"},
+	})
+	if err == nil || !strings.Contains(err.Error(), "验证身份") || !strings.HasPrefix(err.Error(), "未找到 Chrome 登录数据，已尝试未登录下载") {
+		t.Fatalf("the sign-in must stop the picture: %v", err)
+	}
+	if errors.Is(err, ErrYouTubeRateLimited) {
+		t.Fatalf("a sign-in is not a rate limit: %v", err)
+	}
+	lines := callLines(t, calls)
+	if len(lines) != 2 || strings.Contains(strings.Join(lines, "\n"), "v=dQw4w9WgXcQ") {
+		t.Fatalf("a sign-in must not ask for the video again:\n%v", lines)
+	}
+}
+
+func TestPictureStopsWhenBrowserDataIsDenied(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("denying the download is the macOS files permission")
+	}
+	home := t.TempDir()
+	def := filepath.Join(home, "Library", "Application Support", "Google", "Chrome", "Default")
+	if err := os.MkdirAll(def, 0700); err != nil {
+		t.Fatal(err)
+	}
+	lockDir(t, def)
+	withHome(t, home)
+	dir := t.TempDir()
+	savedPictureDetails(t, dir)
+	script, calls := writeRunner(t, "echo 'ERROR: could not find chrome cookies database in \"/do/not/follow\"' >&2\nexit 1\n")
+	_, err := FetchPicture(context.Background(), script, YouTubeVideo("dQw4w9WgXcQ"), dir, YouTubeOptions{
+		FFmpeg: fakeFFmpeg(t), Login: YouTubeLogin{Browser: "chrome"},
+	})
+	if err == nil || !IsBrowserAccessGuide(err.Error()) {
+		t.Fatalf("a denied profile must stop the picture: %v", err)
+	}
+	lines := callLines(t, calls)
+	if len(lines) != 1 || strings.Contains(lines[0], "v=dQw4w9WgXcQ") {
+		t.Fatalf("a denial must not ask for the video again:\n%v", lines)
 	}
 }

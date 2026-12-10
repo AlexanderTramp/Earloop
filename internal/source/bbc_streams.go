@@ -114,10 +114,7 @@ func fetchBBCStreams(ctx context.Context, binary string, video Video, dir string
 	}
 	out, err := runYtDlp(ctx, binary, args, []string{"--", streams.HLS}, opts.Login, opts)
 	if err != nil {
-		if ctx.Err() != nil {
-			return YouTubeResult{}, ctx.Err()
-		}
-		return YouTubeResult{}, ytDlpError(out, false)
+		return YouTubeResult{}, failure(ctx, out, err, video)
 	}
 	result, err := readResult(dir, video.ID, []string{".mp4", ".m4a"})
 	if err == nil && streams.Title != "" {

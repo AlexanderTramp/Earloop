@@ -54,6 +54,8 @@ func FetchPicture(ctx context.Context, binary string, video Video, dir string, o
 			return joined, nil
 		} else if ctx.Err() != nil {
 			return "", ctx.Err()
+		} else if pictureStops(err) {
+			return "", err
 		}
 		args := []string{"--no-playlist", "--newline", "--no-warnings", "--concurrent-fragments", "4",
 			"--ffmpeg-location", opts.FFmpeg, "--merge-output-format", "mp4",
@@ -63,8 +65,9 @@ func FetchPicture(ctx context.Context, binary string, video Video, dir string, o
 		if err == nil {
 			return checkPicture(path)
 		}
-		if ctx.Err() != nil {
-			return "", failure(ctx, out, err, video)
+		err = failure(ctx, out, err, video)
+		if ctx.Err() != nil || pictureStops(err) {
+			return "", err
 		}
 	}
 	// The saved details may be too old for YouTube's links; ask again.
@@ -121,10 +124,43 @@ func checkPicture(path string) (string, error) {
 
 func infoPath(dir string, video Video) string { return filepath.Join(dir, video.ID+".info.json") }
 
+// pictureStops reports an error another request cannot fix: this process
+// cannot list the browser directory, or YouTube has asked for a sign-in.
+// An anonymous retry that fails on an old info URL or a missing format is
+// not one of these; FetchPicture asks for fresh details instead.
+func pictureStops(err error) bool {
+	var prepared *preparedLoginError
+	if errors.As(err, &prepared) {
+		return true
+	}
+	msg := err.Error()
+	return strings.Contains(msg, "验证身份") || strings.Contains(msg, "Sign in to confirm")
+}
+
+// knownLoginFailure reports an error FetchVideo must not treat as a missing
+// BBC page: a browser directory this process cannot list, or an anonymous
+// retry that already ran.
+func knownLoginFailure(err error) bool {
+	var prepared *preparedLoginError
+	var miss *browserMissError
+	return errors.As(err, &prepared) || errors.As(err, &miss)
+}
+
 // failure turns a failed yt-dlp run into the error to report.
 func failure(ctx context.Context, out string, err error, video Video) error {
 	if ctx.Err() != nil {
 		return ctx.Err()
+	}
+	var prepared *preparedLoginError
+	if errors.As(err, &prepared) {
+		return err
+	}
+	var miss *browserMissError
+	if errors.As(err, &miss) {
+		if miss.err != nil {
+			return err
+		}
+		return &browserMissError{browser: miss.browser, err: ytDlpError(out, video.IsYouTube())}
 	}
 	if out == "" {
 		return err

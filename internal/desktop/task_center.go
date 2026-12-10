@@ -4,6 +4,8 @@ import (
 	"fmt"
 
 	"github.com/egoist/mygo/ui"
+
+	"earloop/internal/source"
 )
 
 // taskPanelWidth is the width of the task centre's panel.
@@ -93,17 +95,27 @@ func (a *app) taskStageView(c *ui.Context, g taskGroup, s taskStage) {
 			a.taskActions(c, key, g.title, s)
 		})
 		if s.detail != "" {
-			caption(c, s.detail).SingleLine().Tooltip(s.detail)
+			detail := caption(c, s.detail).Tooltip(s.detail)
+			if !source.IsBrowserAccessGuide(s.detail) {
+				// A recovery guide wraps whole: its steps are the point.
+				detail.SingleLine()
+			}
 		}
 		if s.state == taskRunning && s.fraction >= 0 {
 			progressBar(c, float32(s.fraction))
 		}
-		if len(s.extras) > 0 {
+		_, system := source.BrowserAccessSettingsURL(s.detail)
+		if len(s.extras) > 0 || system {
 			ui.Row(c).FillWidth().Gap(space1).Wrap().Children(func() {
 				for i, extra := range s.extras {
 					button(c, fmt.Sprintf("%s-extra-%d", key, i), extra.label, "", groupedButton).Height(28).Padding(0, space2).OnClick(func() {
 						a.tasksOpen = false
 						extra.do()
+					})
+				}
+				if system {
+					button(c, key+"-system-settings", browserAccessLabel, "settings", groupedButton).Height(28).Padding(0, space2).OnClick(func() {
+						a.openBrowserAccessSettings(c, s.detail)
 					})
 				}
 			})

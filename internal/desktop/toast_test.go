@@ -83,6 +83,7 @@ func TestSettingsLinkNamesTheFirstRealPage(t *testing.T) {
 		{"请在「设置 → AI 服务」配置字幕翻译模型：不可用", settingsAI, "AI 服务", true},
 		{"请在「设置 → 不存在的页面」查看", 0, "", false},
 		{"导入失败", 0, "", false},
+		{"无法读取 Chrome 登录状态。请在「系统设置 → 隐私与安全性 → 文件与文件夹 → Earloop」允许访问 Google Chrome 数据，然后重试。", 0, "", false},
 	} {
 		tab, name, ok := settingsLink(tc.text)
 		if tab != tc.tab || name != tc.name || ok != tc.ok {

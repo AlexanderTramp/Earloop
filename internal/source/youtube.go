@@ -176,13 +176,10 @@ func FetchVideo(ctx context.Context, binary string, video Video, dir string, opt
 		"--write-info-json", "-o", filepath.Join(dir, videoID+".%(ext)s"))
 	out, err := runYtDlp(ctx, binary, args, []string{"--", video.PageURL}, login, opts)
 	if err != nil {
-		if ctx.Err() != nil {
-			return YouTubeResult{}, ctx.Err()
-		}
-		if isBBCMissingPage(video, out) {
+		if ctx.Err() == nil && !knownLoginFailure(err) && isBBCMissingPage(video, out) {
 			return fetchBBCStreams(ctx, binary, video, dir, args, opts)
 		}
-		return YouTubeResult{}, ytDlpError(out, video.IsYouTube())
+		return YouTubeResult{}, failure(ctx, out, err, video)
 	}
 	return readResult(dir, videoID, []string{".mp4", ".m4a"})
 }
@@ -221,9 +218,11 @@ func readResult(dir, videoID string, media []string) (YouTubeResult, error) {
 }
 
 // runYtDlp runs yt-dlp with args, the sign-in and then target, and returns what it printed.
-// When the browser it was told to borrow cookies from cannot be read, it runs
-// once more without a sign-in: most videos need none, so that should not fail
-// the import.
+// The browser argument is passed through unchanged. When yt-dlp's own error
+// says that browser's cookie database is missing, a supported directory this
+// process cannot list is reported. A database that is not there is retried
+// once without a sign-in. Success returns that run. Failure returns its output
+// and a browserMissError so the caller can keep both reasons.
 func runYtDlp(ctx context.Context, binary string, args, target []string, login YouTubeLogin, opts YouTubeOptions) (string, error) {
 	run := func(login YouTubeLogin) (string, error) {
 		a := append([]string(nil), args...)
@@ -247,14 +246,33 @@ func runYtDlp(ctx context.Context, binary string, args, target []string, login Y
 		return out.String(), err
 	}
 	out, err := run(login)
-	if err != nil && ctx.Err() == nil && login.CookieFile == "" && login.Browser != "" && missingCookieStore(out) {
-		return run(YouTubeLogin{})
+	if err != nil && ctx.Err() == nil && login.CookieFile == "" && login.Browser != "" && missingCookieStore(out, login.Browser) {
+		if cookieAccessDenied(login.Browser) {
+			return "", deniedBrowserCookies(login.Browser)
+		}
+		out, err = run(YouTubeLogin{})
+		if err != nil && ctx.Err() == nil {
+			return out, &browserMissError{browser: login.Browser}
+		}
 	}
 	return out, err
 }
 
-// missingCookieStore reports whether yt-dlp failed because the browser it was
-// told to borrow cookies from has no cookie database on this computer.
-func missingCookieStore(output string) bool {
-	return strings.Contains(output, "could not find") && strings.Contains(output, "cookies database")
+// missingCookieStore reports whether one line is yt-dlp's own
+// "could not find <browser> cookies database" error for browser.
+// A mention anywhere else in the output does not count, and the path
+// written after the phrase is not used.
+func missingCookieStore(output, browser string) bool {
+	browser = strings.ToLower(strings.TrimSpace(browser))
+	if browser == "" || strings.ContainsAny(browser, " \t\"'\\/") {
+		return false
+	}
+	needle := "could not find " + browser + " cookies database"
+	for _, line := range strings.Split(output, "\n") {
+		line = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(line), "ERROR:"))
+		if line == needle || strings.HasPrefix(line, needle+" ") {
+			return true
+		}
+	}
+	return false
 }

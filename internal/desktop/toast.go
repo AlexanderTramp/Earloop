@@ -5,6 +5,8 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+
+	"earloop/internal/source"
 )
 
 // noticeLife is how long a notice floats before it goes away by itself.
@@ -58,14 +60,18 @@ const settingsPointerPrefix = "设置 → "
 
 // settingsLink returns the settings page a message points the learner to, so
 // the toast can offer to open it. Only the first pointer that names a real
-// page counts.
+// page counts. 「系统设置 → …」 is macOS's own, so it never counts.
 func settingsLink(text string) (settingsTab, string, bool) {
 	for rest := text; ; {
 		i := strings.Index(rest, settingsPointerPrefix)
 		if i < 0 {
 			return 0, "", false
 		}
+		system := strings.HasSuffix(rest[:i], "系统")
 		rest = rest[i+len(settingsPointerPrefix):]
+		if system {
+			continue
+		}
 		for _, tab := range settingsTabs {
 			if strings.HasPrefix(rest, tab.name) {
 				return tab.value, tab.name, true
@@ -74,14 +80,25 @@ func settingsLink(text string) (settingsTab, string, bool) {
 	}
 }
 
-// toastLink is the button that opens the settings page a message names. It is
-// outlined like every secondary button, in the colours of the card it sits on.
+// toastLink is the button the message calls for: the settings page it names,
+// or the system pane of a browser access guide. It is outlined like every
+// secondary button, in the colours of the card it sits on.
 func (a *app) toastLink(c *ui.Context, text string, isError bool) {
-	tab, name, ok := settingsLink(text)
-	if !ok {
+	label, open := "", func() {}
+	if tab, name, ok := settingsLink(text); ok {
+		label = "前往" + name
+		open = func() {
+			a.err, a.notice, a.noticeShown = "", "", ""
+			a.openSettings(tab)
+		}
+	} else if _, ok := source.BrowserAccessSettingsURL(text); ok {
+		// The steps stay on the card while the learner is in System Settings.
+		label = browserAccessLabel
+		open = func() { a.openBrowserAccessSettings(c, text) }
+	}
+	if label == "" {
 		return
 	}
-	label := "前往" + name
 	b := ui.ButtonBase(c.Key("toast-open-settings")).Label(label).Height(heightControl).Padding(0, space3).Radius(radiusControl).FontSize(fontSmall)
 	hover := well
 	if isError {
@@ -94,8 +111,7 @@ func (a *app) toastLink(c *ui.Context, text string, isError bool) {
 		b.Background(hover)
 	}
 	if b.Children(func() { ui.Text(c, label).SingleLine() }).Clicked() {
-		a.err, a.notice, a.noticeShown = "", "", ""
-		a.openSettings(tab)
+		open()
 	}
 }
 
@@ -110,6 +126,15 @@ func (a *app) toastBottom() float32 {
 	return playerBarHeight + space4
 }
 
+// toastMaxLines is how many lines of a message the toast shows. A recovery
+// guide is shown whole: cutting it would hide the step the learner needs.
+func toastMaxLines(text string) int {
+	if source.IsBrowserAccessGuide(text) {
+		return 0
+	}
+	return 3
+}
+
 // toastBox draws the card. An error is inverted (white on black) to keep its
 // rank in a grayscale interface; a notice is a white card.
 func (a *app) toastBox(c *ui.Context, text string, isError bool) {
@@ -121,7 +146,7 @@ func (a *app) toastBox(c *ui.Context, text string, isError bool) {
 	}
 	ui.Row(c.Key("toast")).Absolute().Right(space4).Bottom(a.toastBottom()).MinWidth(toastMinWidth).MaxWidth(toastMaxWidth).Padding(space2, space2, space2, space4).Gap(space3).
 		Background(bg).Border(1, line).Radius(radiusCard).Shadow(0, 8, 24, 0, shadowOf(.16)).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, toastText(text)).Grow(1).Basis(0).MinWidth(0).FontSize(fontSmall).LineHeight(lineHeight).TextColor(fg).MaxLines(3)
+		ui.Text(c, toastText(text)).Grow(1).Basis(0).MinWidth(0).FontSize(fontSmall).LineHeight(lineHeight).TextColor(fg).MaxLines(toastMaxLines(text))
 		a.toastLink(c, text, isError)
 		label := "知道了"
 		if isError {

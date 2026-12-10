@@ -28,12 +28,10 @@ type cookieJar interface {
 	List(mygo.CookieFilter) ([]mygo.Cookie, error)
 }
 
-// youtubeLogin keeps a YouTube sign-in of the app's own, so that yt-dlp does
-// not depend on reading a browser's cookie database. macOS keeps other apps
-// out of Chrome's folder, and yt-dlp then reports "could not find chrome
-// cookies database" even when the user is signed in there. The sign-in lives
-// in the web view session; each yt-dlp job gets a short-lived copy as a
-// cookie file.
+// youtubeLogin keeps a YouTube sign-in in the app's own web session and hands
+// each yt-dlp job a short-lived cookie file. Reading a browser's database is
+// separate: macOS grants that to Earloop, and a denial is reported instead of
+// downloading without the sign-in.
 type youtubeLogin struct {
 	jar      cookieJar
 	clear    func() error
