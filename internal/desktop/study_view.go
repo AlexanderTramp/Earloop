@@ -748,7 +748,11 @@ func (a *app) stagePlayAction(c *ui.Context, ready bool) {
 	if p != nil && p.Playing() {
 		label, name = "暂停", "pause"
 	}
-	if ui.ButtonBase(c.Key("play")).Label(label).Size(36, 36).Radius(18).Background(accent).TextColor(onAccent).Disabled(!ready).KeyShortcuts(0, ui.KeySpace).Children(func() { icon(c, name, 15) }).Clicked() {
+	if ui.ButtonBase(c.Key("play")).Label(label).Size(44, 44).Radius(22).Disabled(!ready).KeyShortcuts(0, ui.KeySpace).Children(func() {
+		ui.Box(c).Size(36, 36).Radius(18).Background(accent).TextColor(onAccent).Center().Children(func() {
+			icon(c, name, 15)
+		})
+	}).Clicked() {
 		a.togglePlay()
 	}
 }

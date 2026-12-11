@@ -20,6 +20,10 @@ func TestWideWindowsStudyAudioLaneGrowsWithFoldedPanel(t *testing.T) {
 		tt := newTester(a, size[0], size[1])
 		tt.SetTitleBar(ui.TitleBar{Height: 32, Right: 138, Bottom: 32})
 		settle(tt)
+		play, ok := tt.AccessByRole(ui.RoleButton, "播放")
+		if !ok || play.Bounds.W < 44 || play.Bounds.H < 44 {
+			t.Fatalf("%v: play target is smaller than 44 DIP: %+v", size, play.Bounds)
+		}
 		seek, ok := tt.Find("播放位置")
 		if !ok || seek.W <= previousWidth || seek.Y <= previousY {
 			t.Fatalf("%v: expected the seek bar below %.0f and wider than %.0f, got %+v", size, previousY, previousWidth, seek)

@@ -26,12 +26,15 @@ func (a *app) historyItems() []int {
 // with where it stopped. Opening one continues from that place.
 func (a *app) historyPage(c *ui.Context) {
 	items := a.historyItems()
-	pageHeader(c, "播放记录", "")
+	meta := ""
+	if len(items) > 0 {
+		meta = fmt.Sprintf("%d 条记录", len(items))
+	}
+	pageHeader(c, "播放记录", meta)
 	if len(items) == 0 {
 		emptyState(c, "history", "还没有播放记录。", nil)
 		return
 	}
-	caption(c, fmt.Sprintf("%d 条记录", len(items)))
 	a.historyList.Key = func(i int) any { return a.items[items[i]].Episode.ID }
 	staggeredRows(c, "history-list", &a.historyList, len(items), 0, func(row int) {
 		a.historyRow(c, items[row])

@@ -10,7 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-const appVersion = "1.1.8"
+const appVersion = "1.1.9"
 
 // settingsPage 渲染设置：顶部是二级页面的分类标签，其下是当前页面的表单。
 func (a *app) settingsPage(c *ui.Context) {

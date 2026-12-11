@@ -174,7 +174,7 @@ func TestImportPageLayout(t *testing.T) {
 	a.page = pageImport
 	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
 		tt := newTester(a, size[0], size[1])
-		wantTexts(t, tt, "在线添加", "从文件导入")
+		wantTexts(t, tt, "添加素材", "在线添加", "从文件导入")
 		var right float32
 		for _, name := range []string{"搜索", "添加链接或 RSS", "添加本地文件", "添加 OPML 订阅列表"} {
 			r, ok := tt.Find(name)

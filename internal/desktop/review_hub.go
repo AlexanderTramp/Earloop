@@ -219,8 +219,7 @@ func nextBatchText(nextDay, count int, unit string, day int) string {
 // reviewStats is the count of sentences in each state that matters, side by
 // side, so the learner sees where they stand.
 func reviewStats(c *ui.Context, summary study.ReviewSummary) {
-	ui.Grid(c.Key("review-stats")).Columns(4).Gap(space3).FillWidth().Children(func() {
-		reviewStat(c, "review-stat-due", summary.Due, "今日到期")
+	ui.Grid(c.Key("review-stats")).Columns(3).Gap(space3).FillWidth().Children(func() {
 		reviewStat(c, "review-stat-waiting", summary.Waiting, "等待复测")
 		reviewStat(c, "review-stat-hard", summary.Hard, "难句")
 		reviewStat(c, "review-stat-mastered", summary.Mastered, "已掌握")

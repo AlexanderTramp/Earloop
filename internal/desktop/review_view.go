@@ -68,7 +68,9 @@ func (a *app) reviewPanel(c *ui.Context) {
 // the body.
 func (a *app) reviewFrame(c *ui.Context, heading, position string, progress float64, body func()) {
 	centeredDetailPage(c, "review-scroll", func() {
-		panel(c.Key("review-card")).FillWidth().Gap(space4).Children(func() {
+		_, height := c.Size()
+		inset := min(space5*4, max(space3, (height-600)*0.18))
+		panel(c.Key("review-card")).FillWidth().Margin(inset, 0, 0, 0).Gap(space4).Children(func() {
 			ui.Row(c.Key("review-header")).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
 				backButton(c, "review-leave", "返回").OnClick(a.closeReview)
 				ui.Text(c, heading).FontSize(fontTitle).Bold()

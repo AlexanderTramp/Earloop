@@ -24,6 +24,16 @@ The bundled maintenance skill and pinned MyGo source take precedence over commun
 - **重复：** 相同语义复用同一组件、间距、图标和术语。不同含义不可仅靠相似的排版区分；例如，最近一期的发布时间不是节目的更新频率。
 - **对比：** 让标题、内容、状态和动作有清楚的视觉层级。填充按钮留给主操作，列表中重复出现的普通操作用描边按钮；关键状态不得仅靠颜色区分。
 
+## 定稿 AI 设计指南
+
+设计、调整或审查 Earloop 界面前，先读取[定稿 AI 设计指南索引](https://dinggao.design/spec/llms.txt)，再读取与当前任务相关的正文，遵守适用于该界面的参数和约束。界面优先查 UI/UX 术语、留白、排版、色彩、暗色层级和同心圆角。涉及动效时查对应的转场、按压或行内反馈条目。
+
+- 用可测量的检查项审查默认窗口和最小窗口，包括对齐、留白、字号和字重层级、圆角、对比度、键盘焦点以及操作前后的布局稳定性。
+- 留白保留至少 40% 的视觉呼吸空间，外边距以至少为组内间距的 1.5 倍为目标。对有内外嵌套且需要平行边缘的圆角，使用「外圆角 = 内圆角 + 内边距」。正文与标题通过字号和字重建立层级，大展示标题与正文 2.2–3.0 倍的比例用于适合大标题的场景。
+- 以 90 / 8 / 2 的中性色、主体文字及线条、品牌强调色比例作为视觉审查基准。深色界面使用表面明度差和轻描边区分层级。颜色与控件仍通过 Earloop 的主题和 MyGo 原生组件实现。
+- 常规操作优先就地反馈并保持控件宽度稳定。需要动效时核对相关条目的距离、时长及曲线，并遵守系统的减少动态效果设置。
+- 外部指南的适用参数与本项目下文约定一起执行。桌面控件、配色、布局及动效已有明确项目规格时采用该规格。网页示例按原生 UI 的 DIP、输入方式和可访问性实现。
+
 ## Practice UI conventions
 
 The playback page is the only practice page; change its practice UI through the shared helpers (`dictationPrompt`, `dictationSecondary`, `listeningPrompt`, `practiceMethodMenu`).

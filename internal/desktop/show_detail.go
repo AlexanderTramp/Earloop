@@ -330,7 +330,7 @@ func (a *app) episodeRow(c *ui.Context, show library.Show, items []int, now time
 		a.episodeListItem(c, show, a.showItems[items[0]], now)
 		return
 	}
-	ui.Row(c).FillWidth().Gap(space4).Padding(space3, 0, space3, 0).Children(func() {
+	ui.Row(c).FillWidth().Gap(space4).AlignItems(ui.Start).Padding(space3, 0, space3, 0).Children(func() {
 		for column, i := range items {
 			a.episodeCard(c, show, a.showItems[i], now, entry, row, column, columns)
 		}

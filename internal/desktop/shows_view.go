@@ -73,8 +73,9 @@ func (a *app) showsPage(c *ui.Context) {
 		return
 	}
 	ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
-		ui.Box(c).Grow(1)
-		caption(c, fmt.Sprintf("%02d 个节目 / %s", len(a.shows), a.lastCheckText()))
+		ui.Box(c).Grow(1).MinWidth(0).Children(func() {
+			pageHeader(c, "订阅", fmt.Sprintf("%d 个节目 / %s", len(a.shows), a.lastCheckText()))
+		})
 		if len(a.shows) > 0 {
 			label := "检查全部更新"
 			if a.refreshing {

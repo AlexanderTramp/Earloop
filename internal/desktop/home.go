@@ -159,7 +159,7 @@ func (a *app) homePracticeCard(c *ui.Context, stretch bool) {
 	if stretch {
 		card.FillHeight()
 	}
-	if branded {
+	if branded && suggestion.index >= 0 {
 		card.Background(accentSoft).BorderColor(withAlpha(accent, .3))
 	}
 	card.Children(func() {
@@ -194,7 +194,7 @@ func (a *app) homePracticeCard(c *ui.Context, stretch bool) {
 			emptyState(c, "headphones", "还没有可练习的素材", func() {
 				ui.Row(c).Gap(space2).Wrap().Justify(ui.Center).Children(func() {
 					button(c, "home-check-library", "查看已下载", "library", secondaryButton).OnClick(func() { a.page = pageLibrary })
-					button(c, "home-other-import", "添加其他素材", "plus", secondaryButton).OnClick(func() { a.page = pageImport })
+					button(c, "home-other-import", "添加其他素材", "plus", primaryButton).OnClick(func() { a.page = pageImport })
 				})
 			})
 		}
