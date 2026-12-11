@@ -370,11 +370,12 @@ const (
 // inside it, so that folding or collecting does not move the playback.
 func (a *app) overviewEntry(c *ui.Context, key string, kind overviewKind, card overviewCard) {
 	segments := a.item().Episode.Segments
-	folded := kind.fold && card.note != ""
+	links := kind.key == "expressions" && !a.concealsPracticeAnswer()
+	folded := kind.fold && (card.note != "" || links)
 	ui.Box(c.Key(key)).FillWidth().Children(func() {
 		switch {
 		case folded:
-			a.foldedEntry(c, key, kind, card)
+			a.foldedEntry(c, key, kind, card, links)
 		case card.index < 0:
 			ui.Column(c).FillWidth().Gap(space1).Padding(space2, space3).Background(well).Radius(space2).Children(func() {
 				cardBody(c, kind, card, "", cornerWidth(kind, false))
@@ -406,11 +407,6 @@ func (a *app) overviewEntry(c *ui.Context, key string, kind overviewKind, card o
 			})
 		}
 	})
-	if kind.key == "expressions" && !a.concealsPracticeAnswer() {
-		origin := a.item().Episode.ID
-		button(c, key+"-links", "跨素材出处", "", secondaryButton).
-			Label("跨素材出处 " + card.text).OnClick(func() { a.openExpressionLinks(card.text, origin) })
-	}
 }
 
 // cornerWidth is the width the corner buttons take at the end of an entry's
@@ -459,7 +455,7 @@ func (a *app) jumpButton(c *ui.Context, key string, seg study.Segment, card over
 // foldedEntry is an entry that shows its text on one line and its
 // explanation once opened, in a card that is as wide as the unfolded ones. The
 // end of the line is left free for the buttons of the corner.
-func (a *app) foldedEntry(c *ui.Context, key string, kind overviewKind, card overviewCard) {
+func (a *app) foldedEntry(c *ui.Context, key string, kind overviewKind, card overviewCard, links bool) {
 	open := a.overview.unfolded(kind.key + "|" + card.text)
 	acc := ui.AccordionBase(c.Key(key + "-fold"))
 	acc.Root.FillWidth().Background(well).Radius(space2).Children(func() {
@@ -474,7 +470,17 @@ func (a *app) foldedEntry(c *ui.Context, key string, kind overviewKind, card ove
 			ui.Box(c).Width(cornerWidth(kind, card.index >= 0)).Height(pickButtonSize)
 		})
 		item.Panel(func() {
-			ui.Text(c, card.note).FillWidth().FontSize(fontBody).LineHeight(lineHeight).TextAlign(ui.Start).Padding(space1, space3, space2, space3+foldedChevron+space2)
+			ui.Column(c).FillWidth().AlignItems(ui.Start).Gap(space2).
+				Padding(space1, space3, space2, space3+foldedChevron+space2).Children(func() {
+				if card.note != "" {
+					ui.Text(c, card.note).FillWidth().FontSize(fontBody).LineHeight(lineHeight).TextAlign(ui.Start)
+				}
+				if links {
+					origin := a.item().Episode.ID
+					button(c, key+"-links", "跨素材出处", "", secondaryButton).
+						Label("跨素材出处 " + card.text).OnClick(func() { a.openExpressionLinks(card.text, origin) })
+				}
+			})
 		})
 	})
 }

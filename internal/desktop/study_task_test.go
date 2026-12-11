@@ -1,6 +1,7 @@
 package desktop
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -51,6 +52,35 @@ func TestVideoDictationShowsShortResultAboveActions(t *testing.T) {
 		writeAnswer(t, tt, original)
 		studyClick(t, tt, "检查答案")
 		wantTexts(t, tt, "独立写对")
+	}
+}
+
+func TestDictationWordRowsShareLeftEdge(t *testing.T) {
+	for _, size := range homeSizes {
+		a := studyApp(t)
+		a.item().Episode.Segments[a.index()].Text = strings.TrimSpace(strings.Repeat("elephant ", 18))
+		a.setMode(study.Dictation)
+		tt := newTester(a, size[0], size[1])
+		tt.Advance(time.Second)
+		first, ok := tt.Find("第 1 个词")
+		if !ok {
+			t.Fatal("first word box is missing")
+		}
+		for i := 2; i <= 18; i++ {
+			box, ok := tt.Find(fmt.Sprintf("第 %d 个词", i))
+			if !ok || box.Y <= first.Y {
+				continue
+			}
+			if box.X != first.X {
+				t.Fatalf("%v: first and wrapped row start at %v and %v", size, first.X, box.X)
+			}
+			saveScreenshot(t, tt, "dictation-aligned-wrap", size)
+			break
+		}
+		last, ok := tt.Find("第 18 个词")
+		if !ok || last.Y <= first.Y {
+			t.Fatalf("%v: long answer did not wrap", size)
+		}
 	}
 }
 

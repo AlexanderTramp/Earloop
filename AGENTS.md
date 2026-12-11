@@ -15,6 +15,15 @@ Skills are installed locally in `.agents/skills/`. Read the matching `SKILL.md` 
 
 The bundled maintenance skill and pinned MyGo source take precedence over community examples for API and runtime behavior. Skills do not override the product requirements or authorize MyGo upgrades, broad rewrites, new colors or unrelated features.
 
+## 界面设计四原则
+
+参考[《写给大家看的设计书》四项原则](https://www.pandecheng.com/notes/the-non-designers-design-book/)。新建或调整界面时，按以下顺序检查：
+
+- **亲密性：** 用距离表明归属。标题、状态和针对同一对象的操作放在同一视觉组；组间距应大于组内间距。条目的附属操作留在条目内，不单独占用分区级位置。
+- **对齐：** 为每个区域建立明确的对齐线。播放列共用画面边线；多行内容共用起始边线。整体居中的编辑区，换行后仍应在区内对齐。
+- **重复：** 相同语义复用同一组件、间距、图标和术语。不同含义不可仅靠相似的排版区分；例如，最近一期的发布时间不是节目的更新频率。
+- **对比：** 让标题、内容、状态和动作有清楚的视觉层级。填充按钮留给主操作，列表中重复出现的普通操作用描边按钮；关键状态不得仅靠颜色区分。
+
 ## Practice UI conventions
 
 The playback page is the only practice page; change its practice UI through the shared helpers (`dictationPrompt`, `dictationSecondary`, `listeningPrompt`, `practiceMethodMenu`).

@@ -263,7 +263,7 @@ func freshness(l latestEpisode, now time.Time) string {
 	case l.err != "":
 		return "暂时读不到最新一集"
 	case l.published == 0:
-		return "最新一集：" + l.title
+		return "发布时间未知"
 	}
 	at := time.Unix(l.published, 0)
 	days := int(now.Sub(at).Hours() / 24)
@@ -359,13 +359,14 @@ func (a *app) discoverCard(c *ui.Context, r recommendation) {
 				switch {
 				case !read:
 					caption(c, "正在读取最新一集…").FillWidth().SingleLine()
-				case latest.err == "" && latest.title != "":
-					caption(c, freshness(latest, time.Now())+" · "+latest.title).FillWidth().SingleLine()
 				default:
-					caption(c, freshness(latest, time.Now())).FillWidth().SingleLine()
+					if latest.err == "" && latest.title != "" {
+						caption(c, "最新一集："+latest.title).FillWidth().SingleLine()
+					}
+					caption(c, freshness(latest, c.Now())).FillWidth().SingleLine()
 				}
 			})
-			button(c, "discover-subscribe-"+r.Link, "订阅", "plus", primaryButton).Height(heightLarge).Shrink(0).Disabled(a.importing).OnClick(func() { a.subscribe(r.Link) })
+			button(c, "discover-subscribe-"+r.Link, "订阅", "plus", secondaryButton).Height(heightLarge).Shrink(0).Disabled(a.importing).OnClick(func() { a.subscribe(r.Link) })
 		})
 	})
 }

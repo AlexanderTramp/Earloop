@@ -81,6 +81,7 @@ func TestFreshnessSaysHowRecentTheNewestEpisodeIs(t *testing.T) {
 		{latestEpisode{published: ago(72 * time.Hour)}, "3 天前更新"},
 		{latestEpisode{published: ago(30 * 24 * time.Hour)}, "最近没有更新"},
 		{latestEpisode{err: "timeout"}, "暂时读不到"},
+		{latestEpisode{title: "An undated episode"}, "发布时间未知"},
 	} {
 		if got := freshness(c.l, now); !strings.Contains(got, c.want) {
 			t.Fatalf("%+v: %q, want %q", c.l, got, c.want)
@@ -122,7 +123,7 @@ func TestDiscoverPageListsShowsWithTheirNewestEpisode(t *testing.T) {
 		t.Fatalf("open: %v, page %d", err, a.page)
 	}
 	tt.Advance(400 * time.Millisecond)
-	for _, want := range []string{"推荐订阅", "实时新闻", "实时播客", "BBC Global News Podcast", "今天有新的一集", "Hourly update", "暂时读不到最新一集", "最近没有更新"} {
+	for _, want := range []string{"推荐订阅", "实时新闻", "实时播客", "BBC Global News Podcast", "今天有新的一集", "最新一集：Hourly update", "暂时读不到最新一集", "最近没有更新"} {
 		if !tt.HasText(want) {
 			t.Fatalf("missing %q: %v", want, tt.Texts())
 		}

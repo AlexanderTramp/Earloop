@@ -79,13 +79,20 @@ func (b slotBoxes) draw(c *ui.Context) {
 	if b.grade != nil {
 		states = slotStates(words, *b.grade)
 	}
-	ui.Row(c.Key("dictation-answer-" + b.key)).FillWidth().Wrap().Justify(ui.Center).GapX(space2).GapY(space3).AlignItems(ui.Start).Children(func() {
-		for i := range words {
-			target := ""
-			if i < len(targets) {
-				target = targets[i]
-			}
-			ui.Column(c.Key(fmt.Sprintf("dictation-slot-%d", i))).Width(slotWidth(target, words[i])).Shrink(0).Children(func() {
+	widths := make([]float32, len(words))
+	total := float32(len(words)-1) * space2
+	for i, word := range words {
+		target := ""
+		if i < len(targets) {
+			target = targets[i]
+		}
+		widths[i] = slotWidth(target, word)
+		total += widths[i]
+	}
+	// Centre a short answer as a unit; wrapped rows share the editor's left edge.
+	ui.Row(c.Key("dictation-answer-" + b.key)).FillWidth().MaxWidth(total).AlignSelf(ui.Center).Wrap().Justify(ui.Start).GapX(space2).GapY(space3).AlignItems(ui.Start).Children(func() {
+		for i, width := range widths {
+			ui.Column(c.Key(fmt.Sprintf("dictation-slot-%d", i))).Width(width).Shrink(0).Children(func() {
 				input := ui.TextInput(c.Key(fmt.Sprintf("dictation-word-%d", i)), &words[i]).Label(fmt.Sprintf("第 %d 个词", i+1)).
 					FillWidth().Height(heightLarge).Padding(0, space1).Background(ui.Transparent).Border(0, ui.Transparent).
 					FontSize(fontTitle).TextAlign(ui.Center).MaxLength(2500)

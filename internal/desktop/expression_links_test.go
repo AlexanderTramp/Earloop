@@ -35,6 +35,17 @@ func TestExpressionLinksBrowseListenRevealAndReturn(t *testing.T) {
 			}
 			choosePanelView(t, tt, "内容总结")
 			click("生成")
+			if _, ok := tt.Find("跨素材出处 Another one"); ok {
+				t.Fatal("folded expression exposed its source action")
+			}
+			click("表达 Another one")
+			wantTexts(t, tt, "再来一个", "跨素材出处")
+			saveScreenshot(t, tt, "overview-expression-source", size)
+			click("表达 Another one")
+			if _, ok := tt.Find("跨素材出处 Another one"); ok {
+				t.Fatal("collapsing the expression did not hide its source action")
+			}
+			click("表达 Another one")
 			click("跨素材出处 Another one")
 			wantTexts(t, tt, "Another one came by.")
 			click("返回")
