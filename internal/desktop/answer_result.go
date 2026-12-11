@@ -266,15 +266,20 @@ func resultView(c *ui.Context, key string, res reviewResult, at *time.Time, comp
 	}
 	ui.Column(c.Key(key)).FillWidth().Gap(space2).AlignItems(ui.Center).Transition(practiceSwap).Children(func() {
 		if compact {
-			ui.Row(c.Key("result-head")).Gap(space3).AlignItems(ui.Center).Children(func() {
-				badge()
-				headline()
+			ui.Row(c.Key("result-head")).FillWidth().Wrap().Justify(ui.Center).Gap(space2).AlignItems(ui.Center).Children(func() {
+				ui.Row(c.Key("result-status")).Gap(space2).AlignItems(ui.Center).Children(func() {
+					badge()
+					headline()
+				})
+				if res.detail != "" {
+					note(c, res.detail).MaxWidthPercent(100).TextAlign(ui.Center)
+				}
 			})
 		} else {
 			badge()
 			headline().FillWidth().TextAlign(ui.Center)
 		}
-		if res.detail != "" {
+		if !compact && res.detail != "" {
 			ui.Text(c, res.detail).FontSize(fontBody).LineHeight(lineHeight).FillWidth().TextAlign(ui.Center)
 		}
 		if len(res.yours) > 0 {

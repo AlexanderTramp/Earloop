@@ -294,12 +294,6 @@ func (a *app) leaveStudy() {
 	}
 }
 
-// dictationTop is the distance of a dictation from the controls above it: a
-// tenth of the task area, between one and three steps of the spacing scale.
-func dictationTop(area float32) float32 {
-	return min(max(area/10, space4), 3*space4)
-}
-
 // The audio lane gets more room on wide windows. Its parent still limits it
 // to the space left by the sidebar and sentence panel.
 func studyAudioLaneWidth(viewport float32) float32 {
@@ -324,7 +318,7 @@ func (a *app) studyLaneWidth(viewport, window float32) float32 {
 // pictureLaneWidth is the width of the practice column of a picture with this
 // ratio in a window of this height.
 func pictureLaneWidth(window, ratio float32) float32 {
-	return max(stageMaxHeight(window)*ratio, studyControlsMinWidth)
+	return max(videoStageMaxHeight(window)*ratio, studyControlsMinWidth)
 }
 
 // studyCard is the practice column: the title band, the transport and the
@@ -424,7 +418,7 @@ func (a *app) studyLane(c *ui.Context, height float32, mode study.Mode, taskMinH
 	// in the middle of the area.
 	justify, top, fit := ui.Center, float32(0), min(area, studyTaskStageMax)
 	if mode == study.Dictation && !a.practice.RoundEnd && !a.practiceFinished() {
-		justify, top, fit = ui.Start, dictationTop(area), area
+		justify, top, fit = ui.Start, space3, area
 	}
 	ui.Scroll(c.Key("study-task")).Bind(&a.studyTask).Grow(1).MinHeight(taskMinHeight).FillWidth().Children(func() {
 		ui.Column(c).FillWidth().MinHeight(max(taskMinHeight, fit)).Padding(top, space2, space3, space2).Gap(space3).AlignItems(ui.Center).Justify(justify).Children(func() {
@@ -449,6 +443,7 @@ func (a *app) studyLane(c *ui.Context, height float32, mode study.Mode, taskMinH
 				switch mode {
 				case study.Dictation:
 					a.dictationPrompt(c)
+					a.dictationFeedback(c)
 					// The actions stay at the foot of the visible task while a long
 					// sentence scrolls under them.
 					ui.Row(c.Key("dictation-actions")).FillWidth().Wrap().Justify(ui.Center).Gap(space2).AlignItems(ui.Center).Padding(space2, 0).Background(canvas).Sticky().Bottom(0).Children(func() {
@@ -456,7 +451,6 @@ func (a *app) studyLane(c *ui.Context, height float32, mode study.Mode, taskMinH
 						a.dictationSecondary(c)
 						a.studyReviewAction(c)
 					})
-					a.dictationFeedback(c)
 				case study.Shadow:
 					a.captionArea(c)
 					a.shadowPanel(c)
@@ -481,7 +475,7 @@ func (a *app) pictureStage(c *ui.Context, height float32) {
 	}
 	// The stage is the picture's own size, so no empty band is left above
 	// or below it.
-	stage.FillWidth().MaxWidth(stageMaxHeight(height) * ratio).AspectRatio(ratio).AlignSelf(ui.Center).MinHeight(0).Shrink(0).Background(fill)
+	stage.FillWidth().MaxWidth(videoStageMaxHeight(height) * ratio).AspectRatio(ratio).AlignSelf(ui.Center).MinHeight(0).Shrink(0).Background(fill)
 	hovered := stage.Hovered()
 	stage.Children(func() {
 		a.mediaStage(c)
@@ -527,6 +521,12 @@ const studyTaskMinHeight float32 = 170
 // what is left once studyStageReserve is kept.
 func stageMaxHeight(window float32) float32 {
 	return max(window-studyStageReserve, 120)
+}
+
+// Reserve space for compact answer feedback above the sticky actions in every
+// video mode, so neither switching modes nor checking an answer moves the picture.
+func videoStageMaxHeight(window float32) float32 {
+	return stageMaxHeight(window - 4*space3)
 }
 
 // coveredVideo keeps a native video, which must be built once to become ready,

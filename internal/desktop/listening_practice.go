@@ -96,13 +96,13 @@ func (a *app) dictationPrompt(c *ui.Context) {
 			a.fillPrompt(c)
 			return
 		}
-		note(c, "听原声，写下你听到的句子。").FillWidth().FontSize(fontBody).TextAlign(ui.Center)
+		note(c, "听原声，写下你听到的句子。").FillWidth().FontSize(fontTitle).TextAlign(ui.Center)
 		a.dictationBoxes(c)
 	})
 }
 
-// dictationFeedback is the result of the dictation of a sentence, under the
-// row of actions: the badge and headline, the original with the words that were
+// dictationFeedback shows the badge, headline and original before the
+// action row, with the words that were
 // missed marked. The boxes above carry the learner's own words, marked in place.
 func (a *app) dictationFeedback(c *ui.Context) {
 	if a.fillActive() {

@@ -9,6 +9,51 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+func TestVideoDictationShowsShortResultAboveActions(t *testing.T) {
+	const original = "What do you remember from your childhood?"
+	for _, size := range homeSizes {
+		a := studyApp(t)
+		// Exercise the 16:9 video stage without requiring native decoding.
+		a.item().Episode.MediaPath = "fixture.mp4"
+		a.item().Episode.Segments[a.index()].Text = original
+		a.hideSidebar = true
+		a.setMode(study.Dictation)
+		tt := newTester(a, size[0], size[1])
+		tt.Advance(time.Second)
+		first, firstOK := tt.Find("第 1 个词")
+		last, lastOK := tt.Find("第 7 个词")
+		if !firstOK || !lastOK || first.Y != last.Y {
+			t.Fatalf("%v: seven word boxes should share one row: %v, %v", size, first, last)
+		}
+		writeAnswer(t, tt, "What you remember from your childhood?")
+		studyClick(t, tt, "检查答案")
+		tt.Advance(time.Second)
+		checkedFirst, firstOK := tt.Find("第 1 个词")
+		checkedLast, lastOK := tt.Find("第 7 个词")
+		if !firstOK || !lastOK || checkedFirst.Y != checkedLast.Y {
+			t.Fatalf("%v: checking should not wrap the short answer: %v, %v", size, checkedFirst, checkedLast)
+		}
+		score, scoreOK := tt.Find("答对 6 / 7 词")
+		detail, detailOK := tt.Find("文本匹配率 85%；漏写 do")
+		if !scoreOK || !detailOK || score.Y+score.H <= detail.Y || detail.Y+detail.H <= score.Y {
+			t.Fatalf("%v: score and detail should share one row: %v, %v", size, score, detail)
+		}
+		line, lineOK := tt.Find(original)
+		retry, retryOK := tt.Find("重新听写")
+		if !scoreOK || !lineOK || !retryOK || score.Y+score.H > line.Y || line.Y+line.H > retry.Y || retry.Y+retry.H > float32(size[1]) {
+			t.Fatalf("%v: result and action should be visible in order: score %v (%v), original %v (%v), retry %v (%v)", size, score, scoreOK, line, lineOK, retry, retryOK)
+		}
+		saveScreenshot(t, tt, "video-dictation-result", size)
+		studyClick(t, tt, "重新听写")
+		if tt.HasText("答对 6 / 7 词") {
+			t.Fatal("retry kept the old result")
+		}
+		writeAnswer(t, tt, original)
+		studyClick(t, tt, "检查答案")
+		wantTexts(t, tt, "独立写对")
+	}
+}
+
 func TestStudyTaskBelowMediaScrollsAndPreservesDraft(t *testing.T) {
 	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
 		a := studyApp(t)

@@ -13,7 +13,7 @@ import (
 // sentence has there, and grows with what is typed if that is longer.
 func slotWidth(target, typed string) float32 {
 	n := max(len([]rune(target)), len([]rune(typed)), 2)
-	return float32(n)*11 + 22
+	return float32(n)*8 + 16
 }
 
 // dictationSlots is the answer of a dictation split into one box per word of
@@ -79,7 +79,7 @@ func (b slotBoxes) draw(c *ui.Context) {
 	if b.grade != nil {
 		states = slotStates(words, *b.grade)
 	}
-	ui.Row(c.Key("dictation-answer-" + b.key)).FillWidth().Wrap().Justify(ui.Center).Gap(space3).AlignItems(ui.Start).Children(func() {
+	ui.Row(c.Key("dictation-answer-" + b.key)).FillWidth().Wrap().Justify(ui.Center).GapX(space2).GapY(space3).AlignItems(ui.Start).Children(func() {
 		for i := range words {
 			target := ""
 			if i < len(targets) {
@@ -88,7 +88,7 @@ func (b slotBoxes) draw(c *ui.Context) {
 			ui.Column(c.Key(fmt.Sprintf("dictation-slot-%d", i))).Width(slotWidth(target, words[i])).Shrink(0).Children(func() {
 				input := ui.TextInput(c.Key(fmt.Sprintf("dictation-word-%d", i)), &words[i]).Label(fmt.Sprintf("第 %d 个词", i+1)).
 					FillWidth().Height(heightLarge).Padding(0, space1).Background(ui.Transparent).Border(0, ui.Transparent).
-					FontSize(fontHeading).TextAlign(ui.Center).MaxLength(2500)
+					FontSize(fontTitle).TextAlign(ui.Center).MaxLength(2500)
 				if states != nil && words[i] != "" {
 					if states[i] == study.WordMissed {
 						input.TextColor(bad)
