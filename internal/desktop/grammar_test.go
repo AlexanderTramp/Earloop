@@ -201,7 +201,7 @@ func TestGrammarAnalysisAsksNothingInDictationOrWithoutAModel(t *testing.T) {
 	a.prov.settings = providers.Settings{}
 	a.analyseSentence("a")
 	tt.Frame()
-	if asked.Load() != 0 || !tt.HasText("还没有可用的模型，添加服务商并选一个默认模型后即可分析。") {
+	if asked.Load() != 0 || !tt.HasText("暂无可用模型") {
 		t.Fatal("without a model the analysis says how to get one")
 	}
 	if err := tt.Click("去添加模型"); err != nil || a.page != pageSettings || a.settingsTab != settingsAI {

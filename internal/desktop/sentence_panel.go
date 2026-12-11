@@ -97,15 +97,21 @@ func (a *app) sentencePanel(c *ui.Context) {
 		// A correction chosen in the head above may have rewritten the transcript.
 		segments = a.item().Episode.Segments
 		indices := a.visibleSentences()
-		if !concealed && a.query != "" {
+		if !concealed && a.query != "" && len(indices) > 0 {
 			note(c, fmt.Sprintf("匹配 %d 句", len(indices)))
 		}
 		if len(indices) == 0 {
-			if a.sidebarTab == tabGrammar && a.query == "" {
-				note(c, "还没有分析过的句子。")
-			} else {
-				note(c, "没有匹配的字幕。")
+			switch {
+			case a.query != "":
+				emptyState(c, "search", "没有匹配的字幕。", nil)
+			case a.sidebarTab == tabGrammar:
+				emptyState(c, "g-tree", "还没有分析过的句子。", nil)
+			case a.sidebarTab == tabBookmarks:
+				emptyState(c, "bookmark", "暂无标记句子", nil)
+			default:
+				emptyState(c, "captions", "暂无字幕", nil)
 			}
+			a.generatedFooter(c)
 			return
 		}
 		a.followCurrent(indices)

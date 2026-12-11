@@ -128,6 +128,42 @@ func TestAddProviderFetchModelsTestAndAssign(t *testing.T) {
 	}
 }
 
+func TestAssignOfflineTranslationWithoutChangingDefault(t *testing.T) {
+	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
+		a, _ := newProviderApp(t)
+		a.model.hasRuntime = func() bool { return true }
+		a.prov.settings.Upsert(providers.Provider{ID: "test", Name: "Test", Models: []string{"cloud"}})
+		a.prov.settings.Default = "test/cloud"
+		tt := newTester(a, size[0], size[1])
+		studyClick(t, tt, "模型分配")
+		studyClick(t, tt, "选择默认模型的模型")
+		if tt.HasText(offlineTranslationName) {
+			t.Fatal("the general default cannot use a translation-only model")
+		}
+		studyClick(t, tt, "取消")
+		studyClick(t, tt, "选择翻译的模型")
+		wantTexts(t, tt, offlineTranslationName)
+		settle(tt)
+		saveScreenshot(t, tt, "offline-translation-picker", size)
+		studyClick(t, tt, "选用"+offlineTranslationName)
+		if a.model.running || a.componentAsk != nil {
+			t.Fatal("assigning the model must not start a download or open a consent prompt")
+		}
+		a.loadProviders()
+		if !a.prefersOfflineTranslation() || a.hasTranslationProvider() || a.prov.settings.Default != "test/cloud" {
+			t.Fatalf("offline choice did not survive reload independently of the default: %+v", a.prov.settings)
+		}
+		if tr, _, err := a.translatorFor(); tr != nil || err == nil || !a.wantsOfflineModel() {
+			t.Fatal("explicit offline assignment must bypass the online model and allow offline preparation")
+		}
+		tt.Frame()
+		studyClick(t, tt, "跟随默认")
+		if a.prefersOfflineTranslation() || !a.hasTranslationProvider() {
+			t.Fatal("following the default must restore online translation")
+		}
+	}
+}
+
 func containsAny(s string, parts ...string) bool {
 	for _, p := range parts {
 		if strings.Contains(s, p) {

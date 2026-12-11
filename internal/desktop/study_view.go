@@ -162,7 +162,7 @@ func (a *app) studyPage(c *ui.Context) {
 func (a *app) studyHeader(c *ui.Context) {
 	ep := a.item().Episode
 	ui.Row(c.Key("study-header")).FillWidth().Height(topBarHeight).Shrink(0).Gap(space3).AlignItems(ui.Center).DragWindow().Children(func() {
-		if topBarAction(c, "back", "返回", "back").Clicked() {
+		if backButton(c, "back", "返回").Clicked() {
 			a.leaveStudy()
 		}
 		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
@@ -230,24 +230,6 @@ func (a *app) foldedPanelTools(c *ui.Context) {
 		a.roundMenu(c)
 		a.foldToggle(c)
 	})
-}
-
-// titleMenuButton is the button of a menu that heads a panel: its name in
-// bold, where the learner is in it muted beside, and a chevron at the end, with
-// no outline of its own. Callers add the menu.
-func titleMenuButton(c *ui.Context, key, head, detail string) ui.Element {
-	b := ui.ButtonBase(c.Key(key)).Label(strings.TrimSpace(head+" "+detail)).Height(heightControl).Padding(0, space2).Gap(space2).Radius(radiusControl).TextColor(ink)
-	if b.Hovered() {
-		b.Background(pressed)
-	}
-	b.Children(func() {
-		ui.Text(c, head).FontSize(fontTitle).Bold().SingleLine()
-		if detail != "" {
-			ui.Text(c, detail).FontSize(fontSmall).TextColor(muted).SingleLine()
-		}
-		ui.Icon(c, icons["chevron-down"]).Size(13, 13).TextColor(muted)
-	})
-	return b
 }
 
 // roundSegments is the round as one segment per sentence, those the learner

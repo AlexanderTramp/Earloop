@@ -171,9 +171,9 @@ func (a *app) homePracticeCard(c *ui.Context, stretch bool) {
 			a.firstLessonCard(c)
 			return
 		}
-		ui.Icon(c, icons["headphones"]).Size(28, 28)
 		switch {
 		case preparing:
+			ui.Icon(c, icons["headphones"]).Size(28, 28)
 			ui.Text(c, "素材准备中").FontSize(fontHeading).Bold()
 			if a.importing && a.importStatus != "" {
 				caption(c, a.importStatus).MaxLines(2)
@@ -191,11 +191,11 @@ func (a *app) homePracticeCard(c *ui.Context, stretch bool) {
 			}
 			button(c, "home-pending-import", "添加其他素材", "plus", secondaryButton).OnClick(func() { a.page = pageImport })
 		default:
-			ui.Text(c, "还没有可练习的素材").FontSize(fontHeading).Bold()
-			note(c, "已有素材的媒体或字幕尚不可用。学习记录仍保留在已下载中。")
-			ui.Row(c).Gap(space2).Children(func() {
-				button(c, "home-check-library", "查看已下载", "library", secondaryButton).OnClick(func() { a.page = pageLibrary })
-				button(c, "home-other-import", "添加其他素材", "plus", secondaryButton).OnClick(func() { a.page = pageImport })
+			emptyState(c, "headphones", "还没有可练习的素材", func() {
+				ui.Row(c).Gap(space2).Wrap().Justify(ui.Center).Children(func() {
+					button(c, "home-check-library", "查看已下载", "library", secondaryButton).OnClick(func() { a.page = pageLibrary })
+					button(c, "home-other-import", "添加其他素材", "plus", secondaryButton).OnClick(func() { a.page = pageImport })
+				})
 			})
 		}
 	})

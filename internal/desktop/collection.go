@@ -31,12 +31,14 @@ type collectionState struct {
 	picks  [collectCount][]library.Pick
 	loaded bool
 	list   [collectCount]ui.ListState
+	links  *expressionLinks
 }
 
 // openCollection shows the 收藏 page on a category, reading the collection
 // again so the page is current.
 func (a *app) openCollection(tab int) {
 	a.page, a.collectTab = pageCollection, tab
+	a.collection.links = nil
 	a.collection.loaded = false
 	a.grammar.detail = nil
 	a.grammar.book.loaded = false
@@ -62,6 +64,10 @@ func (a *app) loadCollection() {
 // sorted by what it is: words, grammar analyses, expressions and difficulties.
 // Browsing does not change playback.
 func (a *app) collectionPage(c *ui.Context) {
+	if links := a.collection.links; links != nil {
+		a.expressionLinksPage(c, links)
+		return
+	}
 	if detail := a.grammar.detail; detail != nil && a.collectTab == collectGrammar {
 		a.grammarDetailPage(c, *detail)
 		return
@@ -84,7 +90,7 @@ func (a *app) collectionPage(c *ui.Context) {
 	})
 	tab := a.collectTab
 	if counts[tab] == 0 {
-		note(c, "还没有收藏的"+collectionNames[tab]+"。")
+		emptyState(c, "bookmark", "还没有收藏的"+collectionNames[tab]+"。", nil)
 		return
 	}
 	var words []wordbook.Word
@@ -168,6 +174,10 @@ func (a *app) pickRow(c *ui.Context, el ui.Element, tab int, p library.Pick) {
 		}
 		if episode.Title != "" {
 			caption(c, episode.Title).SingleLine()
+		}
+		if tab == collectExpressions {
+			button(c, "expression-links-"+pickID(p), "跨素材出处", "", secondaryButton).
+				Label("跨素材出处 " + p.Text).OnClick(func() { a.openExpressionLinks(p.Text, p.EpisodeID) })
 		}
 		ui.Row(c).Absolute().Right(space4).Top(space4).Children(func() {
 			if iconAction(c, "pick-remove-"+pickID(p), "取消收藏"+collectionNames[tab]+" "+p.Text, "trash").Size(24, 24).Clicked() {

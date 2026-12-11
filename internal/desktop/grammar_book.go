@@ -110,37 +110,28 @@ func (a *app) openGrammarDetail(e grammarEntry) {
 	a.grammar.detail = &e
 }
 
-// grammarDetailWidth is the reading column of one collected analysis. The page
-// keeps the header and the card in it instead of stretching them across the
-// window.
-const grammarDetailWidth float32 = 820
-
 func (a *app) grammarDetailPage(c *ui.Context, e grammarEntry) {
-	ui.Scroll(c.Key("grammar-detail-scroll")).Grow(1).FillWidth().Children(func() {
-		ui.Row(c).FillWidth().Justify(ui.Center).Children(func() {
-			ui.Column(c).Width(grammarDetailWidth).Padding(space1, 0, space5, 0).Children(func() {
-				panel(c.Key("grammar-detail-card")).FillWidth().Children(func() {
-					ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
-						if iconAction(c, "grammar-detail-back", "语法列表", "back").Clicked() {
-							a.grammar.detail = nil
-						}
-						icon(c, "g-tree", 14)
-						ui.Text(c, "语法分析").FontSize(fontTitle).Bold()
-						ui.Text(c, clock(e.segment.Start)).Font("monospace").FontSize(fontCaption).TextColor(muted).Padding(1, space2).Background(pressed).Radius(space2)
-						ui.Box(c).Grow(1)
-						a.grammarSentenceButton(c, e)
-						if iconAction(c, "grammar-detail-delete", "删除语法分析 "+e.segment.ID, "trash").Clicked() {
-							a.deleteGrammar(e.episode, e.segment)
-						}
-					})
-					if a.grammar.detail == nil {
-						return
-					}
-					caption(c, e.episode.Title).SingleLine()
-					divider(c)
-					a.grammarAnalysisBody(c, e.episode, e.segment, e.analysis, nil)
-				})
+	centeredDetailPage(c, "grammar-detail-scroll", func() {
+		panel(c.Key("grammar-detail-card")).FillWidth().Children(func() {
+			ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
+				if backButton(c, "grammar-detail-back", "语法列表").Clicked() {
+					a.grammar.detail = nil
+				}
+				icon(c, "g-tree", 14)
+				ui.Text(c, "语法分析").FontSize(fontTitle).Bold()
+				ui.Text(c, clock(e.segment.Start)).Font("monospace").FontSize(fontCaption).TextColor(muted).Padding(1, space2).Background(pressed).Radius(space2)
+				ui.Box(c).Grow(1)
+				a.grammarSentenceButton(c, e)
+				if iconAction(c, "grammar-detail-delete", "删除语法分析 "+e.segment.ID, "trash").Clicked() {
+					a.deleteGrammar(e.episode, e.segment)
+				}
 			})
+			if a.grammar.detail == nil {
+				return
+			}
+			caption(c, e.episode.Title).SingleLine()
+			divider(c)
+			a.grammarAnalysisBody(c, e.episode, e.segment, e.analysis, nil)
 		})
 	})
 }

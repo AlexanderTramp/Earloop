@@ -104,7 +104,9 @@ func (a *app) reviewList(c *ui.Context) {
 			Tooltip("把以前听写出错、还没进复习的句子加进来").OnClick(a.importReviewMistakes)
 	})
 	if len(cards) == 0 && summary.Mastered == 0 && words.Due+words.Waiting+words.Mastered == 0 {
-		a.reviewEmpty(c)
+		emptyState(c, "review", "还没有待复习的句子", func() {
+			button(c, "review-empty-practice", "去已下载选一集听写", "library", primaryButton).OnClick(func() { a.page = pageLibrary })
+		})
 		return
 	}
 	a.reviewTask(c, summary, due, words, dueWords, day)
@@ -113,12 +115,12 @@ func (a *app) reviewList(c *ui.Context) {
 		note(c, reviewRules).FillWidth().Margin(space1, 0, 0, 0)
 	})
 	if len(cards) == 0 {
-		note(c, "清单里暂时没有句子。")
+		emptyState(c, "review", "清单里暂时没有句子。", nil)
 		return
 	}
 	shown := a.reviewFilterBar(c, cards, day)
 	if len(shown) == 0 {
-		note(c, "这个分类下没有句子。")
+		emptyState(c, "review", "这个分类下没有句子。", nil)
 		return
 	}
 	cols := a.cardColumns(c, reviewCardMinWidth, 3)
@@ -133,20 +135,6 @@ func (a *app) reviewList(c *ui.Context) {
 			}
 		})
 	}).Grow(1).FillWidth()
-}
-
-// reviewEmpty is the list before any sentence is collected: where sentences
-// come from, the rules, and the way to get the first one.
-func (a *app) reviewEmpty(c *ui.Context) {
-	ui.Column(c.Key("review-empty")).FillWidth().Gap(space3).AlignItems(ui.Center).Padding(space5, 0).Children(func() {
-		ui.Icon(c, icons["headphones"]).Size(28, 28).TextColor(muted)
-		ui.Text(c, "还没有待复习的句子").FontSize(fontHeading).Bold()
-		note(c, reviewRules).MaxWidth(grammarDetailWidth).TextAlign(ui.Center)
-		ui.Row(c).Gap(space2).Children(func() {
-			button(c, "review-empty-practice", "去已下载选一集听写", "library", primaryButton).OnClick(func() { a.page = pageLibrary })
-			button(c, "review-empty-import", "从过去的听写找错句", "", secondaryButton).Height(heightLarge).OnClick(a.importReviewMistakes)
-		})
-	})
 }
 
 // reviewTask is the card on top of the list: what today asks of the learner

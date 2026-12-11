@@ -26,9 +26,9 @@ func (a *app) historyItems() []int {
 // with where it stopped. Opening one continues from that place.
 func (a *app) historyPage(c *ui.Context) {
 	items := a.historyItems()
-	pageHeader(c, "播放记录", "从上次离开的地方继续")
+	pageHeader(c, "播放记录", "")
 	if len(items) == 0 {
-		note(c, "还没有播放记录。")
+		emptyState(c, "history", "还没有播放记录。", nil)
 		return
 	}
 	caption(c, fmt.Sprintf("%d 条记录", len(items)))

@@ -108,7 +108,7 @@ func (a *app) openingPage(c *ui.Context) {
 	height -= studyHeaderInset(c) - studyTopInset
 	practiceColumn(c, min(pictureLaneWidth(height, stageRatio), studyAudioLaneWidth(viewport)), a.listClearance(c), space4, func() {
 		ui.Row(c.Key("opening-header")).FillWidth().Height(topBarHeight).Shrink(0).Gap(space3).AlignItems(ui.Center).DragWindow().Children(func() {
-			if topBarAction(c, "back", "返回", "back").Clicked() {
+			if backButton(c, "back", "返回").Clicked() {
 				a.leaveStudy()
 			}
 			ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {

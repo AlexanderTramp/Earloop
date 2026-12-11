@@ -214,14 +214,19 @@ func (a *app) overviewPane(c *ui.Context) {
 // overviewMissing is the tab while there is no overview: no model chosen yet,
 // one being written, one that failed, or none asked for.
 func (a *app) overviewMissing(c *ui.Context, o *overviewState) {
+	if _, _, err := a.prov.settings.Resolve(providers.TaskOverview); err != nil {
+		emptyState(c, "spark", "暂无可用模型", func() {
+			button(c, "overview-add-model", "去添加模型", "spark", secondaryButton).OnClick(func() { a.openSettings(settingsAI) })
+		})
+		return
+	}
+	if o.state != noteLoading && o.state != noteFailed {
+		emptyState(c, "spark", "还没有分析这一期。", func() {
+			button(c, "overview-generate", "生成", "spark", primaryButton).OnClick(func() { a.requestOverview(true, false) })
+		})
+		return
+	}
 	ui.Column(c.Key("overview-missing")).FillWidth().Gap(space3).Padding(space2, space1).Children(func() {
-		if _, _, err := a.prov.settings.Resolve(providers.TaskOverview); err != nil {
-			note(c, "还没有可用的模型，添加服务商并选一个默认模型后即可分析。").FillWidth()
-			if button(c, "overview-add-model", "去添加模型", "spark", secondaryButton).Clicked() {
-				a.openSettings(settingsAI)
-			}
-			return
-		}
 		switch o.state {
 		case noteLoading:
 			ui.Row(c).Gap(space2).AlignItems(ui.Center).Children(func() {
@@ -232,11 +237,6 @@ func (a *app) overviewMissing(c *ui.Context, o *overviewState) {
 			note(c, "这一期的分析没有完成。").FillWidth()
 			caption(c, o.err).FillWidth().LineHeight(lineHeight)
 			if button(c, "overview-retry", "重试", "", secondaryButton).Clicked() {
-				a.requestOverview(true, false)
-			}
-		default:
-			note(c, "还没有分析这一期。").FillWidth()
-			if button(c, "overview-generate", "生成", "spark", primaryButton).Clicked() {
 				a.requestOverview(true, false)
 			}
 		}
@@ -406,6 +406,11 @@ func (a *app) overviewEntry(c *ui.Context, key string, kind overviewKind, card o
 			})
 		}
 	})
+	if kind.key == "expressions" && !a.concealsPracticeAnswer() {
+		origin := a.item().Episode.ID
+		button(c, key+"-links", "跨素材出处", "", secondaryButton).
+			Label("跨素材出处 " + card.text).OnClick(func() { a.openExpressionLinks(card.text, origin) })
+	}
 }
 
 // cornerWidth is the width the corner buttons take at the end of an entry's

@@ -2,6 +2,7 @@ package desktop
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -26,6 +27,15 @@ const (
 // Quiet outline-free text buttons exist only as groupedButton.
 func button(c *ui.Context, key, label, name string, style buttonStyle) ui.Element {
 	return buttonWith(c, key, label, name, style, false)
+}
+
+const backButtonWidth float32 = 56
+
+// backButton is the shared navigation control. The accessible name can
+// identify the destination without changing the visible label or size.
+func backButton(c *ui.Context, key, destination string) ui.Element {
+	return button(c, key, "返回", "", secondaryButton).
+		Size(backButtonWidth, heightLarge).Center().Shrink(0).Label(destination).Tooltip(destination)
 }
 
 // buttonAnswer is what a button says for a moment after its action: the label
@@ -78,6 +88,24 @@ func selectButton(c *ui.Context, key, choice string) ui.Element {
 // whose other buttons are grouped.
 func selectButtonIn(c *ui.Context, key, choice string, style buttonStyle) ui.Element {
 	return buttonFull(c, key, choice, "", style, false, "chevron-down")
+}
+
+// titleMenuButton is the button of a menu that heads a panel: its name in
+// bold, where the learner is in it muted beside, and a chevron at the end, with
+// no outline of its own. Callers add the menu.
+func titleMenuButton(c *ui.Context, key, head, detail string) ui.Element {
+	b := ui.ButtonBase(c.Key(key)).Label(strings.TrimSpace(head+" "+detail)).Height(heightControl).Padding(0, space2).Gap(space2).Radius(radiusControl).TextColor(ink)
+	if b.Hovered() {
+		b.Background(pressed)
+	}
+	b.Children(func() {
+		ui.Text(c, head).FontSize(fontTitle).Bold().SingleLine()
+		if detail != "" {
+			ui.Text(c, detail).FontSize(fontSmall).TextColor(muted).SingleLine()
+		}
+		ui.Icon(c, icons["chevron-down"]).Size(13, 13).TextColor(muted)
+	})
+	return b
 }
 
 // buttonWith draws a button; spinning puts a spinner where the icon goes.

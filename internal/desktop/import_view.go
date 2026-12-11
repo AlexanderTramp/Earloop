@@ -6,91 +6,70 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// importPage gathers every way of adding content in one place.
+// importPage uses the same section and row layout as Settings.
 func (a *app) importPage(c *ui.Context) {
-	ui.Scroll(c.Key("import-scroll")).Grow(1).FillWidth().Children(func() {
-		ui.Column(c).FillWidth().Gap(space4).Padding(0, space3, space3, 0).Children(func() {
-			a.searchCard(c)
-			a.linkCard(c)
-			ui.Row(c).FillWidth().Gap(space4).AlignItems(ui.Stretch).Children(func() {
-				a.localCard(c)
-				a.opmlCard(c)
+	a.dropStaleSearch()
+	formScroll(c, "import-scroll", func() {
+		settingsSection(c, "在线添加", func() {
+			a.importSearchField(c)
+			a.importSearchResults(c)
+			a.importLinkField(c)
+		})
+		settingsSection(c, "从文件导入", func() {
+			settingRow(c, "本地文件", "", func() {
+				button(c, "import-files", "添加", "plus", secondaryButton).
+					Label("添加本地文件").Height(heightLarge).Disabled(a.importing).OnClick(a.pickFiles)
+			})
+			settingRow(c, "OPML 订阅列表", "", func() {
+				button(c, "import-opml", "添加", "plus", secondaryButton).
+					Label("添加 OPML 订阅列表").Height(heightLarge).Disabled(a.importing).OnClick(a.pickOPML)
 			})
 		})
 	})
 }
 
-func importCard(c *ui.Context, grow bool, iconName, heading string, body func()) {
-	card := panel(c)
-	if grow {
-		card.Grow(1)
-	} else {
-		card.FillWidth()
-	}
-	card.Children(func() {
-		ui.Row(c).Gap(space2).AlignItems(ui.Center).Children(func() {
-			ui.Icon(c, icons[iconName]).Size(16, 16)
-			title(c, heading)
+func (a *app) importSearchField(c *ui.Context) {
+	settingBlock(c, "搜索节目", "", func() {
+		ui.Row(c).FillWidth().Gap(space2).Children(func() {
+			ui.TextInput(c.Key("search-query"), &a.searchQuery).Placeholder("节目或频道名称").
+				Label("搜索节目").Grow(1).MinWidth(0).Height(heightLarge).OnSubmit(a.search)
+			button(c, "search", "搜索", "search", secondaryButton).
+				Height(heightLarge).Disabled(a.searching).OnClick(a.search)
 		})
-		body()
 	})
 }
 
-func (a *app) searchCard(c *ui.Context) {
-	a.dropStaleSearch()
-	importCard(c, false, "search", "搜索节目", func() {
+func (a *app) importLinkField(c *ui.Context) {
+	settingBlock(c, "链接或 RSS", "", func() {
 		ui.Row(c).FillWidth().Gap(space2).Children(func() {
-			ui.TextInput(c.Key("search-query"), &a.searchQuery).Placeholder("节目或频道名称，例如 All Ears English").Label("搜索节目").Grow(1).Height(heightLarge).OnSubmit(a.search)
-			if button(c, "search", "搜索", "search", secondaryButton).Disabled(a.searching).Clicked() {
-				a.search()
-			}
+			ui.TextInput(c.Key("import-url"), &a.importURL).Placeholder("https://…").
+				Label("链接或 RSS 地址").Grow(1).MinWidth(0).Height(heightLarge).OnSubmit(a.importLink)
+			button(c, "import-link", "添加", "plus", secondaryButton).
+				Label("添加链接或 RSS").Height(heightLarge).Disabled(a.importing).OnClick(a.importLink)
 		})
-		switch {
-		case a.searching:
-			note(c, "正在搜索…")
-		case a.searchError != "":
-			ui.Text(c, a.searchError).FontSize(fontSmall).Bold()
-		case a.searched && len(a.searchResults) == 0:
-			note(c, "没有找到相关节目，换个关键词试试。")
-		}
-		for i, result := range a.searchResults {
-			ui.Row(c.Key("search-result-"+strconv.Itoa(i))).FillWidth().Gap(space3).AlignItems(ui.Center).Padding(space2, 0).BorderWidth(0, 0, 1, 0).BorderColor(line).Children(func() {
+	})
+}
+
+func (a *app) importSearchResults(c *ui.Context) {
+	switch {
+	case a.searching:
+		settingsNote(c, "正在搜索…")
+	case a.searchError != "":
+		settingsItem(c, func() { ui.Text(c, a.searchError).FontSize(fontSmall).Bold() })
+	case a.searched && len(a.searchResults) == 0:
+		settingsItem(c, func() { emptyListRow(c, "search", "没有找到相关节目") })
+	}
+	for i, result := range a.searchResults {
+		settingsItem(c, func() {
+			ui.Row(c.Key("search-result-" + strconv.Itoa(i))).FillWidth().Gap(space3).AlignItems(ui.Center).Children(func() {
 				a.thumb(c, result.Cover, "rss", 40, 40)
-				ui.Column(c).Grow(1).Gap(space1).Children(func() {
+				ui.Column(c).Grow(1).MinWidth(0).Gap(space1).Children(func() {
 					ui.Text(c, result.Title).FontSize(fontBody).Bold().MaxLines(1)
 					caption(c, result.Kind+" · "+result.Author)
 				})
-				if button(c, "subscribe-"+strconv.Itoa(i), "订阅", "plus", secondaryButton).Disabled(a.importing).Clicked() {
-					a.subscribe(result.Link)
-				}
+				button(c, "subscribe-"+strconv.Itoa(i), "订阅", "plus", secondaryButton).
+					Height(heightLarge).Disabled(a.importing).OnClick(func() { a.subscribe(result.Link) })
 			})
-		}
-	})
-}
-
-func (a *app) linkCard(c *ui.Context) {
-	importCard(c, false, "link", "粘贴链接或 RSS", func() {
-		ui.Row(c).FillWidth().Gap(space2).Children(func() {
-			ui.TextInput(c.Key("import-url"), &a.importURL).Placeholder("https://…").Label("链接或 RSS 地址").Grow(1).Height(heightLarge).OnSubmit(a.importLink)
-			if button(c, "import-link", "解析并添加", "plus", primaryButton).Disabled(a.importing).Clicked() {
-				a.importLink()
-			}
 		})
-	})
-}
-
-func (a *app) localCard(c *ui.Context) {
-	importCard(c, true, "library", "本地文件", func() {
-		if button(c, "import-files", "添加本地文件", "plus", secondaryButton).Disabled(a.importing).Clicked() {
-			a.pickFiles()
-		}
-	})
-}
-
-func (a *app) opmlCard(c *ui.Context) {
-	importCard(c, true, "rss", "OPML 订阅列表", func() {
-		if button(c, "import-opml", "选择 OPML 文件", "plus", secondaryButton).Disabled(a.importing).Clicked() {
-			a.pickOPML()
-		}
-	})
+	}
 }

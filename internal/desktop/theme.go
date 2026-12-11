@@ -117,7 +117,7 @@ const (
 	railWidth     float32 = 64       // the sidebar folded into icons
 	stageRatio    float32 = 16.0 / 9 // the video stage
 
-	settingsContentWidth float32 = 720 // the settings form never gets wider
+	formContentWidth float32 = 720 // a settings-style form never gets wider
 )
 
 // appTheme maps the tokens onto MyGo's themed controls (sliders, check boxes,
@@ -161,14 +161,18 @@ func shadowOf(opacity float32) ui.Color { return withAlpha(shade, opacity) }
 
 // panel is the one card surface: a white block with a quiet border.
 func panel(c *ui.Context) ui.Element {
-	return ui.Column(c).Padding(space4).Gap(space3).Background(surface).Border(1, line).Radius(radiusCard)
+	return cardSurface(c).Gap(space3)
 }
 
 // listCard is one entry of a list of saved items (words, analysed sentences):
 // a bordered card, so neighbouring entries read as separate things rather
 // than as lines of one text. The caller fills it and spaces it (cardGrid).
 func listCard(c *ui.Context, key string) ui.Element {
-	return ui.Column(c.Key(key)).FillWidth().Padding(space4).Background(surface).Border(1, line).Radius(radiusCard)
+	return cardSurface(c.Key(key)).FillWidth()
+}
+
+func cardSurface(c *ui.Context) ui.Element {
+	return ui.Column(c).Padding(space4).Background(surface).Border(1, line).Radius(radiusCard)
 }
 
 // divider is a one pixel rule spanning the available width.

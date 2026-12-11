@@ -10,44 +10,42 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-const appVersion = "1.1.5"
+const appVersion = "1.1.6"
 
 // settingsPage 渲染设置：顶部是二级页面的分类标签，其下是当前页面的表单。
 func (a *app) settingsPage(c *ui.Context) {
 	ui.Column(c).Grow(1).FillWidth().Gap(space4).Children(func() {
 		a.settingsNav(c)
-		ui.Scroll(c.Key("settings-scroll")).Grow(1).FillWidth().Children(func() {
-			ui.Column(c).FillWidth().MaxWidth(settingsContentWidth).Gap(space5).Padding(space2, space3, space5, 0).Children(func() {
-				switch a.settingsTab {
-				case settingsLearn:
-					a.learnSettings(c)
-				case settingsAppearance:
-					settingsSection(c, "外观", func() {
-						a.appearanceSetting(c)
-						a.colorThemeSetting(c)
-						a.rainbowSetting(c)
-					})
-				case settingsTools:
-					a.toolSettings(c)
-				case settingsUpdate:
-					a.updateSettings(c)
-				case settingsData:
-					a.dataSettings(c)
-				case settingsShortcuts:
-					settingsSection(c, "快捷键", func() {
-						shortcutRow(c, "播放 / 暂停", "空格键")
-						if shadowSupported {
-							shortcutRow(c, "口语跟读：开始 / 停止录音", "R")
-							shortcutRow(c, "口语跟读：回放录音", "S")
-						}
-					})
-				case settingsAbout:
-					a.aboutSettings(c)
-				default:
-					a.aiSettings(c)
-					a.aiCacheSettings(c)
-				}
-			})
+		formScroll(c, "settings-scroll", func() {
+			switch a.settingsTab {
+			case settingsLearn:
+				a.learnSettings(c)
+			case settingsAppearance:
+				settingsSection(c, "外观", func() {
+					a.appearanceSetting(c)
+					a.colorThemeSetting(c)
+					a.rainbowSetting(c)
+				})
+			case settingsTools:
+				a.toolSettings(c)
+			case settingsUpdate:
+				a.updateSettings(c)
+			case settingsData:
+				a.dataSettings(c)
+			case settingsShortcuts:
+				settingsSection(c, "快捷键", func() {
+					shortcutRow(c, "播放 / 暂停", "空格键")
+					if shadowSupported {
+						shortcutRow(c, "口语跟读：开始 / 停止录音", "R")
+						shortcutRow(c, "口语跟读：回放录音", "S")
+					}
+				})
+			case settingsAbout:
+				a.aboutSettings(c)
+			default:
+				a.aiSettings(c)
+				a.aiCacheSettings(c)
+			}
 		})
 	})
 }

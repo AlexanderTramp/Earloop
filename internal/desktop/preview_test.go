@@ -200,7 +200,7 @@ func TestWorkspaceLayouts(t *testing.T) {
 						first := a.updates[0]
 						a.jobs = []*importJob{
 							{show: *a.showByID(first.ShowID), item: first.Item, running: true, status: "正在下载音频 6.2 / 9.0 MB", fraction: .5},
-							{show: *a.showByID(a.updates[1].ShowID), item: a.updates[1].Item, running: true, status: "正在转写 40%（episode.mp3）", fraction: .83},
+							{show: *a.showByID(a.updates[1].ShowID), item: a.updates[1].Item, running: true, status: "正在生成字幕 40%", fraction: .83},
 							{show: *a.showByID(a.updates[2].ShowID), item: a.updates[2].Item, status: "排队中"},
 						}
 					}

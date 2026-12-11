@@ -172,14 +172,29 @@ func TestImportPageLayout(t *testing.T) {
 	srv := podcastServer(t)
 	a := newImportTestApp(t, srv)
 	a.page = pageImport
-	// Rendering twice proves the page has no state that changes on its own.
-	for range 2 {
-		tt := newTester(a, 1120, 760)
-		for _, name := range []string{"链接或 RSS 地址", "解析并添加", "添加本地文件", "选择 OPML 文件"} {
-			if r, ok := tt.Find(name); !ok || r.Y < 0 || r.Y+r.H > 760 || r.X+r.W > 1120 {
-				t.Fatalf("%s is outside the window: %+v", name, r)
+	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
+		tt := newTester(a, size[0], size[1])
+		wantTexts(t, tt, "在线添加", "从文件导入")
+		var right float32
+		for _, name := range []string{"搜索", "添加链接或 RSS", "添加本地文件", "添加 OPML 订阅列表"} {
+			r, ok := tt.Find(name)
+			if !ok || r.Y < 0 || r.Y+r.H > float32(size[1]) || r.X+r.W > float32(size[0]) || r.H != heightLarge {
+				t.Fatalf("%v: %s is outside the window or has the wrong height: %+v", size, name, r)
 			}
+			if right != 0 && r.X+r.W != right {
+				t.Fatalf("%v: %s does not line up with the other actions: %+v", size, name, r)
+			}
+			right = r.X + r.W
 		}
+		saveScreenshot(t, tt, "import-settings-style", size)
+		if err := tt.Click("链接或 RSS 地址"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Key(0, ui.KeyEnter)
+		if a.err != "请先粘贴链接或 RSS 地址。" {
+			t.Fatalf("Enter did not submit the link field: %q", a.err)
+		}
+		a.err = ""
 	}
 }
 

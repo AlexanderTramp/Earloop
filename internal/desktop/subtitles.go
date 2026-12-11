@@ -217,8 +217,14 @@ func (a *app) recognizeSpeech(ctx context.Context, report func(string), media, l
 	a.logPerformance(performanceLogEntry{Event: "transcription", Status: "engine_ready", Media: mediaName, Model: model,
 		ElapsedMS: time.Since(started).Milliseconds()})
 	progress := func(stage string, percent int) {
+		switch stage {
+		case "正在转换音频":
+			stage = "正在准备音频"
+		case "正在转写":
+			stage = "正在生成字幕"
+		}
 		if percent >= 0 {
-			report(fmt.Sprintf("%s %d%%（%s）", stage, percent, filepath.Base(media)))
+			report(fmt.Sprintf("%s %d%%", stage, percent))
 		} else {
 			report(stage + "…")
 		}

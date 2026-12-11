@@ -160,7 +160,7 @@ func (a *app) providerEditor(c *ui.Context) {
 	working := pv.working(id)
 	preset, _ := providers.PresetByID(pv.draft.PresetID)
 	ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
-		if iconAction(c, "close-editor", "返回服务商列表", "back").Clicked() {
+		if backButton(c, "close-editor", "返回服务商列表").Clicked() {
 			a.closeEditor()
 		}
 		serviceLogo(c, pv.draft.PresetID, pv.draft.Name, pv.draft.BaseURL, presetLogoSize)
@@ -335,8 +335,11 @@ func (a *app) assignRow(c *ui.Context, task, name, ref string, canInherit bool) 
 	})
 }
 
-// refLabel shows a "provider/model" reference with the provider's name.
+// refLabel names a provider model or the built-in translation option.
 func (a *app) refLabel(ref string) string {
+	if ref == offlineTranslationRef {
+		return offlineTranslationName + " · " + a.offlineAssignmentStatus()
+	}
 	id, model, ok := providers.SplitRef(ref)
 	if !ok {
 		return ref
@@ -359,8 +362,24 @@ func (a *app) assignPicker(c *ui.Context) {
 		settingsItem(c, func() {
 			ui.TextInput(c.Key("pick-query"), &pv.pickQuery).Placeholder("搜索 服务商/模型").Label("搜索全部模型").FillWidth().Height(heightControl).FontSize(fontSmall)
 		})
+		query := strings.TrimSpace(pv.pickQuery)
+		showOffline := pv.pickTask == providers.TaskTranslate && a.offlineRuntime() &&
+			strings.Contains(offlineTranslationName, query)
+		if showOffline {
+			settingsRaw(c, func() {
+				settingsRowButton(c.Key("pick-offline-translation"), "选用"+offlineTranslationName, a.prefersOfflineTranslation(), true, func() {
+					ui.Text(c, offlineTranslationName).Grow(1).FontSize(fontBody)
+					caption(c, a.offlineAssignmentStatus())
+				}).OnClick(func() {
+					a.chooseModel(providers.TaskTranslate, offlineTranslationRef)
+					pv.pickTask = ""
+				})
+			})
+		}
 		if len(models) == 0 {
-			settingsNote(c, "还没有可选的模型。")
+			if !showOffline {
+				settingsNote(c, "还没有可选的模型。")
+			}
 			return
 		}
 		if pv.pickList == nil {

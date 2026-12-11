@@ -86,14 +86,8 @@ func (a *app) showsPage(c *ui.Context) {
 		}
 	})
 	if len(a.shows) == 0 {
-		panel(c).FillWidth().Children(func() {
-			title(c, "还没有订阅")
-			note(c, "还没有订阅。")
-			ui.Row(c).Children(func() {
-				if action(c, "shows-import", "添加素材", "plus", true).Clicked() {
-					a.page = pageImport
-				}
-			})
+		emptyState(c, "rss", "还没有订阅。", func() {
+			button(c, "shows-import", "添加素材", "plus", primaryButton).OnClick(func() { a.page = pageImport })
 		})
 		return
 	}

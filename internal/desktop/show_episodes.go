@@ -146,7 +146,7 @@ func (a *app) showRows(items []library.ShowItem, f showFilter, columns int, more
 	if len(shown) == 0 && !more {
 		reason := "没有符合条件的单集"
 		if len(items) == 0 {
-			reason = "还没有单集，点「检查更新」获取"
+			reason = "还没有单集。"
 		}
 		rows = append(rows, showRow{kind: rowNothing, text: reason})
 	}

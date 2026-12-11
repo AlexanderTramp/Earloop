@@ -140,8 +140,9 @@ jobs:
           On macOS, open the disk image and drag Earloop to Applications.
           SHA256SUMS holds the SHA-256 checksum of every file.
 
-          Offline subtitle translation downloads its model (about 1.1 GB) once, in the
-          background after the first launch; the installer does not contain it.
+          Set Translation to the offline model in Settings > AI Services > Model
+          Assignment. The app asks to download the model (about 1.1 GB) when first
+          needed; the installer does not contain it.
 
           The macOS disk image is not notarized, and the Windows installer is not
           code signed, so the system may warn on first launch. Without a Developer

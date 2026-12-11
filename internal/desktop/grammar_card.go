@@ -109,7 +109,7 @@ func (a *app) grammarPane(c *ui.Context) {
 // analysed sentences, which sentence it is on, and the way to switch it off.
 func (a *app) grammarHeader(c *ui.Context, s study.Segment) {
 	ui.Row(c).FillWidth().Gap(space1).AlignItems(ui.Center).Children(func() {
-		if iconAction(c, "grammar-back", "已分析的句子", "back").Clicked() {
+		if backButton(c, "grammar-back", "已分析的句子").Clicked() {
 			a.grammar.open = false
 		}
 		icon(c, "g-tree", 14)
@@ -151,7 +151,7 @@ func (a *app) grammarBody(c *ui.Context, s study.Segment) {
 	if n == nil || n.state != noteReady {
 		if _, _, err := a.prov.settings.Resolve(providers.TaskGrammar); err != nil {
 			ui.Row(c.Key("grammar-no-model")).FillWidth().Gap(space3).AlignItems(ui.Center).Wrap().Children(func() {
-				note(c, "还没有可用的模型，添加服务商并选一个默认模型后即可分析。")
+				note(c, "暂无可用模型")
 				if button(c, "grammar-add-model", "去添加模型", "spark", secondaryButton).Clicked() {
 					a.openSettings(settingsAI)
 				}

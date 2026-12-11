@@ -67,26 +67,22 @@ func (a *app) reviewPanel(c *ui.Context) {
 // round, how far it is (nothing once finished, when position is empty) and
 // the body.
 func (a *app) reviewFrame(c *ui.Context, heading, position string, progress float64, body func()) {
-	ui.Scroll(c.Key("review-scroll")).Grow(1).FillWidth().Children(func() {
-		ui.Row(c).FillWidth().Justify(ui.Center).Children(func() {
-			ui.Column(c).Width(grammarDetailWidth).Padding(space1, 0, space5, 0).Children(func() {
-				panel(c.Key("review-card")).FillWidth().Gap(space4).Children(func() {
-					ui.Row(c.Key("review-header")).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
-						iconAction(c, "review-leave", "返回", "back").OnClick(a.closeReview)
-						ui.Text(c, heading).FontSize(fontTitle).Bold()
-						ui.Box(c).Grow(1)
-						if position != "" {
-							timecode(c, position)
-						}
-					})
-					if position != "" {
-						ui.Box(c.Key("review-progress")).FillWidth().Height(3).Shrink(0).Radius(2).Clip().Children(func() {
-							ui.Progress(c, progress).FillWidth().Height(3).Label("本轮进度")
-						})
-					}
-					body()
-				})
+	centeredDetailPage(c, "review-scroll", func() {
+		panel(c.Key("review-card")).FillWidth().Gap(space4).Children(func() {
+			ui.Row(c.Key("review-header")).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
+				backButton(c, "review-leave", "返回").OnClick(a.closeReview)
+				ui.Text(c, heading).FontSize(fontTitle).Bold()
+				ui.Box(c).Grow(1)
+				if position != "" {
+					timecode(c, position)
+				}
 			})
+			if position != "" {
+				ui.Box(c.Key("review-progress")).FillWidth().Height(3).Shrink(0).Radius(2).Clip().Children(func() {
+					ui.Progress(c, progress).FillWidth().Height(3).Label("本轮进度")
+				})
+			}
+			body()
 		})
 	})
 }

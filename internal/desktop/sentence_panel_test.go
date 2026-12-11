@@ -120,6 +120,23 @@ func TestSentencePanelSearch(t *testing.T) {
 	}
 }
 
+func TestSentencePanelNoMatchesKeepsSearchFocus(t *testing.T) {
+	a := panelApp(t)
+	tt := ui.NewTester(a.sentencePanel, 390, 800)
+	if err := tt.Click("字幕搜索"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Type("weatherx")
+	if !tt.HasText("没有匹配的字幕。") || tt.HasText("匹配 0 句") {
+		t.Fatal("expected just the empty-state message")
+	}
+	tt.Key(0, ui.KeyBackspace)
+	if tt.HasText("没有匹配的字幕。") || !tt.HasText("匹配 1 句") {
+		t.Fatal("editing the search should bring matches back without refocusing")
+	}
+	assertPanelRows(t, tt, []string{"b"}, []string{"a", "c", "d", "e", "f"})
+}
+
 func TestSentencePanelSavedTabs(t *testing.T) {
 	a := panelApp(t)
 	const document = `{"translation":"已保存的分析","annotations":[],"expressions":[]}`

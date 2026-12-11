@@ -54,9 +54,31 @@ func (a *app) offlineModelPath() (string, bool) {
 	return "", false
 }
 
-// hasTranslationProvider reports whether a translation model is set up in
-// 设置 → AI 服务. Offline translation is only the fallback without one.
+// offlineTranslationRef is a task choice, not a provider/model reference.
+// It must not be inherited by tasks that need a general-purpose model.
+const offlineTranslationRef = "earloop:offline-translation"
+
+func (a *app) prefersOfflineTranslation() bool {
+	return a.prov.settings.Tasks[providers.TaskTranslate] == offlineTranslationRef
+}
+
+const offlineTranslationName = "离线翻译模型"
+
+func (a *app) offlineAssignmentStatus() string {
+	if !a.offlineRuntime() {
+		return "当前版本不可用"
+	}
+	if _, ok := a.offlineModelPath(); ok {
+		return "已下载"
+	}
+	return "未下载"
+}
+
+// hasTranslationProvider reports whether translation will use a remote model.
 func (a *app) hasTranslationProvider() bool {
+	if a.prefersOfflineTranslation() {
+		return false
+	}
 	if a.fakeTranslator != nil {
 		return true
 	}

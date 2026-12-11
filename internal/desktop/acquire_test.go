@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -87,9 +88,13 @@ func writeMedia(t *testing.T, name string, data []byte) string {
 func TestMediaWithoutSubtitlesIsTranscribed(t *testing.T) {
 	a := newImportTestApp(t, podcastServer(t))
 	installFakeTools(t, a)
-	out, err := a.workPaths(context.Background(), func(string) {}, []string{writeMedia(t, "talk.wav", testWAV())})
+	var progress []string
+	out, err := a.workPaths(context.Background(), func(status string) { progress = append(progress, status) }, []string{writeMedia(t, "talk.wav", testWAV())})
 	if err != nil || len(out.episodes) != 1 {
 		t.Fatalf("%+v, %v", out, err)
+	}
+	if !slices.Contains(progress, "正在生成字幕 0%") || !slices.Contains(progress, "正在准备音频…") {
+		t.Fatalf("subtitle progress should describe the work without filenames: %q", progress)
 	}
 	ep := out.episodes[0].episode
 	if ep.SubtitleSource != "自动转写（Whisper base.en）" || ep.Segments[0].Text != "Spoken line." || ep.Source != "本地文件" {

@@ -43,6 +43,10 @@ func (a *app) showDetail(c *ui.Context, show library.Show) {
 			entry.apply(box, i, 0, 1)
 		}
 		box.Children(func() {
+			if rows[i].kind == rowNothing {
+				emptyListRow(c, "rss", rows[i].text)
+				return
+			}
 			ui.Column(c).FillWidth().MaxWidth(showPageWidth).Children(func() {
 				a.showRow(c, show, rows[i], now, columns, entry, i)
 			})
@@ -96,8 +100,6 @@ func (a *app) showRow(c *ui.Context, show library.Show, row showRow, now time.Ti
 		a.episodeRow(c, show, row.items, now, columns, entry, index)
 	case rowMore:
 		a.loadMore(c, show)
-	case rowNothing:
-		note(c, row.text).Padding(space5, 0)
 	}
 }
 
@@ -139,7 +141,7 @@ func (a *app) showHead(c *ui.Context, show library.Show) {
 func (a *app) loadMore(c *ui.Context, show library.Show) {
 	ui.Column(c).FillWidth().Gap(space2).AlignItems(ui.Center).Padding(space4, 0, space5, 0).Children(func() {
 		if len(a.showItems) == 0 {
-			note(c, "还没有单集。")
+			emptyListRow(c, "rss", "还没有单集。")
 		}
 		label, unit := "加载更多视频", "个视频"
 		if isXiaoyuzhou(show) {

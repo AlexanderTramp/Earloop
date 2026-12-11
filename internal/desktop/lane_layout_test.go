@@ -414,7 +414,10 @@ func TestStudyTitleBandHasRoomAboveIt(t *testing.T) {
 		ot := newTester(a, size[0], size[1])
 		ot.SetTitleBar(macBar)
 		settle(ot)
-		openBack, _ := ot.Find("返回")
+		openBack, openOK := ot.Find("返回")
+		if !openOK || back.W != backButtonWidth || back.H != heightLarge || openBack.W != back.W || openBack.H != back.H {
+			t.Fatalf("%v: playback and opening must share the same back button size: %+v / %+v", size, back, openBack)
+		}
 		if math.Abs(float64(centre(openBack)-want)) > 2 {
 			t.Fatalf("%v: the opening page's band is centred at %.1f, want %.1f", size, centre(openBack), want)
 		}

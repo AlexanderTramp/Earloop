@@ -137,16 +137,6 @@ func (a *app) content(c *ui.Context) {
 }
 
 // pageHeader 渲染页面标题与可选的说明；所有页面共用。
-func pageHeader(c *ui.Context, heading, subtitle string) {
-	ui.Column(c).FillWidth().Gap(space1).Children(func() {
-		ui.Text(c, heading).FontSize(fontHeading).LetterSpacing(trackingFor(fontHeading, heading)).Bold().SingleLine()
-		if subtitle != "" {
-			ui.Text(c, subtitle).FontSize(fontSmall).TextColor(muted).MaxLines(1)
-		}
-		titleRule(c)
-	})
-}
-
 // setMode 切换学习模式，并保留当前句与听写草稿。
 func (a *app) setMode(mode study.Mode) {
 	item := a.item()
@@ -185,8 +175,14 @@ func (a *app) libraryPage(c *ui.Context) {
 	a.libraryToolbar(c, rows)
 	ui.TextInput(c.Key("library-search"), &a.libraryQuery).Placeholder("搜索标题").Label("已下载搜索").FillWidth().Height(heightLarge)
 	if len(rows) == 0 {
-		note(c, "没有匹配的内容。")
-	} else if a.startingOut() {
+		if len(a.items) == 0 {
+			emptyState(c, "library", "暂无素材", nil)
+		} else {
+			emptyState(c, "search", "没有匹配的内容。", nil)
+		}
+		return
+	}
+	if a.startingOut() {
 		note(c, startHint)
 	}
 	cols := a.libraryColumns(c)

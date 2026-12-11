@@ -14,9 +14,9 @@ func TestJobFractionFollowsTheStageAndOnlyGrowsWhenKept(t *testing.T) {
 		"正在下载音频 1.0 / 10.0 MB",
 		"正在下载音频 9.0 / 10.0 MB",
 		"正在下载字幕…",
-		"正在转写 0%（a.mp3）",
-		"正在转写 50%（a.mp3）",
-		"正在转写 100%（a.mp3）",
+		"正在生成字幕 0%",
+		"正在生成字幕 50%",
+		"正在生成字幕 100%",
 	}
 	last := 0.
 	for _, text := range steps {
@@ -29,7 +29,7 @@ func TestJobFractionFollowsTheStageAndOnlyGrowsWhenKept(t *testing.T) {
 	if jobFraction("正在准备…") != 0 {
 		t.Fatal("a status without progress says nothing")
 	}
-	if v, a := jobFraction("正在下载视频 100%"), jobFraction("正在下载音频 0%"); v > a || a >= jobFraction("正在转写 0%（x）") {
+	if v, a := jobFraction("正在下载视频 100%"), jobFraction("正在下载音频 0%"); v > a || a >= jobFraction("正在生成字幕 0%") {
 		t.Fatalf("video %v, audio %v", v, a)
 	}
 }

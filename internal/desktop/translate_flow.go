@@ -81,8 +81,12 @@ func untranslated(ep study.Episode) int {
 	return n
 }
 
-// translatorFor picks the model configured for subtitle translation.
+// translatorFor picks the online model for subtitle translation. A missing
+// or explicitly bypassed online model lets callers try the offline runtime.
 func (a *app) translatorFor() (translate.Translator, string, error) {
+	if a.prefersOfflineTranslation() {
+		return nil, "", errors.New("当前无法使用离线翻译模型")
+	}
 	if a.fakeTranslator != nil {
 		return a.fakeTranslator, "测试翻译", nil
 	}
