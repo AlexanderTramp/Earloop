@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"earloop/internal/library"
+	"earloop/internal/source"
 )
 
 // A channel is where a subscription comes from. Each channel can have a layout of its own.
@@ -23,6 +24,7 @@ type channelLayout struct {
 
 var channelLayouts = map[string]channelLayout{
 	channelYouTube:    {columns: 3},
+	source.Bilibili:   {columns: 3},
 	channelPodcast:    {columns: 1},
 	channelXiaoyuzhou: {columns: 1},
 }
@@ -33,6 +35,8 @@ func layoutOf(show library.Show) channelLayout { return channelLayouts[channelOf
 // channelOf names the channel of a subscription from its feed address.
 func channelOf(show library.Show) string {
 	switch {
+	case source.BilibiliFeedURL(show.FeedURL) != "":
+		return source.Bilibili
 	case strings.Contains(show.FeedURL, "youtube.com"):
 		return channelYouTube
 	case strings.Contains(show.FeedURL, "xiaoyuzhoufm.com"):

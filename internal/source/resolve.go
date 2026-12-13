@@ -23,6 +23,7 @@ const (
 	KindFeed Kind = iota + 1
 	KindAudio
 	KindYouTube
+	KindBilibili
 )
 
 // Resolved is the outcome of Resolve. Feed is filled when Kind is KindFeed;
@@ -41,12 +42,20 @@ type Resolved struct {
 	Item    FeedItem
 }
 
-// Video is the video a KindYouTube link names.
-func (r Resolved) Video() Video { return YouTubeVideo(r.VideoID) }
+// Video returns the canonical video for a resolved video link.
+func (r Resolved) Video() Video {
+	if r.Kind == KindBilibili {
+		v, _ := BilibiliVideo(r.URL)
+		return v
+	}
+	return YouTubeVideo(r.VideoID)
+}
 
 // Resolver turns pasted text into a content source.
 type Resolver struct {
-	HTTP *http.Client
+	HTTP      *http.Client
+	BiliTool  func(context.Context) (string, error)
+	BiliCache func(string) Feed
 	// The endpoints below default to the real services; tests replace them.
 	AppleLookup string
 	AppleSearch string
@@ -67,12 +76,17 @@ func isMediaPath(raw string) bool { return mediaExts[urlExt(raw)] }
 // Resolve classifies input as a YouTube video, channel or playlist,
 // an Apple Podcasts page, a direct media link or an RSS feed. Feeds are fetched so a bad link fails here.
 func (r Resolver) Resolve(ctx context.Context, input string) (Resolved, error) {
+	if short := biliShort.FindString(input); short != "" {
+		input = short
+	}
 	u, err := linkURL(input)
 	if err != nil {
 		return Resolved{}, err
 	}
 	host := strings.TrimPrefix(strings.ToLower(u.Hostname()), "www.")
 	switch host {
+	case "b23.tv", "bilibili.com", "m.bilibili.com", "space.bilibili.com":
+		return r.resolveBili(ctx, u)
 	case "youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be", "youtube-nocookie.com":
 		id := YouTubeID(u)
 		if id == "" {

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"earloop/internal/library"
+	"earloop/internal/source"
 )
 
 // maxRunningImports is how many episodes download and transcribe at once;
@@ -54,6 +55,13 @@ func (a *app) importItem(show library.Show, item library.ShowItem) {
 func (a *app) enqueueImport(show library.Show, item library.ShowItem) {
 	if a.jobFor(show.ID, item.GUID) != nil {
 		return
+	}
+	if _, ok := source.BilibiliVideo(item.AudioURL); ok {
+		for _, job := range a.jobs {
+			if !job.cancelling && job.item.AudioURL == item.AudioURL {
+				return
+			}
+		}
 	}
 	a.clearFailure(downloadKey(show.ID, item.GUID))
 	a.jobs = append(a.jobs, &importJob{show: show, item: item, status: "排队中", open: a.opening.matches(show, item)})

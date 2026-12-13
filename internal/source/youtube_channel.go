@@ -83,6 +83,9 @@ func (r Resolver) headYouTube(ctx context.Context, u *url.URL) (feed Feed, ok bo
 // from the channel page; the avatar replaces the latest video's thumbnail that
 // would otherwise stand in. A page that cannot be read costs nothing but those.
 func (r Resolver) FetchFeed(ctx context.Context, feedURL string) (Feed, error) {
+	if BilibiliFeedURL(feedURL) != "" {
+		return r.ListBilibili(ctx, feedURL, 1)
+	}
 	feed, err := FetchFeed(ctx, r.HTTP, feedURL)
 	if err != nil {
 		return feed, err
@@ -102,6 +105,10 @@ func (r Resolver) FetchFeed(ctx context.Context, feedURL string) (Feed, error) {
 // its profile and picture are kept as they are, which costs a re-read of the
 // listing nothing.
 func (r Resolver) FetchFeedUpdates(ctx context.Context, feedURL string, known func(guid string) bool) (Feed, error) {
+	// Bilibili collections require the complete list to preserve membership and order.
+	if BilibiliFeedURL(feedURL) != "" {
+		return r.ListBilibili(ctx, feedURL, 1)
+	}
 	return FetchFeedUpdates(ctx, r.HTTP, feedURL, known)
 }
 

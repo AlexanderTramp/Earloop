@@ -33,8 +33,7 @@ func IsBBC(origin string) bool {
 
 var unsafeID = regexp.MustCompile(`[^a-z0-9]+`)
 
-// IsYouTube reports whether the video is on YouTube, the one site that may
-// demand a sign-in.
+// IsYouTube reports whether the video is on YouTube.
 func (v Video) IsYouTube() bool { return v.Origin == "YouTube" }
 
 // BBCVideo is the video on an episode page of BBC Learning English, such as
@@ -61,6 +60,9 @@ func BBCVideo(raw string) (Video, bool) {
 func VideoOf(raw string) (Video, bool) {
 	if id := YouTubeVideoID(raw); id != "" {
 		return YouTubeVideo(id), true
+	}
+	if v, ok := BilibiliVideo(raw); ok {
+		return v, true
 	}
 	return BBCVideo(raw)
 }

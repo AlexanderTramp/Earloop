@@ -4,6 +4,7 @@ import (
 	"strconv"
 
 	"earloop/internal/library"
+	"earloop/internal/source"
 )
 
 // importedCount is how many episodes of the open subscription are in the
@@ -42,6 +43,10 @@ func (a *app) removeShow(show library.Show) (deleted int, ok bool) {
 	if err != nil {
 		a.reportError(err.Error())
 		return 0, false
+	}
+	// A video can still belong to other collections and the UP channel.
+	if source.BilibiliFeedURL(show.FeedURL) != "" {
+		items = nil
 	}
 	for _, item := range items {
 		if item.EpisodeID == "" {

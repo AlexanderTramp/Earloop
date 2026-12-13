@@ -197,7 +197,7 @@ func (a *app) showActions(c *ui.Context, show library.Show) {
 	imported := a.importedCount()
 	if a.confirmUnsubscribe {
 		label = "确认取消"
-		if imported > 0 {
+		if imported > 0 && source.BilibiliFeedURL(show.FeedURL) == "" {
 			label = fmt.Sprintf("确认取消并删除已下载的 %d 集", imported)
 		}
 	}

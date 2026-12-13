@@ -327,6 +327,14 @@ func (a *app) download(ctx context.Context, report func(string), video source.Vi
 		}
 		a.logPerformance(entry)
 	}()
+	if video.IsBilibili() {
+		if a.bili == nil {
+			return result, errBiliLogin
+		}
+		var stop func()
+		ctx, stop = a.bili.job(ctx)
+		defer stop()
+	}
 	if video.IsYouTube() {
 		finish, err := a.beginYouTubeRequest(ctx, report)
 		if err != nil {
@@ -356,6 +364,14 @@ func (a *app) download(ctx context.Context, report func(string), video source.Vi
 	}
 	report("正在获取视频和字幕…")
 	var login source.YouTubeLogin
+	if video.IsBilibili() {
+		var cleanup func()
+		login, cleanup, err = a.biliCredentials(ctx, report)
+		if err != nil {
+			return result, err
+		}
+		defer cleanup()
+	}
 	if video.IsYouTube() {
 		var cleanup func()
 		login, cleanup = a.youtubeCredentials(a.prefsOf(ctx))

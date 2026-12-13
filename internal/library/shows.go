@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo/plugins/sqlite"
@@ -65,6 +66,27 @@ func (s *Store) SaveShow(show Show, items []ShowItem) (int, error) {
 		return 0, err
 	}
 	statements := []sqlite.Statement{{SQL: `INSERT INTO shows(id,document,added_at) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET document=excluded.document`, Args: []any{show.ID, string(doc), time.Now().Unix()}}}
+	// Collections publish their full membership in display order. Replace only
+	// the listing, never the underlying episodes or practice records.
+	bili := strings.HasPrefix(show.FeedURL, "https://space.bilibili.com/")
+	collection := bili && strings.Contains(show.FeedURL, "/lists/")
+	added := 0
+	if collection {
+		old, err := s.ShowItems(show.ID)
+		if err != nil {
+			return 0, err
+		}
+		known := make(map[string]bool)
+		for _, item := range old {
+			known[item.GUID] = true
+		}
+		for _, item := range items {
+			if !known[item.GUID] {
+				added++
+			}
+		}
+		statements = append(statements, sqlite.Statement{SQL: "DELETE FROM show_items WHERE show_id=?", Args: []any{show.ID}})
+	}
 	for _, item := range items {
 		b, err := json.Marshal(item)
 		if err != nil {
@@ -72,8 +94,14 @@ func (s *Store) SaveShow(show Show, items []ShowItem) (int, error) {
 		}
 		statements = append(statements, sqlite.Statement{SQL: `INSERT INTO show_items(show_id,guid,document,published) VALUES(?,?,?,?) ON CONFLICT(show_id,guid) DO UPDATE SET document=excluded.document,published=excluded.published`, Args: []any{show.ID, item.GUID, string(b), item.Published}})
 	}
+	if bili {
+		statements = append(statements, sqlite.Statement{SQL: `UPDATE show_items SET episode_id=coalesce((SELECT id FROM episodes WHERE json_extract(document,'$.sourceUrl')=json_extract(show_items.document,'$.audioUrl') LIMIT 1),'') WHERE show_id=? AND episode_id=''`, Args: []any{show.ID}})
+	}
 	if _, err = s.db.Transaction(context.Background(), statements); err != nil {
 		return 0, err
+	}
+	if collection {
+		return added, nil
 	}
 	after, err := s.countItems(show.ID)
 	return after - before, err
@@ -125,7 +153,7 @@ func (s *Store) Shows() ([]Show, error) {
 
 // ShowItems lists a show's episodes, newest first.
 func (s *Store) ShowItems(showID string) ([]ShowItem, error) {
-	r, err := s.db.Query(context.Background(), `SELECT document,episode_id FROM show_items WHERE show_id=? ORDER BY published DESC, rowid`, showID)
+	r, err := s.db.Query(context.Background(), `SELECT document,episode_id FROM show_items WHERE show_id=? ORDER BY CASE WHEN (SELECT json_extract(document,'$.feedUrl') FROM shows WHERE id=?) LIKE 'https://space.bilibili.com/%/lists/%' THEN 0 ELSE published END DESC, rowid`, showID, showID)
 	if err != nil {
 		return nil, err
 	}
@@ -223,4 +251,10 @@ func (s *Store) RecentShowItems(limit int, skip ...string) ([]RecentItem, error)
 		items = append(items, recent)
 	}
 	return items, nil
+}
+
+// MarkVideoImported connects matching listings across channels and collections.
+func (s *Store) MarkVideoImported(link, id string) error {
+	_, err := s.db.Execute(context.Background(), `UPDATE show_items SET episode_id=? WHERE json_extract(document,'$.audioUrl')=?`, id, link)
+	return err
 }

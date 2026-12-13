@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"earloop/internal/library"
+	"earloop/internal/source"
 	"earloop/internal/study"
 	"github.com/egoist/mygo/ui"
 )
@@ -298,7 +299,7 @@ const (
 	kindOther      = "链接"
 )
 
-var kindOrder = []string{kindYouTube, kindPodcast, kindXiaoyuzhou, kindLocal, kindOther}
+var kindOrder = []string{kindYouTube, source.Bilibili, kindPodcast, kindXiaoyuzhou, kindLocal, kindOther}
 
 // kindOf says where an episode came from, from the label it was imported
 // under: "YouTube · 频道名", "播客 · 节目名", "小宇宙 · 节目名", a local file
@@ -306,7 +307,7 @@ var kindOrder = []string{kindYouTube, kindPodcast, kindXiaoyuzhou, kindLocal, ki
 func kindOf(ep study.Episode) string {
 	origin, _, _ := strings.Cut(ep.Source, " · ")
 	switch origin {
-	case kindYouTube, kindPodcast, kindXiaoyuzhou, kindLocal:
+	case kindYouTube, source.Bilibili, kindPodcast, kindXiaoyuzhou, kindLocal:
 		return origin
 	case "":
 		return kindLocal

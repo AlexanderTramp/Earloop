@@ -126,7 +126,7 @@ func (a *app) refreshOpenShowItems(imported []importedEpisode) {
 		return
 	}
 	for _, ep := range imported {
-		if ep.showID == a.showID {
+		if _, bili := source.BilibiliVideo(ep.episode.SourceURL); bili || ep.showID == a.showID {
 			a.reloadShowItems()
 			return
 		}
@@ -204,7 +204,12 @@ func (a *app) applyOutcome(out outcome) {
 				return
 			}
 		}
-		if imported.showID != "" {
+		if _, ok := source.BilibiliVideo(imported.episode.SourceURL); ok {
+			if err := a.store.MarkVideoImported(imported.episode.SourceURL, imported.episode.ID); err != nil {
+				a.reportError(err.Error())
+				return
+			}
+		} else if imported.showID != "" {
 			if err := a.store.MarkImported(imported.showID, imported.guid, imported.episode.ID); err != nil {
 				a.reportError(err.Error())
 				return
@@ -391,7 +396,7 @@ func isXiaoyuzhou(show library.Show) bool {
 // YouTube feeds and 小宇宙 pages list only the latest few, while podcast feeds
 // list them all.
 func (a *app) canLoadMore(show library.Show) bool {
-	return !show.Complete && (a.resolver.PlaylistOf(show.FeedURL) != "" || isXiaoyuzhou(show))
+	return !show.Complete && (a.resolver.PlaylistOf(show.FeedURL) != "" || isXiaoyuzhou(show) || strings.HasSuffix(source.BilibiliFeedURL(show.FeedURL), "/video"))
 }
 
 // loadMirrorEpisodes reads the older episodes of a 小宇宙 show from the same
@@ -437,6 +442,15 @@ func (a *app) loadMoreEpisodes(show library.Show) {
 		return
 	}
 	a.runImport("正在加载更早的视频…", func(ctx context.Context, report func(string)) (outcome, error) {
+		if source.BilibiliFeedURL(show.FeedURL) != "" {
+			from := max(show.Loaded, moreBatch) + 1
+			f, err := a.resolver.ListBilibili(ctx, show.FeedURL, from)
+			if err != nil {
+				return outcome{}, err
+			}
+			show.Loaded, show.Complete = from-1+len(f.Items), len(f.Items) < moreBatch
+			return outcome{shows: []fetchedShow{{show, showItems(f.Items)}}, refresh: true, keepView: true}, nil
+		}
 		from := max(show.Loaded, source.AtomLimit) + 1
 		ytdlp, err := a.ensureTool(ctx, report, tools.YtDlp)
 		if err != nil {
@@ -664,7 +678,7 @@ func (a *app) workShowItem(ctx context.Context, report func(string), show librar
 	if video, ok := source.VideoOf(item.AudioURL); ok {
 		ep, err = a.fetchVideo(ctx, report, video, false)
 		picture = pictureOwed(ep, video)
-		if err != nil && !video.IsYouTube() && ctx.Err() == nil {
+		if err != nil && !video.IsYouTube() && !video.IsBilibili() && ctx.Err() == nil {
 			// A page of a publisher's own site may have no video, only audio.
 			videoErr := err
 			ep, rest, err = a.fetchPodcastEpisode(ctx, report, show, item)
@@ -805,4 +819,21 @@ func unreachable(err error) bool {
 		}
 	}
 	return false
+}
+
+func (a *app) cachedBiliFeed(link string) source.Feed {
+	id := source.FeedID(link)
+	var f source.Feed
+	shows, _ := a.store.Shows()
+	for _, s := range shows {
+		if s.ID == id {
+			f.Author, f.Cover = s.Author, s.Cover
+			break
+		}
+	}
+	items, _ := a.store.ShowItems(id)
+	for _, it := range items {
+		f.Items = append(f.Items, source.FeedItem{GUID: it.GUID, Title: it.Title, AudioURL: it.AudioURL, Thumb: it.Thumb, Description: it.Description, Published: time.Unix(it.Published, 0), Duration: it.Duration})
+	}
+	return f
 }

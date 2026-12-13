@@ -159,7 +159,11 @@ func (l *youtubeLogin) cookieFile() (path string, remove func(), err error) {
 	if err != nil || !hasSignIn(cookies) {
 		return "", remove, err
 	}
-	f, err := os.CreateTemp("", "mygo-youtube-*.txt") // created with mode 0600
+	return privateCookieFile("youtube", cookies)
+}
+func privateCookieFile(site string, cookies []mygo.Cookie) (path string, remove func(), err error) {
+	remove = func() {}
+	f, err := os.CreateTemp("", "mygo-"+site+"-*.txt") // created with mode 0600
 	if err != nil {
 		return "", remove, err
 	}

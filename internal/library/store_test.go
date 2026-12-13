@@ -246,3 +246,31 @@ func TestRecentGUIDsNameTheNewestEpisodes(t *testing.T) {
 		t.Fatalf("guids of an unknown show %v %v", guids, err)
 	}
 }
+
+func TestBilibiliCollectionOrderAndSharedVideo(t *testing.T) {
+	s, err := Open(filepath.Join(t.TempDir(), "library.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	a := ShowItem{GUID: "A", AudioURL: "https://www.bilibili.com/video/BV1GJ411x7h7?p=1", Published: 1}
+	b := ShowItem{GUID: "B", AudioURL: "b", Published: 2}
+	c := ShowItem{GUID: "C", AudioURL: "c", Published: 3}
+	show := Show{ID: "list", FeedURL: "https://space.bilibili.com/42/lists/1?type=season"}
+	if _, err := s.SaveShow(show, []ShowItem{b, a}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SaveEpisode(study.Episode{ID: "local", SourceURL: a.AudioURL, TranscriptVersion: "v1"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.MarkVideoImported(a.AudioURL, "local"); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := s.SaveShow(show, []ShowItem{a, c}); err != nil || n != 1 {
+		t.Fatal(n, err)
+	}
+	got, err := s.ShowItems(show.ID)
+	if err != nil || len(got) != 2 || got[0].EpisodeID != "local" || got[1].GUID != "C" {
+		t.Fatal(got, err)
+	}
+}

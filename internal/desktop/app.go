@@ -31,6 +31,7 @@ import (
 type app struct {
 	components      componentSetup
 	youtube         *youtubeLogin
+	bili            *biliLogin
 	youtubeRequests youtubeRequests
 	// media says whether the open episode's media file can be played.
 	media mediaState
@@ -234,6 +235,9 @@ func Run(dataDir, media, subtitle string) (runErr error) {
 		return err
 	}
 	a := &app{store: store, dataDir: dataDir, resolver: source.NewResolver(), items: items, current: -1, page: pageHome, bookmarks: map[string]bool{}, youtube: newYouTubeLogin(), speak: newSpeaker(), edgeSpeak: speakWithEdge}
+	a.bili = newBiliLogin()
+	a.resolver.BiliCache = a.cachedBiliFeed
+	a.resolver.BiliTool = func(ctx context.Context) (string, error) { return a.ensureTool(ctx, func(string) {}, tools.YtDlp) }
 	if base, err := os.UserConfigDir(); err == nil && ResolveDataDir(base) == dataDir {
 		a.configBase = base
 		a.reportError(TakeMoveFailure(base))
@@ -267,6 +271,7 @@ func Run(dataDir, media, subtitle string) (runErr error) {
 			a.win.Invalidate()
 		})
 		a.refreshYouTubeLogin()
+		a.checkBiliLogin()
 		a.components.after = func() {
 			if media != "" {
 				a.importPaths([]string{media, subtitle})
@@ -378,6 +383,13 @@ func (a *app) close() {
 		return
 	}
 	a.saveSidePanel(nil)
+	if a.bili != nil {
+		a.bili.reset()
+		if a.bili.done != nil {
+			close(a.bili.done)
+			a.bili.done = nil
+		}
+	}
 	a.closed = true
 	a.closeReview()
 	a.resetSegmentation()

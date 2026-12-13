@@ -157,6 +157,9 @@ const h264 = "[vcodec^=avc1][ext=mp4]"
 // site offers neither. opts.Login hands yt-dlp the YouTube sign-in that
 // YouTube sometimes demands before it serves a video.
 func FetchVideo(ctx context.Context, binary string, video Video, dir string, opts YouTubeOptions) (YouTubeResult, error) {
+	if video.IsBilibili() && opts.Login.CookieFile == "" {
+		return YouTubeResult{}, errors.New("请先登录哔哩哔哩")
+	}
 	videoID := video.ID
 	login, ffmpeg := opts.Login, opts.FFmpeg
 	if err := os.MkdirAll(dir, 0700); err != nil {
@@ -170,6 +173,10 @@ func FetchVideo(ctx context.Context, binary string, video Video, dir string, opt
 	if ffmpeg != "" {
 		format = "bv*[height<=720]" + h264 + "+ba[ext=m4a]/" + format
 		args = append(args, "--ffmpeg-location", ffmpeg, "--merge-output-format", "mp4")
+	}
+	if video.IsBilibili() {
+		args = append(args, "--ignore-config")
+		format = strings.TrimSuffix(format, "/bestaudio[ext=m4a]")
 	}
 	args = append(args, "-f", format,
 		"--write-subs", "--sub-langs", "en.*,en", "--sub-format", "vtt/srt/ttml/best",

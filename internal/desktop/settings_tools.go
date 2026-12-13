@@ -109,6 +109,7 @@ func (a *app) toolSettings(c *ui.Context) {
 			})
 		})
 	})
+	a.biliSettings(c)
 }
 
 // toolRow shows whether one tool is ready and offers to install or update it.
@@ -166,5 +167,23 @@ func (a *app) updateYtDlp() {
 			return outcome{}, err
 		}
 		return outcome{message: "yt-dlp 已是最新版本"}, nil
+	})
+}
+
+func (a *app) biliSettings(c *ui.Context) {
+	settingsSection(c, "哔哩哔哩登录状态", func() {
+		status := "未登录"
+		if a.bili != nil && a.bili.account != "" {
+			status = a.bili.account
+		}
+		settingRow(c, status, "", func() {
+			if a.bili != nil && a.bili.account != "" {
+				if button(c, "bili-sign-out", "退出登录", "", secondaryButton).Clicked() {
+					a.signOutBili()
+				}
+			} else if button(c, "bili-sign-in", "在应用内登录哔哩哔哩", "", primaryButton).Clicked() {
+				a.openBiliLogin()
+			}
+		})
 	})
 }
