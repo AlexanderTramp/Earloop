@@ -85,7 +85,7 @@ jobs:
             build/translation-assets/HY-MT2-LICENSE.txt
             build/translation-assets/llama-*.tar.gz
             build/translation-assets/llama-*.zip
-          key: earloop-translation-${{ hashFiles('scripts/package-translation.sh') }}
+          key: earloop-translation-${{ matrix.artifact }}-${{ hashFiles('scripts/package-translation.sh') }}
 
       - name: Install NSIS for the Windows installer
         if: matrix.nsis
@@ -129,4 +129,6 @@ jobs:
           name: ${{ matrix.artifact }}
           path: ${{ matrix.files }}
           if-no-files-found: error
+          # Installers and update archives are already compressed.
+          compression-level: 0
           retention-days: 7

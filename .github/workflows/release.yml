@@ -37,12 +37,8 @@ jobs:
               raise SystemExit(f"Tag {tag!r} must match mygo.json version {expected!r}")
           PY
 
-  # The tagged commit is pushed together with the CI run on main, which is
-  # still queued or running when this job starts. Its result is awaited here, so
-  # the tests run once. A newer push no longer cancels that run (see the
-  # concurrency group of ci.yml). Only when CI never ran for the commit, was
-  # cancelled by hand or failed are the checks run again below, next to
-  # packaging.
+  # Only a tag with no main run needs its own checks. An existing run that
+  # fails, is cancelled or times out must block publication.
   gate:
     name: Look for a passing CI run
     needs: version
@@ -52,7 +48,7 @@ jobs:
       actions: read
       contents: read
     outputs:
-      passed: ${{ steps.lookup.outputs.passed }}
+      ci: ${{ steps.lookup.outputs.ci }}
     steps:
       - name: Wait for the CI run of this commit
         id: lookup
@@ -61,33 +57,38 @@ jobs:
           GH_REPO: ${{ github.repository }}
           COMMIT: ${{ github.sha }}
         run: |
-          # A run appears a few seconds after the push; give up looking for it
-          # after three minutes, and for its result after 45.
-          started=$SECONDS
+          seen=false
           while true; do
-            runs=$(gh api "repos/$GH_REPO/actions/workflows/ci.yml/runs?head_sha=$COMMIT&event=push" \
-              --jq '[.workflow_runs[] | {status, conclusion}]')
-            succeeded=$(jq '[.[] | select(.conclusion == "success")] | length' <<<"$runs")
-            unfinished=$(jq '[.[] | select(.status != "completed")] | length' <<<"$runs")
-            total=$(jq 'length' <<<"$runs")
-            elapsed=$((SECONDS - started))
-            if [[ "$succeeded" -gt 0 ]]; then
-              echo "passed=true" >> "$GITHUB_OUTPUT"
-              echo "CI passed for $COMMIT."
-              exit 0
+            runs=$(gh api "repos/$GH_REPO/actions/workflows/ci.yml/runs?branch=main&head_sha=$COMMIT&event=push")
+            state=$(jq -er '
+              .workflow_runs | if type != "array" then error("Missing workflow runs")
+              elif length == 0 then "missing"
+              else max_by(.run_number) | if .status == "completed" then .conclusion else "waiting" end
+              end' <<<"$runs")
+            case "$state" in
+              success)
+                echo "ci=passed" >> "$GITHUB_OUTPUT"
+                exit 0 ;;
+              missing)
+                if [[ "$seen" == false && "$SECONDS" -ge 60 ]]; then
+                  echo "ci=missing" >> "$GITHUB_OUTPUT"
+                  exit 0
+                fi ;;
+              waiting) seen=true ;;
+              *)
+                echo "::error::CI for $COMMIT ended with $state. Check the main run before retrying Release."
+                exit 1 ;;
+            esac
+            if (( SECONDS >= 2700 )); then
+              echo "::error::Timed out waiting for CI for $COMMIT."
+              exit 1
             fi
-            if [[ "$unfinished" -eq 0 && "$total" -gt 0 ]] || [[ "$total" -eq 0 && "$elapsed" -ge 180 ]] || [[ "$elapsed" -ge 2700 ]]; then
-              echo "passed=false" >> "$GITHUB_OUTPUT"
-              echo "No passing CI run for $COMMIT ($total runs, $unfinished unfinished); running the checks."
-              exit 0
-            fi
-            echo "Waiting for CI on $COMMIT: $total runs, $unfinished unfinished, ${elapsed}s."
-            sleep 30
+            sleep 10
           done
 
   checks:
     needs: gate
-    if: needs.gate.outputs.passed != 'true'
+    if: needs.gate.outputs.ci == 'missing'
     uses: ./.github/workflows/ci.yml
 
   package:
@@ -102,9 +103,11 @@ jobs:
 
   draft:
     name: Upload draft release
-    needs: [checks, package]
-    # A skipped checks job means CI had already passed for this commit.
-    if: ${{ !cancelled() && needs.package.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.checks.result) }}
+    needs: [gate, checks, package]
+    if: >-
+      !cancelled() && needs.gate.result == 'success' && needs.package.result == 'success' &&
+      ((needs.gate.outputs.ci == 'passed' && needs.checks.result == 'skipped') ||
+       (needs.gate.outputs.ci == 'missing' && needs.checks.result == 'success'))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

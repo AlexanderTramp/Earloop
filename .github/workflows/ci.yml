@@ -10,10 +10,8 @@ on:
 permissions:
   contents: read
 
-# Every commit pushed to main is released, so each needs its own finished run:
-# the release waits for it instead of testing again. A push therefore gets a
-# group of its own (the commit) and is never cancelled; only a newer push to the
-# same pull request supersedes the older run.
+# A tag can be pushed while its main run is in progress. Keep that run
+# available to Release even if a newer commit arrives.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -62,8 +60,8 @@ jobs:
           GOOS=darwin GOARCH=amd64 go vet ./...
 
   test:
-    name: Tests with race detection (${{ matrix.slice }}/4)
-    runs-on: macos-15
+    name: Tests with race detection (${{ matrix.slice }})
+    runs-on: ${{ matrix.slice == 'native' && 'macos-15' || 'ubuntu-24.04' }}
     timeout-minutes: 30
     defaults:
       run:
@@ -71,7 +69,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        slice: [1, 2, 3, 4]
+        slice: [native, 1, 2, 3, 4]
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -82,27 +80,36 @@ jobs:
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: go.mod
+          # Keep the race build cache separate from cross-vet and packaging.
+          cache-dependency-path: |
+            go.mod
+            go.sum
 
-      # Native UI lifetimes are checked for the macOS build, once.
+      - name: Install headless text rendering dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libpangocairo-1.0-0 fonts-noto-cjk fonts-dejavu-core fonts-liberation
+
       - name: Check native UI lifetimes
-        if: matrix.slice == 1
+        if: runner.os == 'macOS'
         run: go tool mygo vet
 
-      - name: Run slice ${{ matrix.slice }} of 4
-        run: ./scripts/test-shard.sh $(( ${{ matrix.slice }} - 1 )) 4
+      - name: Run race tests
+        # One job in this matrix is reserved for the native tests.
+        run: python3 scripts/test-shard.py "${{ matrix.slice }}" "$(( ${{ strategy.job-total }} - 1 ))"
 
-  # Packaging takes the longest, so a push or pull request builds the installers
-  # only when something that goes into them changed. A release builds them in
-  # release.yml, next to the checks, and a manual run always does.
+  # A main push checks the commit. Only Release builds the signed installers
+  # for its tag. Keep packaging previews for relevant PRs and manual CI runs.
   changes:
     name: Find out whether packaging is affected
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       packaging: ${{ steps.filter.outputs.packaging }}
     steps:
-      - name: Check out source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -110,28 +117,13 @@ jobs:
       - name: Compare with the base
         id: filter
         env:
-          EVENT: ${{ github.event_name }}
-          REF_TYPE: ${{ github.ref_type }}
           BASE_REF: ${{ github.base_ref }}
-          BEFORE: ${{ github.event.before }}
         run: |
           paths='^(scripts/|resources/|mygo\.json$|go\.mod$|go\.sum$|\.github/workflows/package\.yml$)'
-          if [[ "$REF_TYPE" == "tag" ]]; then
-            result=false # release.yml packages on its own
-          elif [[ "$EVENT" == "workflow_dispatch" ]]; then
-            result=true
-          else
-            base=""
-            if [[ "$EVENT" == "pull_request" ]]; then
-              base=$(git merge-base "origin/$BASE_REF" HEAD || true)
-            elif git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
-              base="$BEFORE"
-            fi
-            if [[ -z "$base" ]]; then
-              result=true # no base to compare with: be safe and package
-            elif git diff --name-only "$base" HEAD | grep -Eq "$paths"; then
-              result=true
-            else
+          result=true
+          if [[ -n "$BASE_REF" ]] && base=$(git merge-base "origin/$BASE_REF" HEAD); then
+            changed=$(git diff --name-only "$base" HEAD)
+            if ! grep -Eq "$paths" <<<"$changed"; then
               result=false
             fi
           fi
