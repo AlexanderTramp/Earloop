@@ -35,12 +35,14 @@ func (a *app) openShow(id string) {
 		a.reportError(err.Error())
 		return
 	}
+	a.biliSpace.reset()
 	a.page, a.showID, a.showItems = pageShows, id, items
 	a.showList = &ui.ListState{}
 	a.confirmUnsubscribe, a.showMore = false, false
 	a.showFocus, a.showScroll = "", false
 	_, newest := yearSpan(items, time.Now())
 	a.showFilter = showFilter{year: newest}
+	a.fillBiliSpace()
 }
 
 // focusShowEpisode points the open subscription page at one episode: the
@@ -102,6 +104,7 @@ func (a *app) showsPage(c *ui.Context) {
 	staggeredRows(c, "shows-list", &a.showsList, len(rows), 0, func(i int) {
 		if rows[i].show < 0 {
 			ui.Row(c.Key("channel-"+rows[i].heading)).FillWidth().Gap(space2).AlignItems(ui.Center).Padding(space4, 0, space2, space1).Children(func() {
+				subscriptionMark(c, rows[i].icon)
 				ui.Text(c, rows[i].heading).FontSize(fontBody).Bold()
 				caption(c, fmt.Sprint(rows[i].count))
 			})
@@ -112,7 +115,7 @@ func (a *app) showsPage(c *ui.Context) {
 			ui.Row(c).FillWidth().Gap(space3).AlignItems(ui.Center).Children(func() {
 				a.thumb(c, show.Cover, "rss", 56, 56)
 				ui.Column(c).Grow(1).Gap(space1).Children(func() {
-					ui.Text(c, show.Title).FontSize(fontTitle).LineHeight(lineHeight).MaxLines(2)
+					ui.Text(c, subscriptionTitle(show)).FontSize(fontTitle).LineHeight(lineHeight).MaxLines(2)
 					meta := fmt.Sprintf("%d 集 / 已下载 %d", show.Total, show.Imported)
 					if show.Author != "" {
 						meta = show.Author + " / " + meta
@@ -128,6 +131,7 @@ func (a *app) showsPage(c *ui.Context) {
 // show (an index into the list; negative for a heading).
 type showsRow struct {
 	show    int
+	icon    string
 	heading string
 	count   int
 }
@@ -136,7 +140,7 @@ type showsRow struct {
 func showsRows(shows []library.Show) []showsRow {
 	var rows []showsRow
 	for _, group := range groupByKind(shows) {
-		rows = append(rows, showsRow{show: -1, heading: group.name, count: len(group.shows)})
+		rows = append(rows, showsRow{show: -1, heading: group.name, icon: group.icon, count: len(group.shows)})
 		for _, i := range group.shows {
 			rows = append(rows, showsRow{show: i})
 		}

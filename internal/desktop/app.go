@@ -157,6 +157,7 @@ type app struct {
 	heads                    map[string]string // starts of audio awaiting removal, by episode
 	pictures                 pictureState      // videos fetched after their episodes began as sound
 	fetchLatest              fetchLatest
+	biliSpace                biliSpaceView
 	showID                   string
 	showItems                []library.ShowItem
 	blurbs                   blurbs
@@ -383,6 +384,7 @@ func (a *app) close() {
 		return
 	}
 	a.saveSidePanel(nil)
+	a.biliSpace.reset()
 	if a.bili != nil {
 		a.bili.reset()
 		if a.bili.done != nil {
@@ -413,6 +415,7 @@ func (a *app) close() {
 }
 
 func (a *app) selectEpisode(i int) {
+	a.resetShadow()
 	a.resetSegmentation()
 	if err := a.save(); err != nil {
 		a.reportError(err.Error())
@@ -465,6 +468,9 @@ func (a *app) selectEpisode(i int) {
 
 // seek is shared by transcript clicks, controls and cited AI passages.
 func (a *app) seek(i int, play bool) {
+	if a.shadow.passage != nil && a.shadow.stage != shadowDone {
+		a.resetShadow()
+	}
 	item := a.item()
 	if item == nil || i < 0 || i >= len(item.Episode.Segments) {
 		return
@@ -556,10 +562,11 @@ func (a *app) tick(c *ui.Context) {
 		a.togglePlay()
 	}
 	blind := a.blindListeningActive()
-	if p.Ended() {
+	passage := a.shadow.runningPassage()
+	if !passage && p.Ended() {
 		a.stopRoundPlayback(p.Position().Seconds(), true)
 	}
-	if p.Ready() && p.Playing() && time.Now().After(a.seekSettles) {
+	if !passage && p.Ready() && p.Playing() && time.Now().After(a.seekSettles) {
 		pos := p.Position().Seconds()
 		a.stopRoundPlayback(pos, false)
 		s := a.segment()

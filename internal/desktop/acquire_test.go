@@ -381,23 +381,30 @@ func TestRegionSubscriptionsListTheRecommendedShows(t *testing.T) {
 	if got := len(defaultShowsOf(regionGlobal)); got != 10 {
 		t.Fatalf("global: got %d", got)
 	}
-	if got := len(defaultShowsOf(regionChina)); got != 7 {
+	if got := len(defaultShowsOf(regionChina)); got != 10 {
 		t.Fatalf("china: got %d", got)
 	}
-	// News shows come from hosts that serve mainland China directly.
-	for _, r := range defaultShowsOf(regionChina) {
-		if r.Group == "news" {
-			continue
-		}
-		if !strings.HasPrefix(r.Link, "https://www.xiaoyuzhoufm.com/podcast/") {
-			t.Fatalf("a mainland recommendation must be a 小宇宙 show: %+v", r)
-		}
+	bili := map[string]string{
+		"https://space.bilibili.com/3747575628827676/video": "EnglishWithEvie",
+		"https://space.bilibili.com/3546896268266167/video": "VolkaEnglish",
+		"https://space.bilibili.com/385979916/video":        "跟着Lucy学英语",
 	}
 	news := 0
 	for _, r := range defaultShowsOf(regionChina) {
-		if r.Group == "news" {
+		switch {
+		case r.Group == "news":
 			news++
+		case source.BilibiliFeedURL(r.Link) != "":
+			if r.Group != "learning" || bili[r.Link] != r.Name {
+				t.Fatalf("unexpected Bilibili default: %+v", r)
+			}
+			delete(bili, r.Link)
+		case !strings.HasPrefix(r.Link, "https://www.xiaoyuzhoufm.com/podcast/"):
+			t.Fatalf("unexpected mainland recommendation: %+v", r)
 		}
+	}
+	if len(bili) > 0 {
+		t.Fatalf("missing Bilibili defaults: %v", bili)
 	}
 	if news != 2 {
 		t.Fatalf("mainland default news shows = %d, want 2", news)
@@ -429,12 +436,16 @@ func TestFirstRunSetupAsksForTheRegion(t *testing.T) {
 	a := newImportTestApp(t, podcastServer(t))
 	a.needsSetup = true
 	a.closed = true // choosing starts the background fetch of the shows; keep it inert
-	tt := newTester(a, 1120, 900)
-	for _, text := range []string{"欢迎使用 Earloop", "选择国内", "选择国外", "Learning English Conversations"} {
-		if !tt.HasText(text) {
-			t.Fatalf("the setup is missing %q", text)
+	for _, size := range homeSizes {
+		tt := newTester(a, size[0], size[1])
+		saveScreenshot(t, tt, "setup-region", size)
+		for _, text := range []string{"欢迎使用 Earloop", "选择国内", "选择国外", "Learning English Conversations", "EnglishWithEvie", "VolkaEnglish", "跟着Lucy学英语"} {
+			if !tt.HasText(text) {
+				t.Fatalf("the setup is missing %q", text)
+			}
 		}
 	}
+	tt := newTester(a, 1120, 760)
 	if err := tt.Click("选择国内"); err != nil {
 		t.Fatal(err)
 	}

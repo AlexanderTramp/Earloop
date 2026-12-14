@@ -53,7 +53,8 @@ type preferences struct {
 	PrepareAll bool `json:"prepareAll"`
 	// SidePanelWidth is the width the learner dragged the sentence list of
 	// the study page to, 0 for the default.
-	SidePanelWidth float32 `json:"sidePanelWidth,omitempty"`
+	SidePanelWidth         float32 `json:"sidePanelWidth,omitempty"`
+	CollapsedSubscriptions uint16  `json:"collapsedSubscriptions,omitempty"`
 	// CompactSidebar folds the left sidebar into a narrow rail of icons.
 	CompactSidebar bool `json:"compactSidebar"`
 	// GrammarAI shows the model's analysis of a sentence in the 语法 tab of the

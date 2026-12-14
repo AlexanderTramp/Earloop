@@ -10,15 +10,23 @@ import (
 	"github.com/egoist/mygo/plugins/sqlite"
 )
 
+type BiliList struct {
+	Title, URL, Cover string
+	Total             int
+}
+
 // Show is a subscribed podcast. Unsubscribing never removes imported episodes
 // or their learning records.
 type Show struct {
-	ID        string `json:"id"`
-	FeedURL   string `json:"feedUrl"`
-	Title     string `json:"title"`
-	Author    string `json:"author,omitempty"`
-	Cover     string `json:"cover,omitempty"`
-	CheckedAt int64  `json:"checkedAt,omitempty"`
+	BiliFilled bool       `json:"biliFilled,omitempty"`
+	BiliLists  []BiliList `json:"biliLists"`
+	Partial    bool       `json:"partial,omitempty"`
+	ID         string     `json:"id"`
+	FeedURL    string     `json:"feedUrl"`
+	Title      string     `json:"title"`
+	Author     string     `json:"author,omitempty"`
+	Cover      string     `json:"cover,omitempty"`
+	CheckedAt  int64      `json:"checkedAt,omitempty"`
 	// Banner, Handle, About and Stats describe a YouTube channel.
 	Banner string `json:"banner,omitempty"`
 	Handle string `json:"handle,omitempty"`

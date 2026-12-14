@@ -2,6 +2,7 @@ package desktop
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -23,8 +24,9 @@ var filterNames = []string{"全部", "未看完", "已看", "有字幕"}
 
 // showFilter is what the viewer has asked of a subscription's episode list.
 type showFilter struct {
-	kind  episodeFilter
-	query string
+	biliOrder int
+	kind      episodeFilter
+	query     string
 	// book is the book of the course shown, as an index into the four books;
 	// the course lists one book at a time.
 	book  int
@@ -136,6 +138,9 @@ func (a *app) showRows(items []library.ShowItem, f showFilter, columns int, more
 		if a.matches(item, f) {
 			shown = append(shown, i)
 		}
+	}
+	if f.biliOrder == 1 {
+		sort.SliceStable(shown, func(i, j int) bool { return items[shown[i]].Views > items[shown[j]].Views })
 	}
 	for start := 0; start < len(shown); start += columns {
 		rows = append(rows, showRow{kind: rowEpisodes, items: shown[start:min(start+columns, len(shown))]})

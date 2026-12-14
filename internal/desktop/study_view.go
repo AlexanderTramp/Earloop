@@ -423,6 +423,9 @@ func (a *app) studyLane(c *ui.Context, height float32, mode study.Mode, taskMinH
 	ui.Scroll(c.Key("study-task")).Bind(&a.studyTask).Grow(1).MinHeight(taskMinHeight).FillWidth().Children(func() {
 		ui.Column(c).FillWidth().MinHeight(max(taskMinHeight, fit)).Padding(top, space2, space3, space2).Gap(space3).AlignItems(ui.Center).Justify(justify).Children(func() {
 			key, finished := "study-task-view-"+string(mode), a.practiceFinished()
+			if mode == study.Shadow && a.listening.ShadowMethod == shadowRepeat {
+				key += "-repeat"
+			}
 			roundEnd := a.practice.RoundEnd
 			switch {
 			case roundEnd:

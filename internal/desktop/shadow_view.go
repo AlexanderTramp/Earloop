@@ -38,7 +38,11 @@ func (a *app) shadowPanel(c *ui.Context) {
 		// The steps and the button that runs them stay at the foot of the
 		// visible task while the result under them scrolls.
 		ui.Row(c.Key("shadow-actions")).FillWidth().Gap(space3).AlignItems(ui.Center).Wrap().Justify(ui.Center).Padding(space2, 0).Background(canvas).Sticky().Bottom(0).Children(func() {
-			a.shadowStepLine(c, sh.stage)
+			if a.listening.ShadowMethod == shadowRepeat {
+				a.shadowStepLine(c, sh.stage)
+			} else if p := sh.passage; p != nil {
+				caption(c, fmt.Sprintf("第 %d / %d 句", p.cursor+1, len(p.units)))
+			}
 			a.shadowButtons(c, sh)
 		})
 		if sh.stage == shadowRecording {
@@ -80,6 +84,14 @@ func shadowRecordingStatus(c *ui.Context, sh *shadow) {
 				}
 			}
 		})
+		if p := sh.passage; p != nil {
+			status := "正在同步录音"
+			if !p.tail.IsZero() {
+				status = "正在收录末句"
+			}
+			caption(c, status)
+			return
+		}
 		caption(c, fmt.Sprintf("正在录音，读完点「停止录音」（%d 秒后自动结束）", int(left.Seconds())+1)).FillWidth().TextAlign(ui.Center)
 	})
 }
@@ -100,6 +112,9 @@ func (a *app) microphoneDialog(c *ui.Context) {
 	case errors.Is(sh.micError, errMicrophoneDenied):
 		title = "需要麦克风权限"
 		msg = "请在麦克风设置中允许应用使用麦克风，再回来点「跟读本句」。"
+	}
+	if a.listening.ShadowMethod == shadowContinuous {
+		msg = strings.ReplaceAll(msg, "跟读本句", "开始跟读")
 	}
 	open := true
 	ui.Modal(c.Key("microphone-dialog"), &open, func() {
@@ -157,24 +172,36 @@ func (a *app) shadowButtons(c *ui.Context, sh *shadow) {
 		button(c, "shadow-busy", busy, "", primaryButton).Disabled(true)
 	default:
 		label := "跟读本句"
+		if a.listening.ShadowMethod == shadowContinuous {
+			label = "开始跟读"
+		}
 		if sh.stage == shadowDone {
 			label = "再读一遍"
 		}
-		start := button(c, "shadow-start", label, "mic", primaryButton).Disabled(a.player == nil).KeyShortcuts(0, ui.KeyR).Tooltip(label + " · R")
-		if start.Clicked() || shadowKey(c, ui.KeyR, a.player != nil) {
-			a.startShadow()
+		ready := a.player != nil && (a.listening.ShadowMethod == shadowRepeat || a.player.Ready() && a.media == mediaUsable)
+		start := button(c, "shadow-start", label, "mic", primaryButton).Disabled(!ready).KeyShortcuts(0, ui.KeyR).Tooltip(label + " · R")
+		if start.Clicked() || shadowKey(c, ui.KeyR, ready) {
+			if a.listening.ShadowMethod == shadowContinuous {
+				a.startContinuousShadow()
+			} else {
+				a.startShadow()
+			}
 		}
 	}
-	a.shadowNext(c, sh, primaryButton)
+	a.shadowNext(c, sh, groupedButton)
 }
 
 func (a *app) shadowNext(c *ui.Context, sh *shadow, style buttonStyle) {
-	if sh.stage != shadowDone || sh.speech == nil || !gradePassed(&sh.speech.Grade) {
+	if sh.stage != shadowDone || sh.speech == nil || sh.passage == nil && !gradePassed(&sh.speech.Grade) {
 		return
 	}
-	button(c, "shadow-next", a.nextLabel("读对了，跟读下一句"), "next", style).AlignSelf(ui.Center).
+	label := "读对了，跟读下一句"
+	if sh.passage != nil {
+		label = "下一段"
+	}
+	button(c, "shadow-next", a.nextLabel(label), "next", style).AlignSelf(ui.Center).
 		Disabled(!a.canAdvanceSentence()).OnClick(func() {
-		if a.advanceSentence(false) {
+		if continuous := sh.passage != nil; a.advanceSentence(false) && !continuous {
 			a.startShadow()
 		}
 	})
@@ -195,8 +222,13 @@ func (a *app) shadowResult(c *ui.Context, sh *shadow) {
 	sp := sh.speech
 	ui.Column(c.Key("shadow-feedback")).FillWidth().Gap(space3).Padding(space3, space4).Background(surface).Border(1, line).Radius(radiusCard).Children(func() {
 		shadowScores(c, sp)
-		a.spokenWords(c, sp)
-		a.youSaid(c, sh)
+		if sh.passage != nil {
+			a.youSaid(c, sh)
+			a.spokenWords(c, sp)
+		} else {
+			a.spokenWords(c, sp)
+			a.youSaid(c, sh)
+		}
 		caption(c, fmt.Sprintf("%d 个词中 %d 个清晰 · %s", sp.Grade.Expected, sp.Clear(), shadowLegend(sp)))
 	})
 }
@@ -279,7 +311,7 @@ func (a *app) youSaid(c *ui.Context, sh *shadow) {
 					a.playRecording()
 				}
 			}
-			a.saidAction(c, "shadow-play", playLabel, "play", playing, sh.file == "", togglePlay)
+			a.saidAction(c, "shadow-play", playLabel, "play", playing, sh.file == "" || comparing, togglePlay)
 			if shadowKey(c, ui.KeyS, sh.stage == shadowDone && sh.file != "") {
 				togglePlay()
 			}

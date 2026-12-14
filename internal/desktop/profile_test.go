@@ -15,7 +15,7 @@ func TestLockedAbilityShowsWhatIsLeftInsteadOfOpening(t *testing.T) {
 	l.record.Length = 100
 	l.record.AddWatched(0, 40)
 	tt := newTester(a, 1340, 900)
-	chooseStudyMode(t, tt, "口语跟读")
+	chooseStudyMode(t, tt, "影子跟读")
 	tt.Frame()
 	if a.item().Session.Mode != study.Watch {
 		t.Fatal("a locked ability must not open")
@@ -28,7 +28,7 @@ func TestLockedAbilityShowsWhatIsLeftInsteadOfOpening(t *testing.T) {
 	// Dictation waits for shadowing, which is not unlocked either.
 	chooseStudyMode(t, tt, "听写练习")
 	tt.Frame()
-	if !tt.HasText("先完成「口语跟读」") {
+	if !tt.HasText("先完成「影子跟读」") {
 		t.Fatal("dictation names the ability before it")
 	}
 }

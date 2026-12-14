@@ -288,6 +288,9 @@ func (a *app) applyOutcome(out outcome) {
 	} else if a.page == pageShows && a.showID != "" {
 		if out.keepView {
 			a.reloadShowItems()
+			if len(out.shows) > 0 && out.shows[0].show.ID == a.showID {
+				a.fillBiliSpace()
+			}
 		} else {
 			a.openShow(a.showID)
 		}
@@ -396,7 +399,10 @@ func isXiaoyuzhou(show library.Show) bool {
 // YouTube feeds and 小宇宙 pages list only the latest few, while podcast feeds
 // list them all.
 func (a *app) canLoadMore(show library.Show) bool {
-	return !show.Complete && (a.resolver.PlaylistOf(show.FeedURL) != "" || isXiaoyuzhou(show) || strings.HasSuffix(source.BilibiliFeedURL(show.FeedURL), "/video"))
+	if source.IsBilibiliSpace(show.FeedURL) {
+		return !show.Complete && (!show.Partial || show.Loaded > 0)
+	}
+	return !show.Complete && (a.resolver.PlaylistOf(show.FeedURL) != "" || isXiaoyuzhou(show))
 }
 
 // loadMirrorEpisodes reads the older episodes of a 小宇宙 show from the same
@@ -442,14 +448,27 @@ func (a *app) loadMoreEpisodes(show library.Show) {
 		return
 	}
 	a.runImport("正在加载更早的视频…", func(ctx context.Context, report func(string)) (outcome, error) {
-		if source.BilibiliFeedURL(show.FeedURL) != "" {
+		if source.IsBilibiliSpace(show.FeedURL) {
 			from := max(show.Loaded, moreBatch) + 1
 			f, err := a.resolver.ListBilibili(ctx, show.FeedURL, from)
 			if err != nil {
-				return outcome{}, err
+				if ctx.Err() != nil || show.BiliFilled || len(show.BiliLists) == 0 {
+					return outcome{}, err
+				}
+				// A directory is not a page of uploads. Keep the cursor for retry.
+				f.Items = a.resolver.BiliDetails(ctx, biliListsOf(show), nil, true)
+				if ctx.Err() != nil {
+					return outcome{}, ctx.Err()
+				}
+				if len(f.Items) == 0 {
+					return outcome{}, err
+				}
+				show.Partial, show.BiliFilled = true, true
+			} else {
+				show.Loaded, show.Complete = from-1+len(f.Items), len(f.Items) < moreBatch
+				show.Partial = false
 			}
-			show.Loaded, show.Complete = from-1+len(f.Items), len(f.Items) < moreBatch
-			return outcome{shows: []fetchedShow{{show, showItems(f.Items)}}, refresh: true, keepView: true}, nil
+			return outcome{shows: []fetchedShow{{show, showItems(f.Items)}}, refresh: true, keepView: true, stay: true}, nil
 		}
 		from := max(show.Loaded, source.AtomLimit) + 1
 		ytdlp, err := a.ensureTool(ctx, report, tools.YtDlp)
@@ -585,6 +604,18 @@ func (a *app) workLink(ctx context.Context, report func(string), input string) (
 	switch resolved.Kind {
 	case source.KindFeed:
 		show, items := newShow(resolved.URL, resolved.Feed)
+		if source.BilibiliFeedURL(resolved.URL) != "" {
+			existing, err := a.store.Shows()
+			if err != nil {
+				return outcome{}, err
+			}
+			for _, old := range existing {
+				if old.ID == show.ID {
+					keepKnown(&show, old)
+					break
+				}
+			}
+		}
 		return outcome{shows: []fetchedShow{{show, items}}}, nil
 	case source.KindAudio:
 		if resolved.Show != "" {
@@ -774,6 +805,19 @@ func (a *app) askSubtitle(title string) (string, error) {
 func newShow(feedURL string, feed source.Feed) (library.Show, []library.ShowItem) {
 	show := library.Show{ID: source.FeedID(feedURL), FeedURL: feedURL, Title: feed.Title, Author: feed.Author, Cover: feed.Cover, CheckedAt: time.Now().Unix(),
 		Banner: feed.Profile.Banner, Handle: feed.Profile.Handle, About: feed.Profile.About, Stats: feed.Profile.Stats}
+	if feed.BiliLists != nil {
+		show.BiliLists = make([]library.BiliList, len(feed.BiliLists))
+		for i, list := range feed.BiliLists {
+			show.BiliLists[i] = library.BiliList(list)
+		}
+	}
+	if source.IsBilibiliSpace(feedURL) {
+		show.Partial = feed.Partial
+		if !feed.Partial {
+			show.Loaded = len(feed.Items)
+			show.Complete = len(feed.Items) < moreBatch
+		}
+	}
 	if show.Title == "" {
 		show.Title = feedURL
 	}
@@ -803,8 +847,28 @@ func keepKnown(updated *library.Show, old library.Show) {
 	if strings.Contains(updated.Cover, "ytimg.com/vi/") && old.Cover != "" && !strings.Contains(old.Cover, "ytimg.com/vi/") {
 		updated.Cover = old.Cover
 	}
-	updated.Loaded, updated.Complete, updated.Mirror = old.Loaded, old.Complete, old.Mirror
-	if updated.Handle == "" {
+	if updated.BiliLists == nil {
+		updated.BiliLists = old.BiliLists
+	}
+	if source.BilibiliFeedURL(updated.FeedURL) != "" {
+		if updated.Cover == "" {
+			updated.Cover = old.Cover
+		}
+		if updated.Author == "" && old.Author != "" {
+			updated.Title, updated.Author = old.Title, old.Author
+		}
+		if updated.About == "" {
+			updated.About = old.About
+		}
+		if updated.Handle == "" {
+			updated.Handle, updated.Stats = old.Handle, old.Stats
+		}
+	}
+	if old.Loaded > updated.Loaded || old.Complete || updated.Loaded == 0 {
+		updated.Loaded, updated.Complete = old.Loaded, old.Complete
+	}
+	updated.Mirror = old.Mirror
+	if updated.Handle == "" && source.BilibiliFeedURL(updated.FeedURL) == "" {
 		updated.Banner, updated.Handle, updated.About, updated.Stats = old.Banner, old.Handle, old.About, old.Stats
 	}
 }
@@ -833,7 +897,7 @@ func (a *app) cachedBiliFeed(link string) source.Feed {
 	}
 	items, _ := a.store.ShowItems(id)
 	for _, it := range items {
-		f.Items = append(f.Items, source.FeedItem{GUID: it.GUID, Title: it.Title, AudioURL: it.AudioURL, Thumb: it.Thumb, Description: it.Description, Published: time.Unix(it.Published, 0), Duration: it.Duration})
+		f.Items = append(f.Items, source.FeedItem{GUID: it.GUID, Title: it.Title, AudioURL: it.AudioURL, Thumb: it.Thumb, Description: it.Description, Published: time.Unix(it.Published, 0), Duration: it.Duration, Views: it.Views})
 	}
 	return f
 }

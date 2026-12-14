@@ -4,7 +4,7 @@
   </p>
   <h1 align="center" style="text-align: center;">Earloop</h1>
   <p align="center" style="text-align: center;"><strong>基于真实音视频的分级英语听说训练。</strong></p>
-  <p align="center" style="text-align: center;">支持素材订阅、难度评估、逐句聆听、口语跟读、听写和定期复习。点击字幕即可跳转并播放对应句子。</p>
+  <p align="center" style="text-align: center;">支持素材订阅、难度评估、逐句聆听、影子跟读、听写和定期复习。点击字幕即可跳转并播放对应句子。</p>
   <p align="center" style="text-align: center;">
     <strong><a href="https://github.com/AlexanderTramp/Earloop/releases">下载 macOS / Windows 版</a></strong>
     &nbsp;·&nbsp; <a href="#快速开始">快速开始</a>
@@ -32,7 +32,7 @@ Earloop 将素材准备、字幕处理和英语练习整合到一个桌面应用
 
 1. **安装。** 从 [GitHub Releases](https://github.com/AlexanderTramp/Earloop/releases) 下载对应平台的安装包，参见[安装与更新](#安装与更新)。
 2. **准备默认素材。** 首次启动时选择「国内」或「国外」。所需组件准备完成后，Earloop 会订阅对应的推荐节目，不下载任何单集；需要学习的单集由用户在节目页选择下载。
-3. **开始练习。** 从首页选择难度标为「简单」或「合适」的素材。点击右侧任意一句字幕，音视频将跳转至该句的起始位置并播放。在右上角选择观看聆听、口语跟读或听写练习。听写和盲听按完整句练习，整集练完后可重听一遍或复习错句。
+3. **开始练习。** 从首页选择难度标为「简单」或「合适」的素材。点击右侧任意一句字幕，音视频将跳转至该句的起始位置并播放。在右上角选择观看聆听、影子跟读或听写练习。听写和盲听按完整句练习，整集练完后可重听一遍或复习错句。
 
 使用自定义素材时，点击侧栏「＋」添加链接或本地文件。
 
@@ -157,14 +157,14 @@ BBC Learning English 每期都附有一份练习 PDF。Earloop 打开 6 Minute E
 
 单词、表达、语法和难点可保存到左侧「收藏」页面。该页面也汇总生词本和已分析的句子。拖动播放区与字幕面板之间的分隔线可调整面板宽度，双击分隔线可恢复默认宽度。
 
-### 逐句聆听、口语跟读与听写
+### 逐句聆听、影子跟读与听写
 
 同一句音频可用于聆听、跟读和听写，字幕中的单词支持直接查询，无需切换应用。
 
-- **跟读** 在 macOS 和 Windows 上录制跟读，对比播放录音与原声，并查看准确度、流利度和完整度反馈。
+- **影子跟读** 在 macOS 和 Windows 上，选择「连续跟读」可边听原声边录音，选择「逐句跟读」可先听后读。练习结束后可对比播放录音与原声，并查看准确度、流利度和完整度反馈。
 - **听写** 检查答案时会标出漏写和多写的词，并识别 `we're` 和 `we are` 这类等价写法。
 
-![口语跟读界面（演示数据），显示原句、译文与跟读录音操作](docs/screenshots/shadow.png)
+![影子跟读界面（演示数据），显示原句、译文与跟读录音操作](docs/screenshots/shadow.png)
 
 ![整句听写示例，按单词逐格输入，检查后显示文本匹配率和原句](docs/screenshots/dictation.png)
 

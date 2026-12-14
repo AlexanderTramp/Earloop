@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
+
 	"net/http"
 	"net/url"
 	"regexp"
@@ -80,6 +80,10 @@ func BilibiliFeedURL(raw string) string {
 	return base + "/lists/" + id + "?type=" + kind
 }
 
+func IsBilibiliSpace(raw string) bool {
+	return strings.HasSuffix(BilibiliFeedURL(raw), "/video")
+}
+
 func (r Resolver) resolveBili(ctx context.Context, u *url.URL) (Resolved, error) {
 	if u.Hostname() == "b23.tv" {
 		client := *r.HTTP
@@ -120,34 +124,37 @@ func (r Resolver) resolveBili(ctx context.Context, u *url.URL) (Resolved, error)
 	return Resolved{Kind: KindBilibili, URL: v.PageURL, VideoID: v.ID, Origin: Bilibili}, nil
 }
 
-type biliMetadata struct {
-	BVID, Title, Pic, Desc string
-	Pubdate, Duration      int64
-	Owner                  struct{ Name, Face string }
-}
-
-func (r Resolver) biliInfo(ctx context.Context, query string) (biliMetadata, error) {
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	var result struct{ Data biliMetadata }
-	resp, err := get(ctx, r.HTTP, "https://api.bilibili.com/x/web-interface/view?"+query)
-	if err != nil {
-		return result.Data, err
+func (r Resolver) biliInfo(ctx context.Context, query string) (biliArchive, error) {
+	var info biliArchive
+	err := r.biliData(ctx, "web-interface/view?"+query, &info)
+	if err == nil && info.BVID == "" {
+		err = errors.New("无法读取哔哩哔哩视频信息")
 	}
-	defer resp.Body.Close()
-	if json.NewDecoder(io.LimitReader(resp.Body, maxPageBytes)).Decode(&result) != nil || result.Data.BVID == "" {
-		return result.Data, errors.New("无法读取哔哩哔哩视频信息")
-	}
-	return result.Data, nil
+	return info, err
 }
 
 // ListBilibili reads metadata only. A collection is a complete ordered snapshot.
 func (r Resolver) ListBilibili(ctx context.Context, raw string, from int) (Feed, error) {
 	link := BilibiliFeedURL(raw)
-	if link == "" || r.BiliTool == nil {
+	if link == "" {
 		return Feed{}, errBiliLink
 	}
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer cancel()
+	if strings.HasSuffix(link, "/video") {
+		return r.biliSpaceFeed(ctx, link, from)
+	}
+	if f, err := r.BiliCollection(ctx, link); err == nil || errors.Is(err, errBiliIncomplete) {
+		return f, err
+	}
+	return r.biliPlaylist(ctx, link, from)
+}
+
+func (r Resolver) biliPlaylist(ctx context.Context, link string, from int) (Feed, error) {
+	if r.BiliTool == nil {
+		return Feed{}, errBiliLink
+	}
+	ctx, cancel := context.WithTimeout(ctx, 25*time.Second)
 	defer cancel()
 	binary, err := r.BiliTool(ctx)
 	if err != nil {
@@ -188,6 +195,9 @@ func (r Resolver) ListBilibili(ctx context.Context, raw string, from int) (Feed,
 		}
 	}
 	budget := 30
+	if uploads {
+		budget = 0
+	}
 	seen := map[string]bool{}
 	for _, entry := range list.Entries {
 		v, ok := BilibiliVideo(entry.URL)
@@ -215,9 +225,7 @@ func (r Resolver) ListBilibili(ctx context.Context, raw string, from int) (Feed,
 				if info, e := r.biliInfo(ctx, "bvid="+id); e == nil {
 					item.Title, item.Thumb, item.Description, item.Duration = info.Title, info.Pic, info.Desc, float64(info.Duration)
 					item.Published = time.Unix(info.Pubdate, 0)
-					if uploads && f.Author == "" {
-						f.Author, f.Cover = info.Owner.Name, info.Owner.Face
-					}
+					item.Views = info.Stat.View
 				}
 			}
 		}

@@ -26,6 +26,11 @@ var icons = map[string]*ui.SVG{}
 
 func init() {
 	registerIcons(map[string]string{
+		// Subscription sources.
+		"bilibili":   `<rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="m7 3 4 4m6-4-4 4m-5 5v3m8-3v3"/>`,
+		"youtube":    `<rect x="3" y="5.5" width="18" height="13" rx="3"/><path d="M10 9v6l5-3z"/>`,
+		"xiaoyuzhou": `<circle cx="12" cy="12" r="7"/><path d="M5 12C1 16 3 19 12 15S24 5 18 7M14 9h.1"/>`,
+		"bbc":        `<path d="M3 8v8h2a2 2 0 0 0 0-4H3h2a2 2 0 0 0 0-4zM10 8v8h2a2 2 0 0 0 0-4h-2 2a2 2 0 0 0 0-4zM21 9a2.3 2.3 0 0 0-4 1.5v3a2.3 2.3 0 0 0 4 1.5"/>`,
 		// Navigation and structure.
 		"plus":         `<path d="M12 5v14M5 12h14"/>`,
 		"close":        `<path d="m6.5 6.5 11 11m0-11-11 11"/>`,

@@ -1,6 +1,7 @@
 package desktop
 
 import (
+	"net/url"
 	"strings"
 
 	"earloop/internal/library"
@@ -34,50 +35,99 @@ func layoutOf(show library.Show) channelLayout { return channelLayouts[channelOf
 
 // channelOf names the channel of a subscription from its feed address.
 func channelOf(show library.Show) string {
+	u, err := url.Parse(show.FeedURL)
+	if err != nil {
+		return channelPodcast
+	}
+	host := strings.ToLower(u.Hostname())
 	switch {
 	case source.BilibiliFeedURL(show.FeedURL) != "":
 		return source.Bilibili
-	case strings.Contains(show.FeedURL, "youtube.com"):
+	case host == "youtube.com" || strings.HasSuffix(host, ".youtube.com"):
 		return channelYouTube
-	case strings.Contains(show.FeedURL, "xiaoyuzhoufm.com"):
+	case host == "xiaoyuzhoufm.com" || strings.HasSuffix(host, ".xiaoyuzhoufm.com"):
 		return channelXiaoyuzhou
 	}
 	return channelPodcast
 }
 
-// otherKind groups the subscriptions the learner added themselves.
-const otherKind = "其他"
+const (
+	channelBBC = "BBC Learning English"
+	otherKind  = "其他"
+)
 
-// kindGroup is the subscriptions of one kind, by index into the list.
+// The bit is persisted independently of display order and translated labels.
+type subscriptionGroup struct {
+	name, icon string
+	bit        uint16
+}
+
+var subscriptionGroups = []subscriptionGroup{
+	{"实时新闻", "", 1 << 0},
+	{"实时播客", "", 1 << 1},
+	{channelBBC, "bbc", 1 << 2},
+	{channelYouTube, "youtube", 1 << 3},
+	{source.Bilibili, "bilibili", 1 << 4},
+	{channelXiaoyuzhou, "xiaoyuzhou", 1 << 5},
+	{otherKind, "", 1 << 6},
+}
+
+func bbcLearningFeed(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return false
+	}
+	switch strings.ToLower(u.Hostname()) {
+	case "feeds.bbci.co.uk", "www.bbc.co.uk", "www.bbc.com", "bbc.co.uk", "bbc.com":
+		return strings.HasPrefix(u.Path, "/learningenglish/")
+	}
+	return false
+}
+
+func subscriptionTitle(show library.Show) string {
+	if !bbcLearningFeed(show.FeedURL) {
+		return show.Title
+	}
+	for _, r := range recommendationList() {
+		if r.Link == show.FeedURL {
+			return r.Name
+		}
+	}
+	title := strings.TrimSpace(strings.TrimLeft(strings.TrimPrefix(show.Title, channelBBC), " ·:-–—|："))
+	if title == "" {
+		return show.Title
+	}
+	return title
+}
+
+func subscriptionKind(show library.Show) string {
+	if ch := channelOf(show); ch != channelPodcast {
+		return ch
+	}
+	if bbcLearningFeed(show.FeedURL) {
+		return channelBBC
+	}
+	if kind := groupOf(show); kind == "实时新闻" || kind == "实时播客" {
+		return kind
+	}
+	return otherKind
+}
+
 type kindGroup struct {
-	name  string
+	subscriptionGroup
 	shows []int
 }
 
-// groupByKind splits subscriptions into live news, live podcasts and
-// learning shows (the groups of recommend.json), then the learner's own, in
-// that order and keeping their own order within a group. Empty groups are left
-// out.
 func groupByKind(shows []library.Show) []kindGroup {
-	names := make([]string, 0, len(recommendGroups)+1)
-	for _, g := range recommendGroups {
-		names = append(names, g.name)
+	byName := make(map[string][]int)
+	for i, show := range shows {
+		name := subscriptionKind(show)
+		byName[name] = append(byName[name], i)
 	}
-	names = append(names, otherKind)
 	var groups []kindGroup
-	for _, name := range names {
-		group := kindGroup{name: name}
-		for i, show := range shows {
-			kind := groupOf(show)
-			if kind == "" {
-				kind = otherKind
-			}
-			if kind == name {
-				group.shows = append(group.shows, i)
-			}
-		}
-		if len(group.shows) > 0 {
-			groups = append(groups, group)
+	for _, g := range subscriptionGroups {
+		if indices := byName[g.name]; len(indices) > 0 {
+			groups = append(groups, kindGroup{g, indices})
 		}
 	}
 	return groups

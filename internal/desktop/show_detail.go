@@ -23,6 +23,10 @@ func (a *app) showDetail(c *ui.Context, show library.Show) {
 	if a.showList == nil {
 		a.showList = &ui.ListState{}
 	}
+	if source.IsBilibiliSpace(show.FeedURL) && a.biliSpace.tab == 1 {
+		a.biliListsPage(c, show)
+		return
+	}
 	a.prepareBlurbs(show.ID, a.showItems)
 	now := time.Now()
 	columns := a.columnsFor(c, show)
@@ -95,6 +99,9 @@ func (a *app) showRow(c *ui.Context, show library.Show, row showRow, now time.Ti
 	case rowCalendar:
 		a.monthCalendar(c, now)
 	case rowFilters:
+		if source.IsBilibiliSpace(show.FeedURL) {
+			a.biliTabs(c, show)
+		}
 		a.episodeFilters(c)
 	case rowEpisodes:
 		a.episodeRow(c, show, row.items, now, columns, entry, index)

@@ -49,7 +49,7 @@ func TestSharedSentenceAndDictationPrivacy(t *testing.T) {
 	if !tt.HasText("fill me in") || tt.HasText("a future secret") {
 		t.Fatal("reveal must apply only to the current sentence")
 	}
-	chooseStudyMode(t, tt, "口语跟读")
+	chooseStudyMode(t, tt, "影子跟读")
 	if a.segment().ID != "a" || a.answer != "fill in" {
 		t.Fatal("mode switch lost sentence or draft")
 	}
@@ -106,7 +106,7 @@ func TestSidebarNavigationAndSettingsSubpages(t *testing.T) {
 	}
 	unlockAll(t, a)
 	tt = ui.NewTester(a.view, 1340, 900)
-	chooseStudyMode(t, tt, "口语跟读")
+	chooseStudyMode(t, tt, "影子跟读")
 	if a.item().Session.Mode != study.Shadow {
 		t.Fatal("mode switch did not change the study mode")
 	}

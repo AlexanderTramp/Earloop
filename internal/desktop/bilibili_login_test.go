@@ -2,6 +2,7 @@ package desktop
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -114,5 +115,81 @@ func TestBilibiliExpiredLogin(t *testing.T) {
 	})}}
 	if _, _, err := l.verify(context.Background()); err != errBiliLogin {
 		t.Fatal(err)
+	}
+}
+
+func TestBilibiliSpaceTabs(t *testing.T) {
+	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
+		a := newImportTestApp(t, podcastServer(t))
+		a.resolver.HTTP = &http.Client{Transport: biliTransport(func(req *http.Request) (*http.Response, error) {
+			body := ""
+			switch req.URL.Path {
+			case "/x/web-interface/card":
+				body = `{"card":{"name":"VolkaEnglish","sign":"我只想让学英语变得有趣！"},"archive_count":167}`
+			case "/x/polymer/web-space/seasons_series_list":
+				body = `{"items_lists":{"page":{"total":2},"seasons_list":[{"meta":{"season_id":5547416,"title":"英语中最常用的3000个单词 3000 English Words","total":2},"archives":[{"bvid":"BV16M7uzSENV","title":"今天就开始说英语的技巧","duration":1041,"stat":{"view":149215}}]}],"series_list":[{"meta":{"series_id":4721301,"name":"Volka","total":7}}]}}`
+			case "/x/series/series":
+				body = `{"meta":{"series_id":4721301,"name":"Volka","total":1}}`
+			case "/x/series/archives":
+				body = `{"page":{"total":1},"archives":[{"bvid":"BV16M7uzSENV","title":"今天就开始说英语的技巧","pubdate":1748775600,"duration":1041,"stat":{"view":149215}}]}`
+			case "/x/polymer/web-space/seasons_archives_list":
+				body = `{"page":{"total":2},"meta":{"title":"英语中最常用的3000个单词 3000 English Words"},"archives":[{"bvid":"BV16M7uzSENV","title":"今天就开始说英语的技巧","pubdate":1748775600,"duration":1041,"stat":{"view":149215}},{"bvid":"BV1LqjizQE4f","title":"我的晨间日常","pubdate":1748875600,"duration":545,"stat":{"view":22000}}]}`
+			default:
+				return nil, fmt.Errorf("unexpected path %s", req.URL.Path)
+			}
+			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"code":0,"data":` + body + "}"))}, nil
+		})}
+		a.importURL = "https://space.bilibili.com/3546896268266167"
+		a.importLink()
+		if len(a.shows) != 1 || len(a.showItems) != 2 || a.shows[0].Title != "VolkaEnglish" {
+			t.Fatalf("space: %+v %s", a.shows, a.err)
+		}
+		parent := a.showID
+		// Failure on a later page must not consume the page or reset the view.
+		page := a.shows[0]
+		page.Partial, page.BiliFilled, page.Loaded = false, false, 30
+		a.showFilter.query = "晨间"
+		a.loadMoreEpisodes(page)
+		if !a.shows[0].Partial || a.shows[0].Loaded != 30 || !a.canLoadMore(a.shows[0]) || a.showFilter.query != "晨间" {
+			t.Fatal("lost pagination or search")
+		}
+		a.showFilter.query = ""
+		tt := newTester(a, size[0], size[1])
+		tt.Advance(time.Second)
+		sidebarLayoutScreenshot(t, tt, "space", size)
+		studyClick(t, tt, "最多播放")
+		rows := a.showRows(a.showItems, a.showFilter, 3, false)
+		if len(rows) < 3 || a.showItems[rows[2].items[0]].Views != 149215 {
+			t.Fatal("views order")
+		}
+		studyClick(t, tt, "最新发布")
+		if a.showFilter.biliOrder != 0 {
+			t.Fatal("latest order")
+		}
+		studyClick(t, tt, "合集和系列")
+		tt.Advance(time.Second)
+		wantTexts(t, tt, "Volka", "系列", "合集")
+		sidebarLayoutScreenshot(t, tt, "directory", size)
+		title := a.shows[0].BiliLists[0].Title
+		studyClick(t, tt, title)
+		tt.Advance(time.Second)
+		wantTexts(t, tt, "我的晨间日常", "订阅此列表")
+		if len(a.shows) != 1 {
+			t.Fatal("preview subscribed")
+		}
+		sidebarLayoutScreenshot(t, tt, "preview", size)
+		studyClick(t, tt, "订阅此列表")
+		if len(a.shows) != 2 || a.showID != parent {
+			t.Fatal("lost space")
+		}
+		studyClick(t, tt, "返回合集和系列")
+		studyClick(t, tt, "投稿")
+		tt.Advance(time.Second)
+		wantTexts(t, tt, "今天就开始说英语的技巧")
+		a.importURL += "/upload/video"
+		a.importLink()
+		if len(a.shows) != 2 || a.showID != parent {
+			t.Fatal("duplicate subscription")
+		}
 	}
 }

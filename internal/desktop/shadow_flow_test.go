@@ -18,6 +18,7 @@ import (
 func shadowTestApp(t *testing.T) *app {
 	t.Helper()
 	a := newImportTestApp(t, podcastServer(t))
+	a.listening.ShadowMethod = shadowRepeat
 	useShadowFixtures(t, a)
 	ep := study.Episode{ID: "e", Title: "Practice", TranscriptVersion: "1", Segments: []study.Segment{{ID: "a", Text: "Spoken line.", Start: 0, End: 2}, {ID: "b", Text: "Another one.", Start: 2, End: 4}}}
 	if err := a.store.SaveEpisode(ep); err != nil {
@@ -120,6 +121,7 @@ func TestShadowMicrophoneDialogOpensSettingsAndDismisses(t *testing.T) {
 	}
 	for _, size := range [][2]int{{1120, 760}, {1340, 900}} {
 		a := studyApp(t)
+		a.listening.ShadowMethod = shadowRepeat
 		a.setMode(study.Shadow)
 		if !a.modeUnlocked(study.Shadow) {
 			t.Fatal("shadowing unavailable")
@@ -232,6 +234,7 @@ func TestShadowResultActionsShowPlaybackState(t *testing.T) {
 // buttons.
 func TestShadowRecordingShortcut(t *testing.T) {
 	a := studyApp(t)
+	a.listening.ShadowMethod = shadowRepeat
 	a.setMode(study.Shadow)
 	tt := ui.NewTester(a.view, 1340, 900)
 	tt.Frame()
@@ -250,5 +253,106 @@ func TestShadowRecordingShortcut(t *testing.T) {
 	tt.Frame()
 	if a.shadow.stage != shadowDone {
 		t.Fatalf("R must stop and score the recording: stage %v, err %q", a.shadow.stage, a.err)
+	}
+}
+
+func TestContinuousShadowFollowsAndScoresOnlyVisitedSentences(t *testing.T) {
+	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
+		a := studyApp(t)
+		a.setMode(study.Shadow)
+		a.openRecorder = openFixtureRecording
+		a.recordingRecognition = func(context.Context, string) ([]study.TimedWord, error) {
+			return []study.TimedWord{{Text: "We can practise one short passage. Each sentence keeps its full ending.", End: 10}}, nil
+		}
+		tt := newTester(a, size[0], size[1])
+		settle(tt)
+		studyClick(t, tt, "开始跟读")
+		tt.Frame()
+		if a.shadow.stage != shadowRecording || !a.player.Playing() {
+			t.Fatalf("start: %v %s", a.shadow.stage, a.err)
+		}
+		file := a.shadow.file
+		// Drive the passage clock independently of the host audio device.
+		a.seekSettles = time.Now().Add(time.Minute)
+		a.player.Seek(seconds(9.3))
+		a.followPassage(seconds(9.3), false, true)
+		settle(tt)
+		if a.index() != 2 || a.shadow.stage != shadowRecording || a.shadow.file != file {
+			t.Fatalf("sentence transition: %d, stage %v", a.index(), a.shadow.stage)
+		}
+		saveScreenshot(t, tt, "continuous", size)
+		tt.Key(0, ui.KeyR)
+		settle(tt)
+		if a.shadow.stage != shadowDone || a.player.Playing() || a.shadow.speech.Accuracy != 100 || len(a.shadow.passage.units) != 2 {
+			t.Fatalf("stop: %+v %s", a.shadow, a.err)
+		}
+		saveScreenshot(t, tt, "continuous-result", size)
+		a.compareShadow()
+		if a.index() != 1 || !a.player.Playing() {
+			t.Fatal("comparison did not restart the passage")
+		}
+		played := false
+		a.recordingPlayback = func(string) *exec.Cmd {
+			played = true
+			if runtime.GOOS == "windows" {
+				return exec.Command("cmd.exe", "/d", "/c", "exit", "0")
+			}
+			return exec.Command("true")
+		}
+		a.followPassage(seconds(14.1), false, true)
+		tt.Frame()
+		if !played || a.index() != 2 || a.shadow.stage != shadowDone || a.player.Playing() {
+			t.Fatal("comparison crossed the end")
+		}
+		chooseMethod(t, a, tt, "逐句跟读")
+		settle(tt)
+		if _, err := os.Stat(file); !os.IsNotExist(err) {
+			t.Fatal("recording retained after switching")
+		}
+		studyClick(t, tt, "跟读本句")
+		if a.shadow.stage != shadowListening {
+			t.Fatal("expected listen-first mode")
+		}
+		chooseMethod(t, a, tt, "连续跟读")
+		settle(tt)
+		studyClick(t, tt, "开始跟读")
+		a.page = pageHome
+		tt.Frame()
+		if a.shadow.stage != shadowIdle || a.player.Playing() {
+			t.Fatal("recording continued off page")
+		}
+	}
+}
+
+func TestContinuousShadowStopsAtBoundary(t *testing.T) {
+	for _, gap := range []bool{false, true} {
+		a := studyApp(t)
+		a.setMode(study.Shadow)
+		if gap {
+			a.practiceUnits()[2].GapAfter = true
+		} else {
+			a.item().Session.Round = &study.Round{Start: "1", Size: 3}
+		}
+		a.openRecorder = func(ctx context.Context, path string) (recorder, error) {
+			if a.player.Playing() {
+				t.Fatal("original started before microphone")
+			}
+			return openFixtureRecording(ctx, path)
+		}
+		a.recordingRecognition = func(context.Context, string) ([]study.TimedWord, error) { return nil, nil }
+		a.startContinuousShadow()
+		p := a.shadow.passage
+		if p == nil || len(p.units) != 2 {
+			t.Fatalf("unexpected span: %+v", p)
+		}
+		a.followPassage(seconds(14.01), false, true)
+		if a.player.Playing() || p.tail.IsZero() || a.shadow.stage != shadowRecording {
+			t.Fatal("missing final recording allowance")
+		}
+		p.tail = time.Now().Add(-2 * time.Second)
+		a.shadowTick(func(time.Duration) {})
+		if a.shadow.stage != shadowDone || a.index() != 2 {
+			t.Fatal("crossed passage boundary")
+		}
 	}
 }

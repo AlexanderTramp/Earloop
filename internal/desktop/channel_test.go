@@ -21,17 +21,17 @@ func TestSubscriptionsAreGroupedByKind(t *testing.T) {
 	for _, g := range groups {
 		names = append(names, g.name)
 	}
-	if want := []string{"实时新闻", "实时播客", "学习类", otherKind}; !slices.Equal(names, want) {
+	if want := []string{"实时新闻", "实时播客", channelBBC, channelYouTube, otherKind}; !slices.Equal(names, want) {
 		t.Fatalf("groups = %v, want %v", names, want)
 	}
-	if got := groups[2].shows; !slices.Equal(got, []int{1, 3}) {
+	if got := groups[2].shows; !slices.Equal(got, []int{1}) {
 		t.Fatalf("learning shows = %v", got)
 	}
-	if got := groups[3].shows; !slices.Equal(got, []int{0, 5}) {
+	if got := groups[4].shows; !slices.Equal(got, []int{0, 5}) {
 		t.Fatalf("a group keeps the subscriptions' own order: %v", got)
 	}
 	rows := showsRows(shows)
-	if len(rows) != 10 || rows[0].show != -1 || rows[0].heading != "实时新闻" || rows[4].count != 2 {
+	if len(rows) != 11 || rows[0].show != -1 || rows[0].heading != "实时新闻" || rows[4].count != 1 {
 		t.Fatalf("rows = %+v", rows)
 	}
 	if got := groupByKind(nil); len(got) != 0 {

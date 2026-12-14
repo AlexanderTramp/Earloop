@@ -36,11 +36,12 @@ var practiceSwap = ui.ElementTransition{
 var practiceColors = ui.ElementTransition{Colors: true, Duration: 120 * time.Millisecond}
 
 type listeningPractice struct {
-	AnswerMode  int
-	FillReveal  bool
-	Blind       int
-	BlindReveal bool
-	BlindLoop   bool
+	ShadowMethod int
+	AnswerMode   int
+	FillReveal   bool
+	Blind        int
+	BlindReveal  bool
+	BlindLoop    bool
 	// fillFocused is the blanks the keyboard was last moved to the check
 	// button for, so that it moves once.
 	fillFocused string
@@ -246,6 +247,14 @@ func (a *app) practiceMethod() (practiceMethod, bool) {
 				a.keepCursorInUnits()
 			}
 		}}, true
+	case study.Shadow:
+		return practiceMethod{"跟读方式", []string{"连续跟读", "逐句跟读"}, &a.listening.ShadowMethod, func() {
+			a.resetShadow()
+			a.playWhenReady = false
+			if a.player != nil {
+				a.player.Pause()
+			}
+		}}, true
 	case study.Dictation:
 		return practiceMethod{"听写方式", []string{"整句听写", "听音填空", "听音选词"}, &a.listening.AnswerMode, func() {
 			a.listening.FillReveal = false
@@ -272,7 +281,7 @@ func (a *app) practiceMethodMenu(c *ui.Context, style buttonStyle, height float3
 	}
 	b.PopoverMenuButton(func(m *ui.Menu) {
 		for i, option := range method.options {
-			if m.Item(option).Radio(*method.selected == i).Chosen() {
+			if m.Item(option).Radio(*method.selected == i).Chosen() && *method.selected != i {
 				*method.selected = i
 				method.changed()
 			}

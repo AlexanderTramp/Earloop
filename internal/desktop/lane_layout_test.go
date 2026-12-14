@@ -61,7 +61,7 @@ func readLane(t *testing.T, tt *ui.Tester, size [2]int) laneRows {
 	}
 	rows := laneRows{
 		back:  find("返回"),
-		modes: find("观看聆听", "口语跟读", "听写练习"),
+		modes: find("观看聆听", "影子跟读", "听写练习"),
 		stage: find("点击音频播放", "点击音频暂停"),
 	}
 	rows.seek = find("上一句", "播放", "暂停", "播放位置", "单句循环")
@@ -446,16 +446,15 @@ func TestTaskCountSitsOnItsRailIcon(t *testing.T) {
 			n := 0
 			for y := int(r.Y); y < int(bottom(r)); y++ {
 				for x := int(r.X); x < int(right(r)); x++ {
-					cr, cg, cb, _ := img.At(x, y).RGBA()
-					if math.Abs(float64(cr>>8)-0xC4) < 12 && math.Abs(float64(cg>>8)-0x51) < 12 && math.Abs(float64(cb>>8)-0x16) < 12 {
+					if near(img.At(x, y), accent, 12) {
 						n++
 					}
 				}
 			}
 			return n
 		}
-		near := ui.Rect{X: entry.X - space2, Y: entry.Y - space2, W: entry.W + 2*space2, H: entry.H + 2*space2}
-		if n := accentPixels(near); n < 30 {
+		aroundIcon := ui.Rect{X: entry.X - space2, Y: entry.Y - space2, W: entry.W + 2*space2, H: entry.H + 2*space2}
+		if n := accentPixels(aroundIcon); n < 30 {
 			t.Fatalf("%v: no count on the task icon (%d accent pixels)", size, n)
 		}
 		if n := accentPixels(ui.Rect{X: 0, Y: 0, W: 90, H: topBarHeight}); n != 0 {

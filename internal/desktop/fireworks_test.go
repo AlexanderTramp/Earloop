@@ -90,6 +90,7 @@ func TestHighDictationScoreCelebrates(t *testing.T) {
 
 func TestShadowStepsShareTheActionRow(t *testing.T) {
 	a := studyApp(t)
+	a.listening.ShadowMethod = shadowRepeat
 	a.setMode(study.Shadow)
 	tt := ui.NewTester(a.view, 1120, 760)
 	step, stepOK := tt.Find("听原句")

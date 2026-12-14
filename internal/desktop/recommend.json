@@ -72,6 +72,33 @@
     "cover": "https://yt3.googleusercontent.com/1VNunCWJS2XjOpJBb0d1Zpqo29Wz29xDdfIa2vdMXfTZpk2Agf5pa6kDoHsIef6fte10B1sIKw=s240-c-k-c0x00ffffff-no-rj"
   },
   {
+    "name": "EnglishWithEvie",
+    "link": "https://space.bilibili.com/3747575628827676/video",
+    "region": "china",
+    "group": "learning",
+    "about": "英式英语生活视频，围绕日常场景练习听力和口语。",
+    "default": true,
+    "cover": "https://i0.hdslb.com/bfs/face/7148df6fd3b22ade6545a265b36c565e9723567b.png"
+  },
+  {
+    "name": "VolkaEnglish",
+    "link": "https://space.bilibili.com/3546896268266167/video",
+    "region": "china",
+    "group": "learning",
+    "about": "通过做饭、购物和出行等场景学习日常英语表达。",
+    "default": true,
+    "cover": "https://i1.hdslb.com/bfs/face/fd98060b9ff2a26d6e316eac7360d9f1b4e6ced8.jpg"
+  },
+  {
+    "name": "跟着Lucy学英语",
+    "link": "https://space.bilibili.com/385979916/video",
+    "region": "china",
+    "group": "learning",
+    "about": "英式发音、常用口语表达和跟读练习。",
+    "default": true,
+    "cover": "https://i0.hdslb.com/bfs/face/dc47f55099c8644e17f97f7d382ba76dcdfa457a.jpg"
+  },
+  {
     "name": "6 Minute English",
     "link": "https://www.xiaoyuzhoufm.com/podcast/5e4b906a418a84a046e36af6",
     "region": "china",

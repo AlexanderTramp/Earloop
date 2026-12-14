@@ -124,6 +124,7 @@ func TestStudyTaskBelowMediaScrollsAndPreservesDraft(t *testing.T) {
 			t.Fatalf("draft after returning to dictation = %q", a.answer)
 		}
 		if shadowSupported {
+			a.listening.ShadowMethod = shadowRepeat
 			a.setMode(study.Shadow)
 			a.item().Episode.Segments[a.index()].Translation = ""
 			tt.Frame()

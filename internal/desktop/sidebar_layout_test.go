@@ -135,3 +135,42 @@ func sidebarLayoutScreenshot(t *testing.T, tt *ui.Tester, scene string, size [2]
 		t.Fatalf("save sidebar screenshot: %v %v", err, closeErr)
 	}
 }
+
+func TestSidebarSubscriptionSources(t *testing.T) {
+	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
+		a, _ := newProviderApp(t)
+		a.page = pageLibrary
+		a.shows = []library.Show{
+			{ID: "bbc", Title: "BBC Learning English · 6 Minute English", FeedURL: "https://feeds.bbci.co.uk/learningenglish/english/features/6-minute-english/rss"},
+			{ID: "yt", Title: "Volka English", FeedURL: "https://www.youtube.com/feeds/videos.xml?channel_id=volka"},
+			{ID: "bili", Title: "VolkaEnglish", FeedURL: "https://space.bilibili.com/3546896268266167/video"},
+			{ID: "series", Title: "Volka Reddit", FeedURL: "https://space.bilibili.com/3546896268266167/lists/8441739?type=season"},
+			{ID: "xyz", Title: "日常英语", FeedURL: "https://www.xiaoyuzhoufm.com/podcast/abc"},
+			{ID: "rss", Title: "自定义节目", FeedURL: "https://example.org/feed"},
+		}
+		tt := newTester(a, size[0], size[1])
+		tt.Advance(time.Second)
+		wantTexts(t, tt, "BBC Learning English  1", "6 Minute English", "YouTube  1", "哔哩哔哩  2", "小宇宙  1", "其他  1")
+		rejectTexts(t, tt, "学习类", "实时新闻  0")
+		tt.Scroll(sidebarWidth/2, float32(size[1])/2, 0, 10000)
+		tt.Advance(time.Second)
+		sidebarLayoutScreenshot(t, tt, "sources", size)
+		studyClick(t, tt, "哔哩哔哩  2")
+		tt.Advance(time.Second)
+		rejectTexts(t, tt, "VolkaEnglish", "Volka Reddit")
+		wantTexts(t, tt, "Volka English")
+		a.prefs = defaultPreferences
+		a.loadPreferences()
+		tt = newTester(a, size[0], size[1])
+		tt.Advance(time.Second)
+		rejectTexts(t, tt, "VolkaEnglish")
+		tt.Scroll(sidebarWidth/2, float32(size[1])/2, 0, 10000)
+		tt.Advance(time.Second)
+		studyClick(t, tt, "哔哩哔哩  2")
+		tt.Advance(time.Second)
+		wantTexts(t, tt, "VolkaEnglish", "Volka Reddit")
+		if a.page != pageLibrary {
+			t.Fatal("group toggle navigated")
+		}
+	}
+}

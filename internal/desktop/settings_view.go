@@ -10,7 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-const appVersion = "1.1.10"
+const appVersion = "1.1.11"
 
 // settingsPage 渲染设置：顶部是二级页面的分类标签，其下是当前页面的表单。
 func (a *app) settingsPage(c *ui.Context) {
@@ -36,8 +36,8 @@ func (a *app) settingsPage(c *ui.Context) {
 				settingsSection(c, "快捷键", func() {
 					shortcutRow(c, "播放 / 暂停", "空格键")
 					if shadowSupported {
-						shortcutRow(c, "口语跟读：开始 / 停止录音", "R")
-						shortcutRow(c, "口语跟读：回放录音", "S")
+						shortcutRow(c, "影子跟读：开始 / 停止录音", "R")
+						shortcutRow(c, "影子跟读：回放录音", "S")
 					}
 				})
 			case settingsAbout:

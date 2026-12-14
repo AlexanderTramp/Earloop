@@ -30,6 +30,8 @@ const (
 
 // Feed is a podcast show with the episodes the publisher currently lists.
 type Feed struct {
+	BiliLists            []BiliList
+	Partial              bool
 	Title, Author, Cover string
 	// Profile is what a YouTube channel's page says about it; empty for
 	// other feeds.

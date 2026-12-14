@@ -86,7 +86,7 @@ func TestPlaybackPageFollowsTheDesign(t *testing.T) {
 	for _, size := range homeSizes {
 		a := designApp(t, study.Dictation)
 		tt := designShot(t, a, "design-dictation", size)
-		for _, want := range []string{"观看聆听", "口语跟读", "听写练习", "本轮 4 / 10"} {
+		for _, want := range []string{"观看聆听", "影子跟读", "听写练习", "本轮 4 / 10"} {
 			if !tt.HasText(want) {
 				t.Fatalf("%v: %q is missing: %v", size, want, tt.Texts())
 			}

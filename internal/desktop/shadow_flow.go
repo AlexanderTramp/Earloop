@@ -25,9 +25,9 @@ const (
 	shadowComparing             // the original plays, then the recording
 )
 
-// shadow is the shadowing of one sentence: listen, repeat into the microphone,
-// then see what the speech recogniser made of it.
+// shadow owns one listen-and-repeat or continuous recording and its result.
 type shadow struct {
+	passage   *shadowPassage
 	stage     shadowStage
 	segmentID string
 	rec       recorder
@@ -54,6 +54,9 @@ func recordingLimit(s study.Segment) time.Duration {
 // resetShadow stops whatever shadowing is under way and forgets it.
 func (a *app) resetShadow() {
 	sh := &a.shadow
+	if sh.runningPassage() && a.player == sh.passage.player {
+		a.player.Pause()
+	}
 	if sh.rec != nil {
 		sh.rec.Abort()
 	}
@@ -106,8 +109,15 @@ func (a *app) compareShadow() {
 		return
 	}
 	a.stopPlayback()
+	if p := sh.passage; p != nil {
+		p.cursor = 0
+		p.tail = time.Time{}
+		a.seek(p.units[0].First, true)
+		sh.segmentID = a.segment().ID
+	} else {
+		a.seek(a.index(), true)
+	}
 	sh.stage = shadowComparing
-	a.seek(a.index(), true)
 }
 
 // stopComparing ends a comparison and keeps the result on screen.
@@ -120,6 +130,11 @@ func (a *app) stopComparing() {
 		a.player.Pause()
 	}
 	a.shadow.stage = shadowDone
+	if p := a.shadow.passage; p != nil && p.cursor != len(p.units)-1 {
+		p.cursor = len(p.units) - 1
+		a.seek(p.units[p.cursor].First, false)
+		a.shadow.segmentID = a.segment().ID
+	}
 }
 
 // shadowTick moves shadowing on: it notices the original ending and the
@@ -132,6 +147,14 @@ func (a *app) shadowTick(schedule func(time.Duration)) {
 	}
 	if item := a.item(); item == nil || a.segment().ID != sh.segmentID || item.Session.Mode != study.Shadow {
 		a.resetShadow()
+		return
+	}
+	if sh.passage != nil && !a.validPassage() {
+		a.resetShadow()
+		return
+	}
+	if sh.runningPassage() {
+		a.tickPassage(schedule)
 		return
 	}
 	switch sh.stage {
@@ -159,6 +182,12 @@ func (a *app) shadowTick(schedule func(time.Duration)) {
 }
 
 func (a *app) recordingFailed(err error) {
+	if a.shadow.passage != nil {
+		if a.player == a.shadow.passage.player {
+			a.player.Pause()
+		}
+		a.shadow.passage = nil
+	}
 	if a.shadow.file != "" {
 		os.Remove(a.shadow.file)
 		a.shadow.file = ""
@@ -182,7 +211,7 @@ func (a *app) originalEnded() bool {
 	return p.Position().Seconds() >= a.segment().End-0.05
 }
 
-// beginRecording opens the microphone off the UI thread after the original ends.
+// beginRecording opens the microphone off the UI thread.
 func (a *app) beginRecording() {
 	sh := a.shadowOf(a.segment())
 	sh.stage = shadowStarting
@@ -234,6 +263,14 @@ func (a *app) beginRecording() {
 			return
 		}
 		sh.rec, sh.file, sh.started, sh.limit, sh.stage = rec, path, time.Now(), limit, shadowRecording
+		if p := sh.passage; p != nil {
+			if !a.validPassage() {
+				a.resetShadow()
+				return
+			}
+			sh.limit = 118 * time.Second
+			a.playMedia()
+		}
 	})
 }
 
@@ -245,6 +282,17 @@ func (a *app) finishRecording() {
 		return
 	}
 	s := a.segment()
+	if p := sh.passage; p != nil {
+		a.player.Pause()
+		p.units = p.units[:p.cursor+1]
+		s.Start = p.units[0].Segment.Start
+		s.End = s.Start + (s.End-s.Start)/p.rate
+		var lines []string
+		for _, u := range p.units {
+			lines = append(lines, u.Segment.Text)
+		}
+		s.Text = strings.Join(lines, " ")
+	}
 	rec, id, path := sh.rec, sh.segmentID, sh.file
 	sh.rec, sh.stage = nil, shadowScoring
 	ctx, cancel := context.WithCancel(withPrefs(context.Background(), a.prefs))
@@ -284,7 +332,11 @@ func (a *app) finishRecording() {
 		if celebrated(speech) {
 			a.celebration = time.Now()
 		}
-		a.noteSentence(study.Shadow, id, speech.Accuracy)
+		if p := a.shadow.passage; p != nil && len(p.units) > 1 {
+			a.notePassage(p, speech)
+		} else {
+			a.noteSentence(study.Shadow, id, speech.Accuracy)
+		}
 	})
 }
 

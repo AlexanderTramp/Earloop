@@ -47,7 +47,7 @@ const (
 var studyModes = []struct {
 	value study.Mode
 	name  string
-}{{study.Watch, "观看聆听"}, {study.Shadow, "口语跟读"}, {study.Dictation, "听写练习"}}
+}{{study.Watch, "观看聆听"}, {study.Shadow, "影子跟读"}, {study.Dictation, "听写练习"}}
 
 // shadowSupported says whether this system can record and replay the learner.
 var shadowSupported = runtime.GOOS == "darwin" || runtime.GOOS == "windows"
@@ -510,18 +510,51 @@ func (a *app) subscriptionList(c *ui.Context) {
 		}
 		rows.Children(func() {
 			row := 0
-			groups := groupByKind(a.shows)
-			for _, group := range groups {
-				if len(groups) > 1 {
-					sectionLabel(c, fmt.Sprintf("%s  %d", group.name, len(group.shows)), roleSubscribe)
-				}
-				for _, i := range group.shows {
-					a.subscriptionRow(c, a.shows[i], entry, row)
-					row++
-				}
+			for _, group := range groupByKind(a.shows) {
+				a.subscriptionGroup(c, group, entry, row)
+				row += len(group.shows)
 			}
 		})
 	}).FillWidth()
+}
+
+func subscriptionMark(c *ui.Context, name string) {
+	if name == "" {
+		ui.Box(c).Size(16, 16).Center().Children(func() {
+			ui.Box(c).Size(6, 6).Radius(3).Background(roleOf(roleSubscribe).bar)
+		})
+		return
+	}
+	sidebarIcon(c, name, roleOf(roleSubscribe).fg)
+}
+
+func (a *app) subscriptionGroup(c *ui.Context, g kindGroup, entry listEntry, first int) {
+	open := a.prefs.CollapsedSubscriptions&g.bit == 0
+	label := fmt.Sprintf("%s  %d", g.name, len(g.shows))
+	ui.Column(c.Key("source-"+g.name)).FillWidth().Padding(space2, 0, 0, 0).Children(func() {
+		p := ui.CollapsibleBase(c.Key("toggle"), &open)
+		trigger := p.Trigger.Label(label).FillWidth().Height(heightControl).Gap(space2).Padding(0, space2).Radius(radiusControl).AlignItems(ui.Center)
+		if trigger.Hovered() {
+			trigger.Background(pressed)
+		}
+		trigger.OnClick(func() {
+			if open {
+				a.prefs.CollapsedSubscriptions &^= g.bit
+			} else {
+				a.prefs.CollapsedSubscriptions |= g.bit
+			}
+			a.savePreferences()
+		}).Children(func() {
+			subscriptionMark(c, g.icon)
+			caption(c, label).Bold().TextColor(roleOf(roleSubscribe).fg).Grow(1).MinWidth(0).SingleLine()
+			ui.Icon(c, icons["chevron"]).Size(12, 12).TextColor(muted).Rotate(90 * p.Progress())
+		})
+		p.Panel(func() {
+			for offset, i := range g.shows {
+				a.subscriptionRow(c, a.shows[i], entry, first+offset)
+			}
+		}).FillWidth().Gap(space1)
+	})
 }
 
 func (a *app) subscriptionRow(c *ui.Context, show library.Show, entry listEntry, row int) {
@@ -538,7 +571,7 @@ func (a *app) subscriptionRow(c *ui.Context, show library.Show, entry listEntry,
 	b.Children(func() {
 		ui.Row(c).FillWidth().Gap(space3).AlignItems(ui.Center).Children(func() {
 			a.thumb(c, show.Cover, "rss", space5, space5)
-			ui.Text(c, show.Title).Grow(1).FontSize(fontBody).SingleLine().TextAlign(ui.Start)
+			ui.Text(c, subscriptionTitle(show)).Grow(1).FontSize(fontBody).SingleLine().TextAlign(ui.Start)
 			if fresh := show.Total - show.Imported; fresh > 0 {
 				badge := fmt.Sprint(fresh)
 				if fresh > maxBadge {
