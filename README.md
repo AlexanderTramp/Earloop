@@ -44,6 +44,10 @@ Earloop 将素材准备、字幕处理和英语练习整合到一个桌面应用
 
 #### 国内
 
+国内默认订阅包含三个哔哩哔哩 UP 主的公开投稿。[EnglishWithEvie](https://space.bilibili.com/3747575628827676/video) 提供英式英语生活视频，[VolkaEnglish](https://space.bilibili.com/3546896268266167/video) 介绍日常场景中的英语表达，[跟着Lucy学英语](https://space.bilibili.com/385979916/video) 提供英式发音和跟读练习。
+
+以下为国内播客和新闻节目示例。
+
 | 学习类 | 实时类 |
 | --- | --- |
 | ![6 Minute English 封面](docs/show-covers/6-minute-english.jpg) [6 Minute English](https://www.xiaoyuzhoufm.com/podcast/5e4b906a418a84a046e36af6) | ![CGTN Headline News 封面](docs/show-covers/cgtn-headline-news.jpg) [CGTN Headline News](https://podcasts.apple.com/us/podcast/headline-news/id1483020181) |
@@ -126,7 +130,9 @@ Earloop 根据练习表现，在页面右下角提供难度调整建议。建议
 
 ### 节目订阅与自定义素材导入
 
-可以订阅 YouTube 频道和播客，也可以直接添加一集节目或导入本地音视频。支持 BBC Learning English、小宇宙、Apple Podcasts、RSS 和音频直链。已经在别处订阅的节目，可以通过 OPML 一次导入。
+在「添加素材」中粘贴哔哩哔哩 UP 主空间、合集或系列链接即可订阅，也可以粘贴单个视频链接。订阅时仅读取公开列表。下载视频前需登录哔哩哔哩，可在下载时按提示登录，或提前前往「设置 → 转写与工具 → 哔哩哔哩登录状态」登录。
+
+还可以订阅 YouTube 频道和播客，也可以直接添加一集节目或导入本地音视频。支持 BBC Learning English、小宇宙、Apple Podcasts、RSS 和音频直链。已经在别处订阅的节目，可以通过 OPML 一次导入。
 
 本地音视频会自动匹配同名的 SRT 或 VTT 字幕文件。没有可用字幕时，Earloop 使用本机 Whisper 转写；首批字幕生成后即可开始练习。
 

@@ -78,8 +78,8 @@ syncRelease().catch(() => {});
 // and cancelling the animation restores the unmodified page immediately.
 function introduce() {
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
-  if (motion.matches || location.hash || scrollY || !Element.prototype.animate ||
-      document.hidden || performance.now() > 1500) return;
+  const deepLink = location.hash && location.hash !== "#top";
+  if (motion.matches || deepLink || scrollY || !Element.prototype.animate || document.hidden) return;
 
   const layer = document.createElement("div");
   layer.className = "intro";
