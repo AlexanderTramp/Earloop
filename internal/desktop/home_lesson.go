@@ -102,7 +102,7 @@ func (a *app) firstLessonCard(c *ui.Context) {
 			a.thumb(c, itemThumb(&show, lesson), "headphones", coverSize, coverSize)
 		})
 		ui.Column(c).Grow(1).MinWidth(0).Gap(space3).Children(func() {
-			homeTag(c, "lesson-tag", "course", "第一课", accent)
+			homeTag(c, "lesson-tag", "course", "第一课", accent, surface)
 			ui.Text(c, lesson.Title).FillWidth().FontSize(fontHeading).LetterSpacing(trackingFor(fontHeading, lesson.Title)).Bold().MaxLines(2).Tooltip(lesson.Title)
 			caption(c, show.Title+" · "+lesson.Description).FillWidth().MaxLines(2)
 			caption(c, fmt.Sprintf("先练前 %d 句", firstLessonSize))

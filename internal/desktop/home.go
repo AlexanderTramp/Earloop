@@ -159,12 +159,14 @@ func (a *app) homePracticeCard(c *ui.Context, stretch bool) {
 	if stretch {
 		card.FillHeight()
 	}
+	ground := surface
 	if branded && suggestion.index >= 0 {
-		card.Background(accentSoft).BorderColor(withAlpha(accent, .3))
+		ground = accentSoft
+		card.Background(ground).BorderColor(withAlpha(accent, .3))
 	}
 	card.Children(func() {
 		if suggestion.index >= 0 {
-			a.homeMainCard(c, suggestion, preparing)
+			a.homeMainCard(c, suggestion, preparing, ground)
 			return
 		}
 		if len(a.items) == 0 && (a.firstLessonJob() != nil || !preparing) {
@@ -204,7 +206,7 @@ func (a *app) homePracticeCard(c *ui.Context, stretch bool) {
 // homeMainCard is the card of the episode to practise: its title first, then
 // where it comes from and how it is practised, where the learner is, and the
 // action that goes on.
-func (a *app) homeMainCard(c *ui.Context, suggestion homePractice, preparing bool) {
+func (a *app) homeMainCard(c *ui.Context, suggestion homePractice, preparing bool, ground ui.Color) {
 	item := a.items[suggestion.index]
 	card := a.homeCardOf(suggestion)
 	ui.Row(c).FillWidth().Gap(space5).AlignItems(ui.Center).Children(func() {
@@ -217,7 +219,7 @@ func (a *app) homeMainCard(c *ui.Context, suggestion homePractice, preparing boo
 			a.thumb(c, a.episodeThumb(item.Episode), "headphones", coverWidth, coverHeight)
 		})
 		ui.Column(c).Grow(1).MinWidth(0).Gap(space3).Children(func() {
-			homeTag(c, "continue-tag", "play", "继续学习", accent)
+			homeTag(c, "continue-tag", "play", "继续学习", accent, ground)
 			ui.Text(c, item.Episode.Title).FillWidth().FontSize(fontHeading).LetterSpacing(trackingFor(fontHeading, item.Episode.Title)).Bold().MaxLines(2).Tooltip(item.Episode.Title)
 			caption(c, card.source).FillWidth().MaxLines(2)
 			homeProgress(c, card)
@@ -237,11 +239,13 @@ func (a *app) homeMainCard(c *ui.Context, suggestion homePractice, preparing boo
 
 // homeTag is the small label that says what a card of the home page is: an
 // icon and a word in one colour, on a wash of it.
-func homeTag(c *ui.Context, key, glyph, text string, hue ui.Color) {
+func homeTag(c *ui.Context, key, glyph, text string, hue, ground ui.Color) {
+	wash := mix(ground, hue, .12)
+	fg := tuned(toRGB(hue), toRGB(ink), roleTextContrast, wash)
 	ui.Row(c.Key(key + "-line")).FillWidth().Children(func() {
-		ui.Row(c.Key(key)).Gap(space1).AlignItems(ui.Center).Padding(2, space2, 2, space2).Radius(space3).Background(withAlpha(hue, .12)).Children(func() {
-			ui.Icon(c, icons[glyph]).Size(12, 12).TextColor(hue)
-			ui.Text(c, text).FontSize(fontCaption).Bold().TextColor(hue).SingleLine()
+		ui.Row(c.Key(key)).Gap(space1).AlignItems(ui.Center).Padding(2, space2, 2, space2).Radius(space3).Background(wash).Children(func() {
+			ui.Icon(c, icons[glyph]).Size(12, 12).TextColor(fg)
+			ui.Text(c, text).FontSize(fontCaption).Bold().TextColor(fg).SingleLine()
 		})
 	})
 }

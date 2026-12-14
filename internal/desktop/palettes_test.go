@@ -9,6 +9,35 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+func TestEarloopLightPalette(t *testing.T) {
+	defer captureSkin()()
+	s := themeSkin("", false)
+	setSkin(s, false)
+	if s.accent != themeSkin(themeDefault, true).accent {
+		t.Errorf("Earloop must keep its rose accent in both appearances")
+	}
+	if s.canvas != ui.Hex("#FAF4F2") || s.ink != ui.Hex("#29242A") {
+		t.Errorf("expected Monokai Pro Light paper and ink, got %v and %v", s.canvas, s.ink)
+	}
+	if contrastRatio(s.ink, s.canvas) < 12 {
+		t.Errorf("expected a light reading surface with high-contrast text")
+	}
+	for _, fill := range []ui.Color{s.accent, s.accentHover, s.accentActive} {
+		if got := contrastRatio(s.onAccent, fill); got < 4.5 {
+			t.Errorf("button text on %v: contrast %.2f", fill, got)
+		}
+	}
+	focus := appTheme().Focus
+	for _, bg := range []ui.Color{s.canvas, s.surface, s.sidebarBg, s.well, s.accentSoft} {
+		if got := contrastRatio(accentText(), bg); got < 4.5 {
+			t.Errorf("accent text on %v: contrast %.2f", bg, got)
+		}
+		if got := contrastRatio(mix(bg, focus, float64(focus.A)/255), bg); got < 3 {
+			t.Errorf("focus ring on %v: contrast %.2f", bg, got)
+		}
+	}
+}
+
 // The greyscale test: with the colour taken away the hierarchy still reads.
 // Text, the accent and the secondary text each hold their contrast on the
 // grounds, and the secondary grounds differ from the canvas.
@@ -121,7 +150,7 @@ func TestPlaybackPageKeepsTheAccentToAFewPixels(t *testing.T) {
 // window sizes. The page does not stay neutral to the point of hiding where
 // the learner is.
 func TestSelectedEntriesCarryTheBrand(t *testing.T) {
-	for _, id := range []string{"gruvbox", "solarized", "rose-pine"} {
+	for _, id := range []string{themeDefault, "gruvbox", "solarized", "rose-pine"} {
 		for _, mode := range []string{appearanceLight, appearanceDark} {
 			for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
 				a := studyApp(t)

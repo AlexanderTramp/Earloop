@@ -7,8 +7,8 @@ import (
 )
 
 // colorPalette is a classic colour scheme: the grounds, the text and the one
-// accent of each appearance, as the scheme defines them, and the other colours
-// of the scheme, which only the theme picker shows. Every ground and the text
+// accent of each appearance, and the supporting colours used for the area
+// roles and the theme picker. Every ground and the text
 // come from one hand-tuned ramp, so a palette is coordinated by construction;
 // the rest of a skin (hover and press fills, hairlines, muted text, shadows) is
 // derived from them by mixing, never invented.
@@ -24,17 +24,18 @@ type tones struct {
 	canvas, sidebar, surface, ink, accent string
 }
 
+// Monokai Pro Light (https://monokai.pro/) uses #E14775 for pink.
+// Darken it for white button labels in both appearances.
+const earloopAccent = "#CD406A"
+
 // colorPalettes are the colour themes after the grayscale, in the order
 // settings shows them. The first is the default.
 var colorPalettes = []colorPalette{
 	{
-		// Earloop's own scheme: a deep orange brand on white paper with a
-		// light gray reading column, and sky, teal, gold and magenta as its
-		// supporting hues.
-		id: "earloop", name: "Earloop",
-		light:  tones{canvas: "#FFFFFF", sidebar: "#F6F5F4", surface: "#FFFFFF", ink: "#1F1B18", accent: "#C45116"},
-		dark:   tones{canvas: "#171513", sidebar: "#1F1C1A", surface: "#252220", ink: "#F3EEE9", accent: "#C45116"},
-		others: []string{"#1B7FD1", "#0E8F86", "#B7850B", "#C0307F"},
+		id: themeDefault, name: "Earloop",
+		light:  tones{canvas: "#FAF4F2", sidebar: "#EDE7E5", surface: "#FEFAF9", ink: "#29242A", accent: earloopAccent},
+		dark:   tones{canvas: "#171513", sidebar: "#1F1C1A", surface: "#252220", ink: "#F3EEE9", accent: earloopAccent},
+		others: []string{"#1C8CA8", "#269D69", "#CC7A0A", "#7058BE"},
 	},
 	{
 		id: "gruvbox", name: "Gruvbox",
@@ -137,7 +138,7 @@ var onAccentText = ui.Hex("#FFFFFF")
 //
 //   - The scheme fixes the canvas, the sidebar, the text and the accent. The
 //     accent is the one strong colour: the main action, what is on or selected,
-//     and progress. The other colours of the scheme stay in the picker.
+//     and progress. The other colours supply the supporting hues.
 //   - Text is nudged, if the scheme's own is quieter than the app allows, to
 //     7:1 on the grounds and the selected fill, and the muted text to 5:1.
 //   - Hover and press fills and hairlines are the sidebar mixed toward the text;
@@ -186,7 +187,11 @@ func (p colorPalette) skinOf(dark bool) skin {
 	if t.surface != "" {
 		s.surface = ui.Hex(t.surface)
 	}
-	s.accentSoft = mix(canvas, accent, accentSoftLight)
+	amount := accentSoftLight
+	if p.id == themeDefault {
+		amount = .10 // Earloop's warm paper already has a pink cast.
+	}
+	s.accentSoft = mix(canvas, accent, amount)
 	s.ink = tuned(toRGB(ui.Hex(t.ink)), black, inkContrast, canvas, s.surface, s.accentSoft)
 	s.inkHover, s.inkActive = mix(s.ink, white.color(), .18), mix(s.ink, white.color(), .32)
 	s.onInk = s.surface

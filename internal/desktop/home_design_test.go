@@ -217,6 +217,53 @@ func TestHomeReviewSeparatesWhatIsDueFromTheBatch(t *testing.T) {
 	}
 }
 
+func TestHomeReviewNotePairsEachCountWithItsAction(t *testing.T) {
+	for _, size := range homeSizes {
+		a := studyApp(t)
+		dueCards(t, a, 1)
+		a.page = pageHome
+		tt := ui.NewTester(a.view, size[0], size[1])
+		tt.SetTitleBar(macBar)
+		settle(tt)
+		center := func(r ui.Rect) float32 { return r.X + r.W/2 }
+		checkPair := func(count, action string) {
+			t.Helper()
+			label, ok := tt.Find(count)
+			b := homeAction(t, tt, action).Bounds
+			if !ok || bottom(label) >= b.Y || bottom(b) > float32(size[1]) {
+				t.Fatalf("%v: %q and %q must be visible in order: %v %v", size, count, action, label, b)
+			}
+			assertNear(t, action, center(b), center(label))
+		}
+		checkPair("1 句到期", "复习 1 句")
+		saveScreenshot(t, tt, "home-review-note", size)
+
+		a.words().Save(wordbook.Word{ID: "short", Word: "short", Meaning: "短的", Sentence: "One short passage."}, time.Now().AddDate(0, 0, -3))
+		a.saveWords()
+		settle(tt)
+		checkPair("1 句到期", "复习 1 句")
+		checkPair("1 个生词到期", "复习 1 个生词")
+		saveScreenshot(t, tt, "home-review-note-both", size)
+		for range len(tt.AccessAll()) {
+			if tt.Focused("复习 1 句") {
+				break
+			}
+			tt.Key(0, ui.KeyTab)
+		}
+		if !tt.Focused("复习 1 句") {
+			t.Fatalf("%v: sentence review is unreachable by Tab", size)
+		}
+		tt.Key(0, ui.KeyTab)
+		if !tt.Focused("复习 1 个生词") {
+			t.Fatalf("%v: word review must follow sentence review", size)
+		}
+		tt.Key(0, ui.KeyEnter)
+		if a.review.words == nil || a.review.words.id() != "short" {
+			t.Fatalf("%v: Enter did not open the word review", size)
+		}
+	}
+}
+
 func TestHomeReviewTellsNothingDueFromWorkDone(t *testing.T) {
 	a := homeActionApp(t)
 	a.page = pageHome

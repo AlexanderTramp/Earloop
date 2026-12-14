@@ -149,6 +149,10 @@ func appTheme() *ui.Theme {
 		t.Focus = withAlpha(accent, .45)
 		t.Scrollbar = ui.RGBA(0, 0, 0, .22)
 	}
+	// The translucent ring loses contrast on Earloop’s tinted selections.
+	if accent == ui.Hex(earloopAccent) {
+		t.Focus = accentText()
+	}
 	t.Radius = radiusControl
 	t.Spacing = space1
 	t.FontSize = fontBody

@@ -138,40 +138,65 @@ func (a *app) homeReviewState(c *ui.Context) (h homeReview, known bool) {
 	return a.homeReviewOn(today), true
 }
 
-// homeReviewCard is the review that is due today: how many sentences and
-// words, and the button that starts a batch of each. It wears the hue of
-// review.
+// homeReviewCard groups each review count with its batch action on one note.
 func (a *app) homeReviewCard(c *ui.Context, h homeReview, stretch bool) {
-	tint := roleOf(roleReview)
-	card := ui.Column(c.Key("home-reviews")).FillWidth().Padding(space5).Gap(space3).Radius(radiusCard).Background(tint.wash).Border(1, withAlpha(tint.fg, .3))
+	tone := roleOf(roleReview)
+	paper := mix(surface, tone.wash, .8)
+	card := ui.Column(c.Key("home-reviews")).FillWidth().Padding(space5).Gap(space5).
+		Justify(ui.Center).Radius(space2, space2, 0, space2).Background(paper)
 	if stretch {
-		card.FillHeight()
+		// Leave room for the tape at the top of the scroll view.
+		card.Grow(1).Margin(space3, 0, 0, 0)
 	}
 	card.Children(func() {
-		homeTag(c, "review-tag", "review", "今日复习", tint.fg)
-		if h.sentences > 0 {
-			a.homeDue(c, "sentences", reviewDueText(h.sentences, "句", h.workedSentences), tint)
+		reviewNoteHeader(c, tone, paper)
+		size := fontHeading
+		if stretch && (h.sentences == 0 || h.words == 0) {
+			size = fontDisplay
 		}
-		if h.words > 0 {
-			a.homeDue(c, "words", reviewDueText(h.words, "个生词", h.workedWords), tint)
+		// Keep a count and its action together if the two batches wrap.
+		item := func(key, count, label, glyph string, start func()) {
+			ui.Column(c.Key(key)).Center().Gap(space4).Children(func() {
+				ui.Text(c, count).FontSize(size).Bold().TextColor(ink).SingleLine()
+				button(c, "start", label, glyph, secondaryButton).Height(heightLarge).
+					BorderColor(withAlpha(tone.fg, .38)).OnClick(start)
+			})
 		}
-		ui.Row(c).FillWidth().Wrap().Gap(space2).Children(func() {
+		ui.Row(c).FillWidth().Wrap().Center().Gap(space5).Children(func() {
 			if h.sentences > 0 {
-				left := len(h.keys)
-				label := reviewAction("句", left, h.sentences, h.resumeSentences)
-				button(c, "home-review-start", label, "headphones", secondaryButton).Height(heightLarge).OnClick(func() { a.startReview(h.keys, true, false) })
+				item("sentences", reviewDueText(h.sentences, "句", h.workedSentences),
+					reviewAction("句", len(h.keys), h.sentences, h.resumeSentences),
+					"headphones", func() { a.startReview(h.keys, true, false) })
 			}
 			if h.words > 0 {
-				label := reviewAction("个生词", len(h.wordIDs), h.words, h.resumeWords)
-				button(c, "home-word-review-start", label, "book", secondaryButton).Height(heightLarge).OnClick(func() { a.startWordReview(h.wordIDs) })
+				item("words", reviewDueText(h.words, "个生词", h.workedWords),
+					reviewAction("个生词", len(h.wordIDs), h.words, h.resumeWords),
+					"book", func() { a.startWordReview(h.wordIDs) })
 			}
 		})
 	})
 }
 
-// homeDue is one line of what is due, its number large in the hue of review.
-func (a *app) homeDue(c *ui.Context, key, text string, tint tint) {
-	ui.Text(c.Key("due-"+key), text).FillWidth().FontSize(fontHeading).Bold().TextColor(tint.fg).MaxLines(1)
+func reviewNoteHeader(c *ui.Context, tone tint, paper ui.Color) {
+	// The tape and turned corner are part of the paper, outside the tab order.
+	ui.Box(c).Attach(ui.AnchorTop, ui.AnchorCenter).Size(4*space5, space4+2).Rotate(-3).
+		Background(withAlpha(tone.bar, .23)).IgnoreInput(true).AccessHidden(true)
+	ui.Box(c).Absolute().Bottom(0).Right(0).Size(space5, space5).Radius(space1, 0, 0, 0).
+		LinearGradient(ui.LinearGradient{Angle: 135, Stops: []ui.GradientStop{
+			{Color: mix(paper, tone.bar, .17), At: 0},
+			{Color: mix(paper, tone.bar, .4), At: .49},
+			{Color: canvas, At: .51},
+		}}).
+		IgnoreInput(true).AccessHidden(true)
+	ui.Row(c).FillWidth().Center().Gap(space3).Children(func() {
+		rule := func() { ui.Box(c).Grow(1).Height(1).Background(withAlpha(tone.fg, .20)) }
+		rule()
+		ui.Row(c).AlignItems(ui.Center).Gap(space2).Children(func() {
+			ui.Icon(c, icons["review"]).Size(space4, space4).TextColor(tone.fg)
+			ui.Text(c, "今日复习").FontSize(fontTitle).Bold().TextColor(tone.fg)
+		})
+		rule()
+	})
 }
 
 // homeReviewIdle is the review when nothing is due: one quiet line that says
