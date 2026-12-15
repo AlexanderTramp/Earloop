@@ -19,12 +19,17 @@ import (
 // store, and rendered controls.
 func studyApp(t *testing.T) *app {
 	t.Helper()
+	return studyAppWithAudio(t, 27)
+}
+
+func studyAppWithAudio(t *testing.T, seconds int) *app {
+	t.Helper()
 	store, err := library.Open(filepath.Join(t.TempDir(), "study.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { store.Close() })
-	wav := append(testWAV(), make([]byte, 26*16000)...)
+	wav := append(testWAV(), make([]byte, (seconds-1)*16000)...)
 	binary.LittleEndian.PutUint32(wav[4:8], uint32(len(wav)-8))
 	binary.LittleEndian.PutUint32(wav[40:44], uint32(len(wav)-44))
 	media := filepath.Join(t.TempDir(), "synthetic-study-silence.wav")

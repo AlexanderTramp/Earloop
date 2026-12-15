@@ -75,7 +75,9 @@ func TestStudyControlsAndCaptionsFitTheWindow(t *testing.T) {
 }
 
 func TestStudySpaceTogglesPlaybackAndPreservesTyping(t *testing.T) {
-	a := lookupApp(t)
+	// Leave ample silence between key events even when headless audio runs
+	// faster than real time. The one-second lookup clip can end before KeyRepeat.
+	a := studyAppWithAudio(t, 600)
 	tt := newTester(a, 1120, 760)
 	tt.KeyDown(ui.KeySpace)
 	if !a.player.Playing() {
