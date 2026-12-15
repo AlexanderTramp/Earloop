@@ -67,6 +67,7 @@ func (a *app) resetEarloop() {
 	a.cancelJobs()
 	a.cancelTranslation()
 	a.cancelRecognition()
+	a.cancelNarration("")
 	a.resetSegmentation()
 	a.stopWordAudio()
 	a.resetShadow()
@@ -101,6 +102,8 @@ func episodeIDs(items []library.Item) []string {
 // were deleted, and loads the defaults the way a first launch does.
 func (a *app) forgetEverything() {
 	a.items, a.current, a.lastPersisted = nil, -1, ""
+	a.documents, a.groups, a.memberships = nil, nil, nil
+	a.docImport, a.reader, a.groupUI = documentImportState{}, documentReaderState{}, materialGroupState{}
 	a.bookmarks, a.analysed = map[string]bool{}, nil
 	a.answer, a.grade, a.revealed, a.draftID = "", nil, false, ""
 	a.learn = learning{}
@@ -127,5 +130,8 @@ func (a *app) forgetEverything() {
 	a.loadProviders()
 	a.seedNCE()
 	a.reloadShows()
+	if err := a.reloadMaterials(); err != nil {
+		a.reportError(err.Error())
+	}
 	a.needsSetup = a.prefs.Region == ""
 }

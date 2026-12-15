@@ -17,7 +17,7 @@ func (a *app) importPage(c *ui.Context) {
 			a.importLinkField(c)
 		})
 		settingsSection(c, "从文件导入", func() {
-			settingRow(c, "本地文件", "", func() {
+			settingRow(c, "本地文件、字幕和文档", "", func() {
 				button(c, "import-files", "添加", "plus", secondaryButton).
 					Label("添加本地文件").Height(heightLarge).Disabled(a.importing).OnClick(a.pickFiles)
 			})
@@ -27,6 +27,7 @@ func (a *app) importPage(c *ui.Context) {
 			})
 		})
 	})
+	a.documentImportModal(c)
 }
 
 func (a *app) importSearchField(c *ui.Context) {

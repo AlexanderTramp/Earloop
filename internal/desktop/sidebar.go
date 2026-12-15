@@ -27,6 +27,7 @@ const (
 	pageProfile
 	pageReviews
 	pageDiscover
+	pageDocument
 )
 
 // settingsTab 表示「设置」下的二级页面；常用的在前：外观、学习、快捷键和订阅，
@@ -105,7 +106,7 @@ func (a *app) navSections() []navSection {
 	return []navSection{
 		{"学习", roleReview, learn},
 		{"资料", roleMaterial, []navEntry{
-			{"open-library", "素材库", "library", a.page == pageLibrary, 0, func() { a.page = pageLibrary }},
+			{"open-library", "素材库", "library", a.page == pageLibrary || a.page == pageDocument, 0, func() { a.page = pageLibrary }},
 			{"open-history", "播放记录", "history", a.page == pageHistory, 0, func() { a.page = pageHistory }},
 		}},
 		{"发现", roleDiscover, []navEntry{

@@ -24,14 +24,19 @@ func libraryItems() []library.Item {
 	return items
 }
 
+func libraryMaterialRows(items []library.Item, query string) ([]materialItem, []materialRow) {
+	materials := (&app{items: items}).materials()
+	return materials, materialRows(materials, query, "", nil, nil, false)
+}
+
 func TestLibraryIsGroupedByKind(t *testing.T) {
-	rows := libraryRows(libraryItems(), "")
+	materials, rows := libraryMaterialRows(libraryItems(), "")
 	var got []string
 	for _, r := range rows {
 		if r.heading != "" {
 			got = append(got, r.heading)
 		} else {
-			got = append(got, libraryItems()[r.index].Episode.ID)
+			got = append(got, materials[r.index].id)
 		}
 	}
 	want := []string{"YouTube", "2", "5", "播客", "3", "小宇宙", "4", "本地文件", "1", "链接", "6"}
@@ -49,11 +54,11 @@ func TestLibraryIsGroupedByKind(t *testing.T) {
 }
 
 func TestLibrarySearchKeepsOnlyGroupsWithMatches(t *testing.T) {
-	rows := libraryRows(libraryItems(), "VIDEO")
+	_, rows := libraryMaterialRows(libraryItems(), "VIDEO")
 	if len(rows) != 3 || rows[0].heading != "YouTube" {
 		t.Fatalf("rows = %+v", rows)
 	}
-	if len(libraryRows(libraryItems(), "没有这个")) != 0 {
+	if _, none := libraryMaterialRows(libraryItems(), "没有这个"); len(none) != 0 {
 		t.Fatal("no match must list nothing")
 	}
 }
@@ -70,7 +75,8 @@ func TestLibraryPageShowsTheGroupHeadings(t *testing.T) {
 }
 
 func TestLibraryCardsFillRowsAndEachGroupStartsOnItsOwnRow(t *testing.T) {
-	grid := libraryGridRows(libraryRows(libraryItems(), ""), 3)
+	_, rows := libraryMaterialRows(libraryItems(), "")
+	grid := materialGridRows(rows, 3)
 	var shape []string
 	for _, row := range grid {
 		if row.heading.heading != "" {
@@ -89,7 +95,7 @@ func TestLibraryCardsFillRowsAndEachGroupStartsOnItsOwnRow(t *testing.T) {
 			t.Fatalf("shape %v, want %v", shape, want)
 		}
 	}
-	for _, row := range libraryGridRows(libraryRows(libraryItems(), ""), 1) {
+	for _, row := range materialGridRows(rows, 1) {
 		if len(row.cards) > 1 {
 			t.Fatalf("one column must hold one card per row: %v", row.cards)
 		}

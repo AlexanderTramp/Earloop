@@ -28,6 +28,7 @@ const (
 	taskSubtitle
 	taskTranslate
 	taskComponent
+	taskNarration
 )
 
 // label is the name of a kind of stage.
@@ -41,6 +42,8 @@ func (k taskKind) label() string {
 		return "字幕"
 	case taskTranslate:
 		return "翻译"
+	case taskNarration:
+		return "朗读"
 	}
 	return "组件"
 }
@@ -216,6 +219,11 @@ func (a *app) taskGroups() []taskGroup {
 			continue
 		}
 		add(taskGroup{key: "job:" + f.key.id, title: f.title, source: f.source, stages: []taskStage{a.failedStage(f)}})
+	}
+	for _, id := range a.narration.order {
+		if g, ok := a.narrationGroup(id); ok {
+			add(g)
+		}
 	}
 	for _, item := range a.items {
 		if g, ok := a.episodeGroup(item); ok {

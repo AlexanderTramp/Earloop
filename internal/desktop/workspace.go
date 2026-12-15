@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"strings"
 
-	"earloop/internal/library"
 	"earloop/internal/source"
 	"earloop/internal/study"
 	"github.com/egoist/mygo/ui"
@@ -114,6 +113,8 @@ func (a *app) content(c *ui.Context) {
 		a.studyPage(c)
 	case pageLibrary:
 		a.libraryPage(c)
+	case pageDocument:
+		a.documentPage(c)
 	case pageHistory:
 		a.historyPage(c)
 	case pageReviews:
@@ -172,11 +173,14 @@ const (
 )
 
 func (a *app) libraryPage(c *ui.Context) {
-	rows := libraryRows(a.items, a.libraryQuery)
-	a.libraryToolbar(c, rows)
-	ui.TextInput(c.Key("library-search"), &a.libraryQuery).Placeholder("搜索标题").Label("已下载搜索").FillWidth().Height(heightLarge)
+	materials := a.materials()
+	a.syncGroupFilter()
+	rows := materialRows(materials, a.libraryQuery, a.groupUI.filter, a.memberships, a.groups, a.groupUI.byGroup)
+	a.libraryToolbar(c, materialVisibleIDs(rows, materials), materials)
+	ui.TextInput(c.Key("library-search"), &a.libraryQuery).Placeholder("搜索标题").Label("搜索素材").FillWidth().Height(heightLarge)
+	a.manageGroups(c)
 	if len(rows) == 0 {
-		if len(a.items) == 0 {
+		if len(materials) == 0 {
 			emptyState(c, "library", "暂无素材", nil)
 		} else {
 			emptyState(c, "search", "没有匹配的内容。", nil)
@@ -187,20 +191,25 @@ func (a *app) libraryPage(c *ui.Context) {
 		note(c, startHint)
 	}
 	cols := a.libraryColumns(c)
-	grid := libraryGridRows(rows, cols)
-	a.libraryList.Key = func(i int) any { return grid[i].key(a.items) }
+	grid := materialGridRows(rows, cols)
+	a.libraryList.Key = func(i int) any { return grid[i].key(materials) }
 	staggeredList(c, "library-list", &a.libraryList, len(grid), 0, func(row int, entry listEntry) {
 		if grid[row].heading.heading != "" {
 			entry.apply(ui.Column(c.Key("library-heading-entry")).FillWidth(), row, 0, 1).Children(func() {
-				a.libraryHeading(c, grid[row].heading)
+				materialHeading(c, grid[row].heading)
 			})
 			return
 		}
 		indices := grid[row].cards
-		cardGrid(c, "library-cards-"+a.items[indices[0]].Episode.ID, cols).Children(func() {
+		cardGrid(c, "library-cards-"+materials[indices[0]].id, cols).Children(func() {
 			for column, i := range indices {
-				el := entry.apply(ui.Box(c.Key("library-row-"+a.items[i].Episode.ID)).FillWidth(), row, column, cols)
-				a.libraryCard(c, el, i)
+				m := materials[i]
+				el := entry.apply(ui.Box(c.Key("library-row-"+m.id)).FillWidth(), row, column, cols)
+				if m.doc {
+					a.documentCard(c, el, m)
+				} else {
+					a.libraryCard(c, el, m.media)
+				}
 			}
 		})
 	}).Grow(1).FillWidth()
@@ -243,53 +252,6 @@ func cardGrid(c *ui.Context, key string, cols int) ui.Element {
 	return ui.Grid(c.Key(key)).Columns(cols).Gap(libraryGap).FillWidth().Margin(0, 0, libraryGap, 0)
 }
 
-// libraryGridRow is a line of the library list: a heading, or up to a row of
-// episode cards (by index in the library).
-type libraryGridRow struct {
-	heading libraryRow
-	cards   []int
-}
-
-func (r libraryGridRow) key(items []library.Item) any {
-	if r.heading.heading != "" {
-		return r.heading.key(items)
-	}
-	return "cards:" + items[r.cards[0]].Episode.ID
-}
-
-// libraryGridRows lays the library rows out in lines of at most cols cards,
-// each group of episodes starting on a line of its own under its heading.
-func libraryGridRows(rows []libraryRow, cols int) []libraryGridRow {
-	var grid []libraryGridRow
-	for _, row := range rows {
-		switch {
-		case row.heading != "":
-			grid = append(grid, libraryGridRow{heading: row})
-		case len(grid) > 0 && len(grid[len(grid)-1].cards) > 0 && len(grid[len(grid)-1].cards) < cols:
-			last := &grid[len(grid)-1]
-			last.cards = append(last.cards, row.index)
-		default:
-			grid = append(grid, libraryGridRow{cards: []int{row.index}})
-		}
-	}
-	return grid
-}
-
-// libraryRow is one line of the library list: a heading that starts a group of
-// episodes, or an episode (by its index in the library).
-type libraryRow struct {
-	heading string
-	count   int
-	index   int
-}
-
-func (r libraryRow) key(items []library.Item) any {
-	if r.heading != "" {
-		return "group:" + r.heading
-	}
-	return items[r.index].Episode.ID
-}
-
 // Kinds of episode, the groups of the library list, in the order they appear.
 const (
 	kindYouTube    = "YouTube"
@@ -315,39 +277,6 @@ func kindOf(ep study.Episode) string {
 	return kindOther
 }
 
-// libraryRows lays out the episodes whose title has the query in it, grouped by
-// kind, each group under a heading with its size; groups without episodes are
-// left out. Episodes keep the library's order within a group.
-func libraryRows(items []library.Item, query string) []libraryRow {
-	query = strings.ToLower(query)
-	groups := map[string][]int{}
-	for i, item := range items {
-		if strings.Contains(strings.ToLower(item.Episode.Title), query) {
-			kind := kindOf(item.Episode)
-			groups[kind] = append(groups[kind], i)
-		}
-	}
-	var rows []libraryRow
-	for _, kind := range kindOrder {
-		if len(groups[kind]) == 0 {
-			continue
-		}
-		rows = append(rows, libraryRow{heading: kind, count: len(groups[kind])})
-		for _, i := range groups[kind] {
-			rows = append(rows, libraryRow{index: i})
-		}
-	}
-	return rows
-}
-
-func (a *app) libraryHeading(c *ui.Context, row libraryRow) {
-	ui.Row(c.Key("library-group-"+row.heading)).FillWidth().Gap(space2).AlignItems(ui.Center).Padding(space4, space1, space2, space1).Children(func() {
-		ui.Text(c, row.heading).FontSize(fontBody).Bold()
-		caption(c, fmt.Sprint(row.count))
-	})
-}
-
-// libraryCards draws one line of episode cards.
 // libraryCard draws an episode of the library: its picture above its title,
 // source and stars. While episodes are being picked, a check box sits on the
 // picture, and a click picks the episode instead of opening it.
@@ -360,8 +289,58 @@ func (a *app) libraryCard(c *ui.Context, el ui.Element, i int) {
 		selected = a.pick.ids[ep.ID]
 		click = func() { a.pick.set(ep.ID, !a.pick.ids[ep.ID]) }
 	}
+	a.materialCard(c, el, ep.ID, ep.Title, selected, "删除这一集？", a.episodeDeleteHint(ep), click, materialCardBody{
+		cover: func() {
+			a.coverThumb(c, a.episodeThumb(ep), "headphones", durationText(episodeSeconds(ep)))
+		},
+		detail: fmt.Sprintf("%02d 句 / %s", len(ep.Segments), sourceLabel(ep)),
+		extra: func() {
+			if v, ok := a.difficultyOf(ep); ok {
+				ui.Row(c).FillWidth().Gap(space1).AlignItems(ui.Center).Children(func() {
+					icon(c, iconName(v.level), 14)
+					caption(c, v.text()).SingleLine()
+				})
+			}
+			a.episodeStarRow(c, "stars-"+ep.ID, ep.ID, 14)
+		},
+	})
+}
+
+// documentCard draws a reading document of the library: its cover glyph above
+// its title and kind. A click opens it, or picks it while episodes and
+// documents are being picked.
+func (a *app) documentCard(c *ui.Context, el ui.Element, m materialItem) {
+	d := a.documents[m.document]
+	selected := false
+	click := func() { a.openDocument(d.ID) }
+	if a.pick.active {
+		selected = a.pick.ids[d.ID]
+		click = func() { a.pick.set(d.ID, !a.pick.ids[d.ID]) }
+	}
+	detail := "文档"
+	if m.synthesized {
+		detail = "文档 · 已合成"
+	}
+	a.materialCard(c, el, d.ID, d.Title, selected, "删除这份文档？", documentDeleteHint, click, materialCardBody{
+		cover:  func() { a.coverThumb(c, "", "book", "") },
+		detail: detail,
+	})
+}
+
+// materialCardBody is what fills the shared cover, title and detail part of a
+// library card; extra draws the media-only lines under the detail.
+type materialCardBody struct {
+	cover  func()
+	detail string
+	extra  func()
+}
+
+// materialCard is the one card shell and body shared by episodes and documents:
+// its cover, title, detail and extra lines, the click that opens or picks it,
+// and the check box, delete control or confirmation veil laid over it.
+func (a *app) materialCard(c *ui.Context, el ui.Element, id, title string, selected bool, question, hint string, click func(), body materialCardBody) {
 	el.Children(func() {
-		card := ui.ButtonBase(c.Key("library-card-"+ep.ID)).Label(ep.Title).FillWidth().Padding(space2).Radius(radiusCard).Background(surface).Border(1, line)
+		card := ui.ButtonBase(c.Key("library-card-"+id)).Label(title).FillWidth().Padding(space2).Radius(radiusCard).Background(surface).Border(1, line)
 		if selected {
 			card.Border(2, ink)
 		} else if card.Hovered() {
@@ -369,35 +348,31 @@ func (a *app) libraryCard(c *ui.Context, el ui.Element, i int) {
 		}
 		card.Children(func() {
 			ui.Column(c).FillWidth().Gap(space2).Children(func() {
-				a.coverThumb(c, a.episodeThumb(ep), "headphones", durationText(episodeSeconds(ep)))
+				body.cover()
 				ui.Column(c).FillWidth().Gap(space1).Padding(0, space1, space1, space1).Children(func() {
-					ui.Text(c, ep.Title).FillWidth().FontSize(fontBody).Bold().LineHeight(lineHeight).MaxLines(2).MinHeight(fontBody * lineHeight * 2).TextAlign(ui.Start)
-					caption(c, fmt.Sprintf("%02d 句 / %s", len(ep.Segments), sourceLabel(ep))).SingleLine()
-					if v, ok := a.difficultyOf(ep); ok {
-						ui.Row(c).FillWidth().Gap(space1).AlignItems(ui.Center).Children(func() {
-							icon(c, iconName(v.level), 14)
-							caption(c, v.text()).SingleLine()
-						})
+					ui.Text(c, title).FillWidth().FontSize(fontBody).Bold().LineHeight(lineHeight).MaxLines(2).MinHeight(fontBody * lineHeight * 2).TextAlign(ui.Start)
+					caption(c, body.detail).SingleLine()
+					if body.extra != nil {
+						body.extra()
 					}
-					a.episodeStarRow(c, "stars-"+ep.ID, ep.ID, 14)
 				})
 			})
 		}).OnClick(click)
 		if a.pick.active {
 			ui.Box(c).Absolute().Left(space3).Top(space3).Background(surface).Radius(radiusControl).Padding(space1).Children(func() {
-				on := a.pick.ids[ep.ID]
-				if ui.Checkbox(c.Key("pick-"+ep.ID), &on, "").Label("选择 " + ep.Title).Changed() {
-					a.pick.set(ep.ID, on)
+				on := a.pick.ids[id]
+				if ui.Checkbox(c.Key("pick-"+id), &on, "").Label("选择 " + title).Changed() {
+					a.pick.set(id, on)
 				}
 			})
 			return
 		}
-		if a.confirmDelete == ep.ID {
-			a.deleteVeil(c, ep)
+		if a.confirmDelete == id {
+			a.deleteVeilFor(c, id, title, question, hint)
 			return
 		}
 		ui.Box(c).Absolute().Right(space3).Top(space3).Background(surface).Radius(radiusControl).Children(func() {
-			a.deleteControl(c, ep)
+			a.deleteControlFor(c, id, title)
 		})
 	})
 }

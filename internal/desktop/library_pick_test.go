@@ -38,7 +38,9 @@ func TestLibraryPicksEpisodesAndDeletesThem(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if len(a.picked(libraryRows(a.items, ""))) != 0 {
+	materials := a.materials()
+	visible := materialVisibleIDs(materialRows(materials, a.libraryQuery, a.groupUI.filter, a.memberships, a.groups, a.groupUI.byGroup), materials)
+	if len(a.pickedIDs(visible)) != 0 {
 		t.Fatalf("picked %v", a.pick.ids)
 	}
 	// Deleting asks first, then deletes the picked ones only.
@@ -71,7 +73,9 @@ func TestLibraryPickIgnoresEpisodesTheSearchHides(t *testing.T) {
 	a.pick.set("mine", true)
 	a.pick.set("own", true)
 	a.libraryQuery = "my own"
-	if got := a.picked(libraryRows(a.items, a.libraryQuery)); len(got) != 1 || got[0] != "own" {
+	materials := a.materials()
+	visible := materialVisibleIDs(materialRows(materials, a.libraryQuery, a.groupUI.filter, a.memberships, a.groups, a.groupUI.byGroup), materials)
+	if got := a.pickedIDs(visible); len(got) != 1 || got[0] != "own" {
 		t.Fatalf("picked = %v", got)
 	}
 }
