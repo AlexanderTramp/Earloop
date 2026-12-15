@@ -44,6 +44,11 @@ func (a *app) documentImportModal(c *ui.Context) {
 						})
 					})
 					a.documentImportGroupsUI(c)
+					settingsSection(c, "封面", func() {
+						settingRow(c, "封面图片", a.importCoverHint(), func() {
+							a.importCoverControl(c, "document-import-cover", "导入封面")
+						})
+					})
 					a.documentImportMediaUI(c)
 					a.documentImportErrorsUI(c)
 				})

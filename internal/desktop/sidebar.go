@@ -103,10 +103,11 @@ func (a *app) navSections() []navSection {
 	if a.prefs.StarMode {
 		learn = append(learn, navEntry{"open-profile", "学习星星", "star", a.page == pageProfile, 0, func() { a.page = pageProfile }})
 	}
+	libraryActive := (a.page == pageLibrary || a.page == pageDocument) && materialFilterGroup(a.groups, a.groupUI.filter) == ""
 	return []navSection{
 		{"学习", roleReview, learn},
 		{"资料", roleMaterial, []navEntry{
-			{"open-library", "素材库", "library", a.page == pageLibrary || a.page == pageDocument, 0, func() { a.page = pageLibrary }},
+			{"open-library", "素材库", "library", libraryActive, 0, func() { a.page = pageLibrary; a.groupUI.filter = "" }},
 			{"open-history", "播放记录", "history", a.page == pageHistory, 0, func() { a.page = pageHistory }},
 		}},
 		{"发现", roleDiscover, []navEntry{
@@ -153,6 +154,9 @@ func (a *app) sidebar(c *ui.Context) {
 					for _, entry := range section.entries {
 						if navEntryItem(c, entry, section.role).Clicked() {
 							entry.open()
+						}
+						if entry.key == "open-library" {
+							a.materialGroupNav(c, section.role)
 						}
 					}
 				}
@@ -399,6 +403,42 @@ func sectionLabel(c *ui.Context, text string, role int) {
 		ui.Box(c).Size(6, 6).Radius(3).Background(roleOf(role).bar)
 		caption(c, text).Bold().TextColor(roleOf(role).fg)
 	})
+}
+
+// materialGroupNav lists the learner's material groups under 素材库 in the
+// resource section. Clicking one opens the library filtered to it.
+func (a *app) materialGroupNav(c *ui.Context, role int) {
+	if len(a.groups) == 0 {
+		return
+	}
+	counts := map[string]int{}
+	for _, m := range a.materials() {
+		if g := a.memberships[m.id]; g != "" {
+			counts[g]++
+		}
+	}
+	filter := ""
+	if a.page == pageLibrary || a.page == pageDocument {
+		filter = materialFilterGroup(a.groups, a.groupUI.filter)
+	}
+	for _, group := range a.groups {
+		id, name := group.ID, group.Name
+		active := filter == id
+		b := sidebarNavStyle(ui.ButtonBase(c.Key("open-material-group-"+id)).Label("打开分组 "+name), active)
+		b.Tooltip(name)
+		b.Children(func() {
+			ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
+				sidebarIcon(c, "folder", iconHue(role, active))
+				ui.Text(c, name).FontSize(fontBody).SingleLine().Grow(1).MinWidth(0).TextAlign(ui.Start)
+				caption(c, fmt.Sprint(counts[id]))
+			})
+		})
+		if b.Clicked() {
+			a.page = pageLibrary
+			a.groupUI.filter = id
+			a.groupUI.byGroup = true
+		}
+	}
 }
 
 func sidebarIcon(c *ui.Context, name string, tone ui.Color) {

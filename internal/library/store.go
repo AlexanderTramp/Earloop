@@ -16,8 +16,8 @@ import (
 	"github.com/egoist/mygo/plugins/sqlite"
 )
 
-// schemaVersion 5 adds text snapshots and optional material groups.
-const schemaVersion = 5
+// schemaVersion 6 adds local cover images for materials.
+const schemaVersion = 6
 
 type Store struct{ db *sqlite.DB }
 type Item struct {
@@ -74,7 +74,8 @@ func Open(path string) (*Store, error) {
 		{SQL: `CREATE TABLE IF NOT EXISTS material_groups(id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE, rank INTEGER NOT NULL)`},
 		{SQL: `CREATE TABLE IF NOT EXISTS material_memberships(material_id TEXT PRIMARY KEY NOT NULL, group_id TEXT NOT NULL)`},
 		{SQL: `CREATE TABLE IF NOT EXISTS reading_documents(id TEXT PRIMARY KEY,title TEXT NOT NULL,file_hash TEXT NOT NULL,body_hash TEXT NOT NULL,snapshot TEXT NOT NULL,sentence_id TEXT NOT NULL DEFAULT '')`},
-		{SQL: `PRAGMA user_version=5`},
+		{SQL: `CREATE TABLE IF NOT EXISTS material_covers(material_id TEXT PRIMARY KEY NOT NULL, file TEXT NOT NULL)`},
+		{SQL: `PRAGMA user_version=6`},
 	}
 	if _, err = db.Transaction(context.Background(), statements); err != nil {
 		db.Close()
@@ -156,6 +157,7 @@ func (s *Store) DeleteEpisode(id string) error {
 		{SQL: `DELETE FROM transcript_versions WHERE episode_id=?`, Args: []any{id}},
 		{SQL: `UPDATE show_items SET episode_id='' WHERE episode_id=?`, Args: []any{id}},
 		{SQL: `DELETE FROM material_memberships WHERE material_id=?`, Args: []any{id}},
+		{SQL: `DELETE FROM material_covers WHERE material_id=?`, Args: []any{id}},
 		{SQL: `DELETE FROM reading_documents WHERE id=?`, Args: []any{id}},
 		{SQL: `DELETE FROM episodes WHERE id=?`, Args: []any{id}},
 	})

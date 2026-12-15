@@ -86,6 +86,9 @@ type app struct {
 	documents           []library.DocumentInfo
 	groups              []library.Group
 	memberships         map[string]string
+	covers              map[string]string
+	importCover         string
+	importCoverFile     string
 	docImport           documentImportState
 	reader              documentReaderState
 	groupUI             materialGroupState
@@ -224,6 +227,8 @@ type app struct {
 	// replaces the download of its page and PDF in tests.
 	worksheet    worksheetState
 	worksheetGet func(context.Context, string) ([]byte, error)
+	// coverPicker replaces the native image dialog in tests.
+	coverPicker func(string) (string, error)
 }
 
 func Run(dataDir, media, subtitle string) (runErr error) {

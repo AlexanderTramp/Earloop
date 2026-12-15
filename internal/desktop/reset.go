@@ -16,7 +16,7 @@ const resetPhrase = "初始化"
 // downloadedFolders are the folders of the data directory that only hold what
 // the app fetched or derived. The tools and models in "tools" are kept, as
 // they are slow to install and hold nothing of the learner's.
-var downloadedFolders = []string{"media", "thumbs", "playable", "logs"}
+var downloadedFolders = []string{"media", "thumbs", "playable", "logs", "covers"}
 
 // resetSettings is the reset section of the data settings: a button, then the
 // question that asks to type the phrase before anything is deleted.
@@ -102,7 +102,8 @@ func episodeIDs(items []library.Item) []string {
 // were deleted, and loads the defaults the way a first launch does.
 func (a *app) forgetEverything() {
 	a.items, a.current, a.lastPersisted = nil, -1, ""
-	a.documents, a.groups, a.memberships = nil, nil, nil
+	a.documents, a.groups, a.memberships, a.covers = nil, nil, nil, nil
+	a.clearImportCover()
 	a.docImport, a.reader, a.groupUI = documentImportState{}, documentReaderState{}, materialGroupState{}
 	a.bookmarks, a.analysed = map[string]bool{}, nil
 	a.answer, a.grade, a.revealed, a.draftID = "", nil, false, ""

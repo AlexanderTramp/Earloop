@@ -51,6 +51,8 @@ type importedEpisode struct {
 	// skipAutoTranslate keeps generated document narration from automatically
 	// starting a full-text translation, which could send the document out.
 	skipAutoTranslate bool
+	// coverFile is a stored cover image name applied to a locally added file.
+	coverFile string
 }
 
 type fetchedShow struct {
@@ -189,6 +191,7 @@ func (a *app) applyOutcome(out outcome) {
 		}
 	}
 	lastEpisode := ""
+	coverUsed := false
 	for i := range out.episodes {
 		imported := &out.episodes[i]
 		existing, ok, err := a.store.Episode(imported.episode.ID)
@@ -207,6 +210,13 @@ func (a *app) applyOutcome(out outcome) {
 		if err := a.store.SaveEpisode(imported.episode); err != nil {
 			a.reportError("素材未保存：" + err.Error())
 			return
+		}
+		if imported.coverFile != "" {
+			if err := a.store.SetMaterialCover(imported.episode.ID, imported.coverFile); err != nil {
+				a.reportError("封面未保存：" + err.Error())
+				return
+			}
+			coverUsed = true
 		}
 		if !ok {
 			if err := a.store.SaveSession(imported.episode.ID, initialSession(imported.episode)); err != nil {
@@ -229,6 +239,12 @@ func (a *app) applyOutcome(out outcome) {
 	}
 	if len(out.episodes) > 0 {
 		summary = append(summary, fmt.Sprintf("已添加 %d 份素材", len(out.episodes)))
+	}
+	if coverUsed {
+		a.clearImportCover()
+		if err := a.reloadMaterials(); err != nil {
+			a.reportError("封面未保存：" + err.Error())
+		}
 	}
 	mark("saved")
 	items, err := a.store.List()
@@ -330,8 +346,9 @@ func (a *app) importPaths(paths []string) {
 		})
 		return
 	}
+	cover := a.importCoverFile
 	a.runImport("正在读取文件…", func(ctx context.Context, report func(string)) (outcome, error) {
-		return a.workPaths(ctx, report, paths)
+		return a.workPathsWithCover(ctx, report, paths, cover)
 	})
 }
 
@@ -354,6 +371,7 @@ func expandDirectories(paths []string) []string {
 }
 
 func (a *app) pickFiles() {
+	cover := a.importCoverFile
 	a.runImport("等待选择文件…", func(ctx context.Context, report func(string)) (outcome, error) {
 		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Parent: a.win, Title: "选择媒体、字幕和文档（可多选）", Message: "同名的 SRT / VTT 会自动配对", Multiple: true,
 			Filters: []mygo.FileFilter{{Name: "媒体、字幕和文档", Extensions: []string{"mp4", "m4v", "mov", "mp3", "m4a", "wav", "aac", "srt", "vtt", "txt", "docx", "pdf"}}}})
@@ -367,7 +385,7 @@ func (a *app) pickFiles() {
 		if len(docs) > 0 {
 			return a.workDocumentImport(ctx, report, docs, rest)
 		}
-		return a.workPaths(ctx, report, paths)
+		return a.workPathsWithCover(ctx, report, paths, cover)
 	})
 }
 
@@ -513,6 +531,10 @@ func (a *app) loadMoreEpisodes(show library.Show) {
 }
 
 func (a *app) workPaths(ctx context.Context, report func(string), paths []string) (outcome, error) {
+	return a.workPathsWithCover(ctx, report, paths, "")
+}
+
+func (a *app) workPathsWithCover(ctx context.Context, report func(string), paths []string, coverFile string) (outcome, error) {
 	pairing := source.PairFiles(paths)
 	var out outcome
 	for _, file := range pairing.OPML {
@@ -538,7 +560,7 @@ func (a *app) workPaths(ctx context.Context, report func(string), paths []string
 			out.problems = append(out.problems, filepath.Base(pair.Media)+"："+err.Error())
 			continue
 		}
-		out.episodes = append(out.episodes, importedEpisode{episode: ep})
+		out.episodes = append(out.episodes, importedEpisode{episode: ep, coverFile: coverFile})
 	}
 	for _, media := range pairing.Unpaired {
 		name := filepath.Base(media)
@@ -546,7 +568,7 @@ func (a *app) workPaths(ctx context.Context, report func(string), paths []string
 		if err == nil {
 			var ep study.Episode
 			if ep, err = a.episodeWith(media, "", "本地文件", found); err == nil {
-				out.episodes = append(out.episodes, importedEpisode{episode: ep})
+				out.episodes = append(out.episodes, importedEpisode{episode: ep, coverFile: coverFile})
 				continue
 			}
 		}

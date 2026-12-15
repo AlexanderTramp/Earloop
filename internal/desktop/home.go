@@ -303,6 +303,9 @@ func (a *app) recentItems(n int) []int {
 // video file when it has none, and for audio the cover of its show. Audio the
 // user imported from a file has no cover.
 func (a *app) episodeThumb(ep study.Episode) string {
+	if cover := a.materialCoverAddress(ep.ID); cover != "" {
+		return cover
+	}
 	from, ok := a.imported[ep.ID]
 	if ok {
 		if cover := videoCover(from.Item); cover != "" {

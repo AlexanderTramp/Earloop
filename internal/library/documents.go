@@ -85,6 +85,7 @@ func (s *Store) DeleteDocument(id string) error {
 	}
 	_, err = s.db.Transaction(context.Background(), []sqlite.Statement{
 		membership(id, ""),
+		{SQL: `DELETE FROM material_covers WHERE material_id=?`, Args: []any{id}},
 		{SQL: `DELETE FROM reading_documents WHERE id=?`, Args: []any{id}},
 	})
 	return err

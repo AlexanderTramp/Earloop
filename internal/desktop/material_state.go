@@ -15,6 +15,10 @@ func (a *app) reloadMaterials() error {
 	if err != nil {
 		return err
 	}
-	a.documents, a.groups, a.memberships = documents, groups, memberships
+	covers, err := a.store.MaterialCovers()
+	if err != nil {
+		return err
+	}
+	a.documents, a.groups, a.memberships, a.covers = documents, groups, memberships, covers
 	return nil
 }

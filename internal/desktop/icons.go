@@ -93,6 +93,7 @@ func init() {
 
 		// Text on the screen: what is heard, read, revealed or corrected.
 		"text":        `<path d="M4 5.5h16M4 10.5h16M4 15.5h11M4 20.5h8"/>`,
+		"image":       `<rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.5" cy="10" r="1.5"/><path d="m4.5 17 4.5-4 3 3 2.5-2 5 4"/>`,
 		"captions":    `<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M7 11h3.5m3 0H17M7 15h5.5m3 0H17"/>`,
 		"eye":         `<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>`,
 		"split":       `<path d="M3 8h6.5m5 0H21M3 16h6.5m5 0H21M12 3.5v17"/>`,

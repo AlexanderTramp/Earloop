@@ -290,6 +290,7 @@ func (a *app) libraryCard(c *ui.Context, el ui.Element, i int) {
 		click = func() { a.pick.set(ep.ID, !a.pick.ids[ep.ID]) }
 	}
 	a.materialCard(c, el, ep.ID, ep.Title, selected, "删除这一集？", a.episodeDeleteHint(ep), click, materialCardBody{
+		coverable: kindOf(ep) == kindLocal,
 		cover: func() {
 			a.coverThumb(c, a.episodeThumb(ep), "headphones", durationText(episodeSeconds(ep)))
 		},
@@ -322,17 +323,19 @@ func (a *app) documentCard(c *ui.Context, el ui.Element, m materialItem) {
 		detail = "文档 · 已合成"
 	}
 	a.materialCard(c, el, d.ID, d.Title, selected, "删除这份文档？", documentDeleteHint, click, materialCardBody{
-		cover:  func() { a.coverThumb(c, "", "book", "") },
-		detail: detail,
+		coverable: true,
+		cover:     func() { a.coverThumb(c, a.materialCoverAddress(d.ID), "book", "") },
+		detail:    detail,
 	})
 }
 
 // materialCardBody is what fills the shared cover, title and detail part of a
 // library card; extra draws the media-only lines under the detail.
 type materialCardBody struct {
-	cover  func()
-	detail string
-	extra  func()
+	coverable bool
+	cover     func()
+	detail    string
+	extra     func()
 }
 
 // materialCard is the one card shell and body shared by episodes and documents:
@@ -372,7 +375,14 @@ func (a *app) materialCard(c *ui.Context, el ui.Element, id, title string, selec
 			return
 		}
 		ui.Box(c).Absolute().Right(space3).Top(space3).Background(surface).Radius(radiusControl).Children(func() {
-			a.deleteControlFor(c, id, title)
+			ui.Row(c).Gap(space1).AlignItems(ui.Center).Children(func() {
+				if body.coverable {
+					if iconAction(c, "material-cover-"+id, "设置封面 "+title, "image").Size(28, 28).Clicked() {
+						a.chooseMaterialCover(id, title)
+					}
+				}
+				a.deleteControlFor(c, id, title)
+			})
 		})
 	})
 }

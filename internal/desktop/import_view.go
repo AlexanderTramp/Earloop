@@ -25,6 +25,9 @@ func (a *app) importPage(c *ui.Context) {
 				button(c, "import-opml", "添加", "plus", secondaryButton).
 					Label("添加 OPML 订阅列表").Height(heightLarge).Disabled(a.importing).OnClick(a.pickOPML)
 			})
+			settingRow(c, "封面图片", a.importCoverHint(), func() {
+				a.importCoverControl(c, "import-cover", "封面图片")
+			})
 		})
 	})
 	a.documentImportModal(c)

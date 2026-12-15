@@ -614,6 +614,8 @@ func (a *app) confirmDocumentImport() {
 	s := &a.docImport
 	included := a.documentImportIncluded()
 	imported := map[string]bool{}
+	cover := a.importCoverFile
+	coverUsed := false
 	failed := map[string]string{}
 	var failures []string
 	for _, item := range s.items {
@@ -629,10 +631,18 @@ func (a *app) confirmDocumentImport() {
 			failures = append(failures, filepath.Base(item.Path)+"：分组不存在")
 			continue
 		}
-		if _, err := a.store.ImportDocument(doc, group); err != nil {
+		id, err := a.store.ImportDocument(doc, group)
+		if err != nil {
 			failed[item.Path] = err.Error()
 			failures = append(failures, filepath.Base(item.Path)+"："+err.Error())
 			continue
+		}
+		if cover != "" {
+			if err := a.store.SetMaterialCover(id, cover); err != nil {
+				a.reportError("封面未保存：" + err.Error())
+			} else {
+				coverUsed = true
+			}
 		}
 		imported[item.Path] = true
 	}
@@ -666,7 +676,16 @@ func (a *app) confirmDocumentImport() {
 		out := *pending
 		out.stay = true
 		out.documentImport = nil
+		if cover != "" {
+			for i := range out.episodes {
+				out.episodes[i].coverFile = cover
+				coverUsed = true
+			}
+		}
 		a.applyOutcome(out)
+	}
+	if coverUsed {
+		a.clearImportCover()
 	}
 	if err := a.reloadMaterials(); err != nil {
 		a.reportError(err.Error())

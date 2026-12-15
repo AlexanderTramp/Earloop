@@ -69,6 +69,9 @@ const framePrefix = "frame:"
 // fetchThumb gets the picture at an address: a frame of a video file for
 // frame: addresses, otherwise a download.
 func (a *app) fetchThumb(url string) ([]byte, error) {
+	if file, ok := strings.CutPrefix(url, coverPrefix); ok {
+		return a.readCoverFile(file)
+	}
 	if media, ok := strings.CutPrefix(url, framePrefix); ok {
 		ffmpeg, found := a.toolbox().Find(tools.FFmpeg)
 		if !found {
