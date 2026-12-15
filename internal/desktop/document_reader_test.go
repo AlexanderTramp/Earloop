@@ -15,6 +15,7 @@ import (
 	"earloop/internal/library"
 	"earloop/internal/speech"
 	"earloop/internal/study"
+	"earloop/internal/tools"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -197,6 +198,7 @@ func TestDocumentReaderWrapsLongSentencesAndKeepsControlsStable(t *testing.T) {
 				texts := []string{"Short first sentence.", long, "Third sentence.", "Fourth sentence."}
 				titleText := "Close reading with a deliberately long lesson title that stays inside the centred column"
 				a, id := readerApp(t, titleText, texts)
+				a.prefs.NarrationVoice = "edge"
 				a.openDocument(id)
 				tt := ui.NewTester(a.view, size[0], size[1])
 				tt.SetDark(dark)
@@ -315,6 +317,7 @@ func TestDocumentReaderSpeechConfirmRetryAndPlay(t *testing.T) {
 			a, id := readerApp(t, "Speech lesson", []string{"A single sentence for narration."})
 			a.prefs = defaultPreferences
 			a.prefs.AutoTranslate = false
+			a.prefs.NarrationVoice = "edge"
 			calls := 0
 			fail := true
 			a.narration.narrate = func(_ context.Context, dir, id string, d document.Document, _ func(context.Context, string) ([]byte, error), progress func(int, int)) (study.Episode, error) {
@@ -371,8 +374,10 @@ func TestDocumentReaderSpeechConfirmRetryAndPlay(t *testing.T) {
 				t.Fatalf("failure state is wrong: calls=%d running=%v failure=%q", calls, running, failure)
 			}
 			retry := readerButton(t, tt, "重试生成朗读")
-			if retry.W != generate.W || !tt.HasText("生成失败") || len(a.items) != 0 {
-				t.Fatalf("retry action is not stable: %+v vs %+v, items=%d", retry, generate, len(a.items))
+			choose := readerButton(t, tt, "更换朗读音色")
+			if retry.H != heightLarge || choose.H != heightLarge || retry.Y != choose.Y ||
+				choose.X+choose.W-retry.X != documentSpeechActionWidth || !tt.HasText("生成失败") || len(a.items) != 0 {
+				t.Fatalf("failure actions are not aligned: retry=%+v choose=%+v items=%d", retry, choose, len(a.items))
 			}
 
 			// Retry succeeds and creates one item with the document ID.
@@ -429,6 +434,15 @@ func TestDocumentReaderSpeechProgressCancelAndLeaveContinues(t *testing.T) {
 	cancel := readerButton(t, tt, "取消生成朗读")
 	if cancel.W != documentSpeechActionWidth || !tt.HasText("正在生成 1 / 3") {
 		t.Fatalf("progress state is wrong: cancel=%+v status=%v", cancel, tt.HasText("正在生成 1 / 3"))
+	}
+	longStatus := "正在准备本地朗读模型与音色，请稍候片刻"
+	a.narration.entries[id].status = longStatus
+	tt.Frame()
+	if r, ok := tt.Find(longStatus); !ok || r.W > documentSpeechActionWidth {
+		t.Fatalf("long status was not clipped to the action width: %+v found=%v", r, ok)
+	}
+	if info, ok := tt.Access(longStatus); !ok || info.Description != longStatus {
+		t.Fatalf("long status lost its tooltip: %+v found=%v", info, ok)
 	}
 	// Leaving the reader leaves the narration running in the background.
 	if err := tt.Click("返回素材库"); err != nil {
@@ -598,6 +612,7 @@ func TestDocumentReaderSpeechRateLimitedHintAndRetry(t *testing.T) {
 				a, id := readerApp(t, "Limited lesson", []string{"One sentence for the limited lesson."})
 				a.prefs = defaultPreferences
 				a.prefs.AutoTranslate = false
+				a.prefs.NarrationVoice = "edge"
 				calls := 0
 				a.narration.narrate = func(_ context.Context, dir, id string, d document.Document, _ func(context.Context, string) ([]byte, error), progress func(int, int)) (study.Episode, error) {
 					calls++
@@ -620,8 +635,10 @@ func TestDocumentReaderSpeechRateLimitedHintAndRetry(t *testing.T) {
 					t.Fatal(err)
 				}
 				retry := readerButton(t, tt, "重试生成朗读")
-				if retry.W != generate.W || retry.H != heightLarge {
-					t.Fatalf("retry action changed size: %+v vs %+v", retry, generate)
+				choose := readerButton(t, tt, "更换朗读音色")
+				if retry.H != heightLarge || choose.H != heightLarge || retry.Y != choose.Y ||
+					choose.X+choose.W-retry.X != documentSpeechActionWidth {
+					t.Fatalf("failure actions changed size: retry=%+v choose=%+v", retry, choose)
 				}
 				if !tt.HasText("请求受限，稍后重试") || tt.HasText("生成失败") {
 					t.Fatalf("rate-limited hint is wrong: %v", tt.Texts())
@@ -644,5 +661,202 @@ func TestDocumentReaderSpeechRateLimitedHintAndRetry(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestDocumentReaderSpeechOfflineConfirmShowsKokoroAndEdgeDisclosure(t *testing.T) {
+	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
+		for _, dark := range []bool{false, true} {
+			theme := "light"
+			if dark {
+				theme = "dark"
+			}
+			t.Run(fmt.Sprintf("%dx%d-%s", size[0], size[1], theme), func(t *testing.T) {
+				a, id := readerApp(t, "Offline lesson", []string{"One sentence for offline reading."})
+				a.prefs = defaultPreferences
+				a.prefs.AutoTranslate = false
+				calls := 0
+				a.narration.narrate = func(_ context.Context, dir, id string, d document.Document, _ func(context.Context, string) ([]byte, error), progress func(int, int)) (study.Episode, error) {
+					calls++
+					return readerFakeNarration(dir, id, d), nil
+				}
+				a.openDocument(id)
+				tt := ui.NewTester(a.view, size[0], size[1])
+				tt.SetDark(dark)
+				tt.Frame()
+
+				if err := tt.Click("生成朗读"); err != nil {
+					t.Fatal(err)
+				}
+				offlineLabels := 0
+				for _, text := range tt.Texts() {
+					if strings.Contains(text, "离线") {
+						offlineLabels++
+					}
+				}
+				if calls != 0 || !a.reader.speech.confirm || offlineLabels != 1 ||
+					tt.HasText("Microsoft Edge 在线朗读会将本文全文逐句发送到在线语音服务，并生成合成音。") {
+					t.Fatalf("offline confirmation is wrong: calls=%d offlineLabels=%d texts=%v", calls, offlineLabels, tt.Texts())
+				}
+				if _, ok := tt.AccessByRole(ui.RoleMenuButton, "朗读音色"); !ok {
+					t.Fatal("confirmation does not reuse the voice menu")
+				}
+				saveScreenshot(t, tt, "document-reader-confirm-offline-"+theme, size)
+
+				// Switching to the online voice shows its disclosure before any request.
+				if err := tt.Click("朗读音色"); err != nil {
+					t.Fatal(err)
+				}
+				if err := tt.ChooseMenuItem(narrationVoiceLabel("edge")); err != nil {
+					t.Fatal(err)
+				}
+				tt.Frame()
+				offlineAfterSwitch := 0
+				for _, text := range tt.Texts() {
+					if strings.Contains(text, "离线") {
+						offlineAfterSwitch++
+					}
+				}
+				if a.prefs.NarrationVoice != "edge" || calls != 0 || offlineAfterSwitch != 0 ||
+					!tt.HasText("Microsoft Edge 在线朗读会将本文全文逐句发送到在线语音服务，并生成合成音。") {
+					t.Fatalf("edge disclosure did not replace offline status: voice=%q calls=%d offline=%d texts=%v", a.prefs.NarrationVoice, calls, offlineAfterSwitch, tt.Texts())
+				}
+				if err := tt.Click("取消生成朗读"); err != nil {
+					t.Fatal(err)
+				}
+				if calls != 0 || a.reader.speech.confirm {
+					t.Fatalf("cancelling sent a request: calls=%d confirm=%v", calls, a.reader.speech.confirm)
+				}
+			})
+		}
+	}
+}
+
+func TestDocumentReaderSpeechFailureChangeVoicePreservesLayoutAndRetry(t *testing.T) {
+	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
+		t.Run(fmt.Sprintf("%dx%d", size[0], size[1]), func(t *testing.T) {
+			a, id := readerApp(t, "Failed speech lesson", []string{"First line for failure.", "Second line."})
+			a.prefs = defaultPreferences
+			a.prefs.AutoTranslate = false
+			calls := 0
+			a.narration.offline.ensureTool = func(_ context.Context, _ string, _ tools.Progress) (string, error) {
+				calls++
+				return "", errors.New("service unavailable")
+			}
+			a.narration.narrate = func(_ context.Context, dir, id string, d document.Document, _ func(context.Context, string) ([]byte, error), progress func(int, int)) (study.Episode, error) {
+				calls++
+				if calls <= 2 {
+					return study.Episode{}, errors.New("service unavailable")
+				}
+				return readerFakeNarration(dir, id, d), nil
+			}
+			a.openDocument(id)
+			tt := ui.NewTester(a.view, size[0], size[1])
+			tt.Frame()
+			titleBefore, ok := tt.Find("Failed speech lesson")
+			if !ok {
+				t.Fatal("title is missing")
+			}
+			sentenceBefore, ok := tt.Find("First line for failure.")
+			if !ok {
+				t.Fatal("sentence is missing")
+			}
+			generate := readerButton(t, tt, "生成朗读")
+			if err := tt.Click("生成朗读"); err != nil {
+				t.Fatal(err)
+			}
+			if err := tt.Click("确认生成朗读"); err != nil {
+				t.Fatal(err)
+			}
+			if calls != 1 || !tt.HasText("生成失败") {
+				t.Fatalf("first failure was not shown: calls=%d texts=%v", calls, tt.Texts())
+			}
+			retry := readerButton(t, tt, "重试生成朗读")
+			choose := readerButton(t, tt, "更换朗读音色")
+			if retry.H != heightLarge || choose.H != heightLarge || retry.Y != choose.Y ||
+				choose.X+choose.W-retry.X != documentSpeechActionWidth ||
+				choose.X+choose.W != generate.X+generate.W {
+				t.Fatalf("failure actions are not one stable row: generate=%+v retry=%+v choose=%+v", generate, retry, choose)
+			}
+			titleFailed, _ := tt.Find("Failed speech lesson")
+			sentenceFailed, _ := tt.Find("First line for failure.")
+			if titleFailed != titleBefore || sentenceFailed != sentenceBefore {
+				t.Fatalf("failure moved the page: title %+v -> %+v, sentence %+v -> %+v",
+					titleBefore, titleFailed, sentenceBefore, sentenceFailed)
+			}
+
+			// Choosing a voice opens the dialog without dropping the failed task.
+			if err := tt.Click("更换朗读音色"); err != nil {
+				t.Fatal(err)
+			}
+			if !a.reader.speech.confirm {
+				t.Fatal("choose did not open the confirmation")
+			}
+			if _, _, running, failure := a.narrationStatus(id); running || failure == "" {
+				t.Fatalf("choose cleared the failed task: running=%v failure=%q", running, failure)
+			}
+			if err := tt.Click("朗读音色"); err != nil {
+				t.Fatal(err)
+			}
+			if err := tt.ChooseMenuItem(narrationVoiceLabel("edge")); err != nil {
+				t.Fatal(err)
+			}
+			tt.Frame()
+			if a.prefs.NarrationVoice != "edge" || calls != 1 ||
+				!tt.HasText("Microsoft Edge 在线朗读会将本文全文逐句发送到在线语音服务，并生成合成音。") {
+				t.Fatalf("edge choice was not disclosed before confirming: voice=%q calls=%d", a.prefs.NarrationVoice, calls)
+			}
+
+			// Cancelling keeps the failed task and its direct retry unchanged.
+			if err := tt.Click("取消生成朗读"); err != nil {
+				t.Fatal(err)
+			}
+			if a.reader.speech.confirm || calls != 1 {
+				t.Fatalf("cancel did not close the dialog cleanly: confirm=%v calls=%d", a.reader.speech.confirm, calls)
+			}
+			if _, _, running, failure := a.narrationStatus(id); running || failure != "service unavailable" {
+				t.Fatalf("cancel lost the failed task: running=%v failure=%q", running, failure)
+			}
+			if got := readerButton(t, tt, "重试生成朗读"); got != retry {
+				t.Fatalf("retry moved after cancel: %+v -> %+v", retry, got)
+			}
+			if got := readerButton(t, tt, "更换朗读音色"); got != choose {
+				t.Fatalf("choose moved after cancel: %+v -> %+v", choose, got)
+			}
+			titleAfterCancel, _ := tt.Find("Failed speech lesson")
+			sentenceAfterCancel, _ := tt.Find("First line for failure.")
+			if titleAfterCancel != titleBefore || sentenceAfterCancel != sentenceBefore {
+				t.Fatalf("cancel moved the page: title %+v -> %+v, sentence %+v -> %+v",
+					titleBefore, titleAfterCancel, sentenceBefore, sentenceAfterCancel)
+			}
+
+			// Direct retry keeps the failed task's original flow.
+			if err := tt.Click("重试生成朗读"); err != nil {
+				t.Fatal(err)
+			}
+			if calls != 2 {
+				t.Fatalf("direct retry calls = %d, want 2", calls)
+			}
+			if _, _, running, failure := a.narrationStatus(id); running || failure == "" {
+				t.Fatalf("direct retry did not end in a failure: running=%v failure=%q", running, failure)
+			}
+
+			// A new choice can now switch to Edge and regenerate after confirming.
+			if err := tt.Click("更换朗读音色"); err != nil {
+				t.Fatal(err)
+			}
+			if !tt.HasText("Microsoft Edge 在线朗读会将本文全文逐句发送到在线语音服务，并生成合成音。") || calls != 2 {
+				t.Fatalf("edge confirmation is wrong before regenerate: calls=%d", calls)
+			}
+			if err := tt.Click("确认生成朗读"); err != nil {
+				t.Fatal(err)
+			}
+			if calls != 3 || len(a.items) != 1 || a.items[0].Episode.ID != id {
+				t.Fatalf("changing voice did not regenerate: calls=%d items=%+v", calls, a.items)
+			}
+			if a.prefs.NarrationVoice != "edge" || a.reader.speech.confirm {
+				t.Fatalf("regenerated state is wrong: voice=%q confirm=%v", a.prefs.NarrationVoice, a.reader.speech.confirm)
+			}
+		})
 	}
 }

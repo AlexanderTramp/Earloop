@@ -32,12 +32,33 @@ const (
 	wavBlockAlign       = 4 // 2 channels * 16-bit PCM
 )
 
+type narrateOptions struct {
+	chunks      func(string) []string
+	partKey     func(string) string
+	cacheMagic  string
+	appendAudio func(context.Context, *wavWriter, []byte) error
+}
+
 // Narrate turns a document's sentences into one PCM WAV file with a matching
 // study episode. Audio is synthesized sentence by sentence and appended to a
 // temporary file, so a failed or cancelled run never publishes a partial WAV.
 // Completed sentence audio is cached under dir/id.parts and reused after a
 // failure; a successful run removes that cache.
 func Narrate(ctx context.Context, dir, id string, d document.Document, synth func(context.Context, string) ([]byte, error), progress func(done, total int)) (study.Episode, error) {
+	if synth == nil {
+		synth = EdgeMP3
+	}
+	return narrate(ctx, dir, id, d, synth, progress, narrateOptions{
+		chunks:     splitSpeechText,
+		partKey:    narrationPartKey,
+		cacheMagic: narrationCacheMagic,
+		appendAudio: func(ctx context.Context, w *wavWriter, audio []byte) error {
+			return w.appendMP3(ctx, audio)
+		},
+	})
+}
+
+func narrate(ctx context.Context, dir, id string, d document.Document, synth func(context.Context, string) ([]byte, error), progress func(done, total int), opt narrateOptions) (study.Episode, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -45,7 +66,7 @@ func Narrate(ctx context.Context, dir, id string, d document.Document, synth fun
 		return study.Episode{}, err
 	}
 	if synth == nil {
-		synth = EdgeMP3
+		return study.Episode{}, errors.New("合成朗读未配置")
 	}
 	if strings.TrimSpace(id) == "" || id != filepath.Base(id) || id == "." || id == ".." {
 		return study.Episode{}, errors.New("朗读媒体标识无效")
@@ -100,15 +121,15 @@ func Narrate(ctx context.Context, dir, id string, d document.Document, synth fun
 			return study.Episode{}, err
 		}
 		startFrame := w.frames
-		for _, chunk := range splitSpeechText(sentence.Text) {
+		for _, chunk := range opt.chunks(sentence.Text) {
 			if err := ctx.Err(); err != nil {
 				return study.Episode{}, err
 			}
-			cachePath := filepath.Join(partsDir, narrationPartKey(chunk)+".part")
+			cachePath := filepath.Join(partsDir, opt.partKey(chunk)+".part")
 			used := false
 			if raw, readErr := os.ReadFile(cachePath); readErr == nil {
-				if audio, valid := readNarrationPart(raw); valid {
-					if err := w.appendMP3(ctx, audio); err == nil {
+				if audio, valid := readNarrationPartWithMagic(raw, opt.cacheMagic); valid {
+					if err := opt.appendAudio(ctx, w, audio); err == nil {
 						used = true
 					} else {
 						if ctx.Err() != nil {
@@ -141,13 +162,13 @@ func Narrate(ctx context.Context, dir, id string, d document.Document, synth fun
 			if len(audio) == 0 {
 				return study.Episode{}, errors.New("合成朗读没有返回音频")
 			}
-			if err := w.appendMP3(ctx, audio); err != nil {
+			if err := opt.appendAudio(ctx, w, audio); err != nil {
 				if ctx.Err() != nil {
 					return study.Episode{}, ctx.Err()
 				}
 				return study.Episode{}, err
 			}
-			if err := writeNarrationPart(cachePath, audio); err != nil {
+			if err := writeNarrationPartWithMagic(cachePath, opt.cacheMagic, audio); err != nil {
 				return study.Episode{}, err
 			}
 		}
@@ -243,7 +264,11 @@ func narrationPartKey(text string) string {
 	return hex.EncodeToString(h.Sum(nil))
 }
 
-func writeNarrationPart(path string, audio []byte) (err error) {
+func writeNarrationPart(path string, audio []byte) error {
+	return writeNarrationPartWithMagic(path, narrationCacheMagic, audio)
+}
+
+func writeNarrationPartWithMagic(path, magic string, audio []byte) (err error) {
 	tmp, err := os.CreateTemp(filepath.Dir(path), ".part-*.tmp")
 	if err != nil {
 		return err
@@ -258,7 +283,7 @@ func writeNarrationPart(path string, audio []byte) (err error) {
 		}
 	}()
 	sum := sha256.Sum256(audio)
-	if _, err = io.WriteString(tmp, narrationCacheMagic); err != nil {
+	if _, err = io.WriteString(tmp, magic); err != nil {
 		return err
 	}
 	if _, err = io.WriteString(tmp, hex.EncodeToString(sum[:])+"\n"); err != nil {
@@ -279,7 +304,11 @@ func writeNarrationPart(path string, audio []byte) (err error) {
 }
 
 func readNarrationPart(raw []byte) ([]byte, bool) {
-	rest, ok := bytes.CutPrefix(raw, []byte(narrationCacheMagic))
+	return readNarrationPartWithMagic(raw, narrationCacheMagic)
+}
+
+func readNarrationPartWithMagic(raw []byte, magic string) ([]byte, bool) {
+	rest, ok := bytes.CutPrefix(raw, []byte(magic))
 	if !ok {
 		return nil, false
 	}

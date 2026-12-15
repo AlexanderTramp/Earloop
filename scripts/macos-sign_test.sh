@@ -290,4 +290,7 @@ if grep -n -E 'keep them|可以保留这些|允许 Earloop 控制 Chrome|automat
 fi
 pass
 
+./scripts/package-offline-speech_test.sh
+pass
+
 printf 'ok %s\n' "$ok"

@@ -399,23 +399,31 @@ func (a *app) translationStage(ep study.Episode) (taskStage, bool) {
 // material that needs them.
 func (a *app) componentGroup() (taskGroup, bool) {
 	g := taskGroup{key: "components", title: "公共组件", source: "应用工具与模型"}
-	if a.components.busy {
-		for _, step := range a.components.steps {
-			if step.ready {
-				continue
-			}
-			stage := taskStage{kind: taskComponent, state: taskQueued, detail: step.label, fraction: unknownProgress}
-			if step.status != "" {
-				stage.state, stage.detail = taskRunning, step.label+" · "+step.status
-				if step.fraction > 0 {
-					stage.fraction = float64(step.fraction)
-				}
-			}
-			if step.err != nil {
-				stage.state, stage.detail = taskFailed, step.label+"："+step.err.Error()
+	for _, step := range a.components.steps {
+		if step.ready {
+			continue
+		}
+		name := step.name
+		if step.err != nil {
+			stage := taskStage{kind: taskComponent, state: taskFailed, detail: step.label + "：" + step.err.Error(), fraction: unknownProgress,
+				dismiss: func() { a.dismissComponentError(name) }}
+			if !a.components.busy {
+				stage.retry = func() { a.retryComponent(name) }
 			}
 			g.stages = append(g.stages, stage)
+			continue
 		}
+		if !a.components.busy || !step.queued {
+			continue
+		}
+		stage := taskStage{kind: taskComponent, state: taskQueued, detail: step.label, fraction: unknownProgress, cancel: step.cancel}
+		if step.status != "" {
+			stage.state, stage.detail = taskRunning, step.label+" · "+step.status
+			if step.fraction > 0 {
+				stage.fraction = float64(step.fraction)
+			}
+		}
+		g.stages = append(g.stages, stage)
 	}
 	switch {
 	case a.model.running:

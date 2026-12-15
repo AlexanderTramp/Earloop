@@ -181,6 +181,10 @@ Earloop 根据练习表现，在页面右下角提供难度调整建议。建议
 
 ![添加素材页提供节目搜索、链接解析、本地文件和 OPML 导入入口](docs/screenshots/import.png)
 
+### 文档离线朗读
+
+应用初始化时自动下载约 334 MB 的离线朗读模型，支持断点续传，取消后再次生成会复用已完成的句子。默认使用美式女声 Heart，可在「设置 → 转写与工具」更换为美式或英式男女声。选择 Microsoft Edge 在线音色不会自动发送文档，只有手动选择并确认后才会发送。
+
 ### BBC 官方练习，在应用里直接做
 
 BBC Learning English 每期都附有一份练习 PDF。Earloop 打开 6 Minute English、Learning English from the News 或 Real Easy English 的一集时，会自动读取这份练习，放进字幕面板的「练习」页签，不用另外打开 PDF、对答案。

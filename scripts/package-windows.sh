@@ -18,8 +18,10 @@ esac
 
 version=$(./scripts/version.sh)
 source ./scripts/package-translation.sh
+source ./scripts/package-offline-speech.sh
 source ./scripts/package-update.sh
 stage_translation windows-amd64 llama-server.exe
+stage_offline_speech windows-amd64
 
 go tool mygo build -platform windows/amd64
 

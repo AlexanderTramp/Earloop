@@ -48,6 +48,9 @@ type importedEpisode struct {
 	// rest is the unfinished download of an episode that began as the start
 	// of its audio; recognition goes on once it is whole.
 	rest *source.Partial
+	// skipAutoTranslate keeps generated document narration from automatically
+	// starting a full-text translation, which could send the document out.
+	skipAutoTranslate bool
 }
 
 type fetchedShow struct {
@@ -270,7 +273,7 @@ func (a *app) applyOutcome(out outcome) {
 	a.refreshOpenShowItems(out.episodes)
 	mark("shows_reloaded")
 	for _, imported := range out.episodes {
-		if a.prefs.AutoTranslate {
+		if a.prefs.AutoTranslate && !imported.skipAutoTranslate {
 			a.queueTranslation(imported.episode.ID)
 		}
 		mark("translation_queued")

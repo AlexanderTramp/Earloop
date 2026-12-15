@@ -36,6 +36,12 @@ func (a *app) updateSettings(c *ui.Context) {
 }
 
 func (a *app) toolSettings(c *ui.Context) {
+	settingsSection(c, "文档朗读", func() {
+		settingRow(c, "朗读音色", "", func() {
+			a.narrationVoiceMenu(c, "narration-voice")
+		})
+		a.narrationModelRow(c)
+	})
 	a.componentSettings(c)
 	settingsSection(c, "自动转写", func() {
 		if settingCheck(c, "transcribe", "没有字幕时自动转写", &a.prefs.Transcribe) {

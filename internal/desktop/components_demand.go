@@ -36,6 +36,10 @@ func componentLabel(name string) string {
 	switch {
 	case name == tools.TranslationModel:
 		return "离线翻译模型"
+	case name == tools.KokoroModel:
+		return "离线朗读模型"
+	case name == tools.SherpaRuntime:
+		return "朗读引擎"
 	case name == tools.CrispASR:
 		return "语音识别引擎"
 	}
@@ -186,7 +190,7 @@ func (a *app) refreshComponents() {
 	if s.busy {
 		return
 	}
-	s.steps = learningComponents(a.prefs.Model, a.prefs.Region)
+	s.steps = a.componentSteps()
 	manager := a.toolbox()
 	for i := range s.steps {
 		_, s.steps[i].ready = manager.Find(s.steps[i].name)
@@ -196,6 +200,13 @@ func (a *app) refreshComponents() {
 // prepareAhead fetches every component and the offline model now, when the
 // learner asks to have them ready.
 func (a *app) prepareAhead() {
+	if a.components.busy {
+		a.components.pendingAll = true
+		if a.wantsOfflineModel() {
+			a.components.pendingOffline = true
+		}
+		return
+	}
 	a.prepareComponents()
 	if a.wantsOfflineModel() {
 		a.downloadOfflineModel()

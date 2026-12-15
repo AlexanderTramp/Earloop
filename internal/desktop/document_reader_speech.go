@@ -111,20 +111,29 @@ func (a *app) documentSpeechAction(c *ui.Context) {
 		})
 		return
 	}
+	entry := a.narration.entries[r.id]
 	done, total, running, failure := a.narrationStatus(r.id)
 	switch {
 	case running:
 		column(func() {
 			button(c, "document-speech-cancel", "取消", "", secondaryButton).
 				Width(documentSpeechActionWidth).Height(heightLarge).Label("取消生成朗读").OnClick(func() { a.cancelNarration(r.id) })
-			caption(c, fmt.Sprintf("正在生成 %d / %d", done, total)).SingleLine().TextAlign(ui.End)
+			status := fmt.Sprintf("正在生成 %d / %d", done, total)
+			if entry != nil && entry.status != "" {
+				status = entry.status
+			}
+			caption(c, status).SingleLine().TextAlign(ui.End).Tooltip(status)
 		})
 	case failure != "":
 		column(func() {
-			button(c, "document-speech-retry", "重试", "refresh", secondaryButton).
-				Width(documentSpeechActionWidth).Height(heightLarge).Label("重试生成朗读").OnClick(func() { a.retryNarration(r.id) })
+			ui.Row(c.Key("document-speech-failure-actions")).FillWidth().Gap(space1).Children(func() {
+				button(c, "document-speech-retry", "重试", "", secondaryButton).
+					Grow(1).Basis(0).Height(heightLarge).Label("重试生成朗读").OnClick(func() { a.retryNarration(r.id) })
+				button(c, "document-speech-choose", "换音色", "", secondaryButton).
+					Grow(1).Basis(0).Height(heightLarge).Label("更换朗读音色").OnClick(a.chooseDocumentSpeechVoice)
+			})
 			text := "生成失败"
-			if entry := a.narration.entries[r.id]; entry != nil && entry.rateLimited {
+			if entry != nil && entry.rateLimited {
 				text = "请求受限，稍后重试"
 			}
 			caption(c, text).SingleLine().TextAlign(ui.End).Tooltip(failure)
@@ -138,6 +147,16 @@ func (a *app) documentSpeechAction(c *ui.Context) {
 	}
 }
 
+// chooseDocumentSpeechVoice opens the confirmation so the learner can choose
+// another voice. It leaves the failed task in place: cancelling keeps the
+// direct retry, while confirming supersedes the old request.
+func (a *app) chooseDocumentSpeechVoice() {
+	if a.reader.id == "" {
+		return
+	}
+	a.reader.speech.confirm = true
+}
+
 // documentSpeechModal discloses that Edge online speech receives the whole
 // document sentence by sentence. Nothing is sent until the learner confirms.
 func (a *app) documentSpeechModal(c *ui.Context) {
@@ -148,7 +167,14 @@ func (a *app) documentSpeechModal(c *ui.Context) {
 	ui.Modal(c.Key("document-speech-confirm"), &s.confirm, func() {
 		ui.Column(c).Width(380).Gap(space4).Children(func() {
 			ui.Text(c, "生成朗读").FontSize(fontHeading).Bold()
-			ui.Text(c, "Microsoft Edge 在线朗读会将本文全文逐句发送到在线语音服务，并生成合成音。").FillWidth().FontSize(fontBody).LineHeight(lineHeight)
+			ui.Row(c.Key("document-speech-voice-row")).FillWidth().Gap(space3).AlignItems(ui.Center).Children(func() {
+				ui.Text(c, "音色").FontSize(fontBody).TextColor(muted)
+				ui.Box(c).Grow(1)
+				a.narrationVoiceMenu(c, "document-speech-voice")
+			})
+			if narrationVoiceID(a.prefs.NarrationVoice) == -1 {
+				ui.Text(c, "Microsoft Edge 在线朗读会将本文全文逐句发送到在线语音服务，并生成合成音。").FillWidth().FontSize(fontBody).LineHeight(lineHeight)
+			}
 			ui.Row(c).Gap(space2).Justify(ui.End).Children(func() {
 				button(c, "document-speech-confirm-cancel", "取消", "", secondaryButton).Height(heightLarge).
 					Label("取消生成朗读").OnClick(func() { s.confirm = false })

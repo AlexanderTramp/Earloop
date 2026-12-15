@@ -14,8 +14,12 @@ type learningComponent struct {
 	status            string
 	source            string
 	ready             bool
+	queued            bool
 	fraction          float32
 	err               error
+	// cancel stops only this component's install when the settings or task
+	// centre offers it.
+	cancel func()
 }
 
 // componentSetup completes installation before automatic imports begin. A
@@ -24,8 +28,13 @@ type componentSetup struct {
 	steps   []learningComponent
 	visible bool
 	busy    bool
+	full    bool
 	cancel  context.CancelFunc
 	after   func()
+	// pendingAll is a full preparation asked for while another one runs, so
+	// the two never download at once and the full request is not lost.
+	pendingAll     bool
+	pendingOffline bool
 }
 
 func (s componentSetup) missing() []string {
@@ -51,46 +60,175 @@ func learningComponents(model, region string) []learningComponent {
 	if model == "" {
 		model = defaultPreferences.Model
 	}
-	return []learningComponent{
+	steps := []learningComponent{
 		{name: tools.FFmpeg, label: "媒体处理", hint: "播放兼容与音频转换"},
 		{name: tools.CrispASR, label: "语音识别", hint: "在本机将音频转成字幕"},
 		{name: "model:" + model, label: "英语识别模型", hint: "Whisper " + model},
 		{name: tools.YtDlp, label: "视频下载", hint: videoDownloadHint(region)},
+		{name: tools.KokoroModel, label: "离线朗读模型", hint: "在本机合成文档朗读"},
 	}
+	if _, bundled := bundledSherpaPath(); !bundled {
+		steps = append(steps, learningComponent{name: tools.SherpaRuntime, label: "朗读引擎", hint: "离线运行文档朗读"})
+	}
+	return steps
+}
+
+// componentSteps are the learning components this build can install here:
+// steps that have no asset on this platform are left out so preparation can
+// finish and the settings list stays truthful.
+func (a *app) componentSteps() []learningComponent {
+	steps := learningComponents(a.prefs.Model, a.prefs.Region)
+	manager := a.toolbox()
+	known := make([]learningComponent, 0, len(steps))
+	for _, step := range steps {
+		if _, ok := manager.Assets[step.name]; !ok {
+			continue
+		}
+		known = append(known, step)
+	}
+	return known
 }
 
 // prepareComponents also runs on upgrade, so missing components are repaired.
 // It checks existing copies first; retry never downloads a completed step.
 func (a *app) prepareComponents() {
-	s := &a.components
-	if s.busy || a.closed {
+	a.startComponents(func(step learningComponent, ready bool) bool { return !ready }, true)
+}
+
+// prepareNarrationComponents prepares only the local narration model and
+// runtime when they are missing. Startup uses it so the default offline
+// narration works without fetching the other learning components.
+func (a *app) prepareNarrationComponents() {
+	a.startComponents(func(step learningComponent, ready bool) bool {
+		if ready {
+			return false
+		}
+		return step.name == tools.KokoroModel || step.name == tools.SherpaRuntime
+	}, false)
+}
+
+// prepareStartupComponents prepares everything when the learner chose to
+// prepare ahead, and otherwise only the missing local narration components in
+// the background.
+func (a *app) prepareStartupComponents() {
+	if a.prefs.PrepareAll {
+		a.prepareAhead()
 		return
 	}
-	s.steps = learningComponents(a.prefs.Model, a.prefs.Region)
-	manager := a.toolbox()
-	for i := range s.steps {
-		_, s.steps[i].ready = manager.Find(s.steps[i].name)
+	a.prepareNarrationComponents()
+}
+
+// retryComponent prepares one failed component again without fetching the
+// other missing ones.
+func (a *app) retryComponent(name string) {
+	a.startComponents(func(step learningComponent, ready bool) bool {
+		return !ready && step.name == name
+	}, false)
+}
+
+// dismissComponentError clears the failure kept for one component.
+func (a *app) dismissComponentError(name string) {
+	for i := range a.components.steps {
+		step := &a.components.steps[i]
+		if step.name == name && !step.ready {
+			step.err, step.status, step.source, step.fraction, step.queued = nil, "", "", 0, false
+		}
 	}
-	steps := append([]learningComponent(nil), s.steps...)
+}
+
+// startComponents runs one preparation pass for the selected missing steps.
+// A full pass requested while another pass runs waits for it to finish instead
+// of starting a second download or losing the settings state.
+func (a *app) startComponents(choose func(learningComponent, bool) bool, full bool) {
+	s := &a.components
+	if a.closed {
+		return
+	}
+	if s.busy {
+		if full && !s.full {
+			s.pendingAll = true
+		}
+		return
+	}
+	s.pendingAll, s.pendingOffline, s.full = false, false, full
+	previous := make(map[string]learningComponent, len(s.steps))
+	for _, step := range s.steps {
+		previous[step.name] = step
+	}
+	steps := a.componentSteps()
+	manager := a.toolbox()
+	queued := 0
+	for i := range steps {
+		if prev, ok := previous[steps[i].name]; ok {
+			steps[i].err = prev.err
+			steps[i].status, steps[i].source, steps[i].fraction = prev.status, prev.source, prev.fraction
+		}
+		_, ready := manager.Find(steps[i].name)
+		steps[i].ready = ready
+		steps[i].queued = false
+		steps[i].cancel = nil
+		if ready {
+			steps[i].err, steps[i].status, steps[i].source, steps[i].fraction = nil, "", "", 0
+			continue
+		}
+		if choose(steps[i], ready) {
+			steps[i].err, steps[i].status, steps[i].source, steps[i].fraction = nil, "", "", 0
+			steps[i].queued = true
+			queued++
+		}
+	}
+	// The worker reads its own copy while UI callbacks update s.steps.
+	run := append([]learningComponent(nil), steps...)
+	s.steps = append([]learningComponent(nil), steps...)
+	if queued == 0 {
+		s.full = false
+		if full {
+			if after := s.after; after != nil {
+				s.after = nil
+				after()
+			}
+		}
+		return
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	s.busy, s.cancel = true, cancel
+	stepContexts := make([]context.Context, len(run))
+	for i := range run {
+		if !run[i].queued {
+			continue
+		}
+		stepCtx, stepCancel := context.WithCancel(ctx)
+		stepContexts[i] = stepCtx
+		run[i].cancel = stepCancel
+		s.steps[i].cancel = stepCancel
+	}
 	a.background(func() {
 		defer cancel()
-		for i, step := range steps {
+		for i, step := range run {
 			if ctx.Err() != nil {
 				return
 			}
-			if step.ready {
+			if !step.queued || step.ready {
+				continue
+			}
+			stepCtx := stepContexts[i]
+			if stepCtx.Err() != nil {
+				a.post(func() {
+					st := &s.steps[i]
+					st.queued, st.err, st.status, st.source, st.fraction = false, nil, "", "", 0
+				})
 				continue
 			}
 			a.post(func() { s.steps[i].status = "正在准备…" })
 			var last time.Time
+			lastLabel := ""
 			var meter downloadMeter
-			_, err := a.ensureToolProgress(ctx, step.name, func(label string, done, total int64) {
-				if done >= 0 && time.Since(last) < 120*time.Millisecond && done != total {
+			_, err := a.ensureToolProgress(stepCtx, step.name, func(label string, done, total int64) {
+				if label == lastLabel && time.Since(last) < 120*time.Millisecond && done != total {
 					return
 				}
 				last = time.Now()
+				lastLabel = label
 				status := label
 				fraction := float32(0)
 				if done < 0 {
@@ -108,16 +246,51 @@ func (a *app) prepareComponents() {
 					}
 				})
 			})
+			if stepCtx.Err() != nil {
+				a.post(func() {
+					st := &s.steps[i]
+					st.queued, st.err, st.status, st.source, st.fraction = false, nil, "", "", 0
+				})
+				continue
+			}
 			a.post(func() {
-				s.steps[i].ready, s.steps[i].err = err == nil, err
-				if err != nil {
+				st := &s.steps[i]
+				st.ready, st.err = err == nil, err
+				st.queued, st.cancel = false, nil
+				if err == nil {
+					st.status, st.source, st.fraction = "", "", 0
+				} else {
 					recordError(a.dataDir, "学习组件准备失败："+err.Error())
 				}
 			})
 		}
 	}, func() {
-		s.busy, s.cancel = false, nil
-		if len(s.missing()) > 0 {
+		for i := range s.steps {
+			if s.steps[i].cancel != nil {
+				s.steps[i].cancel()
+			}
+		}
+		s.busy, s.cancel, s.full = false, nil, false
+		for i := range s.steps {
+			s.steps[i].queued, s.steps[i].cancel = false, nil
+		}
+		if a.closed {
+			return
+		}
+		if s.pendingAll {
+			s.pendingAll = false
+			offline := s.pendingOffline
+			s.pendingOffline = false
+			if offline {
+				a.prepareAhead()
+			} else {
+				a.prepareComponents()
+			}
+			return
+		}
+		// Only a full pass gates what waits for the components; a startup
+		// narration preparation never blocks what runs after setup.
+		if !full || len(s.missing()) > 0 {
 			return
 		}
 		s.visible = false
@@ -128,8 +301,22 @@ func (a *app) prepareComponents() {
 	})
 }
 
+// missingExcluding lists the missing components except the named one.
+func (s componentSetup) missingExcluding(name string) []string {
+	var names []string
+	for _, step := range s.steps {
+		if !step.ready && step.name != name {
+			names = append(names, step.label)
+		}
+	}
+	return names
+}
+
 func (a *app) componentRows(c *ui.Context) {
 	for _, step := range a.components.steps {
+		if step.name == tools.KokoroModel {
+			continue
+		}
 		settingsItem(c, func() { a.componentRow(c, step) })
 	}
 }
@@ -176,10 +363,10 @@ func (a *app) componentSettings(c *ui.Context) {
 		}
 		a.componentRows(c)
 		if a.components.busy {
-			settingsNote(c, "正在准备，完成后即可添加素材。")
+			settingsNote(c, "正在准备组件。")
 			return
 		}
-		if missing := a.components.missing(); len(missing) > 0 {
+		if missing := a.components.missingExcluding(tools.KokoroModel); len(missing) > 0 {
 			settingsItem(c, func() {
 				note(c, "尚未就绪："+strings.Join(missing, "、"))
 				if button(c, "prepare-components", "准备学习组件", "download", primaryButton).Clicked() {
