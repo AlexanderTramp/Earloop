@@ -41,7 +41,11 @@ func documentSpeechFreshSession(s study.Session, ep study.Episode) bool {
 	if s.Mode != "" && s.Mode != study.Watch {
 		return false
 	}
-	if s.Rate != 0 && s.Rate != 1 {
+	freshRate := s.Rate == 0 || s.Rate == 1
+	if isSynthesizedNarration(ep) {
+		freshRate = s.Rate == 0 || s.Rate == narrationPlaybackRate || s.Rate == 1
+	}
+	if !freshRate {
 		return false
 	}
 	if len(ep.Segments) == 0 {

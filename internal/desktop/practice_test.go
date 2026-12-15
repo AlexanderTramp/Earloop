@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"testing"
 
+	"earloop/internal/speech"
 	"earloop/internal/study"
 	"github.com/egoist/mygo/ui"
 )
@@ -304,5 +305,78 @@ func TestPracticeScreenshot(t *testing.T) {
 	defer f.Close()
 	if err := png.Encode(f, tt.Image()); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestNarrationSessionOpensAtSlowerRateAndMigrationKeepsLaterChoices(t *testing.T) {
+	a := newImportTestApp(t, podcastServer(t))
+	ep := practiceEpisode()
+	ep.Source = speech.NarrationSource
+	ep.TranscriptVersion = "narration-v1"
+	a.applyOutcome(outcome{episodes: []importedEpisode{{episode: ep, skipAutoTranslate: true}}})
+	if got := persistedPracticeSession(t, a).Rate; got != narrationPlaybackRate {
+		t.Fatalf("narration session rate = %v, want %v", got, narrationPlaybackRate)
+	}
+
+	// A narration session saved before this default moves once; ordinary
+	// recordings keep their speed.
+	b := newImportTestApp(t, podcastServer(t))
+	legacy := practiceEpisode()
+	legacy.ID, legacy.Source, legacy.TranscriptVersion = "legacy-narration", speech.NarrationSource, "legacy-v1"
+	normal := practiceEpisode()
+	normal.ID, normal.Source, normal.TranscriptVersion = "legacy-media", "本地文件", "legacy-media-v1"
+	for _, item := range []struct {
+		ep  study.Episode
+		ses study.Session
+	}{
+		{legacy, study.Session{Mode: study.Watch, Rate: 1, SegmentID: "a"}},
+		{normal, study.Session{Mode: study.Watch, Rate: 1, SegmentID: "a"}},
+	} {
+		if err := b.store.SaveEpisode(item.ep); err != nil {
+			t.Fatal(err)
+		}
+		if err := b.store.SaveSession(item.ep.ID, item.ses); err != nil {
+			t.Fatal(err)
+		}
+	}
+	items, err := b.store.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.items = items
+	b.migrateNarrationRates()
+	items, err = b.store.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.items = items
+	for _, item := range b.items {
+		want := 1.0
+		if item.Episode.ID == legacy.ID {
+			want = narrationPlaybackRate
+		}
+		if item.Session.Rate != want {
+			t.Fatalf("%s rate = %v, want %v", item.Episode.ID, item.Session.Rate, want)
+		}
+	}
+
+	// After the one-time move, a speed the learner chooses is kept.
+	for i := range b.items {
+		if b.items[i].Episode.ID == legacy.ID {
+			b.items[i].Session.Rate = 1
+			if err := b.store.SaveSession(legacy.ID, b.items[i].Session); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	b.migrateNarrationRates()
+	items, err = b.store.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range items {
+		if item.Episode.ID == legacy.ID && item.Session.Rate != 1 {
+			t.Fatalf("later speed choice was overwritten: %v", item.Session.Rate)
+		}
 	}
 }

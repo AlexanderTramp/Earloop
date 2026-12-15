@@ -22,7 +22,9 @@ import (
 )
 
 const (
-	narrationSource     = "文档 · 合成朗读"
+	// NarrationSource is the Source of episodes made by document narration.
+	NarrationSource     = "文档 · 合成朗读"
+	narrationSource     = NarrationSource
 	narrationVoice      = edgeVoice
 	narrationRate       = "+0%"
 	narrationCacheMagic = "earloop-narrate-v1\n"

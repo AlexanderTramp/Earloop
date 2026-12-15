@@ -414,6 +414,9 @@ func TestDocumentReaderSpeechConfirmRetryAndPlay(t *testing.T) {
 			if a.player == nil || !a.player.Playing() || a.playWhenReady {
 				t.Fatalf("playing the narration did not start playback: player=%v playing=%v ready=%v", a.player, a.player != nil && a.player.Playing(), a.playWhenReady)
 			}
+			if a.item().Session.Rate != narrationPlaybackRate {
+				t.Fatalf("narration playback rate = %v, want %v", a.item().Session.Rate, narrationPlaybackRate)
+			}
 		})
 	}
 }

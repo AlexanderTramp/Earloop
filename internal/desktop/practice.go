@@ -5,9 +5,25 @@ import (
 	"path/filepath"
 	"strings"
 
+	"earloop/internal/speech"
 	"earloop/internal/study"
 	"github.com/egoist/mygo/ui"
 )
+
+// narrationPlaybackRate is the default speed of synthesized narration. Its
+// text has no native speaker timing to refer to, so it opens slower than a
+// recording.
+const narrationPlaybackRate = 0.75
+
+// narrationRateMigrationKey marks the one-time move of existing narration
+// sessions from the old 1× default to narrationPlaybackRate.
+const narrationRateMigrationKey = "narrationRate075"
+
+// isSynthesizedNarration reports whether an episode was made by reading a
+// document aloud.
+func isSynthesizedNarration(ep study.Episode) bool {
+	return ep.Source == speech.NarrationSource
+}
 
 // episodeHasVideo reports whether the imported media carries a picture, so
 // practice shows that video rather than the audio artwork.
@@ -63,12 +79,40 @@ func (a *app) replayPractice() {
 // initialSession is where a newly imported episode opens: at its first
 // sentence, in the watching mode.
 func initialSession(ep study.Episode) study.Session {
-	session := study.Session{Mode: study.Watch, Rate: 1}
+	rate := 1.0
+	if isSynthesizedNarration(ep) {
+		rate = narrationPlaybackRate
+	}
+	session := study.Session{Mode: study.Watch, Rate: rate}
 	if len(ep.Segments) > 0 {
 		session.SegmentID = ep.Segments[0].ID
 		session.Position = ep.Segments[0].Start
 	}
 	return session
+}
+
+// migrateNarrationRates moves existing synthesized narration sessions once
+// from the old 1× default to narrationPlaybackRate. A speed chosen later by
+// the learner is kept.
+func (a *app) migrateNarrationRates() {
+	if a.store == nil {
+		return
+	}
+	if done, err := a.store.Get(narrationRateMigrationKey); err != nil || done != "" {
+		return
+	}
+	for i := range a.items {
+		item := &a.items[i]
+		if !isSynthesizedNarration(item.Episode) || item.Session.Rate != 1 {
+			continue
+		}
+		item.Session.Rate = narrationPlaybackRate
+		if err := a.store.SaveSession(item.Episode.ID, item.Session); err != nil {
+			a.reportError("朗读语速未保存：" + err.Error())
+			return
+		}
+	}
+	_ = a.store.Set(narrationRateMigrationKey, "1")
 }
 
 func (a *app) persistPractice() {

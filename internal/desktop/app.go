@@ -253,6 +253,7 @@ func Run(dataDir, media, subtitle string) (runErr error) {
 	if err := a.reloadMaterials(); err != nil {
 		return err
 	}
+	a.migrateNarrationRates()
 	a.bili = newBiliLogin()
 	a.resolver.BiliCache = a.cachedBiliFeed
 	a.resolver.BiliTool = func(ctx context.Context) (string, error) { return a.ensureTool(ctx, func(string) {}, tools.YtDlp) }
