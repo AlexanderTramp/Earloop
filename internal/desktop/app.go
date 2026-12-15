@@ -250,6 +250,10 @@ func Run(dataDir, media, subtitle string) (runErr error) {
 		return err
 	}
 	a := &app{store: store, dataDir: dataDir, resolver: source.NewResolver(), items: items, current: -1, page: pageHome, bookmarks: map[string]bool{}, youtube: newYouTubeLogin(), speak: newSpeaker(), edgeSpeak: speakWithEdge}
+	if backup := store.NewerBackup(); backup != "" {
+		recordError(dataDir, "学习记录来自较新版本，已备份原记录并以空白记录启动："+backup)
+		a.err = "学习记录来自较新版本，已备份原记录并以空白记录启动"
+	}
 	if err := a.reloadMaterials(); err != nil {
 		return err
 	}
