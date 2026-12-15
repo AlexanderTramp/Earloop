@@ -16,8 +16,8 @@ import (
 	"github.com/egoist/mygo/plugins/sqlite"
 )
 
-// schemaVersion 4 adds sentence review alongside existing dictation attempts.
-const schemaVersion = 4
+// schemaVersion 5 adds text snapshots and optional material groups.
+const schemaVersion = 5
 
 type Store struct{ db *sqlite.DB }
 type Item struct {
@@ -71,7 +71,10 @@ func Open(path string) (*Store, error) {
 		{SQL: `CREATE TABLE IF NOT EXISTS ai_usage(day TEXT NOT NULL, provider TEXT NOT NULL, model TEXT NOT NULL, task TEXT NOT NULL, calls INTEGER NOT NULL, prompt_tokens INTEGER NOT NULL, completion_tokens INTEGER NOT NULL, PRIMARY KEY(day,provider,model,task))`},
 		{SQL: `CREATE TABLE IF NOT EXISTS learning(episode_id TEXT PRIMARY KEY, document TEXT NOT NULL)`},
 		{SQL: `CREATE TABLE IF NOT EXISTS stars(episode_id TEXT NOT NULL, ability TEXT NOT NULL, day TEXT NOT NULL, earned_at INTEGER NOT NULL, PRIMARY KEY(episode_id,ability))`},
-		{SQL: `PRAGMA user_version=4`},
+		{SQL: `CREATE TABLE IF NOT EXISTS material_groups(id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE, rank INTEGER NOT NULL)`},
+		{SQL: `CREATE TABLE IF NOT EXISTS material_memberships(material_id TEXT PRIMARY KEY NOT NULL, group_id TEXT NOT NULL)`},
+		{SQL: `CREATE TABLE IF NOT EXISTS reading_documents(id TEXT PRIMARY KEY,title TEXT NOT NULL,file_hash TEXT NOT NULL,body_hash TEXT NOT NULL,snapshot TEXT NOT NULL,sentence_id TEXT NOT NULL DEFAULT '')`},
+		{SQL: `PRAGMA user_version=5`},
 	}
 	if _, err = db.Transaction(context.Background(), statements); err != nil {
 		db.Close()
@@ -134,8 +137,9 @@ func (s *Store) Episode(id string) (study.Episode, bool, error) {
 
 // DeleteEpisode removes an episode with its transcript versions, study
 // session, learning progress, dictation attempts, bookmarks, saved grammar
-// analyses and collected entries of the content analysis. Stars stay: they are
-// earned, and the episode's progress is not what they are. A subscription
+// analyses and collected entries of the content analysis. A reading document
+// whose ID is shared with synthetic narration is removed too. Stars stay: they
+// are earned, and the episode's progress is not what they are. A subscription
 // episode that became it is listed as not imported again. Cached AI answers
 // are keyed by content and left alone.
 func (s *Store) DeleteEpisode(id string) error {
@@ -151,6 +155,8 @@ func (s *Store) DeleteEpisode(id string) error {
 		{SQL: `DELETE FROM settings WHERE key=?`, Args: []any{worksheetProgressKey(id)}},
 		{SQL: `DELETE FROM transcript_versions WHERE episode_id=?`, Args: []any{id}},
 		{SQL: `UPDATE show_items SET episode_id='' WHERE episode_id=?`, Args: []any{id}},
+		{SQL: `DELETE FROM material_memberships WHERE material_id=?`, Args: []any{id}},
+		{SQL: `DELETE FROM reading_documents WHERE id=?`, Args: []any{id}},
 		{SQL: `DELETE FROM episodes WHERE id=?`, Args: []any{id}},
 	})
 	return err

@@ -74,13 +74,22 @@ type app struct {
 	toolMu sync.Mutex
 	jobs   []*importJob
 	// imported maps a library episode to the subscription listing it came from.
-	imported            map[string]library.RecentItem
-	fakeTranslator      translate.Translator
-	model               modelDownload
-	win                 *mygo.Window
-	store               *library.Store
-	items               []library.Item
-	current             int
+	imported       map[string]library.RecentItem
+	fakeTranslator translate.Translator
+	model          modelDownload
+	win            *mygo.Window
+	store          *library.Store
+	items          []library.Item
+	current        int
+	// documents, groups and memberships are the library's reading documents
+	// and material groups, reloaded by reloadMaterials.
+	documents           []library.DocumentInfo
+	groups              []library.Group
+	memberships         map[string]string
+	docImport           documentImportState
+	reader              documentReaderState
+	groupUI             materialGroupState
+	narration           narrationState
 	player              *playback.Player
 	playerOpened        time.Time
 	converting          string // id of the episode whose audio is being converted for playback
@@ -236,6 +245,9 @@ func Run(dataDir, media, subtitle string) (runErr error) {
 		return err
 	}
 	a := &app{store: store, dataDir: dataDir, resolver: source.NewResolver(), items: items, current: -1, page: pageHome, bookmarks: map[string]bool{}, youtube: newYouTubeLogin(), speak: newSpeaker(), edgeSpeak: speakWithEdge}
+	if err := a.reloadMaterials(); err != nil {
+		return err
+	}
 	a.bili = newBiliLogin()
 	a.resolver.BiliCache = a.cachedBiliFeed
 	a.resolver.BiliTool = func(ctx context.Context) (string, error) { return a.ensureTool(ctx, func(string) {}, tools.YtDlp) }
@@ -403,6 +415,7 @@ func (a *app) close() {
 	a.cancelTranslation()
 	a.cancelOfflineModel()
 	a.cancelRecognition()
+	a.cancelNarration("")
 	a.stopWordAudio()
 	a.resetShadow()
 	if a.stopAutoUpdate != nil {

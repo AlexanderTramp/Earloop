@@ -75,6 +75,9 @@ type outcome struct {
 	// message replaces the generated summary when the work produced no
 	// content, such as installing a tool.
 	message string
+	// documentImport carries parsed documents and any prepared media from the
+	// same selection; they wait for confirmation in the preview.
+	documentImport *documentImportPayload
 }
 
 // runImport runs work on a goroutine and applies its outcome on the UI thread.
@@ -136,6 +139,10 @@ func (a *app) refreshOpenShowItems(imported []importedEpisode) {
 // applyOutcome stores an import result on the UI thread and moves to the most
 // relevant page: the study page for new episodes, otherwise the show.
 func (a *app) applyOutcome(out outcome) {
+	if out.documentImport != nil {
+		a.applyDocumentImportPayload(out.documentImport)
+		return
+	}
 	// The UI thread builds no frames while this runs, so its length is logged,
 	// with where it went.
 	started := time.Now()
@@ -312,6 +319,14 @@ func (a *app) applyOutcome(out outcome) {
 // importPaths handles files chosen in a dialog or dropped on the window.
 func (a *app) importPaths(paths []string) {
 	paths = expandDirectories(paths)
+	docs, rest := splitDocumentImportPaths(paths)
+	if len(docs) > 0 {
+		a.page = pageImport
+		a.runImport("正在解析文档…", func(ctx context.Context, report func(string)) (outcome, error) {
+			return a.workDocumentImport(ctx, report, docs, rest)
+		})
+		return
+	}
 	a.runImport("正在读取文件…", func(ctx context.Context, report func(string)) (outcome, error) {
 		return a.workPaths(ctx, report, paths)
 	})
@@ -337,13 +352,17 @@ func expandDirectories(paths []string) []string {
 
 func (a *app) pickFiles() {
 	a.runImport("等待选择文件…", func(ctx context.Context, report func(string)) (outcome, error) {
-		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Parent: a.win, Title: "选择媒体和配套字幕（可多选）", Message: "同名的 SRT / VTT 会自动配对", Multiple: true,
-			Filters: []mygo.FileFilter{{Name: "媒体和字幕", Extensions: []string{"mp4", "m4v", "mov", "mp3", "m4a", "wav", "aac", "srt", "vtt"}}}})
+		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Parent: a.win, Title: "选择媒体、字幕和文档（可多选）", Message: "同名的 SRT / VTT 会自动配对", Multiple: true,
+			Filters: []mygo.FileFilter{{Name: "媒体、字幕和文档", Extensions: []string{"mp4", "m4v", "mov", "mp3", "m4a", "wav", "aac", "srt", "vtt", "txt", "docx", "pdf"}}}})
 		if err != nil {
 			return outcome{}, err
 		}
 		if len(paths) == 0 {
 			return outcome{}, errNoSelection
+		}
+		docs, rest := splitDocumentImportPaths(paths)
+		if len(docs) > 0 {
+			return a.workDocumentImport(ctx, report, docs, rest)
 		}
 		return a.workPaths(ctx, report, paths)
 	})
