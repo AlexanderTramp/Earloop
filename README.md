@@ -323,7 +323,7 @@ go test ./... -count=1
 
 开发模式默认不含离线翻译引擎，设置页不显示「离线翻译模型」。运行 `scripts/dev-translation.sh` 可把当前平台的 llama.cpp 运行时放入 `resources/<平台>/offline-translation`（已被 `.gitignore` 忽略），重启 `go tool mygo dev` 后生效。打包脚本会暂存并恢复该目录。
 
-推送 `main` 会运行 CI。发版前将 `mygo.json` 和 `internal/desktop/settings_view.go` 改为相同的版本号，在 [CHANGELOG.md](CHANGELOG.md) 的 `## v版本号` 标题下填写本版中文更新说明，再推送对应的标签。Release 校验版本后，在打包的同时等待同一提交的 CI 结果。检查和打包均通过后才会发布。详见[使用与开发说明](docs/details.md#开发与发布)。
+推送 `main` 会运行 CI。发版前将 `mygo.json` 和 `internal/desktop/version.go` 改为相同的版本号，在 [CHANGELOG.md](CHANGELOG.md) 的 `## v版本号` 标题下填写本版中文更新说明，再推送对应的标签。Release 校验版本后，在打包的同时等待同一提交的 CI 结果。检查和打包均通过后才会发布。详见[使用与开发说明](docs/details.md#开发与发布)。
 
 ## Star 增长
 

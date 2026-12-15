@@ -92,7 +92,7 @@ func (a *app) appUpdateSettings(c *ui.Context) {
 		case state.checked && release.Newer:
 			a.appUpdateOffer(c, release, inPlace)
 		case state.checked && state.err == "":
-			settingsNote(c, "当前已是最新版本（v"+appVersion+"）。")
+			settingsNote(c, "当前已是最新版本（v"+appVersion()+"）。")
 		}
 	})
 }
@@ -113,7 +113,7 @@ func (a *app) appUpdateOffer(c *ui.Context, release appupdate.Release, inPlace b
 			button(c, "install-app-update", "正在更新…", "", primaryButton).Height(heightControl).Disabled(true)
 		})
 	default:
-		settingRow(c, "发现新版本 "+version, "当前版本 v"+appVersion, func() {
+		settingRow(c, "发现新版本 "+version, "当前版本 v"+appVersion(), func() {
 			ui.Row(c).Gap(space2).Children(func() {
 				if button(c, "app-update-notes", "更新说明", "", secondaryButton).Clicked() {
 					a.openAppRelease(release.URL)
@@ -179,7 +179,7 @@ func (a *app) checkAppUpdate() {
 	check := a.appUpdate.check
 	if check == nil {
 		client := appupdate.Client{HTTP: netx.NewClient()}
-		check = func(ctx context.Context) (appupdate.Release, error) { return client.Check(ctx, appVersion) }
+		check = func(ctx context.Context) (appupdate.Release, error) { return client.Check(ctx, appVersion()) }
 	}
 	var release appupdate.Release
 	var err error

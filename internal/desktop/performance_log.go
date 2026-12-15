@@ -59,7 +59,7 @@ func (a *app) logPerformance(entry performanceLogEntry) {
 		return
 	}
 	entry.Time = time.Now()
-	entry.AppVersion = appVersion
+	entry.AppVersion = appVersion()
 	entry.Device = errorLogDevice{OS: runtime.GOOS, OSVersion: logOSVersion(), Architecture: runtime.GOARCH, LogicalCPUs: runtime.NumCPU()}
 	entry.Title = redactPerformanceText(entry.Title)
 	entry.Media = redactPerformanceText(entry.Media)

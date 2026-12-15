@@ -10,8 +10,6 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-const appVersion = "1.1.14"
-
 // settingsPage 渲染设置：顶部是二级页面的分类标签，其下是当前页面的表单。
 func (a *app) settingsPage(c *ui.Context) {
 	ui.Column(c).Grow(1).FillWidth().Gap(space4).Children(func() {
@@ -74,7 +72,7 @@ func (a *app) dataSettings(c *ui.Context) {
 
 func (a *app) aboutSettings(c *ui.Context) {
 	settingsSection(c, "版本", func() {
-		settingRow(c, "应用版本", "", func() { ui.Text(c, appVersion).Font("monospace").FontSize(fontSmall) })
+		settingRow(c, "应用版本", "", func() { ui.Text(c, appVersion()).Font("monospace").FontSize(fontSmall) })
 		settingRow(c, "MyGo", "", func() { ui.Text(c, mygoVersion()).Font("monospace").FontSize(fontSmall) })
 	})
 	dictionarySources(c)

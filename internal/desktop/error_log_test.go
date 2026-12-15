@@ -33,7 +33,7 @@ func TestErrorLogKeepsSeparateOccurrencesAndRedactsCredentials(t *testing.T) {
 		if err := decoder.Decode(&entry); err != nil {
 			t.Fatal(err)
 		}
-		if entry.Time.Before(start) || entry.Time.After(time.Now()) || entry.AppVersion != appVersion ||
+		if entry.Time.Before(start) || entry.Time.After(time.Now()) || entry.AppVersion != appVersion() ||
 			entry.Device.OS != runtime.GOOS || entry.Device.Architecture != runtime.GOARCH || entry.Device.LogicalCPUs < 1 {
 			t.Fatalf("missing time or device information: %+v", entry)
 		}

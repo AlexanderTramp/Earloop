@@ -57,11 +57,11 @@ func TestAppUpdateEntryAndRetry(t *testing.T) {
 func TestAppUpdateCurrentVersionAndBrowserFailure(t *testing.T) {
 	a := &app{}
 	a.appUpdate.check = func(context.Context) (appupdate.Release, error) {
-		return appupdate.Release{Version: appVersion}, nil
+		return appupdate.Release{Version: appVersion()}, nil
 	}
 	a.checkAppUpdate()
 	tester := ui.NewTester(a.aboutSettings, 800, 650)
-	if !tester.HasText("当前已是最新版本（v" + appVersion + "）。") {
+	if !tester.HasText("当前已是最新版本（v" + appVersion() + "）。") {
 		t.Fatal("current version status is missing")
 	}
 	a.appUpdate.open = func(string) error { return errors.New("no browser") }
@@ -182,7 +182,7 @@ func TestSettingsLabelAndHintShareALine(t *testing.T) {
 	if !ok1 || !ok2 || !ok3 || check.X < label.X+label.W || open.X < check.X+check.W {
 		t.Fatalf("the buttons sit at the right of the label: %+v %+v %+v", label, check, open)
 	}
-	found, ok := tt.Find("发现新版本 v0.9.0  当前版本 v" + appVersion)
+	found, ok := tt.Find("发现新版本 v0.9.0  当前版本 v" + appVersion())
 	if !ok {
 		t.Fatalf("found line missing: %v", tt.Texts())
 	}

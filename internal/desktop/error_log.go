@@ -49,7 +49,7 @@ func recordError(dataDir, message string) {
 	}
 	entry := errorLogEntry{
 		Time:       time.Now(),
-		AppVersion: appVersion,
+		AppVersion: appVersion(),
 		Device:     errorLogDevice{OS: runtime.GOOS, OSVersion: logOSVersion(), Architecture: runtime.GOARCH, LogicalCPUs: runtime.NumCPU()},
 		Message:    logCredential.ReplaceAllString(logURL.ReplaceAllStringFunc(message, redactLogURL), "[redacted]"),
 	}
