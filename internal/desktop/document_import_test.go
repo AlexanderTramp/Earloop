@@ -738,6 +738,37 @@ func TestDocumentImportDeduplicatesPathsAndDisambiguatesSameNames(t *testing.T) 
 	if _, ok := tt.AccessByRole(ui.RoleTextField, "标题 Lesson (A)"); !ok {
 		t.Fatal("expanded candidates need unique fields")
 	}
+	// While editing a candidate, controls that could hide its editor are disabled.
+	documentImportClickRole(t, tt, ui.RoleMenuButton, "分组 Lesson (A)")
+	if err := tt.ChooseMenuItem("新建分组…"); err != nil {
+		t.Fatal(err)
+	}
+	documentImportFrames(tt)
+	if !a.docImport.groupEditor.active {
+		t.Fatal("item editor did not open")
+	}
+	if b, ok := tt.AccessByRole(ui.RoleMenuButton, "主文本"); !ok || !b.Disabled {
+		t.Fatalf("main text control must be disabled while editing: %+v %v", b, ok)
+	}
+	if b, ok := tt.AccessByRole(ui.RoleButton, "收起对比 2 份"); !ok || !b.Disabled {
+		t.Fatalf("collapse control must be disabled while editing: %+v %v", b, ok)
+	}
+	if err := tt.Click("分别保留"); err == nil {
+		documentImportFrames(tt)
+	}
+	if a.docImport.items[a.docImport.indexOf(pathA)].Group != "" || a.docImport.groupEditor.path != pathA {
+		t.Fatalf("mode control changed state while editing: %+v", a.docImport.groupEditor)
+	}
+	if _, ok := tt.AccessByRole(ui.RoleTextField, "新分组名称"); !ok {
+		t.Fatal("editing controls hid the active item editor")
+	}
+	if _, ok := tt.AccessByRole(ui.RoleTextField, "标题 Lesson (A)"); !ok {
+		t.Fatal("the edited candidate disappeared while editing")
+	}
+	documentImportClickRole(t, tt, ui.RoleButton, "取消新建分组")
+	if b, ok := tt.AccessByRole(ui.RoleButton, "收起对比 2 份"); !ok || b.Disabled {
+		t.Fatalf("collapse control stayed disabled after cancel: %+v %v", b, ok)
+	}
 }
 
 func TestDocumentImportCancelLastFailedDocKeepsMixedMediaConfirmable(t *testing.T) {
@@ -787,5 +818,338 @@ func TestDocumentImportCancelLastFailedDocKeepsMixedMediaConfirmable(t *testing.
 	}
 	if docs, err := a.store.Documents(); err != nil || len(docs) != 0 {
 		t.Fatalf("the cancelled document was imported: %+v %v", docs, err)
+	}
+}
+
+func documentGroupID(t *testing.T, a *app, name string) string {
+	t.Helper()
+	for _, group := range a.groups {
+		if group.Name == name {
+			return group.ID
+		}
+	}
+	t.Fatalf("group %q not found: %+v", name, a.groups)
+	return ""
+}
+
+func TestDocumentImportGroupCreationBatchAndSingle(t *testing.T) {
+	a := newDocumentImportApp(t, "精读", "听力")
+	dir := t.TempDir()
+	one := docImportTXT(t, dir, "One.txt", "First body.")
+	two := docImportTXT(t, dir, "Two.txt", "Second body.")
+	a.importPaths([]string{one, two})
+	tt := ui.NewTester(a.view, 1340, 900)
+	documentImportFrames(tt)
+
+	// Keep one item in its own group; a later batch choice must not overwrite it.
+	documentImportClickRole(t, tt, ui.RoleMenuButton, "分组 Two")
+	if err := tt.ChooseMenuItem("听力"); err != nil {
+		t.Fatal(err)
+	}
+	documentImportFrames(tt)
+	listeningID := documentGroupID(t, a, "听力")
+	twoItem := &a.docImport.items[a.docImport.indexOf(two)]
+	if twoItem.UseBatch || twoItem.Group != listeningID {
+		t.Fatalf("single item group was not kept: %+v", twoItem)
+	}
+	documentImportReplace(t, tt, "标题 One", "Own Title")
+	documentImportReplace(t, tt, "课程序号 One", "7")
+
+	documentImportClickRole(t, tt, ui.RoleMenuButton, "批量分组")
+	if err := tt.ChooseMenuItem("新建分组…"); err != nil {
+		t.Fatal(err)
+	}
+	documentImportFrames(tt)
+	if !a.docImport.groupEditor.active || a.docImport.groupEditor.path != "" {
+		t.Fatalf("batch editor did not open: %+v", a.docImport.groupEditor)
+	}
+	if !tt.Focused("新分组名称") {
+		t.Fatal("the inline group input must take focus")
+	}
+	if b, ok := tt.AccessByRole(ui.RoleButton, "确认导入"); !ok || !b.Disabled {
+		t.Fatalf("confirm must be disabled while editing a group: %+v %v", b, ok)
+	}
+	if b, ok := tt.AccessByRole(ui.RoleButton, "新建分组"); !ok || !b.Disabled {
+		t.Fatalf("empty group name must disable creating: %+v %v", b, ok)
+	}
+	beforeGroups := len(a.groups)
+	tt.Key(0, ui.KeyEnter)
+	documentImportFrames(tt)
+	if len(a.groups) != beforeGroups || !a.docImport.groupEditor.active {
+		t.Fatalf("Enter on an empty name must not create a group: %+v", a.groups)
+	}
+	tt.Type("Batch")
+	documentImportFrames(tt)
+	if b, ok := tt.AccessByRole(ui.RoleButton, "新建分组"); !ok || b.Disabled {
+		t.Fatalf("a non-empty name must enable creating: %+v %v", b, ok)
+	}
+	tt.Key(0, ui.KeyEnter)
+	documentImportFrames(tt)
+	if a.docImport.groupEditor.active {
+		t.Fatal("Enter must create and close the group editor")
+	}
+	if !a.docImport.open {
+		docs, _ := a.store.Documents()
+		t.Fatalf("Enter must not confirm the document import: docs=%d notice=%q groups=%+v batch=%q", len(docs), a.notice, a.groups, a.docImport.batchGroup)
+	}
+	if docs, err := a.store.Documents(); err != nil || len(docs) != 0 {
+		t.Fatalf("creating a group imported documents early: %+v %v", docs, err)
+	}
+	batchID := documentGroupID(t, a, "Batch")
+	if a.docImport.batchGroup != batchID {
+		t.Fatalf("new batch group was not selected: %q, want %q", a.docImport.batchGroup, batchID)
+	}
+	oneItem := &a.docImport.items[a.docImport.indexOf(one)]
+	if !oneItem.UseBatch || oneItem.Doc.Title != "Own Title" || oneItem.Doc.LessonNumber != "7" {
+		t.Fatalf("batch creation lost title, lesson or batch selection: %+v", oneItem)
+	}
+	twoItem = &a.docImport.items[a.docImport.indexOf(two)]
+	if twoItem.UseBatch || twoItem.Group != listeningID {
+		t.Fatalf("batch creation overwrote the single item group: %+v", twoItem)
+	}
+	if b, ok := tt.AccessByRole(ui.RoleButton, "确认导入"); !ok || b.Disabled {
+		t.Fatalf("confirm should be enabled after creating: %+v %v", b, ok)
+	}
+	if err := tt.Click("确认导入"); err != nil {
+		t.Fatal(err)
+	}
+	documentImportFrames(tt)
+	docs, err := a.store.Documents()
+	if err != nil || len(docs) != 2 {
+		t.Fatalf("documents = %+v, %v", docs, err)
+	}
+	if err = a.reloadMaterials(); err != nil {
+		t.Fatal(err)
+	}
+	for _, info := range a.documents {
+		switch info.Title {
+		case "Own Title":
+			if a.memberships[info.ID] != batchID {
+				t.Fatalf("batch document membership = %q, want %q", a.memberships[info.ID], batchID)
+			}
+		case "Two":
+			if a.memberships[info.ID] != listeningID {
+				t.Fatalf("single document membership = %q, want %q", a.memberships[info.ID], listeningID)
+			}
+		}
+	}
+}
+
+func TestDocumentImportGroupCreationSingleDuplicateCancelKeyboardAndReopen(t *testing.T) {
+	a := newDocumentImportApp(t, "精读")
+	dir := t.TempDir()
+	path := docImportPDF(t, dir, "Fit.pdf", [][]string{
+		{"Book Header", "First page body.", "Book Footer"},
+		{"Book Header", "Second page body.", "Book Footer"},
+		{"Book Header", "Third page body.", "Book Footer"},
+	})
+	a.importPaths([]string{path})
+	tt := ui.NewTester(a.view, 1120, 760)
+	documentImportFrames(tt)
+	existingID := documentGroupID(t, a, "精读")
+
+	// Closing the whole preview while editing leaves no input or error behind.
+	documentImportClickRole(t, tt, ui.RoleMenuButton, "分组 Fit")
+	if err := tt.ChooseMenuItem("新建分组…"); err != nil {
+		t.Fatal(err)
+	}
+	documentImportFrames(tt)
+	tt.Type("残留")
+	documentImportFrames(tt)
+	documentImportClickRole(t, tt, ui.RoleButton, "取消导入")
+	if a.docImport.open || a.docImport.groupEditor != (documentImportGroupEditor{}) {
+		t.Fatalf("closing the preview did not clear the group editor: %+v", a.docImport.groupEditor)
+	}
+	if len(a.groups) != 1 {
+		t.Fatalf("closing the preview created a group: %+v", a.groups)
+	}
+	a.importPaths([]string{path})
+	tt = ui.NewTester(a.view, 1120, 760)
+	documentImportFrames(tt)
+	if a.docImport.groupEditor.active || tt.HasText("新分组名称") || tt.HasText("新建分组") {
+		t.Fatalf("reopening kept group editor residue: %+v", a.docImport.groupEditor)
+	}
+
+	// Give the item an existing group, then edit its title, lesson and PDF options.
+	documentImportClickRole(t, tt, ui.RoleMenuButton, "分组 Fit")
+	if err := tt.ChooseMenuItem("精读"); err != nil {
+		t.Fatal(err)
+	}
+	documentImportFrames(tt)
+	documentImportReplace(t, tt, "起始页 Fit", "2")
+	documentImportReplace(t, tt, "结束页 Fit", "3")
+	if err := tt.Click("去除重复页眉页脚"); err != nil {
+		t.Fatal(err)
+	}
+	documentImportFrames(tt)
+	documentImportReplace(t, tt, "标题 Fit", "Custom")
+	documentImportReplace(t, tt, "课程序号 Fit", "9")
+	item := &a.docImport.items[0]
+	if item.PDFFirst != "2" || item.PDFLast != "3" || !item.TrimHeaders || item.Doc.Title != "Custom" || item.Doc.LessonNumber != "9" || len(item.Doc.Paragraphs) != 2 {
+		t.Fatalf("precondition edits failed: %+v", item)
+	}
+
+	// Duplicate names report in place; empty names disable creation.
+	documentImportClickRole(t, tt, ui.RoleMenuButton, "分组 Fit")
+	if err := tt.ChooseMenuItem("新建分组…"); err != nil {
+		t.Fatal(err)
+	}
+	documentImportFrames(tt)
+	if !tt.Focused("新分组名称") {
+		t.Fatal("single-item group input must take focus")
+	}
+	if b, ok := tt.AccessByRole(ui.RoleButton, "确认导入"); !ok || !b.Disabled {
+		t.Fatalf("confirm must be disabled while editing a group: %+v %v", b, ok)
+	}
+	tt.Type("精读")
+	documentImportFrames(tt)
+	tt.Key(0, ui.KeyEnter)
+	documentImportFrames(tt)
+	if a.docImport.groupEditor.err != errGroupNameTaken.Error() || !tt.HasText(errGroupNameTaken.Error()) {
+		t.Fatalf("duplicate group error = %q", a.docImport.groupEditor.err)
+	}
+	if len(a.groups) != 1 || !a.docImport.groupEditor.active {
+		t.Fatalf("duplicate creation changed groups or closed editor: %+v", a.groups)
+	}
+	if !tt.Focused("新分组名称") {
+		t.Fatal("the input should keep focus after a duplicate error")
+	}
+	tt.Command("selectAll")
+	tt.Key(0, ui.KeyBackspace)
+	documentImportFrames(tt)
+	if a.docImport.groupEditor.name != "" || a.docImport.groupEditor.err != "" {
+		t.Fatalf("clearing the name should clear the error: %+v", a.docImport.groupEditor)
+	}
+	if b, ok := tt.AccessByRole(ui.RoleButton, "新建分组"); !ok || !b.Disabled {
+		t.Fatalf("empty name must disable creating: %+v %v", b, ok)
+	}
+	tt.Key(0, ui.KeyEnter)
+	documentImportFrames(tt)
+	if len(a.groups) != 1 || !a.docImport.groupEditor.active {
+		t.Fatal("empty Enter must not create or close the editor")
+	}
+
+	// Cancel restores the old selection and leaves the document untouched.
+	documentImportClickRole(t, tt, ui.RoleButton, "取消新建分组")
+	if a.docImport.groupEditor.active || tt.HasText("新分组名称") {
+		t.Fatal("cancelling did not close the inline editor")
+	}
+	item = &a.docImport.items[0]
+	if item.UseBatch || item.Group != existingID || !tt.HasText("精读") {
+		t.Fatalf("cancel lost the previous group selection: %+v", item)
+	}
+	if item.Doc.Title != "Custom" || item.Doc.LessonNumber != "9" || item.PDFFirst != "2" || item.PDFLast != "3" || !item.TrimHeaders {
+		t.Fatalf("cancel lost document settings: %+v", item)
+	}
+
+	// Reopening starts empty, and Enter creates and selects the new group for this path only.
+	documentImportClickRole(t, tt, ui.RoleMenuButton, "分组 Fit")
+	if err := tt.ChooseMenuItem("新建分组…"); err != nil {
+		t.Fatal(err)
+	}
+	documentImportFrames(tt)
+	if a.docImport.groupEditor.name != "" || a.docImport.groupEditor.err != "" || !tt.Focused("新分组名称") {
+		t.Fatalf("reopened editor has residue or lost focus: %+v", a.docImport.groupEditor)
+	}
+	tt.Type("新单组")
+	documentImportFrames(tt)
+	tt.Key(0, ui.KeyEnter)
+	documentImportFrames(tt)
+	if a.docImport.groupEditor.active {
+		t.Fatal("Enter on the group input did not close the editor")
+	}
+	if !a.docImport.open {
+		t.Fatal("Enter on the group input confirmed the import")
+	}
+	newID := documentGroupID(t, a, "新单组")
+	item = &a.docImport.items[0]
+	if item.UseBatch || item.Group != newID {
+		t.Fatalf("new single group was not selected for the path: %+v", item)
+	}
+	if item.Doc.Title != "Custom" || item.Doc.LessonNumber != "9" || item.PDFFirst != "2" || item.PDFLast != "3" || !item.TrimHeaders || len(item.Doc.Paragraphs) != 2 {
+		t.Fatalf("group creation lost title, lesson or PDF settings: %+v", item)
+	}
+	if docs, err := a.store.Documents(); err != nil || len(docs) != 0 {
+		t.Fatalf("creating a group imported the document early: %+v %v", docs, err)
+	}
+	if b, ok := tt.AccessByRole(ui.RoleButton, "确认导入"); !ok || b.Disabled {
+		t.Fatalf("confirm should be enabled after creating: %+v %v", b, ok)
+	}
+	if err := tt.Click("确认导入"); err != nil {
+		t.Fatal(err)
+	}
+	documentImportFrames(tt)
+	docs, err := a.store.Documents()
+	if err != nil || len(docs) != 1 {
+		t.Fatalf("documents = %+v, %v", docs, err)
+	}
+	saved, _, err := a.store.ReadDocument(docs[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.Title != "Custom" || saved.LessonNumber != "9" || len(saved.Paragraphs) != 2 {
+		t.Fatalf("committed document lost settings: title=%q lesson=%q paragraphs=%d", saved.Title, saved.LessonNumber, len(saved.Paragraphs))
+	}
+	if a.memberships[docs[0].ID] != newID {
+		t.Fatalf("committed membership = %q, want %q", a.memberships[docs[0].ID], newID)
+	}
+}
+
+func TestDocumentImportGroupNewStateScreenshots(t *testing.T) {
+	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
+		for _, dark := range []bool{false, true} {
+			theme := "light"
+			if dark {
+				theme = "dark"
+			}
+			t.Run(fmt.Sprintf("%dx%d-%s", size[0], size[1], theme), func(t *testing.T) {
+				a := newDocumentImportApp(t, "精读")
+				dir := t.TempDir()
+				path := docImportTXT(t, dir, "Lesson.txt", "A short body.")
+				a.importPaths([]string{path})
+				tt := ui.NewTester(a.view, size[0], size[1])
+				tt.SetDark(dark)
+				documentImportFrames(tt)
+
+				documentImportClickRole(t, tt, ui.RoleMenuButton, "批量分组")
+				if err := tt.ChooseMenuItem("新建分组…"); err != nil {
+					t.Fatal(err)
+				}
+				documentImportFrames(tt)
+				tt.Type("新分组")
+				documentImportFrames(tt)
+				if !tt.Focused("新分组名称") {
+					t.Fatal("batch inline input did not keep focus")
+				}
+				if b, ok := tt.AccessByRole(ui.RoleButton, "确认导入"); !ok || !b.Disabled {
+					t.Fatalf("confirm must stay disabled while editing: %+v %v", b, ok)
+				}
+				for _, label := range []string{"新分组名称", "取消新建分组", "新建分组"} {
+					info, ok := tt.Access(label)
+					if !ok || info.Bounds.W <= 0 || info.Bounds.H <= 0 ||
+						info.Bounds.X < 0 || info.Bounds.Y < 0 ||
+						info.Bounds.X+info.Bounds.W > float32(size[0]) || info.Bounds.Y+info.Bounds.H > float32(size[1]) {
+						t.Fatalf("%q is missing or outside the window: %+v (found %v)", label, info.Bounds, ok)
+					}
+				}
+				saveScreenshot(t, tt, "document-import-group-new-"+theme, size)
+
+				documentImportClickRole(t, tt, ui.RoleButton, "取消新建分组")
+				documentImportClickRole(t, tt, ui.RoleMenuButton, "分组 Lesson")
+				if err := tt.ChooseMenuItem("新建分组…"); err != nil {
+					t.Fatal(err)
+				}
+				documentImportFrames(tt)
+				tt.Type("新分组")
+				documentImportFrames(tt)
+				if !tt.Focused("新分组名称") {
+					t.Fatal("item inline input did not keep focus")
+				}
+				if b, ok := tt.AccessByRole(ui.RoleButton, "确认导入"); !ok || !b.Disabled {
+					t.Fatalf("confirm must stay disabled while editing an item group: %+v %v", b, ok)
+				}
+				saveScreenshot(t, tt, "document-import-group-new-item-"+theme, size)
+			})
+		}
 	}
 }

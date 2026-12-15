@@ -14,6 +14,7 @@ const (
 	documentImportScrollHeight float32 = 520
 	documentLessonFieldWidth   float32 = 112
 	documentPageFieldWidth     float32 = 72
+	documentGroupFieldWidth    float32 = 160
 )
 
 func (a *app) documentImportModal(c *ui.Context) {
@@ -30,6 +31,15 @@ func (a *app) documentImportModal(c *ui.Context) {
 				ui.Column(c).FillWidth().Gap(space4).Children(func() {
 					settingsSection(c, "批量分组", func() {
 						settingRow(c, "分组", "", func() {
+							if s.groupEditor.active && s.groupEditor.path == "" {
+								ui.Column(c).Gap(space2).Children(func() {
+									a.documentGroupEditorRow(c, "batch")
+									if s.groupEditor.err != "" {
+										groupErrorLine(c, "document-group-error-batch", s.groupEditor.err)
+									}
+								})
+								return
+							}
 							a.documentBatchGroupMenu(c)
 						})
 					})
@@ -49,7 +59,7 @@ func (a *app) documentImportModal(c *ui.Context) {
 func (a *app) documentBatchGroupMenu(c *ui.Context) {
 	s := &a.docImport
 	b := selectButton(c, "document-batch-group", a.documentGroupName(s.batchGroup)).
-		Height(heightLarge).Label("批量分组")
+		Height(heightLarge).Label("批量分组").FocusBind(&s.groupFocus, "document-group-batch")
 	b.PopoverMenuButton(func(m *ui.Menu) {
 		if m.Item("未分组").Radio(s.batchGroup == "").Chosen() {
 			s.batchGroup = ""
@@ -58,6 +68,10 @@ func (a *app) documentBatchGroupMenu(c *ui.Context) {
 			if m.Item(group.Name).Radio(s.batchGroup == group.ID).Chosen() {
 				s.batchGroup = group.ID
 			}
+		}
+		m.Separator()
+		if m.Item("新建分组…").Chosen() {
+			a.startDocumentGroupEditor("")
 		}
 	})
 }
@@ -68,7 +82,8 @@ func (a *app) documentItemGroupMenu(c *ui.Context, key, label string, path strin
 	if !useBatch {
 		choice = a.documentGroupName(group)
 	}
-	b := selectButton(c, key, choice).Height(heightLarge).Label(label)
+	b := selectButton(c, key, choice).Height(heightLarge).Label(label).
+		FocusBind(&s.groupFocus, "document-group-item-"+path)
 	b.PopoverMenuButton(func(m *ui.Menu) {
 		if m.Item("跟随批量").Radio(useBatch).Chosen() {
 			if index := s.indexOf(path); index >= 0 {
@@ -89,6 +104,10 @@ func (a *app) documentItemGroupMenu(c *ui.Context, key, label string, path strin
 				}
 			}
 		}
+		m.Separator()
+		if m.Item("新建分组…").Chosen() {
+			a.startDocumentGroupEditor(path)
+		}
 	})
 }
 
@@ -107,7 +126,8 @@ func (a *app) documentImportGroupsUI(c *ui.Context) {
 				a.documentCandidateHeader(c, group)
 			}
 			for _, index := range group {
-				if len(group) > 1 && !showAll && s.items[index].Path != primary {
+				editing := s.groupEditor.active && s.groupEditor.path == s.items[index].Path
+				if len(group) > 1 && !showAll && s.items[index].Path != primary && !editing {
 					continue
 				}
 				a.documentImportItemUI(c, index, group)
@@ -116,10 +136,24 @@ func (a *app) documentImportGroupsUI(c *ui.Context) {
 	})
 }
 
+func (a *app) documentGroupEditing(group []int) bool {
+	s := &a.docImport
+	if !s.groupEditor.active || s.groupEditor.path == "" {
+		return false
+	}
+	for _, index := range group {
+		if s.items[index].Path == s.groupEditor.path {
+			return true
+		}
+	}
+	return false
+}
+
 func (a *app) documentCandidateHeader(c *ui.Context, group []int) {
 	s := &a.docImport
 	hash := s.items[group[0]].Doc.BodyHash
 	primary, separate := s.groupChoice(hash, group)
+	editing := a.documentGroupEditing(group)
 	settingsItem(c, func() {
 		ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, fmt.Sprintf("%d 份正文相同", len(group))).FontSize(fontSmall).TextColor(muted).Grow(1).MaxLines(1)
@@ -127,8 +161,11 @@ func (a *app) documentCandidateHeader(c *ui.Context, group []int) {
 			if index := s.indexOf(primary); index >= 0 {
 				primaryName = a.documentImportItemLabel(s.items[index])
 			}
-			b := selectButton(c, "document-primary-"+hash, primaryName).Height(heightLarge).Label("主文本").Disabled(separate)
+			b := selectButton(c, "document-primary-"+hash, primaryName).Height(heightLarge).Label("主文本").Disabled(separate || editing)
 			b.PopoverMenuButton(func(m *ui.Menu) {
+				if editing {
+					return
+				}
 				for _, index := range group {
 					item := s.items[index]
 					name := a.documentImportItemLabel(item)
@@ -141,7 +178,7 @@ func (a *app) documentCandidateHeader(c *ui.Context, group []int) {
 			if separate {
 				mode = 1
 			}
-			if clicked := segmented(c, "document-candidate-mode-"+hash, []string{"保留主文本", "分别保留"}, mode); clicked >= 0 && clicked != mode {
+			if clicked := segmented(c, "document-candidate-mode-"+hash, []string{"保留主文本", "分别保留"}, mode); clicked >= 0 && clicked != mode && !editing {
 				s.setSeparate(hash, clicked == 1)
 			}
 			if !separate {
@@ -149,9 +186,13 @@ func (a *app) documentCandidateHeader(c *ui.Context, group []int) {
 				if s.expanded[hash] {
 					label, name = "收起对比", "shrink"
 				}
-				button(c, "document-compare-"+hash, label, name, secondaryButton).
-					Height(heightControl).Label(label + " " + fmt.Sprintf("%d 份", len(group))).
-					OnClick(func() { s.expanded[hash] = !s.expanded[hash] })
+				compare := button(c, "document-compare-"+hash, label, name, secondaryButton).
+					Height(heightControl).Label(label + " " + fmt.Sprintf("%d 份", len(group)))
+				if editing && s.expanded[hash] {
+					compare.Disabled(true)
+				} else {
+					compare.OnClick(func() { s.expanded[hash] = !s.expanded[hash] })
+				}
 			}
 		})
 	})
@@ -217,13 +258,43 @@ func (a *app) documentImportItemUI(c *ui.Context, index int, group []int) {
 					meta = fmt.Sprintf("%s · 共 %d 页 · %d 段 · %d 句", format, item.Doc.PageCount, len(item.Doc.Paragraphs), len(item.Doc.Sentences))
 				}
 				ui.Text(c, meta).FontSize(fontCaption).TextColor(muted).Grow(1)
-				a.documentItemGroupMenu(c, "document-item-group-"+path, "分组 "+name, path, item.Group, item.UseBatch)
+				if s.groupEditor.active && s.groupEditor.path == path {
+					a.documentGroupEditorRow(c, "item")
+				} else {
+					a.documentItemGroupMenu(c, "document-item-group-"+path, "分组 "+name, path, item.Group, item.UseBatch)
+				}
 			})
+			if s.groupEditor.active && s.groupEditor.path == path && s.groupEditor.err != "" {
+				groupErrorLine(c, "document-group-error-"+path, s.groupEditor.err)
+			}
 			if len(item.Doc.Warnings) > 0 {
 				ui.Text(c, strings.Join(item.Doc.Warnings, "；")).FillWidth().FontSize(fontCaption).
 					TextColor(muted).LineHeight(lineHeight)
 			}
 		})
+	})
+}
+
+func (a *app) documentGroupEditorRow(c *ui.Context, scope string) {
+	s := &a.docImport
+	ed := &s.groupEditor
+	ui.Row(c.Key(fmt.Sprintf("document-group-editor-%s-%d", scope, ed.serial))).
+		Height(heightLarge).Gap(space2).AlignItems(ui.Center).Children(func() {
+		input := ui.TextInput(c.Key(fmt.Sprintf("document-group-new-input-%d", ed.serial)), &ed.name).
+			Label("新分组名称").Placeholder("新分组名称").Width(documentGroupFieldWidth).
+			Height(heightControl).FontSize(fontSmall)
+		input.FocusBind(&s.groupFocus, "document-group-input").AutoFocus()
+		input.OnChange(func() {
+			if ed.err != "" {
+				ed.err = ""
+			}
+		})
+		input.OnSubmit(func() { a.createDocumentGroupFromImport() })
+		button(c, fmt.Sprintf("document-group-cancel-%d", ed.serial), "取消", "", secondaryButton).
+			Label("取消新建分组").Height(heightControl).OnClick(func() { a.cancelDocumentGroupEditor() })
+		button(c, fmt.Sprintf("document-group-create-%d", ed.serial), "新建", "plus", secondaryButton).
+			Label("新建分组").Height(heightControl).Disabled(strings.TrimSpace(ed.name) == "").
+			OnClick(func() { a.createDocumentGroupFromImport() })
 	})
 }
 
