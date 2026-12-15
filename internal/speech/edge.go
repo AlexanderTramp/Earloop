@@ -30,7 +30,7 @@ const (
 	edgeCacheSize = 16
 )
 
-var errEdgeRateLimited = errors.New("Edge 语音服务暂时限制了请求")
+var ErrEdgeRateLimited = errors.New("Edge 语音服务暂时限制了请求")
 
 type cachedSpeech struct {
 	text string
@@ -58,13 +58,13 @@ func EdgeMP3(ctx context.Context, text string) ([]byte, error) {
 	paused := time.Now().Before(edgeCache.retryAfter)
 	edgeCache.Unlock()
 	if paused {
-		return nil, errEdgeRateLimited
+		return nil, fmt.Errorf("%w（本地冷却中）", ErrEdgeRateLimited)
 	}
 	mp3, err := edgeMP3(ctx, edgeEndpoint, text)
 	edgeCache.Lock()
 	defer edgeCache.Unlock()
 	switch {
-	case errors.Is(err, errEdgeRateLimited):
+	case errors.Is(err, ErrEdgeRateLimited):
 		edgeCache.retryAfter = time.Now().Add(time.Minute)
 	case err == nil:
 		if len(edgeCache.items) == edgeCacheSize {
@@ -110,7 +110,7 @@ func edgeMP3(ctx context.Context, endpoint, text string) ([]byte, error) {
 		if response != nil {
 			response.Body.Close()
 			if response.StatusCode == http.StatusTooManyRequests {
-				return nil, errEdgeRateLimited
+				return nil, fmt.Errorf("%w（HTTP 429）", ErrEdgeRateLimited)
 			}
 			return nil, fmt.Errorf("Edge 语音服务返回 HTTP %d", response.StatusCode)
 		}

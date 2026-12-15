@@ -39,6 +39,7 @@ type narrationEntry struct {
 	done, total int
 	request     int
 	failure     string
+	rateLimited bool
 }
 
 // narrationDirectory is where synthesized audio and its cached parts live.
@@ -151,21 +152,20 @@ func (a *app) finishNarration(id string, request int, ep study.Episode, err erro
 		if entry == nil && !a.documentExists(id) {
 			a.removeNarrationCache(id)
 		}
-	case err != nil:
-		if errors.Is(err, context.Canceled) {
-			delete(n.entries, id)
-			n.order = removeNarrationID(n.order, id)
-			if !a.documentExists(id) {
-				a.removeNarrationCache(id)
-			}
-		} else {
-			entry.failure = err.Error()
-		}
 	case !a.documentExists(id):
 		// The document was deleted or reset while its audio was being made.
 		delete(n.entries, id)
 		n.order = removeNarrationID(n.order, id)
 		a.removeNarrationCache(id)
+	case err != nil:
+		if errors.Is(err, context.Canceled) {
+			delete(n.entries, id)
+			n.order = removeNarrationID(n.order, id)
+		} else {
+			entry.failure = err.Error()
+			entry.rateLimited = errors.Is(err, speech.ErrEdgeRateLimited)
+			recordError(a.dataDir, fmt.Sprintf("文档朗读失败：文档 %s，已完成 %d / %d 句：%s", id, entry.done, entry.total, entry.failure))
+		}
 	default:
 		delete(n.entries, id)
 		n.order = removeNarrationID(n.order, id)
