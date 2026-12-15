@@ -17,7 +17,7 @@ const errorLogMaxBytes = 1 << 20
 
 var errorLogMu sync.Mutex
 var logOSVersion = sync.OnceValue(errorLogOSVersion)
-var logURL = regexp.MustCompile(`https?://[^\s"'<>()\[\]，。；！、]+`)
+var logURL = regexp.MustCompile(`(?i)(?:https?|wss?)://[^\s"'<>()\[\]，。；！、]+`)
 var logCredential = regexp.MustCompile(`(?i)\b(?:authorization|cookie|set-cookie)\s*:\s*[^\r\n]+|\bbearer\s+[^\s"']+`)
 
 type errorLogDevice struct {

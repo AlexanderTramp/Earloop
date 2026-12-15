@@ -13,6 +13,7 @@ import (
 
 	"earloop/internal/document"
 	"earloop/internal/library"
+	"earloop/internal/speech"
 	"earloop/internal/study"
 	"github.com/egoist/mygo/ui"
 )
@@ -583,5 +584,65 @@ func TestDocumentReaderSpeechMissingFileDoesNotPlay(t *testing.T) {
 	}
 	if a.item() == nil || a.item().Episode.ID != id {
 		t.Fatalf("missing audio selected another material: %+v", a.item())
+	}
+}
+
+func TestDocumentReaderSpeechRateLimitedHintAndRetry(t *testing.T) {
+	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
+		for _, dark := range []bool{false, true} {
+			theme := "light"
+			if dark {
+				theme = "dark"
+			}
+			t.Run(fmt.Sprintf("%dx%d-%s", size[0], size[1], theme), func(t *testing.T) {
+				a, id := readerApp(t, "Limited lesson", []string{"One sentence for the limited lesson."})
+				a.prefs = defaultPreferences
+				a.prefs.AutoTranslate = false
+				calls := 0
+				a.narration.narrate = func(_ context.Context, dir, id string, d document.Document, _ func(context.Context, string) ([]byte, error), progress func(int, int)) (study.Episode, error) {
+					calls++
+					if calls == 1 {
+						progress(0, len(d.Sentences))
+						return study.Episode{}, speech.ErrEdgeRateLimited
+					}
+					return readerFakeNarration(dir, id, d), nil
+				}
+				a.openDocument(id)
+				tt := ui.NewTester(a.view, size[0], size[1])
+				tt.SetDark(dark)
+				tt.Frame()
+
+				generate := readerButton(t, tt, "生成朗读")
+				if err := tt.Click("生成朗读"); err != nil {
+					t.Fatal(err)
+				}
+				if err := tt.Click("确认生成朗读"); err != nil {
+					t.Fatal(err)
+				}
+				retry := readerButton(t, tt, "重试生成朗读")
+				if retry.W != generate.W || retry.H != heightLarge {
+					t.Fatalf("retry action changed size: %+v vs %+v", retry, generate)
+				}
+				if !tt.HasText("请求受限，稍后重试") || tt.HasText("生成失败") {
+					t.Fatalf("rate-limited hint is wrong: %v", tt.Texts())
+				}
+				info, ok := tt.Access("请求受限，稍后重试")
+				if !ok || info.Description != speech.ErrEdgeRateLimited.Error() {
+					t.Fatalf("rate-limited tooltip lost the failure: %+v found=%v", info, ok)
+				}
+				saveScreenshot(t, tt, "document-reader-limited-"+theme, size)
+
+				if err := tt.Click("重试生成朗读"); err != nil {
+					t.Fatal(err)
+				}
+				if calls != 2 || tt.HasText("请求受限，稍后重试") || tt.HasText("生成失败") {
+					t.Fatalf("retry did not clear the rate-limited hint: calls=%d texts=%v", calls, tt.Texts())
+				}
+				play := readerButton(t, tt, "播放朗读")
+				if play.W != generate.W || !tt.HasText("合成音") {
+					t.Fatalf("retry did not restore the play action: %+v vs %+v", play, generate)
+				}
+			})
+		}
 	}
 }

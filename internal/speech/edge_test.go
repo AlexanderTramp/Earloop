@@ -56,6 +56,40 @@ func TestEdgeUsesAndrewVoiceAndReturnsAudioFrames(t *testing.T) {
 	}
 }
 
+func TestEdgeRateLimitedErrorIsExported(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "too many requests", http.StatusTooManyRequests)
+	}))
+	defer srv.Close()
+	endpoint := "ws" + strings.TrimPrefix(srv.URL, "http")
+	_, err := edgeMP3(t.Context(), endpoint, "rate limited")
+	if !errors.Is(err, ErrEdgeRateLimited) || err.Error() != "Edge 语音服务暂时限制了请求（HTTP 429）" {
+		t.Fatalf("429 error = %v, want ErrEdgeRateLimited with HTTP 429", err)
+	}
+	if ErrEdgeRateLimited.Error() != "Edge 语音服务暂时限制了请求" {
+		t.Fatalf("ErrEdgeRateLimited message = %q", ErrEdgeRateLimited.Error())
+	}
+}
+
+func TestEdgePausedErrorSaysLocalCooldown(t *testing.T) {
+	edgeCache.Lock()
+	previous := edgeCache.retryAfter
+	edgeCache.retryAfter = time.Now().Add(time.Minute)
+	edgeCache.Unlock()
+	t.Cleanup(func() {
+		edgeCache.Lock()
+		edgeCache.retryAfter = previous
+		edgeCache.Unlock()
+	})
+	_, err := EdgeMP3(t.Context(), "paused cooldown test text")
+	if !errors.Is(err, ErrEdgeRateLimited) || err.Error() != "Edge 语音服务暂时限制了请求（本地冷却中）" {
+		t.Fatalf("paused error = %v, want ErrEdgeRateLimited with local cooldown", err)
+	}
+	if ErrEdgeRateLimited.Error() != "Edge 语音服务暂时限制了请求" {
+		t.Fatalf("ErrEdgeRateLimited message = %q", ErrEdgeRateLimited.Error())
+	}
+}
+
 func TestEdgeClosesConnectionWhenSpeechIsCanceled(t *testing.T) {
 	waiting := make(chan struct{})
 	closed := make(chan struct{})

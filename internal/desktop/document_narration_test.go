@@ -2,14 +2,17 @@ package desktop
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"earloop/internal/document"
 	"earloop/internal/library"
+	"earloop/internal/speech"
 	"earloop/internal/study"
 	"github.com/egoist/mygo/ui"
 )
@@ -429,6 +432,151 @@ func TestNarrationCacheRemovalUsesSafeBasenames(t *testing.T) {
 	if _, err := os.Stat(outsideWav); err != nil {
 		t.Fatalf("unsafe start touched a file outside media: %v", err)
 	}
+}
+
+func narrationErrorLog(t *testing.T, a *app) []errorLogEntry {
+	t.Helper()
+	data, err := os.ReadFile(errorLogPath(a.dataDir))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	var entries []errorLogEntry
+	for _, line := range strings.Split(strings.TrimSpace(string(data)), "\n") {
+		if line == "" {
+			continue
+		}
+		var entry errorLogEntry
+		if err := json.Unmarshal([]byte(line), &entry); err != nil {
+			t.Fatal(err)
+		}
+		entries = append(entries, entry)
+	}
+	return entries
+}
+
+func TestNarrationFailureLogsOnceWithoutDocumentContent(t *testing.T) {
+	a, id, doc := newNarrationApp(t, "Private lesson title", []string{"Secret first sentence.", "Secret second sentence."})
+	a.narration.narrate = func(_ context.Context, _ string, _ string, _ document.Document, _ func(context.Context, string) ([]byte, error), progress func(int, int)) (study.Episode, error) {
+		progress(1, 2)
+		return study.Episode{}, errors.New("语音服务暂时不可用")
+	}
+	a.startNarration(id, doc)
+	if entry := a.narration.entries[id]; entry == nil || entry.rateLimited {
+		t.Fatalf("ordinary failure was flagged as rate limited: %+v", entry)
+	}
+	entries := narrationErrorLog(t, a)
+	if len(entries) != 1 {
+		t.Fatalf("valid failure logged %d entries, want 1", len(entries))
+	}
+	message := entries[0].Message
+	for _, want := range []string{"文档朗读", id, "已完成 1 / 2 句", "语音服务暂时不可用"} {
+		if !strings.Contains(message, want) {
+			t.Fatalf("failure log lacks %q: %q", want, message)
+		}
+	}
+	for _, secret := range []string{"Private lesson title", "Secret first sentence.", "Secret second sentence."} {
+		if strings.Contains(message, secret) {
+			t.Fatalf("failure log contains document content %q: %q", secret, message)
+		}
+	}
+}
+
+func TestNarrationRateLimitedFailureFlagsEntryAndLogsReason(t *testing.T) {
+	a, id, doc := newNarrationApp(t, "Rate limited lesson", []string{"First sentence.", "Second sentence."})
+	a.narration.narrate = func(_ context.Context, _ string, _ string, _ document.Document, _ func(context.Context, string) ([]byte, error), progress func(int, int)) (study.Episode, error) {
+		progress(1, 2)
+		return study.Episode{}, fmt.Errorf("语音服务返回 HTTP 429：%w", speech.ErrEdgeRateLimited)
+	}
+	a.startNarration(id, doc)
+	entry := a.narration.entries[id]
+	if entry == nil || !entry.rateLimited {
+		t.Fatalf("rate-limited entry was not flagged: %+v", entry)
+	}
+	wantFailure := "语音服务返回 HTTP 429：" + speech.ErrEdgeRateLimited.Error()
+	if entry.failure != wantFailure {
+		t.Fatalf("entry failure should keep the original reason: %q", entry.failure)
+	}
+	entries := narrationErrorLog(t, a)
+	if len(entries) != 1 {
+		t.Fatalf("rate-limited failure logged %d entries, want 1", len(entries))
+	}
+	message := entries[0].Message
+	for _, want := range []string{"文档朗读", id, "已完成 1 / 2 句", wantFailure, "HTTP 429"} {
+		if !strings.Contains(message, want) {
+			t.Fatalf("rate-limited log lacks %q: %q", want, message)
+		}
+	}
+	if strings.Contains(message, "（HTTP 429 或冷却中）") {
+		t.Fatalf("desktop layer appended its own rate-limit note: %q", message)
+	}
+}
+
+func TestNarrationInvalidFailuresDoNotLog(t *testing.T) {
+	t.Run("cancelled", func(t *testing.T) {
+		a, id, doc := newNarrationApp(t, "Cancelled", []string{"First sentence."})
+		a.narration.narrate = func(_ context.Context, _ string, id string, _ document.Document, _ func(context.Context, string) ([]byte, error), _ func(int, int)) (study.Episode, error) {
+			a.cancelNarration(id)
+			return study.Episode{}, errors.New("已取消")
+		}
+		a.startNarration(id, doc)
+		if entries := narrationErrorLog(t, a); len(entries) != 0 {
+			t.Fatalf("cancelled failure was logged: %+v", entries)
+		}
+	})
+
+	t.Run("context canceled", func(t *testing.T) {
+		a, id, doc := newNarrationApp(t, "Context cancelled", []string{"First sentence."})
+		a.narration.narrate = func(_ context.Context, _ string, _ string, _ document.Document, _ func(context.Context, string) ([]byte, error), progress func(int, int)) (study.Episode, error) {
+			progress(1, 1)
+			return study.Episode{}, context.Canceled
+		}
+		a.startNarration(id, doc)
+		if entries := narrationErrorLog(t, a); len(entries) != 0 {
+			t.Fatalf("context cancellation was logged: %+v", entries)
+		}
+	})
+
+	t.Run("closed", func(t *testing.T) {
+		a, id, doc := newNarrationApp(t, "Closed", []string{"First sentence."})
+		a.narration.narrate = func(_ context.Context, _ string, _ string, _ document.Document, _ func(context.Context, string) ([]byte, error), _ func(int, int)) (study.Episode, error) {
+			a.closed = true
+			return study.Episode{}, errors.New("application closed")
+		}
+		a.startNarration(id, doc)
+		if entries := narrationErrorLog(t, a); len(entries) != 0 {
+			t.Fatalf("closed failure was logged: %+v", entries)
+		}
+	})
+
+	t.Run("deleted", func(t *testing.T) {
+		a, id, doc := newNarrationApp(t, "Deleted", []string{"First sentence."})
+		a.narration.narrate = func(_ context.Context, _ string, _ string, _ document.Document, _ func(context.Context, string) ([]byte, error), _ func(int, int)) (study.Episode, error) {
+			if err := a.store.DeleteDocument(id); err != nil {
+				t.Fatal(err)
+			}
+			if err := a.reloadMaterials(); err != nil {
+				t.Fatal(err)
+			}
+			return study.Episode{}, errors.New("document deleted")
+		}
+		a.startNarration(id, doc)
+		if entries := narrationErrorLog(t, a); len(entries) != 0 {
+			t.Fatalf("deleted document failure was logged: %+v", entries)
+		}
+	})
+
+	t.Run("stale request", func(t *testing.T) {
+		a, id, doc := newNarrationApp(t, "Stale", []string{"First sentence."})
+		a.narration.entries = map[string]*narrationEntry{id: {doc: doc, title: doc.Title, total: 1, request: 2}}
+		a.narration.order = []string{id}
+		a.finishNarration(id, 1, study.Episode{}, errors.New("late failure"))
+		if entries := narrationErrorLog(t, a); len(entries) != 0 {
+			t.Fatalf("stale failure was logged: %+v", entries)
+		}
+	})
 }
 
 func (a *app) itemByIDExists(id string) bool {

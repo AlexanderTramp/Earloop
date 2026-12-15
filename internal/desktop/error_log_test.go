@@ -48,6 +48,24 @@ func TestErrorLogKeepsSeparateOccurrencesAndRedactsCredentials(t *testing.T) {
 	}
 }
 
+func TestErrorLogRedactsWebSocketURLs(t *testing.T) {
+	a := &app{dataDir: t.TempDir()}
+	a.reportError("连接 ws://user:pass@example.com/socket?token=private 和 wss://account:secret@example.org/feed?key=private#part 失败")
+	file, err := os.Open(errorLogPath(a.dataDir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	var entry errorLogEntry
+	if err := json.NewDecoder(file).Decode(&entry); err != nil {
+		t.Fatal(err)
+	}
+	want := "连接 ws://example.com/socket 和 wss://example.org/feed 失败"
+	if entry.Message != want {
+		t.Fatalf("websocket URLs were not redacted: %q, want %q", entry.Message, want)
+	}
+}
+
 func TestErrorLogKeepsOnlyMostRecentArchive(t *testing.T) {
 	path := errorLogPath(t.TempDir())
 	for _, message := range []string{"old", "archived", "current"} {

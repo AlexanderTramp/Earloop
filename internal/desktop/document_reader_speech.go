@@ -123,7 +123,11 @@ func (a *app) documentSpeechAction(c *ui.Context) {
 		column(func() {
 			button(c, "document-speech-retry", "重试", "refresh", secondaryButton).
 				Width(documentSpeechActionWidth).Height(heightLarge).Label("重试生成朗读").OnClick(func() { a.retryNarration(r.id) })
-			caption(c, "生成失败").SingleLine().TextAlign(ui.End).Tooltip(failure)
+			text := "生成失败"
+			if entry := a.narration.entries[r.id]; entry != nil && entry.rateLimited {
+				text = "请求受限，稍后重试"
+			}
+			caption(c, text).SingleLine().TextAlign(ui.End).Tooltip(failure)
 		})
 	default:
 		column(func() {
