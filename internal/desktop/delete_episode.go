@@ -226,6 +226,7 @@ func (a *app) dropEpisode(id string) (gone study.Episode, ok bool) {
 	}
 	a.review.cards = slices.DeleteFunc(a.review.cards, func(card study.SentenceReview) bool { return card.EpisodeID == id })
 	a.review.daily = nil
+	a.outcomes = outcomeState{}
 	a.grammar.book.loaded = false
 	a.collection.loaded = false
 	if a.overview.key == overviewKey(gone) {

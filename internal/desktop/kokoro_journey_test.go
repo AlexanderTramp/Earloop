@@ -358,15 +358,7 @@ func TestKokoroStartupAndNarrate(t *testing.T) {
 		}
 	}
 
-	edgeCalls := 0
-	a.narration.narrate = func(context.Context, string, string, document.Document, func(context.Context, string) ([]byte, error), func(int, int)) (study.Episode, error) {
-		edgeCalls++
-		return study.Episode{}, errors.New("online narration must not run")
-	}
 	a.startNarration(id, doc)
-	if edgeCalls != 0 {
-		t.Fatalf("local narration fell back to the online path %d times", edgeCalls)
-	}
 	if requests.Load() != installedRequests {
 		t.Fatalf("narration used the network: requests=%d want %d", requests.Load(), installedRequests)
 	}

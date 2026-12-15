@@ -25,7 +25,8 @@ const (
 	// NarrationSource is the Source of episodes made by document narration.
 	NarrationSource     = "文档 · 合成朗读"
 	narrationSource     = NarrationSource
-	narrationVoice      = edgeVoice
+	maxSpeechText       = 4 << 10
+	narrationVoice      = "en-US-AndrewMultilingualNeural" // legacy MP3 cache key
 	narrationRate       = "+0%"
 	narrationCacheMagic = "earloop-narrate-v1\n"
 	wavHeaderBytes      = 44
@@ -47,9 +48,6 @@ type narrateOptions struct {
 // Completed sentence audio is cached under dir/id.parts and reused after a
 // failure; a successful run removes that cache.
 func Narrate(ctx context.Context, dir, id string, d document.Document, synth func(context.Context, string) ([]byte, error), progress func(done, total int)) (study.Episode, error) {
-	if synth == nil {
-		synth = EdgeMP3
-	}
 	return narrate(ctx, dir, id, d, synth, progress, narrateOptions{
 		chunks:     splitSpeechText,
 		partKey:    narrationPartKey,

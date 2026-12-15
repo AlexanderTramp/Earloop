@@ -68,6 +68,7 @@ func init() {
 		"palette":    `<path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.8-.8 1.8-1.7 0-.5-.2-.9-.5-1.2-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6H17a4 4 0 0 0 4-4C21 6.4 17 3 12 3z"/><circle cx="7.5" cy="11" r="1" fill="currentColor"/><circle cx="10" cy="7" r="1" fill="currentColor"/><circle cx="14.5" cy="7" r="1" fill="currentColor"/>`,
 		"database":   `<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/>`,
 		"calendar":   `<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M9 3v4m6-4v4"/>`,
+		"outcome":    `<path d="M4 19V5M4 19h16M7 15l3.5-4 3 3 4.5-7"/><circle cx="7" cy="15" r="1" fill="currentColor"/><circle cx="10.5" cy="11" r="1" fill="currentColor"/><circle cx="13.5" cy="14" r="1" fill="currentColor"/><circle cx="18" cy="7" r="1" fill="currentColor"/>`,
 		"info":       `<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8v.01"/>`,
 		"lock":       `<rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>`,
 		"wave":       `<path d="M3.5 10v4m4-8v12m4.5-15v18m4.5-14v10m4-7v4"/>`,

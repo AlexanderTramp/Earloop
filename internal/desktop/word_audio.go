@@ -1,14 +1,11 @@
 package desktop
 
 import (
-	"bytes"
 	"context"
 	"errors"
-	"fmt"
 	"os"
 
 	"earloop/internal/playback"
-	"earloop/internal/speech"
 	"earloop/internal/study"
 	"earloop/internal/tools"
 	"earloop/internal/wordbook"
@@ -93,33 +90,35 @@ func (a *app) startAudio(id string, sentence, pause bool, play func(context.Cont
 			return
 		}
 		a.lookup.audio = nil
-		if err != nil && !errors.Is(err, context.Canceled) {
+		if err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, errComponentDeferred) {
 			a.reportError("播放失败：" + err.Error())
 		}
 	})
 }
 
-func speakWithEdge(ctx context.Context, text string, started func()) error {
-	data, err := speech.EdgeMP3(ctx, text)
-	if err != nil {
-		return fmt.Errorf("Edge 在线朗读失败：%w", err)
-	}
-	if started != nil {
-		started()
-	}
-	return playback.PlayAudio(ctx, bytes.NewReader(data))
-}
-
-func (a *app) canSpeak() bool {
-	return a.speak != nil || a.prefs.EdgeSpeech && a.edgeSpeak != nil
-}
+func (a *app) canSpeak() bool { return a.shortSpeech != nil || a.speak != nil }
 
 func (a *app) reviewVoice() func(context.Context, string, func()) error {
-	online, local := a.edgeSpeak, a.speak
-	if online == nil || !a.prefs.EdgeSpeech {
-		if local == nil {
-			return nil
+	return a.speechPlayer(false)
+}
+
+func (a *app) speechPlayer(word bool) func(context.Context, string, func()) error {
+	if a.shortSpeech != nil {
+		var synth synthSound
+		if word {
+			synth = a.wordSynth(false)
+		} else {
+			synth = a.shortSynth(false)
 		}
+		return func(ctx context.Context, text string, started func()) error {
+			sound, err := synth(ctx, text)
+			if err != nil {
+				return err
+			}
+			return playback.PlaySound(ctx, sound, started)
+		}
+	}
+	if local := a.speak; local != nil {
 		return func(ctx context.Context, text string, started func()) error {
 			if started != nil {
 				started()
@@ -127,26 +126,11 @@ func (a *app) reviewVoice() func(context.Context, string, func()) error {
 			return local(ctx, text)
 		}
 	}
-	return func(ctx context.Context, text string, started func()) error {
-		err := online(ctx, text, started)
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		if err == nil || local == nil {
-			return err
-		}
-		if started != nil {
-			started()
-		}
-		if localErr := local(ctx, text); localErr != nil {
-			return errors.Join(err, localErr)
-		}
-		return nil
-	}
+	return nil
 }
 
 func (a *app) speakWord(id, text string) {
-	if voice := a.reviewVoice(); voice != nil {
+	if voice := a.speechPlayer(true); voice != nil {
 		a.startWordAudio(id, false, func(ctx context.Context, started func()) error {
 			return voice(ctx, text, started)
 		})
@@ -156,7 +140,7 @@ func (a *app) speakWord(id, text string) {
 // speakWordOver reads a word book entry over the episode instead of in place
 // of it: the word is heard, the episode goes on.
 func (a *app) speakWordOver(id, text string) {
-	if voice := a.reviewVoice(); voice != nil {
+	if voice := a.speechPlayer(true); voice != nil {
 		a.startAudio(id, false, false, func(ctx context.Context, started func()) error {
 			return voice(ctx, text, started)
 		})

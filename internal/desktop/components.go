@@ -65,10 +65,10 @@ func learningComponents(model, region string) []learningComponent {
 		{name: tools.CrispASR, label: "语音识别", hint: "在本机将音频转成字幕"},
 		{name: "model:" + model, label: "英语识别模型", hint: "Whisper " + model},
 		{name: tools.YtDlp, label: "视频下载", hint: videoDownloadHint(region)},
-		{name: tools.KokoroModel, label: "离线朗读模型", hint: "在本机合成文档朗读"},
+		{name: tools.KokoroModel, label: "离线朗读模型", hint: "在本机合成语音"},
 	}
 	if _, bundled := bundledSherpaPath(); !bundled {
-		steps = append(steps, learningComponent{name: tools.SherpaRuntime, label: "朗读引擎", hint: "离线运行文档朗读"})
+		steps = append(steps, learningComponent{name: tools.SherpaRuntime, label: "朗读引擎", hint: "离线运行朗读模型"})
 	}
 	return steps
 }

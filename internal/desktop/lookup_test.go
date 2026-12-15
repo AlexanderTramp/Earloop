@@ -2,7 +2,6 @@ package desktop
 
 import (
 	"context"
-	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -243,50 +242,10 @@ func TestWordBookOverAudioLeavesTheEpisodeAlone(t *testing.T) {
 	}
 }
 
-func TestWordBookPrefersEdgeAndAllowsLocalSpeech(t *testing.T) {
-	a := lookupApp(t)
-	a.words().Save(wordbook.Word{ID: "emerge", Sentence: "A new idea is emerging."}, time.Now())
-	a.openCollection(collectWords)
-	var calls []string
-	var onlineError error
-	a.edgeSpeak = func(_ context.Context, text string, started func()) error {
-		calls = append(calls, "edge:"+text)
-		if started != nil {
-			started()
-		}
-		return onlineError
-	}
-	a.speak = func(_ context.Context, text string) error {
-		calls = append(calls, "local:"+text)
-		return nil
-	}
-	tester := newTester(a, 1340, 900)
-	if err := tester.Click("播放单词 emerge"); err != nil {
-		t.Fatal(err)
-	}
-	onlineError = errors.New("offline")
-	if err := tester.Click("播放原句 emerge"); err != nil {
-		t.Fatal(err)
-	}
-	a.openSettings(settingsLearn)
-	tester.Frame()
-	if err := tester.Click("Edge 在线朗读"); err != nil || a.prefs.EdgeSpeech {
-		t.Fatalf("disabling Edge speech: %v", err)
-	}
-	a.openCollection(collectWords)
-	tester.Frame()
-	if err := tester.Click("播放单词 emerge"); err != nil {
-		t.Fatal(err)
-	}
-	if got := strings.Join(calls, "|"); got != "edge:emerge|edge:A new idea is emerging.|local:A new idea is emerging.|local:emerge" {
-		t.Fatalf("speech routing = %s", got)
-	}
-}
-
 func TestWordBookPlaysOnlyTheSavedSentenceRange(t *testing.T) {
 	a := lookupApp(t)
-	a.edgeSpeak = func(context.Context, string, func()) error {
-		t.Error("playing original audio must not send the sentence to Edge")
+	a.speak = func(context.Context, string) error {
+		t.Error("playing original audio must not synthesize the sentence")
 		return nil
 	}
 	installFakeTools(t, a)

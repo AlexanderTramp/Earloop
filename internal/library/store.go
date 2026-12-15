@@ -10,6 +10,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -17,8 +19,33 @@ import (
 	"github.com/egoist/mygo/plugins/sqlite"
 )
 
-// schemaVersion 6 adds local cover images for materials.
+// schemaVersion 6 adds local cover images for materials. The independent
+// learning_events ledger is added without changing the version, so v6 stores
+// open in place; a short-lived development v7 is recognised and marked back
+// to 6 only when its complete schema is compatible.
 const schemaVersion = 6
+
+var schemaTables = []string{
+	`CREATE TABLE IF NOT EXISTS episodes(id TEXT PRIMARY KEY, document TEXT NOT NULL, session TEXT NOT NULL DEFAULT '{}', updated_at INTEGER NOT NULL)`,
+	`CREATE TABLE IF NOT EXISTS attempts(id INTEGER PRIMARY KEY, episode_id TEXT NOT NULL, version TEXT NOT NULL, segment_id TEXT NOT NULL, document TEXT NOT NULL, created_at INTEGER NOT NULL)`,
+	`CREATE TABLE IF NOT EXISTS sentence_reviews(episode_id TEXT NOT NULL, version TEXT NOT NULL, segment_id TEXT NOT NULL, document TEXT NOT NULL, PRIMARY KEY(episode_id,version,segment_id))`,
+	`CREATE TABLE IF NOT EXISTS bookmarks(episode_id TEXT NOT NULL, version TEXT NOT NULL, segment_id TEXT NOT NULL, PRIMARY KEY(episode_id,version,segment_id))`,
+	`CREATE TABLE IF NOT EXISTS grammar_notes(episode_id TEXT NOT NULL, version TEXT NOT NULL, segment_id TEXT NOT NULL, document TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY(episode_id,version,segment_id))`,
+	`CREATE TABLE IF NOT EXISTS overview_picks(episode_id TEXT NOT NULL, kind TEXT NOT NULL, text TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', type TEXT NOT NULL DEFAULT '', segment_id TEXT NOT NULL DEFAULT '', source TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL, PRIMARY KEY(episode_id,kind,text))`,
+	`CREATE TABLE IF NOT EXISTS ai_results(cache_key TEXT PRIMARY KEY, document TEXT NOT NULL, created_at INTEGER NOT NULL)`,
+	`CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT NOT NULL)`,
+	`CREATE TABLE IF NOT EXISTS transcript_versions(episode_id TEXT NOT NULL, version TEXT NOT NULL, document TEXT NOT NULL, PRIMARY KEY(episode_id,version))`,
+	`CREATE TABLE IF NOT EXISTS shows(id TEXT PRIMARY KEY, document TEXT NOT NULL, added_at INTEGER NOT NULL)`,
+	`CREATE TABLE IF NOT EXISTS show_items(show_id TEXT NOT NULL, guid TEXT NOT NULL, document TEXT NOT NULL, published INTEGER NOT NULL, episode_id TEXT NOT NULL DEFAULT '', PRIMARY KEY(show_id,guid))`,
+	`CREATE TABLE IF NOT EXISTS ai_usage(day TEXT NOT NULL, provider TEXT NOT NULL, model TEXT NOT NULL, task TEXT NOT NULL, calls INTEGER NOT NULL, prompt_tokens INTEGER NOT NULL, completion_tokens INTEGER NOT NULL, PRIMARY KEY(day,provider,model,task))`,
+	`CREATE TABLE IF NOT EXISTS learning(episode_id TEXT PRIMARY KEY, document TEXT NOT NULL)`,
+	`CREATE TABLE IF NOT EXISTS stars(episode_id TEXT NOT NULL, ability TEXT NOT NULL, day TEXT NOT NULL, earned_at INTEGER NOT NULL, PRIMARY KEY(episode_id,ability))`,
+	`CREATE TABLE IF NOT EXISTS material_groups(id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE, rank INTEGER NOT NULL)`,
+	`CREATE TABLE IF NOT EXISTS material_memberships(material_id TEXT PRIMARY KEY NOT NULL, group_id TEXT NOT NULL)`,
+	`CREATE TABLE IF NOT EXISTS reading_documents(id TEXT PRIMARY KEY,title TEXT NOT NULL,file_hash TEXT NOT NULL,body_hash TEXT NOT NULL,snapshot TEXT NOT NULL,sentence_id TEXT NOT NULL DEFAULT '')`,
+	`CREATE TABLE IF NOT EXISTS material_covers(material_id TEXT PRIMARY KEY NOT NULL, file TEXT NOT NULL)`,
+	`CREATE TABLE IF NOT EXISTS learning_events(day TEXT NOT NULL, kind TEXT NOT NULL, episode_id TEXT NOT NULL DEFAULT '', version TEXT NOT NULL DEFAULT '', unit_id TEXT NOT NULL DEFAULT '', episode_title TEXT NOT NULL DEFAULT '', independence TEXT NOT NULL DEFAULT '', correct INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, PRIMARY KEY(day,kind,episode_id,version,unit_id))`,
+}
 
 type Store struct {
 	db          *sqlite.DB
@@ -52,10 +79,23 @@ func Open(path string) (*Store, error) {
 		db.Close()
 		return nil, err
 	}
-	if len(version.Values) > 0 && version.Values[0][0].(int64) > schemaVersion {
+	currentVersion := int64(0)
+	if len(version.Values) > 0 {
+		currentVersion, _ = version.Values[0][0].(int64)
+	}
+	compatibleV7 := false
+	if currentVersion == 7 {
+		ok, err := compatibleOutcomeV7(db)
+		if err != nil {
+			db.Close()
+			return nil, err
+		}
+		compatibleV7 = ok
+	}
+	if currentVersion > schemaVersion && !compatibleV7 {
 		// A newer version wrote this learning record. Keep it intact beside the
 		// new file instead of refusing to start or downgrading its marker.
-		from := version.Values[0][0].(int64)
+		from := currentVersion
 		if err = db.Close(); err != nil {
 			return nil, err
 		}
@@ -73,27 +113,16 @@ func Open(path string) (*Store, error) {
 		db.Close()
 		return nil, err
 	}
-	statements := []sqlite.Statement{
-		{SQL: `CREATE TABLE IF NOT EXISTS episodes(id TEXT PRIMARY KEY, document TEXT NOT NULL, session TEXT NOT NULL DEFAULT '{}', updated_at INTEGER NOT NULL)`},
-		{SQL: `CREATE TABLE IF NOT EXISTS attempts(id INTEGER PRIMARY KEY, episode_id TEXT NOT NULL, version TEXT NOT NULL, segment_id TEXT NOT NULL, document TEXT NOT NULL, created_at INTEGER NOT NULL)`},
-		{SQL: `CREATE TABLE IF NOT EXISTS sentence_reviews(episode_id TEXT NOT NULL, version TEXT NOT NULL, segment_id TEXT NOT NULL, document TEXT NOT NULL, PRIMARY KEY(episode_id,version,segment_id))`},
-		{SQL: `CREATE TABLE IF NOT EXISTS bookmarks(episode_id TEXT NOT NULL, version TEXT NOT NULL, segment_id TEXT NOT NULL, PRIMARY KEY(episode_id,version,segment_id))`},
-		{SQL: `CREATE TABLE IF NOT EXISTS grammar_notes(episode_id TEXT NOT NULL, version TEXT NOT NULL, segment_id TEXT NOT NULL, document TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY(episode_id,version,segment_id))`},
-		{SQL: `CREATE TABLE IF NOT EXISTS overview_picks(episode_id TEXT NOT NULL, kind TEXT NOT NULL, text TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', type TEXT NOT NULL DEFAULT '', segment_id TEXT NOT NULL DEFAULT '', source TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL, PRIMARY KEY(episode_id,kind,text))`},
-		{SQL: `CREATE TABLE IF NOT EXISTS ai_results(cache_key TEXT PRIMARY KEY, document TEXT NOT NULL, created_at INTEGER NOT NULL)`},
-		{SQL: `CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT NOT NULL)`},
-		{SQL: `CREATE TABLE IF NOT EXISTS transcript_versions(episode_id TEXT NOT NULL, version TEXT NOT NULL, document TEXT NOT NULL, PRIMARY KEY(episode_id,version))`},
-		{SQL: `CREATE TABLE IF NOT EXISTS shows(id TEXT PRIMARY KEY, document TEXT NOT NULL, added_at INTEGER NOT NULL)`},
-		{SQL: `CREATE TABLE IF NOT EXISTS show_items(show_id TEXT NOT NULL, guid TEXT NOT NULL, document TEXT NOT NULL, published INTEGER NOT NULL, episode_id TEXT NOT NULL DEFAULT '', PRIMARY KEY(show_id,guid))`},
-		{SQL: `CREATE TABLE IF NOT EXISTS ai_usage(day TEXT NOT NULL, provider TEXT NOT NULL, model TEXT NOT NULL, task TEXT NOT NULL, calls INTEGER NOT NULL, prompt_tokens INTEGER NOT NULL, completion_tokens INTEGER NOT NULL, PRIMARY KEY(day,provider,model,task))`},
-		{SQL: `CREATE TABLE IF NOT EXISTS learning(episode_id TEXT PRIMARY KEY, document TEXT NOT NULL)`},
-		{SQL: `CREATE TABLE IF NOT EXISTS stars(episode_id TEXT NOT NULL, ability TEXT NOT NULL, day TEXT NOT NULL, earned_at INTEGER NOT NULL, PRIMARY KEY(episode_id,ability))`},
-		{SQL: `CREATE TABLE IF NOT EXISTS material_groups(id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE, rank INTEGER NOT NULL)`},
-		{SQL: `CREATE TABLE IF NOT EXISTS material_memberships(material_id TEXT PRIMARY KEY NOT NULL, group_id TEXT NOT NULL)`},
-		{SQL: `CREATE TABLE IF NOT EXISTS reading_documents(id TEXT PRIMARY KEY,title TEXT NOT NULL,file_hash TEXT NOT NULL,body_hash TEXT NOT NULL,snapshot TEXT NOT NULL,sentence_id TEXT NOT NULL DEFAULT '')`},
-		{SQL: `CREATE TABLE IF NOT EXISTS material_covers(material_id TEXT PRIMARY KEY NOT NULL, file TEXT NOT NULL)`},
-		{SQL: `PRAGMA user_version=6`},
+	hadLearningEvents, err := tableExists(db, "learning_events")
+	if err != nil {
+		db.Close()
+		return nil, err
 	}
+	statements := make([]sqlite.Statement, 0, len(schemaTables)+1)
+	for _, create := range schemaTables {
+		statements = append(statements, sqlite.Statement{SQL: create})
+	}
+	statements = append(statements, sqlite.Statement{SQL: `PRAGMA user_version=6`})
 	if _, err = db.Transaction(context.Background(), statements); err != nil {
 		db.Close()
 		return nil, err
@@ -102,7 +131,131 @@ func Open(path string) (*Store, error) {
 		db.Close()
 		return nil, err
 	}
+	if err = s.importOutcomeHistory(hadLearningEvents); err != nil {
+		db.Close()
+		return nil, err
+	}
 	return s, nil
+}
+
+func tableExists(db *sqlite.DB, name string) (bool, error) {
+	r, err := db.Query(context.Background(), `SELECT 1 FROM sqlite_master WHERE type='table' AND name=?`, name)
+	if err != nil {
+		return false, err
+	}
+	return len(r.Values) > 0, nil
+}
+
+func quoteIdentifier(name string) string {
+	return `"` + strings.ReplaceAll(name, `"`, `""`) + `"`
+}
+
+func schemaFingerprint(ctx context.Context, db *sqlite.DB) ([]string, error) {
+	objects, err := db.Query(ctx, `SELECT type,name FROM sqlite_master ORDER BY type,name`)
+	if err != nil {
+		return nil, err
+	}
+	var lines []string
+	var tables []string
+	for _, row := range objects.Values {
+		kind, _ := row[0].(string)
+		name, _ := row[1].(string)
+		switch kind {
+		case "table":
+			if strings.HasPrefix(name, "sqlite_") {
+				continue
+			}
+			tables = append(tables, name)
+			lines = append(lines, "table:"+name)
+		case "index":
+			if !strings.HasPrefix(name, "sqlite_autoindex_") {
+				lines = append(lines, "unexpected-index:"+name)
+			}
+		default:
+			lines = append(lines, "unexpected-"+kind+":"+name)
+		}
+	}
+	for _, table := range tables {
+		quoted := quoteIdentifier(table)
+		columns, err := db.Query(ctx, `PRAGMA table_info(`+quoted+`)`)
+		if err != nil {
+			return nil, err
+		}
+		for _, row := range columns.Values {
+			lines = append(lines, fmt.Sprintf("column:%s|%v|%v|%v|%v|%v", table, row[1], row[2], row[3], row[4], row[5]))
+		}
+		foreign, err := db.Query(ctx, `PRAGMA foreign_key_list(`+quoted+`)`)
+		if err != nil {
+			return nil, err
+		}
+		for _, row := range foreign.Values {
+			lines = append(lines, fmt.Sprintf("foreign-key:%s|%v", table, row))
+		}
+		indexes, err := db.Query(ctx, `PRAGMA index_list(`+quoted+`)`)
+		if err != nil {
+			return nil, err
+		}
+		for _, row := range indexes.Values {
+			indexName, _ := row[1].(string)
+			if !strings.HasPrefix(indexName, "sqlite_autoindex_") {
+				lines = append(lines, fmt.Sprintf("index:%s|%s", table, indexName))
+				continue
+			}
+			info, err := db.Query(ctx, `PRAGMA index_info(`+quoteIdentifier(indexName)+`)`)
+			if err != nil {
+				return nil, err
+			}
+			columns := make([]string, 0, len(info.Values))
+			for _, col := range info.Values {
+				columns = append(columns, fmt.Sprintf("%v:%v", col[0], col[2]))
+			}
+			lines = append(lines, fmt.Sprintf("autoindex:%s|%v|%v|%v|%v|%s", table, indexName, row[2], row[3], row[4], strings.Join(columns, ",")))
+		}
+	}
+	sort.Strings(lines)
+	return lines, nil
+}
+
+func fullExpectedSchemaFingerprint() ([]string, error) {
+	ctx := context.Background()
+	db, err := sqlite.Open(ctx, ":memory:", sqlite.OpenOptions{})
+	if err != nil {
+		return nil, err
+	}
+	defer db.Close()
+	statements := make([]sqlite.Statement, 0, len(schemaTables))
+	for _, create := range schemaTables {
+		statements = append(statements, sqlite.Statement{SQL: create})
+	}
+	if _, err = db.Transaction(ctx, statements); err != nil {
+		return nil, err
+	}
+	return schemaFingerprint(ctx, db)
+}
+
+// compatibleOutcomeV7 recognises only a development v7 database whose complete
+// schema equals the v6 schema plus the learning_events table, allowing SQLite's
+// own autoindexes. Any extra object or changed table is left untouched for the
+// newer-version backup path.
+func compatibleOutcomeV7(db *sqlite.DB) (bool, error) {
+	ctx := context.Background()
+	actual, err := schemaFingerprint(ctx, db)
+	if err != nil {
+		return false, err
+	}
+	expected, err := fullExpectedSchemaFingerprint()
+	if err != nil {
+		return false, err
+	}
+	if len(actual) != len(expected) {
+		return false, nil
+	}
+	for i := range expected {
+		if actual[i] != expected[i] {
+			return false, nil
+		}
+	}
+	return true, nil
 }
 
 func backupNewerDatabase(path string, version int64) (string, error) {
@@ -145,10 +298,13 @@ func (s *Store) Reset() error {
 	if err != nil {
 		return err
 	}
-	statements := make([]sqlite.Statement, 0, len(tables.Values))
+	statements := make([]sqlite.Statement, 0, len(tables.Values)+1)
 	for _, row := range tables.Values {
 		statements = append(statements, sqlite.Statement{SQL: `DELETE FROM "` + row[0].(string) + `"`})
 	}
+	// A reset store starts history import from the beginning again, now that
+	// the old attempts and events are gone.
+	statements = append(statements, watermarkStatement(0))
 	_, err = s.db.Transaction(context.Background(), statements)
 	return err
 }
@@ -188,6 +344,7 @@ func (s *Store) Episode(id string) (study.Episode, bool, error) {
 func (s *Store) DeleteEpisode(id string) error {
 	_, err := s.db.Transaction(context.Background(), []sqlite.Statement{
 		{SQL: `DELETE FROM attempts WHERE episode_id=?`, Args: []any{id}},
+		{SQL: `DELETE FROM learning_events WHERE episode_id=?`, Args: []any{id}},
 		{SQL: `DELETE FROM sentence_reviews WHERE episode_id=?`, Args: []any{id}},
 		{SQL: `DELETE FROM bookmarks WHERE episode_id=?`, Args: []any{id}},
 		{SQL: `DELETE FROM grammar_notes WHERE episode_id=?`, Args: []any{id}},

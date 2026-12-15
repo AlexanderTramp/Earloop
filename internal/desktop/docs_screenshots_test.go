@@ -210,6 +210,7 @@ func TestReadmeScreenshots(t *testing.T) {
 			}
 		}},
 		{"stars", func(a *app, tt func() *ui.Tester) {
+			a.prefs.StarMode = true
 			sampleStars(t, a)
 			a.page = pageProfile
 		}},

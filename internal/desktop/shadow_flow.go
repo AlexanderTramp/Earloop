@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"earloop/internal/progress"
 	"earloop/internal/study"
 )
 
@@ -331,6 +332,9 @@ func (a *app) finishRecording() {
 		a.shadow.heard, a.shadow.speech, a.shadow.stage = heardText(heard), &speech, shadowDone
 		if celebrated(speech) {
 			a.celebration = time.Now()
+		}
+		if p := a.shadow.passage; p == nil || len(p.units) <= 1 {
+			a.recordOutcomeShadow(id, speech.Accuracy >= progress.PassScore)
 		}
 		if p := a.shadow.passage; p != nil && len(p.units) > 1 {
 			a.notePassage(p, speech)

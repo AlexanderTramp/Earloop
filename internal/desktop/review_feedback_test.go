@@ -296,6 +296,13 @@ func TestReviewFeedbackOnAMissedSentence(t *testing.T) {
 			if len(*cues) != 1 || (*cues)[0] != soundMissed {
 				t.Fatalf("cues = %v", *cues)
 			}
+			tt.Advance(time.Second)
+			yours, yok := tt.Find("你的答案")
+			original, ook := tt.Find("原文")
+			sentence, sok := tt.Find(feedbackText)
+			if !yok || !ook || !sok || yours.X != original.X || original.X+original.W > sentence.X || original.Y >= sentence.Y+sentence.H {
+				t.Fatalf("review comparison labels %v %v, sentence %v", yours, original, sentence)
+			}
 			feedbackShot(t, tt, "review-feedback-missed", size)
 		})
 	}

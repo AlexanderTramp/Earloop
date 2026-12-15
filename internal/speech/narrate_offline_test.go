@@ -172,10 +172,10 @@ func TestNarrateOfflineCacheIsolationAndRetry(t *testing.T) {
 	if narrationOfflineModel != "kokoro-multi-lang-v1_0" {
 		t.Fatalf("offline model = %q", narrationOfflineModel)
 	}
-	if narrationOfflinePartKey("voice-a", "alpha") == narrationPartKey("alpha") {
+	if OfflinePartKey("voice-a", "alpha") == narrationPartKey("alpha") {
 		t.Fatal("offline cache key collides with Edge cache key")
 	}
-	if narrationOfflinePartKey("voice-a", "alpha") == narrationOfflinePartKey("voice-b", "alpha") {
+	if OfflinePartKey("voice-a", "alpha") == OfflinePartKey("voice-b", "alpha") {
 		t.Fatal("offline cache key ignores the voice")
 	}
 	dir := t.TempDir()
@@ -296,7 +296,7 @@ func TestNarrateOfflineRepairsCorruptCacheAndRejectsEmpty(t *testing.T) {
 	if _, err := NarrateOffline(t.Context(), dir, "doc-offline-corrupt", d, "voice-a", synth, nil); err == nil {
 		t.Fatal("expected first run to fail")
 	}
-	cachePath := filepath.Join(dir, "doc-offline-corrupt.parts", narrationOfflinePartKey("voice-a", "alpha")+".part")
+	cachePath := filepath.Join(dir, "doc-offline-corrupt.parts", OfflinePartKey("voice-a", "alpha")+".part")
 	if err := os.WriteFile(cachePath, []byte("broken cache"), 0o600); err != nil {
 		t.Fatal(err)
 	}

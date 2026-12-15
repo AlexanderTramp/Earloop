@@ -99,9 +99,7 @@ func (a *app) navSections() []navSection {
 	learn := []navEntry{
 		{"open-reviews", "复习清单", "review", a.page == pageReviews, a.reviewDueCount(), func() { a.page = pageReviews }},
 		{"open-collection", "收藏", "bookmark", a.page == pageCollection, 0, func() { a.openCollection(a.collectTab) }},
-	}
-	if a.prefs.StarMode {
-		learn = append(learn, navEntry{"open-profile", "学习星星", "star", a.page == pageProfile, 0, func() { a.page = pageProfile }})
+		{"open-profile", "学习成果", "outcome", a.page == pageProfile, 0, func() { a.page = pageProfile }},
 	}
 	libraryActive := (a.page == pageLibrary || a.page == pageDocument) && materialFilterGroup(a.groups, a.groupUI.filter) == ""
 	return []navSection{

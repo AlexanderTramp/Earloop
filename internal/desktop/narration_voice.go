@@ -11,32 +11,29 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// Voice ids of the document narration menu: the four local Kokoro voices and
-// Microsoft Edge online.
+// Voice ids of the document narration menu: the four local Kokoro voices.
 const (
 	narrationVoiceHeart   = "af_heart"
 	narrationVoiceMichael = "am_michael"
 	narrationVoiceEmma    = "bf_emma"
 	narrationVoiceGeorge  = "bm_george"
-	narrationVoiceEdge    = "edge"
 )
 
 var narrationVoiceOrder = []string{
-	narrationVoiceHeart, narrationVoiceMichael, narrationVoiceEmma, narrationVoiceGeorge, narrationVoiceEdge,
+	narrationVoiceHeart, narrationVoiceMichael, narrationVoiceEmma, narrationVoiceGeorge,
 }
 
 // narrationVoiceChoice maps an empty or unknown preference to af_heart.
 func narrationVoiceChoice(voice string) string {
 	switch voice {
-	case narrationVoiceMichael, narrationVoiceEmma, narrationVoiceGeorge, narrationVoiceEdge:
+	case narrationVoiceMichael, narrationVoiceEmma, narrationVoiceGeorge:
 		return voice
 	default:
 		return narrationVoiceHeart
 	}
 }
 
-// narrationVoiceID is the Kokoro speaker id of a voice, or -1 for Microsoft
-// Edge online. Empty and unknown voices use af_heart.
+// narrationVoiceID is the Kokoro speaker id of a voice. Empty and unknown voices use af_heart.
 func narrationVoiceID(voice string) int {
 	switch narrationVoiceChoice(voice) {
 	case narrationVoiceMichael:
@@ -45,16 +42,13 @@ func narrationVoiceID(voice string) int {
 		return kokoro.SIDEmma
 	case narrationVoiceGeorge:
 		return kokoro.SIDGeorge
-	case narrationVoiceEdge:
-		return -1
 	default:
 		return kokoro.SIDHeart
 	}
 }
 
 // narrationVoiceLabel is the learner-facing name of a voice with its accent
-// and gender, or the online service's name. Local voices are marked offline
-// by the menu itself.
+// and gender.
 func narrationVoiceLabel(voice string) string {
 	switch narrationVoiceChoice(voice) {
 	case narrationVoiceMichael:
@@ -63,8 +57,6 @@ func narrationVoiceLabel(voice string) string {
 		return "英式女声 · Emma"
 	case narrationVoiceGeorge:
 		return "英式男声 · George"
-	case narrationVoiceEdge:
-		return "Microsoft Edge 在线"
 	default:
 		return "美式女声 · Heart"
 	}
@@ -75,15 +67,10 @@ func narrationVoiceLabel(voice string) string {
 func (a *app) narrationVoiceMenu(c *ui.Context, key string) {
 	choice := narrationVoiceChoice(a.prefs.NarrationVoice)
 	ui.Row(c.Key(key + "-control")).Gap(space2).AlignItems(ui.Center).Children(func() {
-		if choice != narrationVoiceEdge {
-			caption(c, "Kokoro 离线")
-		}
+		caption(c, "Kokoro 离线")
 		b := selectButton(c, key, narrationVoiceLabel(choice)).Height(heightLarge).Label("朗读音色").Tooltip("朗读音色")
 		b.PopoverMenuButton(func(m *ui.Menu) {
 			for _, voice := range narrationVoiceOrder {
-				if voice == narrationVoiceEdge {
-					m.Separator()
-				}
 				if m.Item(narrationVoiceLabel(voice)).Radio(choice == voice).Chosen() {
 					a.prefs.NarrationVoice = voice
 					a.savePreferences()

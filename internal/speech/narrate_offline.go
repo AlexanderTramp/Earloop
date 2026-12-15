@@ -46,8 +46,8 @@ func NarrateOffline(ctx context.Context, dir, id string, d document.Document, vo
 		return out, nil
 	}
 	return narrate(ctx, dir, id, d, encoded, progress, narrateOptions{
-		chunks:     splitOfflineSpeechText,
-		partKey:    func(text string) string { return narrationOfflinePartKey(voice, text) },
+		chunks:     SplitOfflineSpeechText,
+		partKey:    func(text string) string { return OfflinePartKey(voice, text) },
 		cacheMagic: narrationOfflineMagic,
 		appendAudio: func(ctx context.Context, w *wavWriter, audio []byte) error {
 			return w.appendPCM(ctx, audio)
@@ -55,10 +55,10 @@ func NarrateOffline(ctx context.Context, dir, id string, d document.Document, vo
 	})
 }
 
-// splitOfflineSpeechText splits long sentences at punctuation or whitespace
+// SplitOfflineSpeechText splits long sentences at punctuation or whitespace
 // within a conservative length limit so the local model does not truncate
 // them. Concatenating the chunks returns the original text.
-func splitOfflineSpeechText(text string) []string {
+func SplitOfflineSpeechText(text string) []string {
 	runes := []rune(text)
 	if len(runes) <= offlineMaxSpeechRunes {
 		return []string{text}
@@ -90,9 +90,9 @@ func isOfflineSpeechBoundary(r rune) bool {
 	return unicode.IsSpace(r) || strings.ContainsRune("。！？!?.;；，,、:：", r)
 }
 
-// narrationOfflinePartKey isolates offline parts from Edge parts and from
+// OfflinePartKey isolates offline parts from Edge parts and from
 // other Kokoro voices and model versions.
-func narrationOfflinePartKey(voice, text string) string {
+func OfflinePartKey(voice, text string) string {
 	h := sha256.New()
 	_, _ = io.WriteString(h, "earloop-narrate-offline-part-v1\x00")
 	_, _ = io.WriteString(h, narrationOfflineModel)

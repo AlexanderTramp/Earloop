@@ -7,6 +7,7 @@ import (
 	"unicode"
 
 	"earloop/internal/study"
+	"earloop/internal/wordbook"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -42,12 +43,9 @@ type reviewResult struct {
 	// yours is what the learner wrote, with the words the sentence does not
 	// have marked; shown against the original when the answer was missed.
 	yours []feedbackToken
-	// rows are the blanks that went wrong, with what was filled in and what
-	// they should be; context is a line of the sentence a word came from.
-	rows    []resultRow
-	context string
-	// reading is the pronunciation of a word, shown beside it.
-	reading string
+	// rows compare missed blanks. A word review keeps its reading and example together.
+	rows []resultRow
+	word *wordbook.Word
 }
 
 // feedbackToken is a run of the original sentence with how its words went.

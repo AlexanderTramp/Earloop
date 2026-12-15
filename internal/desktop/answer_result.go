@@ -174,7 +174,7 @@ func fillResultOf(text string, blanks [][2]int, answers [2]string, helped bool) 
 // that the learner gave up on the word or left it empty. outcome is what the
 // answer did to the word's schedule.
 func wordResultOf(w wordbook.Word, answer string, correct, forgot bool, outcome string) reviewResult {
-	res := reviewResult{schedule: outcome, context: w.Sentence}
+	res := reviewResult{schedule: outcome, word: &w}
 	word := feedbackToken{text: w.ID}
 	switch {
 	case correct && w.Mastered:
@@ -234,11 +234,15 @@ func spansOf(tokens []feedbackToken) []ui.Span {
 
 // resultView is the result of a checked answer: its badge and headline, the
 // original with its words marked, what the learner wrote against it, the lines
-// of what went wrong and what happens next. compact lays the badge beside the
-// headline, for a task area that is short. at is when the result was first
-// shown, kept by the caller so that the entrance plays once; key names the
-// result, so a new one plays it again.
+// of what went wrong and what happens next. Compact results use a smaller
+// badge. The key and first display time keep the entrance from replaying.
 func resultView(c *ui.Context, key string, res reviewResult, at *time.Time, compact bool) {
+	// A correct single word needs no stagger. Keep the verdict at full
+	// opacity from the first frame while the supporting text enters.
+	if res.word != nil && res.kind.good() {
+		wordSuccess(c, key, res)
+		return
+	}
 	if at.IsZero() {
 		*at = c.Now()
 	}
@@ -248,55 +252,38 @@ func resultView(c *ui.Context, key string, res reviewResult, at *time.Time, comp
 		c.After(16 * time.Millisecond)
 	}
 	tone, wash := res.toneColors()
-	badge := func() {
-		size := float32(44)
-		if compact {
-			size = 36
-		}
-		ui.Box(c.Key("result-badge")).Size(size, size).Shrink(0).Radius(size/2).Background(wash).Border(1, withAlpha(tone, .35)).Center().Transition(resultBadge).Children(func() {
-			ui.Icon(c, icons[res.badgeIcon()]).Size(size/2, size/2).TextColor(tone)
-		})
-	}
-	headline := func() ui.Element {
-		line := ui.Text(c, res.title).FontSize(fontHeading).Bold().SingleLine()
-		if res.kind != resultRevealed && len(res.recovered) == 0 || res.kind.good() {
-			line.TextColor(tone)
-		}
-		return line
-	}
-	ui.Column(c.Key(key)).FillWidth().Gap(space2).AlignItems(ui.Center).Transition(practiceSwap).Children(func() {
-		if compact {
-			ui.Row(c.Key("result-head")).FillWidth().Wrap().Justify(ui.Center).Gap(space2).AlignItems(ui.Center).Children(func() {
-				ui.Row(c.Key("result-status")).Gap(space2).AlignItems(ui.Center).Children(func() {
-					badge()
-					headline()
-				})
-				if res.detail != "" {
-					note(c, res.detail).MaxWidthPercent(100).TextAlign(ui.Center)
-				}
+	ui.Column(c.Key(key)).FillWidth().Gap(space2).Transition(practiceSwap).Children(func() {
+		ui.Row(c.Key("result-head")).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
+			size := float32(44)
+			if compact {
+				size = 36
+			}
+			ui.Box(c.Key("result-badge")).Size(size, size).Shrink(0).Radius(size/2).Background(wash).Border(1, withAlpha(tone, .35)).Center().Transition(resultBadge).Children(func() {
+				ui.Icon(c, icons[res.badgeIcon()]).Size(size/2, size/2).TextColor(tone)
 			})
-		} else {
-			badge()
-			headline().FillWidth().TextAlign(ui.Center)
-		}
-		if !compact && res.detail != "" {
-			ui.Text(c, res.detail).FontSize(fontBody).LineHeight(lineHeight).FillWidth().TextAlign(ui.Center)
+			line := ui.Text(c, res.title).FontSize(fontHeading).Bold().SingleLine().Shrink(0)
+			if res.kind != resultRevealed && len(res.recovered) == 0 || res.kind.good() {
+				line.TextColor(tone)
+			}
+			if res.schedule != "" {
+				note(c, res.schedule).Grow(1)
+			} else if compact && res.detail != "" {
+				note(c, res.detail).Grow(1)
+			}
+		})
+		if res.word != nil {
+			wordComparison(c, res, spans)
+			return
 		}
 		if len(res.yours) > 0 {
 			resultLine(c, "result-yours", "你的答案", spansOf(res.yours))
 		}
 		resultLine(c, "result-original", originalLabel(res), spans)
-		if res.reading != "" {
-			caption(c, "/"+res.reading+"/").FillWidth().TextAlign(ui.Center)
-		}
 		for i, row := range res.rows {
 			resultRowView(c, i, row)
 		}
-		if res.context != "" {
-			ui.Text(c, res.context).FontSize(fontBody).LineHeight(lineHeight).FillWidth().TextAlign(ui.Center)
-		}
-		if res.schedule != "" {
-			note(c, res.schedule).FillWidth().TextAlign(ui.Center)
+		if res.detail != "" && (!compact || res.schedule != "") {
+			ui.Text(c, res.detail).FontSize(fontBody).LineHeight(lineHeight).FillWidth()
 		}
 	})
 }
@@ -310,14 +297,14 @@ func originalLabel(res reviewResult) string {
 	return ""
 }
 
-// resultLine is a line of a result: a small label and the words, the label
-// left out when it is empty.
+// Labels share a four-character column so wrapped sentences and corrections
+// begin at the same edge as the line above.
 func resultLine(c *ui.Context, key, label string, spans []ui.Span) {
-	ui.Column(c.Key(key)).FillWidth().Gap(2).AlignItems(ui.Center).Children(func() {
+	ui.Row(c.Key(key)).FillWidth().Gap(space3).AlignItems(ui.Start).Children(func() {
 		if label != "" {
-			caption(c, label)
+			note(c, label).Width(4*fontSmall).Shrink(0).Margin(space1, 0, 0, 0)
 		}
-		ui.RichText(c.Key(key+"-text"), spans...).FillWidth().FontSize(fontTitle).Bold().LineHeight(1.6).TextAlign(ui.Center)
+		ui.RichText(c.Key(key+"-text"), spans...).Grow(1).FontSize(fontTitle).Bold().LineHeight(1.6)
 	})
 }
 
@@ -328,13 +315,15 @@ func resultRowView(c *ui.Context, i int, row resultRow) {
 	if got == "" {
 		got = "空"
 	}
-	ui.RichText(c.Key(fmt.Sprintf("result-row-%d", i)),
-		ui.Span{Text: row.label + "  ", Color: muted},
-		ui.Span{Text: "你填 ", Color: muted},
-		ui.Span{Text: got, Color: bad, Background: badSoft, Radius: 4, WavyUnderline: true, DecorationColor: bad},
-		ui.Span{Text: "  应为 ", Color: muted},
-		ui.Span{Text: row.want, Color: good, Background: goodSoft, Radius: 4, Underline: true, DecorationColor: good},
-	).FillWidth().FontSize(fontBody).LineHeight(1.6).TextAlign(ui.Center)
+	ui.Row(c.Key(fmt.Sprintf("result-row-%d", i))).FillWidth().Gap(space3).Children(func() {
+		note(c, row.label).Width(4 * fontSmall).Shrink(0)
+		ui.RichText(c,
+			ui.Span{Text: "你填 ", Color: muted},
+			ui.Span{Text: got, Color: bad, Background: badSoft, Radius: 4, WavyUnderline: true, DecorationColor: bad},
+			ui.Span{Text: "  应为 ", Color: muted},
+			ui.Span{Text: row.want, Color: good, Background: goodSoft, Radius: 4, Underline: true, DecorationColor: good},
+		).Grow(1).FontSize(fontBody).LineHeight(1.6)
+	})
 }
 
 // newResult starts a new result on show: it has its own entrance, which plays

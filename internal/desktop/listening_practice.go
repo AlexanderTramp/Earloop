@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	outcomepkg "earloop/internal/outcome"
 	"earloop/internal/study"
 	"github.com/egoist/mygo/ui"
 )
@@ -506,6 +507,11 @@ func (a *app) submitFill(attempt *study.FillAttempt, count int) {
 	}
 	attempt.Submitted = true
 	accuracy := fillAccuracy(attempt.Prompt, attempt)
+	independence := outcomepkg.IndependenceIndependent
+	if a.fillHelped(a.segment().ID) {
+		independence = outcomepkg.IndependenceAssisted
+	}
+	a.recordOutcomeUnit(outcomepkg.KindDictation, a.segment().ID, independence, accuracy == 100)
 	a.noteRoundAnswer(a.segment().ID, accuracy == 100)
 	a.persistPractice()
 	a.noteOutcome(a.segment().ID, study.OutcomeOfAccuracy(accuracy))

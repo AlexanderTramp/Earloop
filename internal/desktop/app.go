@@ -180,7 +180,7 @@ type app struct {
 	collectTab               int
 	rng                      loopRange // the AB loop over sentences
 	speak                    func(context.Context, string) error
-	edgeSpeak                func(context.Context, string, func()) error
+	shortSpeech              *shortSpeech
 	playlistOpen             bool
 	playWhenReady            bool // the player bar asked to play before the media was ready
 	stopAfterCaption         bool // one-shot source playback from a saved analysis
@@ -220,6 +220,8 @@ type app struct {
 	keys                   keyCache
 	learn                  learning     // progress of the open episode
 	stars                  starBook     // every star earned
+	outcomes               outcomeState // durable learning events and summary
+	listenTrace            listenTrace  // continuous listening coverage of one sentence
 	lockHint               study.Mode   // the locked ability whose hint is open
 	egg                    eggState     // the prize animation for the Golden Loop
 	profile                profileState // the page of stars
@@ -249,7 +251,7 @@ func Run(dataDir, media, subtitle string) (runErr error) {
 	if err != nil {
 		return err
 	}
-	a := &app{store: store, dataDir: dataDir, resolver: source.NewResolver(), items: items, current: -1, page: pageHome, bookmarks: map[string]bool{}, youtube: newYouTubeLogin(), speak: newSpeaker(), edgeSpeak: speakWithEdge}
+	a := &app{store: store, dataDir: dataDir, resolver: source.NewResolver(), items: items, current: -1, page: pageHome, bookmarks: map[string]bool{}, youtube: newYouTubeLogin(), shortSpeech: &shortSpeech{}}
 	if backup := store.NewerBackup(); backup != "" {
 		recordError(dataDir, "学习记录来自较新版本，已备份原记录并以空白记录启动："+backup)
 		a.err = "学习记录来自较新版本，已备份原记录并以空白记录启动"
@@ -427,6 +429,9 @@ func (a *app) close() {
 	a.cancelRecognition()
 	a.cancelNarration("")
 	a.stopWordAudio()
+	if a.shortSpeech != nil {
+		go a.shortSpeech.close()
+	}
 	a.resetShadow()
 	if a.stopAutoUpdate != nil {
 		a.stopAutoUpdate()
@@ -575,6 +580,7 @@ func (a *app) tick(c *ui.Context) {
 		return
 	}
 	a.trackWatching(p)
+	a.traceListening(p)
 	if p.Ready() && a.pendingSeek != nil {
 		p.Seek(seconds(*a.pendingSeek))
 		a.pendingSeek = nil

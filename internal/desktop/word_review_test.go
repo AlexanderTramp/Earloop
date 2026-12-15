@@ -1,6 +1,7 @@
 package desktop
 
 import (
+	"context"
 	"fmt"
 	"testing"
 	"time"
@@ -165,5 +166,147 @@ func TestGrammarSentenceCanBeAddedToAndRemovedFromReview(t *testing.T) {
 	}
 	if a.reviewing(key) {
 		t.Fatal("the sentence should leave the review")
+	}
+}
+
+func TestWordReviewAudio(t *testing.T) {
+	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
+		t.Run(fmt.Sprintf("%dx%d", size[0], size[1]), func(t *testing.T) {
+			a := studyApp(t)
+			w := wordbook.Word{
+				ID: "rustic", IPA: "ˈrʌstɪk",
+				Context:  "此处形容建筑古朴、有乡村风味，整体指质朴老旧的乡土风格建筑。",
+				Sentence: "And walking down these really quaint, old school alleys, kind of rustic buildings.",
+			}
+			a.words().Save(w, time.Now())
+			a.startWordReview([]string{w.ID})
+			var spoken []string
+			a.speak = func(_ context.Context, text string) error {
+				spoken = append(spoken, text)
+				return nil
+			}
+			tt := ui.NewTester(a.view, size[0], size[1])
+			settle(tt)
+			checkAudio := func(label, text string, sentence bool) {
+				t.Helper()
+				before, ok := tt.Find(label)
+				if !ok {
+					t.Fatal(label)
+				}
+				studyClick(t, tt, label)
+				if len(spoken) != 1 || spoken[0] != text {
+					t.Fatalf("%s: local fallback spoke %q", label, spoken)
+				}
+				spoken = nil
+				// Headless jobs finish inline. Hold a second request at each phase.
+				ctx, cancel := context.WithCancel(t.Context())
+				defer cancel()
+				audio := &wordAudio{id: w.ID, page: a.page, sentence: sentence, loading: true, cancel: cancel}
+				a.lookup.audio = audio
+				tt.Frame()
+				if b, ok := tt.AccessByRole(ui.RoleButton, "准备中"); !ok || !b.Disabled {
+					t.Fatalf("%s: missing disabled loading state", label)
+				}
+				if box, ok := tt.Find("准备中"); !ok || box != before {
+					t.Fatalf("loading moved %v to %v", before, box)
+				}
+				reviewScreenshot(t, tt, fmt.Sprintf("word-loading-%d-%t", size[0], sentence))
+				tt.ClickAt(before.X+before.W/2, before.Y+before.H/2)
+				if ctx.Err() != nil || a.lookup.audio != audio {
+					t.Fatal("second click cancelled loading")
+				}
+				audio.loading = false
+				tt.Frame()
+				if box, ok := tt.Find("停止"); !ok || box != before {
+					t.Fatalf("playing moved %v to %v", before, box)
+				}
+				studyClick(t, tt, "停止")
+				if ctx.Err() == nil || a.lookup.audio != nil {
+					t.Fatal("stop did not cancel playback")
+				}
+				reviewText(t, tt, label, true)
+			}
+			checkAudio("听单词", w.ID, false)
+			studyClick(t, tt, "第 1 个词")
+			tt.Type("passicate")
+			studyClick(t, tt, "检查答案")
+			settle(tt)
+			wantTexts(t, tt, "没写对", "正确答案", "你的答案", w.Context, w.Sentence, "/"+w.IPA+"/")
+			yours, _ := tt.Find("你的答案")
+			correct, _ := tt.Find("正确答案")
+			ipa, _ := tt.Find("/" + w.IPA + "/")
+			meaning, _ := tt.Find(w.Context)
+			example, _ := tt.Find(w.Sentence)
+			if yours.Y != correct.Y || correct.Y != ipa.Y || yours.X+yours.W >= correct.X || correct.X+correct.W >= ipa.X {
+				t.Fatalf("answer comparison: %v %v %v", yours, correct, ipa)
+			}
+			if meaning.X != yours.X || example.X != meaning.X || example.Y < meaning.Y+meaning.H {
+				t.Fatalf("word context: %v %v %v", yours, meaning, example)
+			}
+			reviewScreenshot(t, tt, fmt.Sprintf("word-compare-%d", size[0]))
+			checkAudio("听单词", w.ID, false)
+			checkAudio("听例句", w.Sentence, true)
+
+		})
+	}
+}
+
+func TestWordExampleMarksOnlyTheCloze(t *testing.T) {
+	for _, w := range []wordbook.Word{
+		{ID: "practise", Word: "Practised", Sentence: "Practised, then PRACTISED again."},
+		{ID: "tide", Word: "tides", Sentence: "The tide, not the riptide."},
+		{ID: "tide", Sentence: "No matching word."},
+	} {
+		var full, hidden string
+		for _, span := range wordExampleSpans(w, false) {
+			full += span.Text
+			if span.Underline {
+				hidden += "＿＿＿＿"
+			} else {
+				hidden += span.Text
+			}
+		}
+		if full != w.Sentence || hidden != wordCloze(w) {
+			t.Fatalf("sentence %q, cloze %q", full, hidden)
+		}
+	}
+}
+
+func TestWordReviewSuccessAtSubmission(t *testing.T) {
+	for _, size := range homeSizes {
+		for _, reduced := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%dx%d/reduced=%t", size[0], size[1], reduced), func(t *testing.T) {
+				a := studyApp(t)
+				a.prefs.ReviewSounds = false
+				a.speak = func(context.Context, string) error { return nil }
+				w := wordbook.Word{ID: "upbeat", IPA: "ˈʌpbiːt", Context: "指音乐节奏欢快、情绪积极向上，此处构成欢快音乐的固定搭配。", Sentence: "(upbeat music)"}
+				a.words().Save(w, time.Now())
+				a.startWordReview([]string{w.ID})
+				tt := ui.NewTester(a.view, size[0], size[1])
+				tt.SetPreferences(ui.Preferences{ReduceMotion: reduced})
+				tt.SetDark(reduced)
+				settle(tt)
+				studyClick(t, tt, "第 1 个词")
+				tt.Type(w.ID)
+				if reduced {
+					tt.Key(0, ui.KeyEnter)
+				} else {
+					studyClick(t, tt, "检查答案")
+				}
+				tt.Frame()
+				wantTexts(t, tt, "写对了", w.ID, w.Sentence, "3 天后再问")
+				word, ok := tt.Find(w.ID)
+				status, found := tt.Find("写对了")
+				if !ok || !found || status.Y >= word.Y+word.H || word.Y >= status.Y+status.H {
+					t.Fatalf("word and verdict must share the first row immediately: %v %v", word, status)
+				}
+				saveScreenshot(t, tt, fmt.Sprintf("word-first-%t", reduced), size)
+				tt.Advance(time.Second)
+				if settled, _ := tt.Find("写对了"); settled != status {
+					t.Fatalf("verdict moved: %v -> %v", status, settled)
+				}
+				saveScreenshot(t, tt, fmt.Sprintf("word-success-%t", reduced), size)
+			})
+		}
 	}
 }

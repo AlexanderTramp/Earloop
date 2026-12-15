@@ -49,11 +49,11 @@ func narrationStatusForProgress(stage string) string {
 	return "准备中"
 }
 
-// workOfflineNarration prepares the local model and runtime, opens Kokoro and
-// renders the document without sending any text online.
-func (a *app) workOfflineNarration(ctx context.Context, hooks narrationOfflineHooks, id, dir string, doc document.Document, voice string, status func(string), progress func(int, int)) (study.Episode, error) {
+// openNarrationEngine resolves the same model, runtime and lexicon for
+// interactive speech and document generation.
+func (a *app) openNarrationEngine(ctx context.Context, hooks narrationOfflineHooks, sid int, status func(string)) (*narrationEngine, error) {
 	if err := ctx.Err(); err != nil {
-		return study.Episode{}, err
+		return nil, err
 	}
 	status("准备中")
 	ensure := hooks.ensureTool
@@ -71,10 +71,10 @@ func (a *app) workOfflineNarration(ctx context.Context, hooks narrationOfflineHo
 	}
 	modelPath, err := ensure(ctx, tools.KokoroModel, installProgress)
 	if err != nil {
-		return study.Episode{}, err
+		return nil, err
 	}
 	if err := ctx.Err(); err != nil {
-		return study.Episode{}, err
+		return nil, err
 	}
 	a.post(a.markNarrationModelReady)
 	bundled := hooks.bundledSherpa
@@ -86,22 +86,25 @@ func (a *app) workOfflineNarration(ctx context.Context, hooks narrationOfflineHo
 		status("准备中")
 		libraryPath, err = ensure(ctx, tools.SherpaRuntime, installProgress)
 		if err != nil {
-			return study.Episode{}, err
+			return nil, err
 		}
 	}
 	if err := ctx.Err(); err != nil {
-		return study.Episode{}, err
-	}
-	sid := narrationVoiceID(voice)
-	if sid < 0 {
-		return study.Episode{}, errors.New("离线朗读音色无效")
+		return nil, err
 	}
 	open := hooks.openEngine
 	if open == nil {
 		open = openKokoroEngine
 	}
 	status("准备中")
-	engine, err := open(libraryPath, modelPath, sid)
+	return open(libraryPath, modelPath, sid)
+}
+
+// workOfflineNarration prepares the local model and runtime, opens Kokoro and
+// renders the document without sending any text online.
+func (a *app) workOfflineNarration(ctx context.Context, hooks narrationOfflineHooks, id, dir string, doc document.Document, voice string, status func(string), progress func(int, int)) (study.Episode, error) {
+	sid := narrationVoiceID(voice)
+	engine, err := a.openNarrationEngine(ctx, hooks, sid, status)
 	if err != nil {
 		return study.Episode{}, err
 	}

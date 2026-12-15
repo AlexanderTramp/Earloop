@@ -86,7 +86,7 @@ func audioJourneyButton(t *testing.T, tt *ui.Tester, name string) ui.Rect {
 func audioJourneyRun(t *testing.T, a *app, id string, doc document.Document, size [2]int, sound []byte) {
 	t.Helper()
 	var calls atomic.Int32
-	a.narration.narrate = func(ctx context.Context, dir, narrationID string, d document.Document, _ func(context.Context, string) ([]byte, error), progress func(int, int)) (study.Episode, error) {
+	a.narration.narrate = func(ctx context.Context, dir, narrationID string, d document.Document, _ string, progress func(int, int)) (study.Episode, error) {
 		return speech.Narrate(ctx, dir, narrationID, d, func(ctx context.Context, text string) ([]byte, error) {
 			if strings.TrimSpace(text) == "" {
 				return nil, fmt.Errorf("empty narration text")
@@ -132,8 +132,8 @@ func audioJourneyRun(t *testing.T, a *app, id string, doc document.Document, siz
 	if calls.Load() != 0 {
 		t.Fatalf("%v: synthesis started before confirmation: %d calls", size, calls.Load())
 	}
-	if !tt.HasText("Microsoft Edge 在线朗读") {
-		t.Fatal("confirmation does not disclose the online speech service")
+	if !tt.HasText("Kokoro 离线") {
+		t.Fatal("confirmation does not show the offline engine")
 	}
 	confirm := audioJourneyButton(t, tt, "确认生成朗读")
 	audioJourneyButton(t, tt, "取消生成朗读")

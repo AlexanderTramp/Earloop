@@ -27,7 +27,7 @@ func TestNarrationVoiceIDsAndLabels(t *testing.T) {
 		"am_michael": 16,
 		"bf_emma":    21,
 		"bm_george":  26,
-		"edge":       -1,
+		"edge":       3,
 	}
 	for voice, want := range ids {
 		if got := narrationVoiceID(voice); got != want {
@@ -39,7 +39,7 @@ func TestNarrationVoiceIDsAndLabels(t *testing.T) {
 		"am_michael": "美式男声 · Michael",
 		"bf_emma":    "英式女声 · Emma",
 		"bm_george":  "英式男声 · George",
-		"edge":       "Microsoft Edge 在线",
+		"edge":       "美式女声 · Heart",
 	} {
 		if got := narrationVoiceLabel(voice); got != want {
 			t.Fatalf("narrationVoiceLabel(%q) = %q, want %q", voice, got, want)
@@ -66,7 +66,7 @@ func TestNarrationVoiceMenuSettingsSavesAndKeepsLayout(t *testing.T) {
 				tt.Frame()
 				tt.Advance(time.Second)
 				tt.Frame()
-				for _, want := range []string{"文档朗读", "朗读音色", "Kokoro 离线", narrationVoiceLabel("af_heart"), "离线朗读模型", "提前准备全部组件"} {
+				for _, want := range []string{"离线朗读", "朗读音色", "Kokoro 离线", narrationVoiceLabel("af_heart"), "离线朗读模型", "提前准备全部组件"} {
 					if !tt.HasText(want) {
 						t.Fatalf("settings missing %q: %v", want, tt.Texts())
 					}
@@ -87,6 +87,9 @@ func TestNarrationVoiceMenuSettingsSavesAndKeepsLayout(t *testing.T) {
 					return tt.Menu()
 				}
 				menu := clickVoiceMenu()
+				if slices.Contains(menu, "Microsoft Edge 在线") {
+					t.Fatal("online voice still offered")
+				}
 				for _, voice := range narrationVoiceOrder {
 					if !slices.Contains(menu, narrationVoiceLabel(voice)) {
 						t.Fatalf("voice menu lacks %q: %v", narrationVoiceLabel(voice), menu)
@@ -103,14 +106,6 @@ func TestNarrationVoiceMenuSettingsSavesAndKeepsLayout(t *testing.T) {
 				saved, err := a.store.Get(preferencesKey)
 				if err != nil || !containsSubstring(saved, `"narrationVoice":"am_michael"`) {
 					t.Fatalf("voice choice was not saved: %q %v", saved, err)
-				}
-				clickVoiceMenu()
-				if err := tt.ChooseMenuItem("Microsoft Edge 在线"); err != nil {
-					t.Fatal(err)
-				}
-				tt.Frame()
-				if a.prefs.NarrationVoice != "edge" || !tt.HasText("Microsoft Edge 在线") {
-					t.Fatalf("online voice was not applied: %q, %v", a.prefs.NarrationVoice, tt.Texts())
 				}
 			})
 		}

@@ -39,10 +39,7 @@ type preferences struct {
 	// MarkNew underlines the words above Level.
 	MarkNew bool `json:"markNew"`
 	// WordAI asks the model what a word means in the sentence it was met in.
-	WordAI     bool `json:"wordAi"`
-	EdgeSpeech bool `json:"edgeSpeech"`
-	// NarrationVoice is the voice used for document narration: one of the
-	// Kokoro voice ids, edge for Microsoft Edge online, or "" for af_heart.
+	WordAI         bool   `json:"wordAi"`
 	NarrationVoice string `json:"narrationVoice,omitempty"`
 	// KeySwitch is the keyboard switch whose sound is made as the answer of a
 	// dictation is typed: an id of keySwitches, keySwitchOff, or "" for the
@@ -83,7 +80,7 @@ type preferences struct {
 	Region string `json:"region,omitempty"`
 }
 
-var defaultPreferences = preferences{AutoUpdateHours: 6, Transcribe: true, AutoTranslate: true, Model: "small.en", Lookup: true, Level: string(dict.CET4), MarkNew: true, StepHints: true, WordAI: true, EdgeSpeech: true, ReviewSounds: true}
+var defaultPreferences = preferences{AutoUpdateHours: 6, Transcribe: true, AutoTranslate: true, Model: "small.en", Lookup: true, Level: string(dict.CET4), MarkNew: true, StepHints: true, WordAI: true, ReviewSounds: true}
 
 var asrModels = []struct{ id, name, size string }{
 	{"base.en", "快速", "约 60 MB"},
@@ -106,6 +103,9 @@ func (a *app) loadPreferences() {
 	a.prefs = defaultPreferences
 	if saved, err := a.store.Get(preferencesKey); err == nil && saved != "" {
 		_ = json.Unmarshal([]byte(saved), &a.prefs)
+	}
+	if a.prefs.NarrationVoice != "" {
+		a.prefs.NarrationVoice = narrationVoiceChoice(a.prefs.NarrationVoice)
 	}
 	if !a.prefs.StarModeOptIn {
 		a.prefs.StarMode = false

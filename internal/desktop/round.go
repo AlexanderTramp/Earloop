@@ -3,6 +3,7 @@ package desktop
 import (
 	"fmt"
 
+	outcomepkg "earloop/internal/outcome"
 	"earloop/internal/study"
 	"github.com/egoist/mygo/ui"
 )
@@ -284,6 +285,9 @@ func (a *app) noteRoundLooked(segmentID string) {
 func (a *app) noteRoundHeard(segmentID string) {
 	if r, ok := a.inRound(segmentID); ok {
 		r.NoteHeard(segmentID)
+	}
+	if item := a.item(); item != nil && item.Session.Mode == study.Watch {
+		a.recordOutcomeUnit(outcomepkg.KindListen, segmentID, "", false)
 	}
 }
 

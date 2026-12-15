@@ -13,9 +13,7 @@ import (
 
 	"earloop/internal/document"
 	"earloop/internal/library"
-	"earloop/internal/speech"
 	"earloop/internal/study"
-	"earloop/internal/tools"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -240,7 +238,7 @@ func TestDocumentReaderWrapsLongSentencesAndKeepsControlsStable(t *testing.T) {
 				if err := tt.Click("生成朗读"); err != nil {
 					t.Fatal(err)
 				}
-				if !tt.HasText("Microsoft Edge 在线朗读会将本文全文逐句发送到在线语音服务，并生成合成音。") {
+				if !tt.HasText("Kokoro 离线") {
 					t.Fatal("confirmation dialog is not shown")
 				}
 				saveScreenshot(t, tt, "document-reader-confirm-"+theme, size)
@@ -320,7 +318,7 @@ func TestDocumentReaderSpeechConfirmRetryAndPlay(t *testing.T) {
 			a.prefs.NarrationVoice = "edge"
 			calls := 0
 			fail := true
-			a.narration.narrate = func(_ context.Context, dir, id string, d document.Document, _ func(context.Context, string) ([]byte, error), progress func(int, int)) (study.Episode, error) {
+			a.narration.narrate = func(_ context.Context, dir, id string, d document.Document, _ string, progress func(int, int)) (study.Episode, error) {
 				calls++
 				if fail {
 					progress(0, len(d.Sentences))
@@ -347,7 +345,7 @@ func TestDocumentReaderSpeechConfirmRetryAndPlay(t *testing.T) {
 				t.Fatal(err)
 			}
 			if calls != 0 || !a.reader.speech.confirm ||
-				!tt.HasText("Microsoft Edge 在线朗读会将本文全文逐句发送到在线语音服务，并生成合成音。") {
+				!tt.HasText("Kokoro 离线") {
 				t.Fatalf("confirmation did not wait for consent: calls=%d confirm=%v", calls, a.reader.speech.confirm)
 			}
 			confirm := readerButton(t, tt, "确认生成朗读")
@@ -604,7 +602,7 @@ func TestDocumentReaderSpeechMissingFileDoesNotPlay(t *testing.T) {
 	}
 }
 
-func TestDocumentReaderSpeechRateLimitedHintAndRetry(t *testing.T) {
+func TestDocumentReaderSpeechLocalFailureHintAndRetry(t *testing.T) {
 	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
 		for _, dark := range []bool{false, true} {
 			theme := "light"
@@ -617,11 +615,11 @@ func TestDocumentReaderSpeechRateLimitedHintAndRetry(t *testing.T) {
 				a.prefs.AutoTranslate = false
 				a.prefs.NarrationVoice = "edge"
 				calls := 0
-				a.narration.narrate = func(_ context.Context, dir, id string, d document.Document, _ func(context.Context, string) ([]byte, error), progress func(int, int)) (study.Episode, error) {
+				a.narration.narrate = func(_ context.Context, dir, id string, d document.Document, _ string, progress func(int, int)) (study.Episode, error) {
 					calls++
 					if calls == 1 {
 						progress(0, len(d.Sentences))
-						return study.Episode{}, speech.ErrEdgeRateLimited
+						return study.Episode{}, errors.New("本地朗读失败")
 					}
 					return readerFakeNarration(dir, id, d), nil
 				}
@@ -643,20 +641,20 @@ func TestDocumentReaderSpeechRateLimitedHintAndRetry(t *testing.T) {
 					choose.X+choose.W-retry.X != documentSpeechActionWidth {
 					t.Fatalf("failure actions changed size: retry=%+v choose=%+v", retry, choose)
 				}
-				if !tt.HasText("请求受限，稍后重试") || tt.HasText("生成失败") {
-					t.Fatalf("rate-limited hint is wrong: %v", tt.Texts())
+				if !tt.HasText("生成失败") {
+					t.Fatalf("local failure hint is wrong: %v", tt.Texts())
 				}
-				info, ok := tt.Access("请求受限，稍后重试")
-				if !ok || info.Description != speech.ErrEdgeRateLimited.Error() {
-					t.Fatalf("rate-limited tooltip lost the failure: %+v found=%v", info, ok)
+				info, ok := tt.Access("生成失败")
+				if !ok || info.Description != "本地朗读失败" {
+					t.Fatalf("local failure tooltip lost the failure: %+v found=%v", info, ok)
 				}
 				saveScreenshot(t, tt, "document-reader-limited-"+theme, size)
 
 				if err := tt.Click("重试生成朗读"); err != nil {
 					t.Fatal(err)
 				}
-				if calls != 2 || tt.HasText("请求受限，稍后重试") || tt.HasText("生成失败") {
-					t.Fatalf("retry did not clear the rate-limited hint: calls=%d texts=%v", calls, tt.Texts())
+				if calls != 2 || tt.HasText("生成失败") {
+					t.Fatalf("retry did not clear the local failure hint: calls=%d texts=%v", calls, tt.Texts())
 				}
 				play := readerButton(t, tt, "播放朗读")
 				if play.W != generate.W || !tt.HasText("合成音") {
@@ -667,7 +665,7 @@ func TestDocumentReaderSpeechRateLimitedHintAndRetry(t *testing.T) {
 	}
 }
 
-func TestDocumentReaderSpeechOfflineConfirmShowsKokoroAndEdgeDisclosure(t *testing.T) {
+func TestDocumentReaderSpeechOfflineVoiceConfirmation(t *testing.T) {
 	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
 		for _, dark := range []bool{false, true} {
 			theme := "light"
@@ -679,7 +677,7 @@ func TestDocumentReaderSpeechOfflineConfirmShowsKokoroAndEdgeDisclosure(t *testi
 				a.prefs = defaultPreferences
 				a.prefs.AutoTranslate = false
 				calls := 0
-				a.narration.narrate = func(_ context.Context, dir, id string, d document.Document, _ func(context.Context, string) ([]byte, error), progress func(int, int)) (study.Episode, error) {
+				a.narration.narrate = func(_ context.Context, dir, id string, d document.Document, _ string, progress func(int, int)) (study.Episode, error) {
 					calls++
 					return readerFakeNarration(dir, id, d), nil
 				}
@@ -698,7 +696,7 @@ func TestDocumentReaderSpeechOfflineConfirmShowsKokoroAndEdgeDisclosure(t *testi
 					}
 				}
 				if calls != 0 || !a.reader.speech.confirm || offlineLabels != 1 ||
-					tt.HasText("Microsoft Edge 在线朗读会将本文全文逐句发送到在线语音服务，并生成合成音。") {
+					!tt.HasText("Kokoro 离线") {
 					t.Fatalf("offline confirmation is wrong: calls=%d offlineLabels=%d texts=%v", calls, offlineLabels, tt.Texts())
 				}
 				if _, ok := tt.AccessByRole(ui.RoleMenuButton, "朗读音色"); !ok {
@@ -706,11 +704,11 @@ func TestDocumentReaderSpeechOfflineConfirmShowsKokoroAndEdgeDisclosure(t *testi
 				}
 				saveScreenshot(t, tt, "document-reader-confirm-offline-"+theme, size)
 
-				// Switching to the online voice shows its disclosure before any request.
+				// Switching local voices must not start generation.
 				if err := tt.Click("朗读音色"); err != nil {
 					t.Fatal(err)
 				}
-				if err := tt.ChooseMenuItem(narrationVoiceLabel("edge")); err != nil {
+				if err := tt.ChooseMenuItem(narrationVoiceLabel("bf_emma")); err != nil {
 					t.Fatal(err)
 				}
 				tt.Frame()
@@ -720,9 +718,9 @@ func TestDocumentReaderSpeechOfflineConfirmShowsKokoroAndEdgeDisclosure(t *testi
 						offlineAfterSwitch++
 					}
 				}
-				if a.prefs.NarrationVoice != "edge" || calls != 0 || offlineAfterSwitch != 0 ||
-					!tt.HasText("Microsoft Edge 在线朗读会将本文全文逐句发送到在线语音服务，并生成合成音。") {
-					t.Fatalf("edge disclosure did not replace offline status: voice=%q calls=%d offline=%d texts=%v", a.prefs.NarrationVoice, calls, offlineAfterSwitch, tt.Texts())
+				if a.prefs.NarrationVoice != "bf_emma" || calls != 0 || offlineAfterSwitch != 1 ||
+					!tt.HasText("Kokoro 离线") {
+					t.Fatalf("offline status changed: voice=%q calls=%d offline=%d texts=%v", a.prefs.NarrationVoice, calls, offlineAfterSwitch, tt.Texts())
 				}
 				if err := tt.Click("取消生成朗读"); err != nil {
 					t.Fatal(err)
@@ -742,11 +740,7 @@ func TestDocumentReaderSpeechFailureChangeVoicePreservesLayoutAndRetry(t *testin
 			a.prefs = defaultPreferences
 			a.prefs.AutoTranslate = false
 			calls := 0
-			a.narration.offline.ensureTool = func(_ context.Context, _ string, _ tools.Progress) (string, error) {
-				calls++
-				return "", errors.New("service unavailable")
-			}
-			a.narration.narrate = func(_ context.Context, dir, id string, d document.Document, _ func(context.Context, string) ([]byte, error), progress func(int, int)) (study.Episode, error) {
+			a.narration.narrate = func(_ context.Context, dir, id string, d document.Document, _ string, progress func(int, int)) (study.Episode, error) {
 				calls++
 				if calls <= 2 {
 					return study.Episode{}, errors.New("service unavailable")
@@ -801,13 +795,13 @@ func TestDocumentReaderSpeechFailureChangeVoicePreservesLayoutAndRetry(t *testin
 			if err := tt.Click("朗读音色"); err != nil {
 				t.Fatal(err)
 			}
-			if err := tt.ChooseMenuItem(narrationVoiceLabel("edge")); err != nil {
+			if err := tt.ChooseMenuItem(narrationVoiceLabel("bf_emma")); err != nil {
 				t.Fatal(err)
 			}
 			tt.Frame()
-			if a.prefs.NarrationVoice != "edge" || calls != 1 ||
-				!tt.HasText("Microsoft Edge 在线朗读会将本文全文逐句发送到在线语音服务，并生成合成音。") {
-				t.Fatalf("edge choice was not disclosed before confirming: voice=%q calls=%d", a.prefs.NarrationVoice, calls)
+			if a.prefs.NarrationVoice != "bf_emma" || calls != 1 ||
+				!tt.HasText("Kokoro 离线") {
+				t.Fatalf("local choice was not shown before confirming: voice=%q calls=%d", a.prefs.NarrationVoice, calls)
 			}
 
 			// Cancelling keeps the failed task and its direct retry unchanged.
@@ -844,12 +838,12 @@ func TestDocumentReaderSpeechFailureChangeVoicePreservesLayoutAndRetry(t *testin
 				t.Fatalf("direct retry did not end in a failure: running=%v failure=%q", running, failure)
 			}
 
-			// A new choice can now switch to Edge and regenerate after confirming.
+			// A new choice can now switch to Emma and regenerate after confirming.
 			if err := tt.Click("更换朗读音色"); err != nil {
 				t.Fatal(err)
 			}
-			if !tt.HasText("Microsoft Edge 在线朗读会将本文全文逐句发送到在线语音服务，并生成合成音。") || calls != 2 {
-				t.Fatalf("edge confirmation is wrong before regenerate: calls=%d", calls)
+			if !tt.HasText("Kokoro 离线") || calls != 2 {
+				t.Fatalf("voice confirmation is wrong before regenerate: calls=%d", calls)
 			}
 			if err := tt.Click("确认生成朗读"); err != nil {
 				t.Fatal(err)
@@ -857,7 +851,7 @@ func TestDocumentReaderSpeechFailureChangeVoicePreservesLayoutAndRetry(t *testin
 			if calls != 3 || len(a.items) != 1 || a.items[0].Episode.ID != id {
 				t.Fatalf("changing voice did not regenerate: calls=%d items=%+v", calls, a.items)
 			}
-			if a.prefs.NarrationVoice != "edge" || a.reader.speech.confirm {
+			if a.prefs.NarrationVoice != "bf_emma" || a.reader.speech.confirm {
 				t.Fatalf("regenerated state is wrong: voice=%q confirm=%v", a.prefs.NarrationVoice, a.reader.speech.confirm)
 			}
 		})

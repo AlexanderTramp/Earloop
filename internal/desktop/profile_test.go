@@ -80,11 +80,11 @@ func TestProfilePageShowsLevelAndCalendar(t *testing.T) {
 	a.stars = starBook{}
 	a.page = pageHome
 	tt := newTester(a, 1340, 900)
-	if err := tt.Click("学习星星"); err != nil {
+	if err := tt.Click("学习成果"); err != nil {
 		t.Fatal(err)
 	}
 	if a.page != pageProfile {
-		t.Fatal("the sidebar opens the page of stars")
+		t.Fatal("the sidebar opens the outcomes page")
 	}
 	for _, text := range []string{"等级 5", "累计 5 颗星星，本月 5 颗。再获得 3 颗星星，点亮下一个月亮。", "生成分享图"} {
 		if !tt.HasText(text) {

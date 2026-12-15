@@ -228,6 +228,11 @@ func TestFillInResultCases(t *testing.T) {
 		if len(*played) != 1 || (*played)[0] != soundMissed {
 			t.Fatalf("cues = %v", *played)
 		}
+		original, ok := tt.Find("原文")
+		blank, found := tt.Find("第 1 空")
+		if !ok || !found || original.X != blank.X || original.Y >= blank.Y {
+			t.Fatalf("fill result labels: %v %v", original, blank)
+		}
 		saveScreenshot(t, tt, "result-fill-partial", size)
 		a.submitFill(a.fillAttempt(seg), 2)
 		tt.Key(0, ui.KeyEnter)
@@ -362,7 +367,7 @@ func TestWordReviewResultHierarchy(t *testing.T) {
 	// The review of words is covered by word_review_test.go: this checks
 	// the pieces the result is built from.
 	res := wordResultOf(wordForTest("tide", "The tide came in."), "tid", false, false, "明天再问一次")
-	if res.kind != resultMissed || res.title != "没写对" || len(res.yours) != 1 || res.yours[0].text != "tid" || res.context != "The tide came in." {
+	if res.kind != resultMissed || res.title != "没写对" || len(res.yours) != 1 || res.yours[0].text != "tid" || res.word == nil || res.word.Sentence != "The tide came in." {
 		t.Fatalf("result = %+v", res)
 	}
 	if res = wordResultOf(wordForTest("tide", ""), "", false, true, ""); res.kind != resultRevealed || res.title != "没记起来" {

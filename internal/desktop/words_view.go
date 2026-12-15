@@ -57,7 +57,7 @@ func (a *app) wordRow(c *ui.Context, el ui.Element, w wordbook.Word) {
 		}
 		ui.Column(c).FillWidth().Gap(2).Padding(space2, space3).Background(well).Radius(radiusControl).Children(func() {
 			ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, w.Sentence).Grow(1).FontSize(fontSmall).LineHeight(lineHeight)
+				ui.RichText(c, wordExampleSpans(w, false)...).Grow(1).FontSize(fontSmall).LineHeight(lineHeight)
 				if strings.TrimSpace(w.Sentence) != "" && (sourceIndex >= 0 || a.canSpeak()) {
 					loading, playing := a.wordAudioState(w.ID, true)
 					label := "播放原句 " + w.ID
@@ -108,9 +108,6 @@ func (a *app) learnSettings(c *ui.Context) {
 			a.savePreferences()
 		}
 		if settingCheck(c, "word-ai", "说明这个词在句中的意思", &a.prefs.WordAI) {
-			a.savePreferences()
-		}
-		if settingCheck(c, "edge-speech", "Edge 在线朗读", &a.prefs.EdgeSpeech) {
 			a.savePreferences()
 		}
 	})

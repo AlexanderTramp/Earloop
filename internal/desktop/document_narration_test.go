@@ -16,7 +16,6 @@ import (
 
 	"earloop/internal/document"
 	"earloop/internal/library"
-	"earloop/internal/speech"
 	"earloop/internal/study"
 	"earloop/internal/tools"
 	"github.com/egoist/mygo/ui"
@@ -88,7 +87,7 @@ func TestNarrationSuccessStaysOnPageAndKeepsPlayer(t *testing.T) {
 	if err := a.reloadMaterials(); err != nil {
 		t.Fatal(err)
 	}
-	a.narration.narrate = func(_ context.Context, dir, id string, d document.Document, _ func(context.Context, string) ([]byte, error), progress func(int, int)) (study.Episode, error) {
+	a.narration.narrate = func(_ context.Context, dir, id string, d document.Document, _ string, progress func(int, int)) (study.Episode, error) {
 		progress(1, 2)
 		progress(2, 2)
 		return fakeNarration(dir, id, d, true), nil
@@ -120,7 +119,7 @@ func TestNarrationFailureRetryAndCancel(t *testing.T) {
 	a, id, doc := newNarrationApp(t, "A lesson that fails", []string{"First sentence.", "Second sentence."})
 	calls := 0
 	reused := false
-	a.narration.narrate = func(_ context.Context, dir, id string, d document.Document, _ func(context.Context, string) ([]byte, error), progress func(int, int)) (study.Episode, error) {
+	a.narration.narrate = func(_ context.Context, dir, id string, d document.Document, _ string, progress func(int, int)) (study.Episode, error) {
 		calls++
 		progress(1, 2)
 		if calls == 1 {
@@ -180,7 +179,7 @@ func TestNarrationFailureRetryAndCancel(t *testing.T) {
 	// A cancellation keeps the completed-sentence cache so generating again
 	// resumes from it.
 	a2, id2, doc2 := newNarrationApp(t, "A lesson to cancel", []string{"First sentence."})
-	a2.narration.narrate = func(_ context.Context, dir, id string, _ document.Document, _ func(context.Context, string) ([]byte, error), progress func(int, int)) (study.Episode, error) {
+	a2.narration.narrate = func(_ context.Context, dir, id string, _ document.Document, _ string, progress func(int, int)) (study.Episode, error) {
 		progress(0, 1)
 		os.MkdirAll(filepath.Join(dir, id+".parts"), 0755)
 		os.WriteFile(filepath.Join(dir, id+".parts", "p1"), []byte("part"), 0600)
@@ -202,7 +201,7 @@ func TestNarrationFailureRetryAndCancel(t *testing.T) {
 		t.Fatalf("cancelled narration dropped its sentence cache: %v", err)
 	}
 	regenerated := false
-	a2.narration.narrate = func(_ context.Context, dir, id string, d document.Document, _ func(context.Context, string) ([]byte, error), progress func(int, int)) (study.Episode, error) {
+	a2.narration.narrate = func(_ context.Context, dir, id string, d document.Document, _ string, progress func(int, int)) (study.Episode, error) {
 		if _, err := os.Stat(parts); err == nil {
 			regenerated = true
 		}
@@ -218,7 +217,7 @@ func TestNarrationDiscardsDeletedResetAndStaleResults(t *testing.T) {
 	// Deleted while synthesizing: nothing is added and its files are removed.
 	t.Run("deleted", func(t *testing.T) {
 		a, id, doc := newNarrationApp(t, "A deleted document", []string{"Only sentence."})
-		a.narration.narrate = func(_ context.Context, dir, id string, d document.Document, _ func(context.Context, string) ([]byte, error), progress func(int, int)) (study.Episode, error) {
+		a.narration.narrate = func(_ context.Context, dir, id string, d document.Document, _ string, progress func(int, int)) (study.Episode, error) {
 			progress(1, 1)
 			ep := fakeNarration(dir, id, d, true)
 			if err := a.store.DeleteDocument(id); err != nil {
@@ -244,7 +243,7 @@ func TestNarrationDiscardsDeletedResetAndStaleResults(t *testing.T) {
 	// dropped and leaves no files behind.
 	t.Run("reset", func(t *testing.T) {
 		a, id, doc := newNarrationApp(t, "A reset document", []string{"Only sentence."})
-		a.narration.narrate = func(_ context.Context, dir, id string, d document.Document, _ func(context.Context, string) ([]byte, error), progress func(int, int)) (study.Episode, error) {
+		a.narration.narrate = func(_ context.Context, dir, id string, d document.Document, _ string, progress func(int, int)) (study.Episode, error) {
 			progress(1, 1)
 			a.cancelNarration("")
 			a.documents = nil
@@ -266,7 +265,7 @@ func TestNarrationDiscardsDeletedResetAndStaleResults(t *testing.T) {
 	// cache is reused when it is generated again.
 	t.Run("cancel keeps cache", func(t *testing.T) {
 		a, id, doc := newNarrationApp(t, "A cancelled document", []string{"Only sentence."})
-		a.narration.narrate = func(_ context.Context, dir, id string, d document.Document, _ func(context.Context, string) ([]byte, error), progress func(int, int)) (study.Episode, error) {
+		a.narration.narrate = func(_ context.Context, dir, id string, d document.Document, _ string, progress func(int, int)) (study.Episode, error) {
 			progress(1, 1)
 			ep := fakeNarration(dir, id, d, true)
 			a.cancelNarration(id)
@@ -281,7 +280,7 @@ func TestNarrationDiscardsDeletedResetAndStaleResults(t *testing.T) {
 			t.Fatalf("cancelled request lost its sentence cache: %v", err)
 		}
 		reused := false
-		a.narration.narrate = func(_ context.Context, dir, id string, d document.Document, _ func(context.Context, string) ([]byte, error), progress func(int, int)) (study.Episode, error) {
+		a.narration.narrate = func(_ context.Context, dir, id string, d document.Document, _ string, progress func(int, int)) (study.Episode, error) {
 			if _, err := os.Stat(parts); err == nil {
 				reused = true
 			}
@@ -297,7 +296,7 @@ func TestNarrationDiscardsDeletedResetAndStaleResults(t *testing.T) {
 	// it when the document is generated again.
 	t.Run("close keeps cache", func(t *testing.T) {
 		a, id, doc := newNarrationApp(t, "A closed document", []string{"Only sentence."})
-		a.narration.narrate = func(_ context.Context, dir, id string, _ document.Document, _ func(context.Context, string) ([]byte, error), progress func(int, int)) (study.Episode, error) {
+		a.narration.narrate = func(_ context.Context, dir, id string, _ document.Document, _ string, progress func(int, int)) (study.Episode, error) {
 			progress(0, 1)
 			os.MkdirAll(filepath.Join(dir, id+".parts"), 0755)
 			os.WriteFile(filepath.Join(dir, id+".parts", "p1"), []byte("part"), 0600)
@@ -316,7 +315,7 @@ func TestNarrationDiscardsDeletedResetAndStaleResults(t *testing.T) {
 			t.Fatal(err)
 		}
 		reused := false
-		next.narration.narrate = func(_ context.Context, dir, id string, d document.Document, _ func(context.Context, string) ([]byte, error), progress func(int, int)) (study.Episode, error) {
+		next.narration.narrate = func(_ context.Context, dir, id string, d document.Document, _ string, progress func(int, int)) (study.Episode, error) {
 			if _, err := os.Stat(parts); err == nil {
 				reused = true
 			}
@@ -467,13 +466,13 @@ func narrationErrorLog(t *testing.T, a *app) []errorLogEntry {
 
 func TestNarrationFailureLogsOnceWithoutDocumentContent(t *testing.T) {
 	a, id, doc := newNarrationApp(t, "Private lesson title", []string{"Secret first sentence.", "Secret second sentence."})
-	a.narration.narrate = func(_ context.Context, _ string, _ string, _ document.Document, _ func(context.Context, string) ([]byte, error), progress func(int, int)) (study.Episode, error) {
+	a.narration.narrate = func(_ context.Context, _ string, _ string, _ document.Document, _ string, progress func(int, int)) (study.Episode, error) {
 		progress(1, 2)
 		return study.Episode{}, errors.New("语音服务暂时不可用")
 	}
 	a.startNarration(id, doc)
-	if entry := a.narration.entries[id]; entry == nil || entry.rateLimited {
-		t.Fatalf("ordinary failure was flagged as rate limited: %+v", entry)
+	if entry := a.narration.entries[id]; entry == nil {
+		t.Fatalf("missing failure: %+v", entry)
 	}
 	entries := narrationErrorLog(t, a)
 	if len(entries) != 1 {
@@ -492,40 +491,10 @@ func TestNarrationFailureLogsOnceWithoutDocumentContent(t *testing.T) {
 	}
 }
 
-func TestNarrationRateLimitedFailureFlagsEntryAndLogsReason(t *testing.T) {
-	a, id, doc := newNarrationApp(t, "Rate limited lesson", []string{"First sentence.", "Second sentence."})
-	a.narration.narrate = func(_ context.Context, _ string, _ string, _ document.Document, _ func(context.Context, string) ([]byte, error), progress func(int, int)) (study.Episode, error) {
-		progress(1, 2)
-		return study.Episode{}, fmt.Errorf("语音服务返回 HTTP 429：%w", speech.ErrEdgeRateLimited)
-	}
-	a.startNarration(id, doc)
-	entry := a.narration.entries[id]
-	if entry == nil || !entry.rateLimited {
-		t.Fatalf("rate-limited entry was not flagged: %+v", entry)
-	}
-	wantFailure := "语音服务返回 HTTP 429：" + speech.ErrEdgeRateLimited.Error()
-	if entry.failure != wantFailure {
-		t.Fatalf("entry failure should keep the original reason: %q", entry.failure)
-	}
-	entries := narrationErrorLog(t, a)
-	if len(entries) != 1 {
-		t.Fatalf("rate-limited failure logged %d entries, want 1", len(entries))
-	}
-	message := entries[0].Message
-	for _, want := range []string{"文档朗读", id, "已完成 1 / 2 句", wantFailure, "HTTP 429"} {
-		if !strings.Contains(message, want) {
-			t.Fatalf("rate-limited log lacks %q: %q", want, message)
-		}
-	}
-	if strings.Contains(message, "（HTTP 429 或冷却中）") {
-		t.Fatalf("desktop layer appended its own rate-limit note: %q", message)
-	}
-}
-
 func TestNarrationInvalidFailuresDoNotLog(t *testing.T) {
 	t.Run("cancelled", func(t *testing.T) {
 		a, id, doc := newNarrationApp(t, "Cancelled", []string{"First sentence."})
-		a.narration.narrate = func(_ context.Context, _ string, id string, _ document.Document, _ func(context.Context, string) ([]byte, error), _ func(int, int)) (study.Episode, error) {
+		a.narration.narrate = func(_ context.Context, _ string, id string, _ document.Document, _ string, _ func(int, int)) (study.Episode, error) {
 			a.cancelNarration(id)
 			return study.Episode{}, errors.New("已取消")
 		}
@@ -537,7 +506,7 @@ func TestNarrationInvalidFailuresDoNotLog(t *testing.T) {
 
 	t.Run("context canceled", func(t *testing.T) {
 		a, id, doc := newNarrationApp(t, "Context cancelled", []string{"First sentence."})
-		a.narration.narrate = func(_ context.Context, _ string, _ string, _ document.Document, _ func(context.Context, string) ([]byte, error), progress func(int, int)) (study.Episode, error) {
+		a.narration.narrate = func(_ context.Context, _ string, _ string, _ document.Document, _ string, progress func(int, int)) (study.Episode, error) {
 			progress(1, 1)
 			return study.Episode{}, context.Canceled
 		}
@@ -549,7 +518,7 @@ func TestNarrationInvalidFailuresDoNotLog(t *testing.T) {
 
 	t.Run("closed", func(t *testing.T) {
 		a, id, doc := newNarrationApp(t, "Closed", []string{"First sentence."})
-		a.narration.narrate = func(_ context.Context, _ string, _ string, _ document.Document, _ func(context.Context, string) ([]byte, error), _ func(int, int)) (study.Episode, error) {
+		a.narration.narrate = func(_ context.Context, _ string, _ string, _ document.Document, _ string, _ func(int, int)) (study.Episode, error) {
 			a.closed = true
 			return study.Episode{}, errors.New("application closed")
 		}
@@ -561,7 +530,7 @@ func TestNarrationInvalidFailuresDoNotLog(t *testing.T) {
 
 	t.Run("deleted", func(t *testing.T) {
 		a, id, doc := newNarrationApp(t, "Deleted", []string{"First sentence."})
-		a.narration.narrate = func(_ context.Context, _ string, _ string, _ document.Document, _ func(context.Context, string) ([]byte, error), _ func(int, int)) (study.Episode, error) {
+		a.narration.narrate = func(_ context.Context, _ string, _ string, _ document.Document, _ string, _ func(int, int)) (study.Episode, error) {
 			if err := a.store.DeleteDocument(id); err != nil {
 				t.Fatal(err)
 			}
@@ -626,11 +595,6 @@ func TestOfflineNarrationRunsLocallyWithVoiceAndStatus(t *testing.T) {
 	a.prefs.NarrationVoice = "am_michael"
 	modelPath := filepath.Join(t.TempDir(), "kokoro", "model.onnx")
 	libPath := filepath.Join(t.TempDir(), "libsherpa.dylib")
-	edgeCalls := 0
-	a.narration.narrate = func(_ context.Context, _ string, _ string, _ document.Document, _ func(context.Context, string) ([]byte, error), _ func(int, int)) (study.Episode, error) {
-		edgeCalls++
-		return study.Episode{}, errors.New("online path must not run")
-	}
 	var statuses, ensured []string
 	var gotVoice string
 	var gotSid int
@@ -683,9 +647,6 @@ func TestOfflineNarrationRunsLocallyWithVoiceAndStatus(t *testing.T) {
 		},
 	}
 	a.startNarration(id, doc)
-	if edgeCalls != 0 {
-		t.Fatalf("local narration fell back to the online path %d times", edgeCalls)
-	}
 	if len(ensured) != 2 || ensured[0] != tools.KokoroModel || ensured[1] != tools.SherpaRuntime {
 		t.Fatalf("installed tools = %v, want model then runtime", ensured)
 	}
@@ -810,11 +771,6 @@ func TestOfflineNarrationCancelDuringModelWaitStopsBeforeEngine(t *testing.T) {
 func TestOfflineNarrationFailureRetryKeepsVoiceAndCancelClears(t *testing.T) {
 	a, id, doc := newNarrationApp(t, "Offline retry", []string{"First sentence.", "Second sentence."})
 	a.prefs.NarrationVoice = "bf_emma"
-	edgeCalls := 0
-	a.narration.narrate = func(_ context.Context, _ string, _ string, _ document.Document, _ func(context.Context, string) ([]byte, error), _ func(int, int)) (study.Episode, error) {
-		edgeCalls++
-		return study.Episode{}, errors.New("online path must not run")
-	}
 	calls := 0
 	var voices []string
 	var sids []int
@@ -834,7 +790,7 @@ func TestOfflineNarrationFailureRetryKeepsVoiceAndCancelClears(t *testing.T) {
 	a.narration.offline = hooks
 	a.startNarration(id, doc)
 	entry := a.narration.entries[id]
-	if entry == nil || entry.failure != "本地合成失败" || entry.status != "" || entry.voice != "bf_emma" || entry.rateLimited {
+	if entry == nil || entry.failure != "本地合成失败" || entry.status != "" || entry.voice != "bf_emma" {
 		t.Fatalf("offline failure entry = %+v", entry)
 	}
 	if a.itemByIDExists(id) || a.taskCount() != 1 {
@@ -846,8 +802,8 @@ func TestOfflineNarrationFailureRetryKeepsVoiceAndCancelClears(t *testing.T) {
 	if calls != 2 || len(voices) != 2 || voices[0] != "bf_emma" || voices[1] != "bf_emma" {
 		t.Fatalf("retry voices = %v (calls=%d), want both bf_emma", voices, calls)
 	}
-	if len(sids) < 2 || sids[0] != 21 || sids[1] != 21 || edgeCalls != 0 {
-		t.Fatalf("retry sid/edge = %v %d", sids, edgeCalls)
+	if len(sids) < 2 || sids[0] != 21 || sids[1] != 21 {
+		t.Fatalf("retry sid = %v", sids)
 	}
 	if !a.itemByIDExists(id) || a.taskCount() != 0 {
 		t.Fatalf("offline retry did not finish: item=%v tasks=%d", a.itemByIDExists(id), a.taskCount())
@@ -895,7 +851,7 @@ func TestNarrationDoesNotAutoTranslateWithDefaultPreference(t *testing.T) {
 	t.Run("edge", func(t *testing.T) {
 		a, id, doc := newNarrationApp(t, "No auto translate edge", []string{"First sentence.", "Second sentence."})
 		a.prefs.AutoTranslate = true
-		a.narration.narrate = func(_ context.Context, dir, id string, d document.Document, _ func(context.Context, string) ([]byte, error), progress func(int, int)) (study.Episode, error) {
+		a.narration.narrate = func(_ context.Context, dir, id string, d document.Document, _ string, progress func(int, int)) (study.Episode, error) {
 			progress(1, 2)
 			progress(2, 2)
 			return fakeNarration(dir, id, d, true), nil

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"earloop/internal/library"
+	outcomepkg "earloop/internal/outcome"
 	"earloop/internal/study"
 	"github.com/egoist/mygo/ui"
 )
@@ -317,6 +318,7 @@ func (a *app) closeReview() {
 	}
 	if a.review.words != nil {
 		a.stopWordAudio()
+		a.review.words.releasePronunciation()
 	}
 	a.review.round, a.review.words = nil, nil
 	a.review.open = false
@@ -407,6 +409,17 @@ func (a *app) finishReviewAnswer(card study.SentenceReview, reveal bool) {
 	}
 	if !a.saveReviews([]study.SentenceReview{card}, attempt) {
 		return
+	}
+	if !reveal && grade != nil {
+		title := a.episodeTitleFor(card.EpisodeID)
+		independence := outcomepkg.IndependenceAssisted
+		if isDaily {
+			independence = outcomepkg.IndependenceIndependent
+		}
+		a.recordOutcome(outcomepkg.Event{
+			Kind: outcomepkg.KindReview, EpisodeID: card.EpisodeID, Version: card.Version,
+			UnitID: card.SegmentID, EpisodeTitle: title, Independence: independence, Correct: grade.Passed(),
+		})
 	}
 	r.audio.pause()
 	r.before, r.grade, r.revealed, r.answered = before, grade, true, true

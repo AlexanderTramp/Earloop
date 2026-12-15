@@ -204,13 +204,20 @@ func TestStarModeOffOpensEverythingAndCountsNothing(t *testing.T) {
 	}
 	tt := newTester(a, 1340, 900)
 	tt.Frame()
-	if tt.HasText("学习星星") {
-		t.Fatal("the page of stars is hidden")
+	if !tt.HasText("学习成果") {
+		t.Fatal("the outcomes entry is visible without star mode")
 	}
-	a.page = pageProfile
+	if err := tt.Click("学习成果"); err != nil || a.page != pageProfile {
+		t.Fatalf("the outcomes page opens without star mode: %v, page %d", err, a.page)
+	}
 	tt.Frame()
-	if tt.HasText("生成分享图") {
-		t.Fatal("the page of stars does not open")
+	if tt.HasText("生成分享图") || tt.HasText("等级 0") {
+		t.Fatal("star rewards and share belong to star mode only")
+	}
+	for _, text := range []string{"学习天数", "练习句数", "掌握生词", "独立正确率"} {
+		if !tt.HasText(text) {
+			t.Fatalf("the outcomes page lacks %q", text)
+		}
 	}
 	// Turned on again, the lock is back.
 	a.prefs.StarMode = true

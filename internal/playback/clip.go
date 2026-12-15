@@ -50,6 +50,15 @@ func PlayAudio(ctx context.Context, source io.ReadSeeker, onStart ...func()) err
 		}
 		return err
 	}
+	return playAudioPlayer(ctx, player, onStart...)
+}
+
+// PlaySound reuses decoded samples, with a fresh playback position for each click.
+func PlaySound(ctx context.Context, sound *audio.Sound, started func()) error {
+	return playAudioPlayer(ctx, sound.NewPlayer(), started)
+}
+
+func playAudioPlayer(ctx context.Context, player *audio.Player, onStart ...func()) error {
 	defer player.Close()
 	if player.Duration() == 0 {
 		return errors.New("没有可播放的音频")

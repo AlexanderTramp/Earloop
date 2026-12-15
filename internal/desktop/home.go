@@ -19,6 +19,7 @@ func (a *app) homePage(c *ui.Context) {
 	ui.Scroll(c.Key("home-scroll")).Grow(1).FillWidth().Children(func() {
 		ui.Column(c).FillWidth().Gap(space5).Padding(0, space3, space5, 0).Children(func() {
 			a.homeTop(c)
+			a.homeOutcomeRow(c)
 			a.homeRecentSection(c)
 			a.updatesSection(c)
 		})

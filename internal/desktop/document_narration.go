@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"earloop/internal/document"
-	"earloop/internal/speech"
 	"earloop/internal/study"
 )
 
@@ -31,8 +30,8 @@ type narrationState struct {
 	activeRequest int
 	cancel        context.CancelFunc
 	request       int
-	// narrate is the Edge speech.Narrate, or a test's online substitute.
-	narrate func(context.Context, string, string, document.Document, func(context.Context, string) ([]byte, error), func(int, int)) (study.Episode, error)
+	// Tests can replace the complete local worker.
+	narrate func(context.Context, string, string, document.Document, string, func(int, int)) (study.Episode, error)
 	// offline holds the local components, replaceable in tests.
 	offline narrationOfflineHooks
 	// installOnce/installGate serialize the local speech model and runtime
@@ -64,7 +63,6 @@ type narrationEntry struct {
 	done, total int
 	request     int
 	failure     string
-	rateLimited bool
 }
 
 // narrationDirectory is where synthesized audio and its cached parts live.
@@ -123,10 +121,7 @@ func (a *app) narrateNext() {
 	}
 }
 
-// startNarrationWork runs one narration off the UI thread and posts its
-// progress and result back to it. The preference snapshot goes with the job;
-// the online Edge branch keeps the original Narrate injection and the default
-// local branch uses Kokoro without any upload fallback.
+// startNarrationWork runs one narration off the UI thread and posts its result.
 func (a *app) startNarrationWork(id string, entry *narrationEntry) {
 	ctx, cancel := context.WithCancel(context.Background())
 	prefs := a.prefs
@@ -152,15 +147,11 @@ func (a *app) startNarrationWork(id string, entry *narrationEntry) {
 		}
 		a.finishNarration(id, request, ep, err)
 	}
-	if narrationVoiceID(voice) < 0 {
-		narrate := n.narrate
-		if narrate == nil {
-			narrate = speech.Narrate
-		}
+	if narrate := n.narrate; narrate != nil {
 		entry.status = "合成中"
 		a.background(func() {
 			defer cancel()
-			ep, err = narrate(ctx, dir, id, doc, nil, reportProgress)
+			ep, err = narrate(ctx, dir, id, doc, voice, reportProgress)
 		}, finish)
 		return
 	}
@@ -274,7 +265,6 @@ func (a *app) finishNarration(id string, request int, ep study.Episode, err erro
 		default:
 			entry.status = ""
 			entry.failure = err.Error()
-			entry.rateLimited = errors.Is(err, speech.ErrEdgeRateLimited)
 			recordError(a.dataDir, fmt.Sprintf("文档朗读失败：文档 %s，已完成 %d / %d 句：%s", id, entry.done, entry.total, entry.failure))
 		}
 	default:

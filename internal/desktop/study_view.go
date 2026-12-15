@@ -7,6 +7,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	outcomepkg "earloop/internal/outcome"
 	"earloop/internal/playback"
 	"earloop/internal/study"
 	"github.com/egoist/mygo/ui"
@@ -1019,6 +1020,11 @@ func (a *app) gradeAnswer() {
 	if !a.saveStudyAttempt(a.currentReviewCard(), g) {
 		return
 	}
+	independence := outcomepkg.IndependenceIndependent
+	if a.revealed || a.lookedInRound(s.ID) {
+		independence = outcomepkg.IndependenceAssisted
+	}
+	a.recordOutcomeUnit(outcomepkg.KindDictation, s.ID, independence, g.Passed())
 	a.noteSentence(study.Dictation, s.ID, g.Accuracy)
 	a.noteOutcome(s.ID, study.OutcomeOfAccuracy(g.Accuracy))
 	if celebrated(study.Speech{Accuracy: g.Accuracy, Completeness: g.Accuracy}) {

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"earloop/internal/playback"
+	"earloop/internal/progress"
 	"earloop/internal/study"
 )
 
@@ -166,7 +167,9 @@ func (a *app) notePassage(p *shadowPassage, speech study.Speech) {
 			marks = marks[1:]
 		}
 		if total > 0 {
-			a.noteSentence(study.Shadow, u.Segment.ID, 100*correct/total)
+			score := 100 * correct / total
+			a.recordOutcomeShadow(u.Segment.ID, score >= progress.PassScore)
+			a.noteSentence(study.Shadow, u.Segment.ID, score)
 		}
 	}
 }

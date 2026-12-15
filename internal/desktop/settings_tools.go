@@ -36,7 +36,7 @@ func (a *app) updateSettings(c *ui.Context) {
 }
 
 func (a *app) toolSettings(c *ui.Context) {
-	settingsSection(c, "文档朗读", func() {
+	settingsSection(c, "离线朗读", func() {
 		settingRow(c, "朗读音色", "", func() {
 			a.narrationVoiceMenu(c, "narration-voice")
 		})

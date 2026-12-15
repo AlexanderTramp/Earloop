@@ -33,6 +33,7 @@ type starBook struct {
 	loaded    bool
 	byEpisode map[string]progress.Earned
 	byDay     map[string]int
+	list      []library.Star
 	total     int
 }
 
@@ -61,6 +62,7 @@ func (b *starBook) add(s library.Star) {
 	}
 	b.byEpisode[s.EpisodeID][s.Ability] = true
 	b.byDay[s.Day]++
+	b.list = append(b.list, s)
 	b.total++
 }
 

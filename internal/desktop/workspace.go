@@ -130,11 +130,7 @@ func (a *app) content(c *ui.Context) {
 	case pageCollection:
 		a.collectionPage(c)
 	case pageProfile:
-		if a.prefs.StarMode {
-			a.profilePage(c)
-		} else {
-			a.homePage(c)
-		}
+		a.profilePage(c)
 	}
 }
 
