@@ -157,25 +157,14 @@ func (a *app) nextWord(r *wordRound) {
 	r.advance()
 }
 
-// wordRoundSummary tells what a finished round led to.
-func wordRoundSummary(r *wordRound) string {
-	switch {
-	case r.right > 0 && r.forgotten > 0:
-		return fmt.Sprintf("%d 个写对了，%d 个明天再问。", r.right, r.forgotten)
-	case r.right > 0:
-		return fmt.Sprintf("%d 个都写对了，间隔会越来越长。", r.right)
-	case r.forgotten > 0:
-		return fmt.Sprintf("%d 个明天再问。", r.forgotten)
-	}
-	return "这一轮没有记录答案。"
-}
-
 func (a *app) wordRoundView(c *ui.Context, r *wordRound) {
 	day := study.ReviewDay(time.Now())
 	if r.finished() {
-		ui.Text(c, "本轮已结束").FontSize(fontHeading).Bold()
-		note(c, wordRoundSummary(r)).FontSize(fontTitle)
-		button(c, "review-round-done", "返回原页面", "", primaryButton).OnClick(a.closeReview)
+		completionStats(c, completionStat{"写对", r.right, "个"}, completionStat{"明天再问", r.forgotten, "个"})
+		if r.right+r.forgotten == 0 {
+			note(c, "这一轮没有记录答案。").FillWidth().TextAlign(ui.Center)
+		}
+		a.reviewCompletionActions(c, nil)
 		return
 	}
 	w, ok := a.words().Words[r.id()]

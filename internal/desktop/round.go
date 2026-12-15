@@ -403,6 +403,25 @@ func (a *app) roundNextOf(r *study.Round, span roundSpan) roundNext {
 	return roundNext{line: fmt.Sprintf("下次从第 %d 句开始", first+1), action: fmt.Sprintf("接着练 %d 句", count), begin: true, count: count}
 }
 
+// completionCard keeps the same finish state in practice and review.
+func completionCard(c *ui.Context, body func()) {
+	card := ui.Column(c.Key("round-complete")).FillWidth().MaxWidth(560).Padding(space5).Gap(space3).AlignItems(ui.Center).Radius(radiusCard).Background(canvas)
+	if branded {
+		card.Background(accentSoft).Border(1, withAlpha(accent, .3))
+	}
+	card.Children(func() {
+		ui.Box(c.Key("round-badge")).Size(48, 48).Radius(24).Background(accent).Center().Children(func() {
+			ui.Icon(c, icons["check"]).Size(24, 24).TextColor(onAccent)
+		})
+		ui.Text(c, "本轮完成").FillWidth().FontSize(fontDisplay).Bold().TextAlign(ui.Center)
+		body()
+	})
+}
+
+func completionActions(c *ui.Context, actions func()) {
+	ui.Row(c.Key("round-completion-actions")).FillWidth().Wrap().Gap(space3).Justify(ui.Center).AlignItems(ui.Center).Children(actions)
+}
+
 // roundCompletion is the task area when a round is done: what it came to,
 // where the next one begins, and the one button that goes on, named for what
 // it does. The other button goes back to free practice from the sentence the
@@ -414,15 +433,7 @@ func (a *app) roundCompletion(c *ui.Context) {
 		return
 	}
 	_, span, ok := a.roundSpanOf(r)
-	card := ui.Column(c.Key("round-complete")).FillWidth().MaxWidth(560).Padding(space5).Gap(space3).AlignItems(ui.Center).Radius(radiusCard).Background(canvas)
-	if branded {
-		card.Background(accentSoft).Border(1, withAlpha(accent, .3))
-	}
-	card.Children(func() {
-		ui.Box(c.Key("round-badge")).Size(48, 48).Radius(24).Background(accent).Center().Children(func() {
-			ui.Icon(c, icons["check"]).Size(24, 24).TextColor(onAccent)
-		})
-		ui.Text(c, "本轮完成").FillWidth().FontSize(fontDisplay).Bold().TextAlign(ui.Center)
+	completionCard(c, func() {
 		ui.Text(c, r.Summary().Text(r.Size)).FillWidth().FontSize(fontTitle).TextAlign(ui.Center)
 		if !ok {
 			return
@@ -430,7 +441,7 @@ func (a *app) roundCompletion(c *ui.Context) {
 		roundMarks(c, r.Size+1, r.Size) // all marks filled
 		next := a.roundNextOf(r, span)
 		caption(c, fmt.Sprintf("本轮第 %d–%d 句 · %s", span.first+1, span.last+1, next.line)).FillWidth().TextAlign(ui.Center)
-		ui.Row(c.Key("round-completion-actions")).FillWidth().Wrap().Gap(space3).Justify(ui.Center).AlignItems(ui.Center).Children(func() {
+		completionActions(c, func() {
 			if next.begin {
 				if button(c, "round-again", next.action, "play", primaryButton).MinWidth(128).Height(heightLarge).FontSize(fontTitle).Disabled(!a.mediaReady()).Clicked() {
 					a.beginRound(a.roundSize(), true)

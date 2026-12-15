@@ -100,7 +100,7 @@ func TestReviewRoundInstructsAndReportsOutcome(t *testing.T) {
 	reviewText(t, tt, "还没独立写对，明天再测一次", true)
 	reviewText(t, tt, "已查看原句", true)
 	studyClick(t, tt, "完成复习")
-	reviewText(t, tt, "本轮已结束", true)
+	reviewText(t, tt, "本轮完成", true)
 	reviewText(t, tt, "1 句明天再测。", true)
 	reviewScreenshot(t, tt, "round-done-1120x760")
 }
@@ -113,7 +113,7 @@ func TestReviewRoundSummaryAndOutcomeWording(t *testing.T) {
 	for _, status := range []study.ReviewStatus{study.ReviewDone, study.ReviewDone, study.ReviewPending, study.ReviewHard} {
 		round.outcome.add(status)
 	}
-	want := "2 句独立写对，已掌握，1 句明天再测，1 句转入难句。难句可以在复习清单里随时练。"
+	want := "1 句明天再测，1 句转入难句。"
 	if got := reviewRoundSummary(round); got != want {
 		t.Fatalf("summary = %q", got)
 	}
@@ -173,7 +173,7 @@ func TestReviewAnswerIsOneBoxPerWordLikeTheDictation(t *testing.T) {
 				}
 			}
 			studyClick(t, tt, "完成复习")
-			reviewText(t, tt, "本轮已结束", true)
+			reviewText(t, tt, "本轮完成", true)
 		})
 	}
 }

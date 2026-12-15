@@ -524,7 +524,7 @@ func TestReviewProgressAndButtonsAcrossSentencesAndBatches(t *testing.T) {
 		}
 		studyClick(t, tt, want)
 	}
-	for _, want := range []string{"本轮已结束", "今天还有 2 句到期。", "接着复习 2 句"} {
+	for _, want := range []string{"本轮完成", "今天还有 2 句到期。", "接着复习 2 句"} {
 		if !tt.HasText(want) {
 			t.Fatalf("the end of the batch lacks %q: %q", want, tt.Texts())
 		}
@@ -560,7 +560,7 @@ func TestReviewRoundCelebratesOnlyRealResultsOnce(t *testing.T) {
 			a.prefs.ReviewSounds = true
 			typeAnswer(t, tt, feedbackText)
 			studyClick(t, tt, "完成复习")
-			for _, want := range []string{"本轮已结束", "1 句独立写对，已掌握，纠正了 2 个上次漏写的词。"} {
+			for _, want := range []string{"本轮完成", "1 句", "2 个"} {
 				if !tt.HasText(want) {
 					t.Fatalf("the end lacks %q: %q", want, tt.Texts())
 				}
@@ -580,7 +580,7 @@ func TestReviewRoundCelebratesOnlyRealResultsOnce(t *testing.T) {
 			if r.celebrateAt.IsZero() {
 				t.Fatal("the fireworks did not start")
 			}
-			for _, want := range []string{"句独立写对", "个词纠正"} {
+			for _, want := range []string{"独立写对", "纠正漏词"} {
 				if !tt.HasText(want) {
 					t.Fatalf("the real numbers lack %q: %q", want, tt.Texts())
 				}
@@ -600,6 +600,22 @@ func TestReviewRoundCelebratesOnlyRealResultsOnce(t *testing.T) {
 				t.Fatal("celebrating twice sounds twice")
 			}
 			feedbackShot(t, tt, "review-round-done-real", size)
+			if _, ok := tt.AccessByRole(ui.RoleButton, "返回"); ok {
+				t.Fatal("duplicate back action")
+			}
+			title, ok := tt.Find("本轮完成")
+			done, found := tt.Find("返回原页面")
+			if !ok || !found || math.Abs(float64(title.X+title.W/2-done.X-done.W/2)) > 1 || done.Y <= title.Y {
+				t.Fatalf("completion title and action must share a centre line: %+v %+v", title, done)
+			}
+			if !tt.Focused("返回原页面") {
+				t.Fatal("primary completion action has no focus")
+			}
+			tt.Key(0, ui.KeyEnter)
+			settle(tt)
+			if a.review.open {
+				t.Fatal("Enter did not leave the finished round")
+			}
 		})
 	}
 
@@ -725,7 +741,27 @@ func TestReviewResultGoesOnWithTheKeyboard(t *testing.T) {
 	tt.Frame()
 	tt.Key(0, ui.KeyEnter)
 	tt.Frame()
-	if !tt.HasText("本轮已结束") || a.review.round.index != 1 {
+	if !tt.HasText("本轮完成") || a.review.round.index != 1 {
 		t.Fatalf("the second Enter did not go on: %q", tt.Texts())
+	}
+}
+
+func TestReviewFreePracticeCompletion(t *testing.T) {
+	for _, size := range homeSizes {
+		a := studyApp(t)
+		cards := dueReviewCards(t, a, 1, nil, "")
+		a.startReview([]study.ReviewKey{cards[0].ReviewKey}, false, false)
+		tt := ui.NewTester(a.view, size[0], size[1])
+		settle(tt)
+		studyClick(t, tt, "查看原句")
+		studyClick(t, tt, "完成本轮")
+		feedbackShot(t, tt, "free-review-completion", size)
+		wantTexts(t, tt, "本轮完成", "错句重练", "这一轮没有计入复习进度。", "返回原页面")
+		rejectTexts(t, tt, "本句已掌握", "第 1 / 1 句")
+		studyClick(t, tt, "返回原页面")
+		settle(tt)
+		if a.review.open || tt.HasText("本轮完成") {
+			t.Fatal("the completed review did not close")
+		}
 	}
 }

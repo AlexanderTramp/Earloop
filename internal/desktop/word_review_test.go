@@ -74,8 +74,9 @@ func TestWordReviewAsksDueWordsAndSchedulesThem(t *testing.T) {
 				t.Fatalf("texts = %q", tt.Texts())
 			}
 			studyClick(t, tt, "继续")
-			reviewText(t, tt, "本轮已结束", true)
-			reviewText(t, tt, "1 个写对了，1 个明天再问。", true)
+			reviewText(t, tt, "本轮完成", true)
+			wantTexts(t, tt, "1 个", "写对", "明天再问")
+			feedbackShot(t, tt, "word-completion", size)
 			studyClick(t, tt, "返回原页面")
 			reviewText(t, tt, "复习 2 个生词", false)
 			if _, due := a.wordProgress(study.ReviewDay(now)); len(due) != 0 {
@@ -99,10 +100,16 @@ func TestWordReviewCanGiveUpAndSkip(t *testing.T) {
 	reviewText(t, tt, "明天再问一次", true)
 	studyClick(t, tt, "继续")
 	studyClick(t, tt, "跳过")
-	reviewText(t, tt, "本轮已结束", true)
+	reviewText(t, tt, "本轮完成", true)
 	if due := a.words().Due(study.ReviewDay(now)); len(due) != 1 || due[0].ID != "dock" {
 		t.Fatalf("a skipped word stays due: %+v", due)
 	}
+	studyClick(t, tt, "接着复习 1 个生词")
+	settle(tt)
+	if a.review.words == nil || a.review.words.id() != "dock" || tt.HasText("本轮完成") {
+		t.Fatal("next round must reopen the skipped word")
+	}
+	wantTexts(t, tt, "第 1 / 1 个", "返回")
 }
 
 func TestReviewListOffersWordsAndSentencesTogether(t *testing.T) {

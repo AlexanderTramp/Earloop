@@ -67,6 +67,15 @@ func (a *app) reviewPanel(c *ui.Context) {
 // round, how far it is (nothing once finished, when position is empty) and
 // the body.
 func (a *app) reviewFrame(c *ui.Context, heading, position string, progress float64, body func()) {
+	if position == "" {
+		ui.Column(c.Key("review-completion")).Grow(1).FillWidth().Center().Children(func() {
+			completionCard(c, func() {
+				note(c, heading).FontSize(fontTitle).FillWidth().TextAlign(ui.Center)
+				body()
+			})
+		})
+		return
+	}
 	centeredDetailPage(c, "review-scroll", func() {
 		_, height := c.Size()
 		inset := min(space5*4, max(space3, (height-600)*0.18))
@@ -75,15 +84,11 @@ func (a *app) reviewFrame(c *ui.Context, heading, position string, progress floa
 				backButton(c, "review-leave", "返回").OnClick(a.closeReview)
 				ui.Text(c, heading).FontSize(fontTitle).Bold()
 				ui.Box(c).Grow(1)
-				if position != "" {
-					timecode(c, position)
-				}
+				timecode(c, position)
 			})
-			if position != "" {
-				ui.Box(c.Key("review-progress")).FillWidth().Height(3).Shrink(0).Radius(2).Clip().Children(func() {
-					ui.Progress(c, progress).FillWidth().Height(3).Label("本轮进度")
-				})
-			}
+			ui.Box(c.Key("review-progress")).FillWidth().Height(3).Shrink(0).Radius(2).Clip().Children(func() {
+				ui.Progress(c, progress).FillWidth().Height(3).Label("本轮进度")
+			})
 			body()
 		})
 	})
@@ -105,35 +110,18 @@ func (a *app) reviewRoundView(c *ui.Context, r *reviewRound) {
 		if r.celebrate && r.celebrateAt.IsZero() {
 			r.celebrateAt = c.Now()
 		}
-		ui.Text(c, "本轮已结束").FontSize(fontHeading).Bold()
-		note(c, reviewRoundSummary(r)).FontSize(fontTitle)
-		reviewRoundStats(c, r)
+		completionStats(c,
+			completionStat{"独立写对", r.outcome.mastered, "句"},
+			completionStat{"纠正漏词", r.outcome.corrected, "个"},
+		)
+		if summary := reviewRoundSummary(r); summary != "" {
+			note(c, summary).FillWidth().TextAlign(ui.Center)
+		}
 		more := a.moreDueKeys(r)
 		if len(more) > 0 {
-			note(c, fmt.Sprintf("今天还有 %d 句到期。", a.dueSentences(r))).FontSize(fontBody)
+			note(c, fmt.Sprintf("今天还有 %d 句到期。", a.dueSentences(r))).FillWidth().TextAlign(ui.Center)
 		}
-		_, words := a.wordProgress(study.ReviewDay(time.Now()))
-		primary := func(on bool) buttonStyle {
-			if on {
-				return primaryButton
-			}
-			return secondaryButton
-		}
-		ui.Row(c.Key("review-round-actions")).Gap(space2).Wrap().Children(func() {
-			if len(more) > 0 {
-				button(c, "review-round-more", fmt.Sprintf("接着复习 %d 句", len(more)), "", primaryButton).OnClick(func() {
-					a.closeReview()
-					a.startReview(more, true, false)
-				})
-			}
-			if len(words) > 0 {
-				button(c, "review-round-words", fmt.Sprintf("接着复习 %d 个生词", len(words)), "", primary(len(more) == 0)).OnClick(func() {
-					a.closeReview()
-					a.startWordReview(words)
-				})
-			}
-			button(c, "review-round-done", "返回原页面", "", primary(len(more) == 0 && len(words) == 0)).OnClick(a.closeReview)
-		})
+		a.reviewCompletionActions(c, more)
 		return
 	}
 	card, found := a.reviewCard(r.key())
@@ -158,28 +146,52 @@ func (a *app) reviewRoundView(c *ui.Context, r *reviewRound) {
 	})
 }
 
-// reviewRoundStats shows what a round put right as numbers: the sentences
-// written right on their own and the words missed last time that were
-// written right. A round that put nothing right shows none.
-func reviewRoundStats(c *ui.Context, r *reviewRound) {
-	type stat struct {
-		key, label string
-		count      int
-	}
-	stats := []stat{{"mastered", "句独立写对", r.outcome.mastered}, {"corrected", "个词纠正", r.outcome.corrected}}
-	if r.outcome.mastered == 0 && r.outcome.corrected == 0 {
+type completionStat struct {
+	label string
+	count int
+	unit  string
+}
+
+func completionStats(c *ui.Context, stats ...completionStat) {
+	stats = slices.DeleteFunc(stats, func(s completionStat) bool { return s.count == 0 })
+	if len(stats) == 0 {
 		return
 	}
-	ui.Row(c.Key("review-round-stats")).Gap(space3).Children(func() {
+	ui.Row(c.Key("review-round-stats")).Gap(space5).Justify(ui.Center).Children(func() {
 		for _, s := range stats {
-			if s.count == 0 {
-				continue
-			}
-			ui.Row(c.Key("review-stat-"+s.key)).Gap(space2).AlignItems(ui.Center).Padding(space2, space3).Border(1, line).Radius(radiusControl).Children(func() {
-				ui.Text(c, fmt.Sprint(s.count)).FontSize(fontHeading).Bold().TextColor(good)
+			ui.Column(c.Key(s.label)).MinWidth(96).Gap(space1).AlignItems(ui.Center).Children(func() {
+				ui.Text(c, fmt.Sprintf("%d %s", s.count, s.unit)).FontSize(fontHeading).Bold()
 				ui.Text(c, s.label).FontSize(fontBody)
 			})
 		}
+	})
+}
+
+func (a *app) reviewCompletionActions(c *ui.Context, more []study.ReviewKey) {
+	_, words := a.wordProgress(study.ReviewDay(time.Now()))
+	completionActions(c, func() {
+		style := primaryButton
+		action := func(key, label string, run func()) {
+			b := button(c, key, label, "", style).MinWidth(128).Height(heightLarge).FontSize(fontTitle)
+			if style == primaryButton {
+				b.AutoFocus()
+			}
+			b.OnClick(run)
+			style = secondaryButton
+		}
+		if len(more) > 0 {
+			action("review-round-more", fmt.Sprintf("接着复习 %d 句", len(more)), func() {
+				a.closeReview()
+				a.startReview(more, true, false)
+			})
+		}
+		if len(words) > 0 {
+			action("review-round-words", fmt.Sprintf("接着复习 %d 个生词", len(words)), func() {
+				a.closeReview()
+				a.startWordReview(words)
+			})
+		}
+		action("review-round-done", "返回原页面", a.closeReview)
 	})
 }
 
@@ -187,26 +199,19 @@ func reviewRoundStats(c *ui.Context, r *reviewRound) {
 func reviewRoundSummary(r *reviewRound) string {
 	t := r.outcome
 	var parts []string
-	if t.mastered > 0 {
-		parts = append(parts, fmt.Sprintf("%d 句独立写对，已掌握", t.mastered))
-	}
 	if t.retest > 0 {
 		parts = append(parts, fmt.Sprintf("%d 句明天再测", t.retest))
 	}
 	if t.hard > 0 {
 		parts = append(parts, fmt.Sprintf("%d 句转入难句", t.hard))
 	}
-	if t.corrected > 0 {
-		parts = append(parts, fmt.Sprintf("纠正了 %d 个上次漏写的词", t.corrected))
+	if len(parts) > 0 {
+		return strings.Join(parts, "，") + "。"
 	}
-	if len(parts) == 0 {
+	if !r.daily || r.coaching || t.mastered == 0 && t.corrected == 0 {
 		return "这一轮没有计入复习进度。"
 	}
-	summary := strings.Join(parts, "，") + "。"
-	if t.hard > 0 {
-		summary += "难句可以在复习清单里随时练。"
-	}
-	return summary
+	return ""
 }
 
 // reviewInstruction says what to do with the sentence now, so a round never
