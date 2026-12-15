@@ -181,13 +181,33 @@ Earloop 根据练习表现，在页面右下角提供难度调整建议。建议
 
 还可以导入 TXT、DOCX 和文字型 PDF 文档。正文相同的多份文件会列出对比，可选定主文本或分别保留；导入前可修改标题、课程序号、PDF 页码范围、分组和封面图片，确认后才创建素材。素材库支持按来源或自定义分组查看，可新建、重命名、排序和删除分组，搜索、筛选并批量移动、删除素材；侧边栏「资料」下显示各分组和数量，点击分组直接筛选素材库。本地音视频和文档可在导入时或素材库卡片上设置、更换封面图片。
 
-![添加素材页提供节目搜索、链接解析、本地文件和 OPML 导入入口](docs/screenshots/import.png)
+![添加素材页提供节目搜索、链接解析、本地文件、文档和 OPML 导入入口，以及本地文件封面选择](docs/screenshots/import_txt_pdf_docx.png)
+
+<p align="center">
+  <img src="docs/screenshots/group_all.png" width="900" alt="素材库按自定义分组展示文档和节目卡片与封面，侧边栏显示分组和数量">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/sort_by_group.png" width="900" alt="素材库筛选到自定义分组，侧边栏高亮当前分组，文档卡片显示封面和设置封面操作">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/group_add_cover.png" width="900" alt="为本地文件选择封面图片的系统文件选择窗口">
+</p>
 
 ### 文档阅读与离线朗读
 
 TXT、DOCX 和文字型 PDF 导入后可在阅读页逐句阅读，阅读位置保存在本机。文档可生成合成朗读，按句生成并在播放页进行观看聆听、跟读和听写练习；取消后再次生成会复用已完成的句子。
 
 应用初始化时自动下载约 334 MB 的离线朗读模型，支持断点续传。默认使用美式女声 Heart，可在「设置 → 转写与工具」更换为美式或英式男女声。合成朗读默认以 0.75 倍速播放，可在播放页调整。选择 Microsoft Edge 在线音色不会自动发送文档，只有手动选择并确认后才会发送。
+
+<p align="center">
+  <img src="docs/screenshots/generate_audio.png" width="900" alt="文档阅读页，显示逐句正文并正在后台生成合成朗读">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/play_local_file.png" width="900" alt="文档合成朗读的播放页，显示唱片封面、0.75 倍速和逐句中英字幕">
+</p>
 
 ### BBC 官方练习，在应用里直接做
 
