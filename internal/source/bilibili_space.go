@@ -14,9 +14,11 @@ import (
 )
 
 // BiliList is a link to a creator's collection or series, not a subscription.
+// Items are the preview videos the creator's directory already lists.
 type BiliList struct {
 	Title, URL, Cover string
 	Total             int
+	Items             []FeedItem
 }
 
 type biliListMeta struct {
@@ -51,25 +53,68 @@ func (a biliArchive) item() (FeedItem, bool) {
 	return item, true
 }
 
-func (r Resolver) biliData(ctx context.Context, path string, out any) error {
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
+func (r Resolver) biliRequest(ctx context.Context, path, cookie string) (int, []byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://api.bilibili.com/x/"+path, nil)
 	if err != nil {
-		return err
+		return 0, nil, err
 	}
 	req.Header.Set("Referer", "https://space.bilibili.com/")
-	req.Header.Set("User-Agent", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
+	req.Header.Set("User-Agent", biliAgent)
+	if cookie != "" {
+		req.Header.Set("Cookie", cookie)
+	}
 	resp, err := r.HTTP.Do(req)
 	if err != nil {
-		return err
+		return 0, nil, err
 	}
 	defer resp.Body.Close()
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxPageBytes))
+	if err != nil {
+		return resp.StatusCode, nil, err
+	}
+	return resp.StatusCode, data, nil
+}
+
+// biliData reads one API endpoint. Bilibili's anti-crawler answers 412 to a
+// visitor without browser cookies; the first 412 asks for buvid3/buvid4 and
+// tries again before giving up.
+func (r Resolver) biliData(ctx context.Context, path string, out any) error {
+	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
+	defer cancel()
+	buvid := r.cachedBuvid()
+	var status int
+	var data []byte
+	var err error
+	for attempt := 0; attempt < 3; attempt++ {
+		cookie := r.biliCookies(r.biliLoginCookie(), buvid)
+		status, data, err = r.biliRequest(ctx, path, cookie)
+		if err != nil {
+			return err
+		}
+		if status != http.StatusPreconditionFailed {
+			break
+		}
+		if fresh := fetchBiliBuvid(ctx, r.HTTP); fresh != "" {
+			buvid = fresh
+			r.storeBuvid(fresh)
+		}
+		if attempt < 2 {
+			wait := time.Duration(attempt+1) * 300 * time.Millisecond
+			select {
+			case <-time.After(wait):
+			case <-ctx.Done():
+				return ctx.Err()
+			}
+		}
+	}
+	if status != 200 {
+		return errors.New("哔哩哔哩暂时无法提供列表")
+	}
 	var reply struct {
 		Code int
 		Data json.RawMessage
 	}
-	if resp.StatusCode != 200 || json.NewDecoder(io.LimitReader(resp.Body, maxPageBytes)).Decode(&reply) != nil || reply.Code != 0 || len(reply.Data) == 0 || string(reply.Data) == "null" {
+	if json.Unmarshal(data, &reply) != nil || reply.Code != 0 || len(reply.Data) == 0 || string(reply.Data) == "null" {
 		return errors.New("哔哩哔哩暂时无法提供列表")
 	}
 	return json.Unmarshal(reply.Data, out)
@@ -124,15 +169,17 @@ func (r Resolver) biliDirectory(ctx context.Context, mid string) ([]BiliList, []
 				title = strings.TrimSpace(m.Name)
 			}
 			cover := m.Cover
+			items := make([]FeedItem, 0, len(g.Archives))
 			for _, a := range g.Archives {
 				if item, ok := a.item(); ok {
 					previews = append(previews, item)
+					items = append(items, item)
 					if cover == "" {
 						cover = item.Thumb
 					}
 				}
 			}
-			lists = append(lists, BiliList{Title: title, URL: link, Cover: biliImage(cover), Total: m.Total})
+			lists = append(lists, BiliList{Title: title, URL: link, Cover: biliImage(cover), Total: m.Total, Items: items})
 		}
 		if len(lists) >= data.Lists.Page.Total {
 			return lists, previews
@@ -141,6 +188,22 @@ func (r Resolver) biliDirectory(ctx context.Context, mid string) ([]BiliList, []
 			return nil, previews
 		}
 	}
+}
+
+// BiliDirectory reads a creator's complete collection and series directory.
+func (r Resolver) BiliDirectory(ctx context.Context, raw string) ([]BiliList, error) {
+	link := BilibiliFeedURL(raw)
+	if !strings.HasSuffix(link, "/video") {
+		return nil, errBiliLink
+	}
+	mid := strings.TrimSuffix(strings.TrimPrefix(link, "https://space.bilibili.com/"), "/video")
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer cancel()
+	lists, _ := r.biliDirectory(ctx, mid)
+	if lists == nil {
+		return nil, errors.New("哔哩哔哩暂时无法提供列表")
+	}
+	return lists, nil
 }
 
 var errBiliIncomplete = errors.New("哔哩哔哩合集数据不完整")

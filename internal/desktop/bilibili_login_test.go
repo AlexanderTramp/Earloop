@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"earloop/internal/library"
 	"earloop/internal/source"
 	"earloop/internal/study"
 )
@@ -168,10 +169,9 @@ func TestBilibiliSpaceTabs(t *testing.T) {
 		}
 		studyClick(t, tt, "合集和系列")
 		tt.Advance(time.Second)
-		wantTexts(t, tt, "Volka", "系列", "合集")
+		wantTexts(t, tt, "Volka", "系列", "合集", "播放全部", "查看更多", "今天就开始说英语的技巧")
 		sidebarLayoutScreenshot(t, tt, "directory", size)
-		title := a.shows[0].BiliLists[0].Title
-		studyClick(t, tt, title)
+		studyClick(t, tt, "查看更多")
 		tt.Advance(time.Second)
 		wantTexts(t, tt, "我的晨间日常", "订阅此列表")
 		if len(a.shows) != 1 {
@@ -191,5 +191,61 @@ func TestBilibiliSpaceTabs(t *testing.T) {
 		if len(a.shows) != 2 || a.showID != parent {
 			t.Fatal("duplicate subscription")
 		}
+	}
+}
+
+func TestBilibiliPendingMetadataShowsTagAndRetries(t *testing.T) {
+	a := newImportTestApp(t, podcastServer(t))
+	v, _ := source.BilibiliVideo("https://www.bilibili.com/video/BV17FySzaEEx")
+	v2, _ := source.BilibiliVideo("https://www.bilibili.com/video/BV1GJ411x7h7")
+	show := library.Show{ID: "space", FeedURL: "https://space.bilibili.com/454755309/video", Title: "英语", BiliOrdered: true}
+	if _, err := a.store.SaveShow(show, []library.ShowItem{
+		{GUID: v.ID, Title: "BV17FySzaEEx", AudioURL: v.PageURL, Position: 1},
+		{GUID: v2.ID, Title: "已有标题", AudioURL: v2.PageURL, Published: 100, Position: 2},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	a.reloadShows()
+	var ok bool
+	a.resolver.HTTP = &http.Client{Transport: biliTransport(func(req *http.Request) (*http.Response, error) {
+		if !ok {
+			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"code":-404}`))}, nil
+		}
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"code":0,"data":{"bvid":"BV17FySzaEEx","title":"慢速英语播客","pubdate":1795687200,"duration":600}}`))}, nil
+	})}
+	a.openShow(show.ID)
+	tt := newTester(a, 1340, 900)
+	tt.Frame()
+	if !tt.HasText("待补全") || !tt.HasText("补全信息") {
+		t.Fatal("missing pending state or retry")
+	}
+	ok = true
+	if err := tt.Click("补全信息"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !tt.HasText("慢速英语播客") || tt.HasText("待补全") || a.showItems[0].Title != "慢速英语播客" {
+		t.Fatalf("retry did not fill metadata: %+v", a.showItems)
+	}
+}
+
+func TestBilibiliDirectoryBackfillsPreviewVideos(t *testing.T) {
+	a := newImportTestApp(t, podcastServer(t))
+	a.resolver.HTTP = &http.Client{Transport: biliTransport(func(req *http.Request) (*http.Response, error) {
+		if req.URL.Path != "/x/polymer/web-space/seasons_series_list" {
+			return nil, fmt.Errorf("unexpected path %s", req.URL.Path)
+		}
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"code":0,"data":{"items_lists":{"page":{"total":1},"seasons_list":[{"meta":{"season_id":7,"title":"BBC六分钟","total":2},"archives":[{"bvid":"BV17FySzaEEx","title":"慢速英语播客","pubdate":1795687200,"duration":600,"stat":{"view":12000}}]}]}}}`))}, nil
+	})}
+	show := library.Show{ID: "space", FeedURL: "https://space.bilibili.com/454755309/video", Title: "英语", BiliOrdered: true,
+		BiliLists: []library.BiliList{{Title: "BBC六分钟", URL: "https://space.bilibili.com/454755309/lists/7?type=season", Total: 2}}}
+	if _, err := a.store.SaveShow(show, nil); err != nil {
+		t.Fatal(err)
+	}
+	a.reloadShows()
+	a.openShow(show.ID)
+	current := a.currentShow()
+	if current == nil || !current.BiliDirReady || len(current.BiliLists) != 1 || len(current.BiliLists[0].Items) != 1 || current.BiliLists[0].Items[0].Title != "慢速英语播客" {
+		t.Fatalf("directory preview not saved: %+v", current)
 	}
 }

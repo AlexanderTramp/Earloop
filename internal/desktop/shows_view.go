@@ -42,7 +42,7 @@ func (a *app) openShow(id string) {
 	a.showFocus, a.showScroll = "", false
 	_, newest := yearSpan(items, time.Now())
 	a.showFilter = showFilter{year: newest}
-	a.fillBiliSpace()
+	a.fillBiliSpace(false)
 }
 
 // focusShowEpisode points the open subscription page at one episode: the

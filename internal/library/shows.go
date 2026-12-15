@@ -13,20 +13,23 @@ import (
 type BiliList struct {
 	Title, URL, Cover string
 	Total             int
+	Items             []ShowItem `json:"items,omitempty"`
 }
 
 // Show is a subscribed podcast. Unsubscribing never removes imported episodes
 // or their learning records.
 type Show struct {
-	BiliFilled bool       `json:"biliFilled,omitempty"`
-	BiliLists  []BiliList `json:"biliLists"`
-	Partial    bool       `json:"partial,omitempty"`
-	ID         string     `json:"id"`
-	FeedURL    string     `json:"feedUrl"`
-	Title      string     `json:"title"`
-	Author     string     `json:"author,omitempty"`
-	Cover      string     `json:"cover,omitempty"`
-	CheckedAt  int64      `json:"checkedAt,omitempty"`
+	BiliFilled   bool       `json:"biliFilled,omitempty"`
+	BiliOrdered  bool       `json:"biliOrdered,omitempty"`
+	BiliDirReady bool       `json:"biliDirReady,omitempty"`
+	BiliLists    []BiliList `json:"biliLists"`
+	Partial      bool       `json:"partial,omitempty"`
+	ID           string     `json:"id"`
+	FeedURL      string     `json:"feedUrl"`
+	Title        string     `json:"title"`
+	Author       string     `json:"author,omitempty"`
+	Cover        string     `json:"cover,omitempty"`
+	CheckedAt    int64      `json:"checkedAt,omitempty"`
 	// Banner, Handle, About and Stats describe a YouTube channel.
 	Banner string `json:"banner,omitempty"`
 	Handle string `json:"handle,omitempty"`
@@ -58,8 +61,10 @@ type ShowItem struct {
 	Published     int64  `json:"published,omitempty"`
 	Views         int64  `json:"views,omitempty"`
 	// Duration is the length in seconds when the listing says it.
-	Duration  float64 `json:"duration,omitempty"`
-	EpisodeID string  `json:"-"`
+	Duration float64 `json:"duration,omitempty"`
+	// Position is the item's place in a creator's upload listing (1 is newest).
+	Position  int    `json:"position,omitempty"`
+	EpisodeID string `json:"-"`
 }
 
 // SaveShow inserts or updates a show and merges its episodes by GUID. It
@@ -94,6 +99,23 @@ func (s *Store) SaveShow(show Show, items []ShowItem) (int, error) {
 			}
 		}
 		statements = append(statements, sqlite.Statement{SQL: "DELETE FROM show_items WHERE show_id=?", Args: []any{show.ID}})
+	} else if bili {
+		// A detail fill carries no listing position; keep the one already saved.
+		old, err := s.ShowItems(show.ID)
+		if err != nil {
+			return 0, err
+		}
+		positions := make(map[string]int, len(old))
+		for _, item := range old {
+			if item.Position > 0 {
+				positions[item.GUID] = item.Position
+			}
+		}
+		for i := range items {
+			if items[i].Position == 0 {
+				items[i].Position = positions[items[i].GUID]
+			}
+		}
 	}
 	for _, item := range items {
 		b, err := json.Marshal(item)
@@ -159,9 +181,21 @@ func (s *Store) Shows() ([]Show, error) {
 	return shows, nil
 }
 
-// ShowItems lists a show's episodes, newest first.
+// ShowItems lists a show's episodes, newest first. A Bilibili space keeps the
+// creator's upload order even for items whose metadata has not arrived, and a
+// collection keeps its publisher order.
 func (s *Store) ShowItems(showID string) ([]ShowItem, error) {
-	r, err := s.db.Query(context.Background(), `SELECT document,episode_id FROM show_items WHERE show_id=? ORDER BY CASE WHEN (SELECT json_extract(document,'$.feedUrl') FROM shows WHERE id=?) LIKE 'https://space.bilibili.com/%/lists/%' THEN 0 ELSE published END DESC, rowid`, showID, showID)
+	order := `published DESC, rowid`
+	if r, e := s.db.Query(context.Background(), `SELECT json_extract(document,'$.feedUrl') FROM shows WHERE id=?`, showID); e == nil && len(r.Values) > 0 && r.Values[0][0] != nil {
+		feedURL, _ := r.Values[0][0].(string)
+		switch {
+		case strings.HasPrefix(feedURL, "https://space.bilibili.com/") && strings.Contains(feedURL, "/lists/"):
+			order = `rowid`
+		case strings.HasPrefix(feedURL, "https://space.bilibili.com/") && strings.HasSuffix(feedURL, "/video"):
+			order = `CASE WHEN COALESCE(json_extract(document,'$.position'),0)>0 THEN json_extract(document,'$.position') ELSE 2147483647 END, published DESC, rowid`
+		}
+	}
+	r, err := s.db.Query(context.Background(), `SELECT document,episode_id FROM show_items WHERE show_id=? ORDER BY `+order, showID)
 	if err != nil {
 		return nil, err
 	}

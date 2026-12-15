@@ -60,6 +60,8 @@ type FeedItem struct {
 	Views     int64 // how often the video was watched, when the feed says so
 	// Duration is the length in seconds, 0 when the listing does not say.
 	Duration float64
+	// Position is the item's place in a creator's upload listing (1 is newest).
+	Position int
 }
 
 type rssImage struct {

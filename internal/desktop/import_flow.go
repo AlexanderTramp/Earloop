@@ -315,7 +315,7 @@ func (a *app) applyOutcome(out outcome) {
 		if out.keepView {
 			a.reloadShowItems()
 			if len(out.shows) > 0 && out.shows[0].show.ID == a.showID {
-				a.fillBiliSpace()
+				a.fillBiliSpace(false)
 			}
 		} else {
 			a.openShow(a.showID)
@@ -850,13 +850,12 @@ func newShow(feedURL string, feed source.Feed) (library.Show, []library.ShowItem
 	show := library.Show{ID: source.FeedID(feedURL), FeedURL: feedURL, Title: feed.Title, Author: feed.Author, Cover: feed.Cover, CheckedAt: time.Now().Unix(),
 		Banner: feed.Profile.Banner, Handle: feed.Profile.Handle, About: feed.Profile.About, Stats: feed.Profile.Stats}
 	if feed.BiliLists != nil {
-		show.BiliLists = make([]library.BiliList, len(feed.BiliLists))
-		for i, list := range feed.BiliLists {
-			show.BiliLists[i] = library.BiliList(list)
-		}
+		show.BiliLists = libraryBiliLists(feed.BiliLists)
+		show.BiliDirReady = true
 	}
 	if source.IsBilibiliSpace(feedURL) {
 		show.Partial = feed.Partial
+		show.BiliOrdered = !feed.Partial
 		if !feed.Partial {
 			show.Loaded = len(feed.Items)
 			show.Complete = len(feed.Items) < moreBatch
@@ -875,13 +874,23 @@ func newShow(feedURL string, feed source.Feed) (library.Show, []library.ShowItem
 func showItems(listed []source.FeedItem) []library.ShowItem {
 	items := make([]library.ShowItem, 0, len(listed))
 	for _, it := range listed {
-		item := library.ShowItem{GUID: it.GUID, Title: it.Title, Description: it.Description, AudioURL: it.AudioURL, TranscriptURL: it.TranscriptURL, Thumb: it.Thumb, Views: it.Views, Duration: it.Duration}
+		item := library.ShowItem{GUID: it.GUID, Title: it.Title, Description: it.Description, AudioURL: it.AudioURL, TranscriptURL: it.TranscriptURL, Thumb: it.Thumb, Views: it.Views, Duration: it.Duration, Position: it.Position}
 		if !it.Published.IsZero() {
 			item.Published = it.Published.Unix()
 		}
 		items = append(items, item)
 	}
 	return items
+}
+
+// libraryBiliLists converts a creator's directory entries to stored lists,
+// including the preview videos each list carries.
+func libraryBiliLists(lists []source.BiliList) []library.BiliList {
+	out := make([]library.BiliList, len(lists))
+	for i, list := range lists {
+		out[i] = library.BiliList{Title: list.Title, URL: list.URL, Cover: list.Cover, Total: list.Total, Items: showItems(list.Items)}
+	}
+	return out
 }
 
 // keepKnown carries what a refresh could not read over from the stored show:
@@ -893,6 +902,12 @@ func keepKnown(updated *library.Show, old library.Show) {
 	}
 	if updated.BiliLists == nil {
 		updated.BiliLists = old.BiliLists
+	}
+	if old.BiliOrdered {
+		updated.BiliOrdered = true
+	}
+	if old.BiliDirReady && updated.BiliLists == nil && len(old.BiliLists) > 0 {
+		updated.BiliLists, updated.BiliDirReady = old.BiliLists, true
 	}
 	if source.BilibiliFeedURL(updated.FeedURL) != "" {
 		if updated.Cover == "" {

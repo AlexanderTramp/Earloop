@@ -50,6 +50,34 @@ func (l *biliLogin) reset() {
 	l.generation++
 	l.account = ""
 }
+
+// cookieHeader returns the signed-in Bilibili cookies for metadata requests
+// without checking the account again over the network.
+func (l *biliLogin) cookieHeader() string {
+	if l == nil || l.jar == nil {
+		return ""
+	}
+	cookies, err := l.jar.List(mygo.CookieFilter{Domain: "bilibili.com"})
+	if err != nil {
+		return ""
+	}
+	var parts []string
+	for _, c := range cookies {
+		domain := strings.TrimPrefix(c.Domain, ".")
+		if domain != "bilibili.com" && domain != "api.bilibili.com" && domain != "www.bilibili.com" {
+			continue
+		}
+		if !c.Expires.IsZero() && time.Now().After(c.Expires) {
+			continue
+		}
+		if c.Name == "" || c.Value == "" {
+			continue
+		}
+		parts = append(parts, c.Name+"="+c.Value)
+	}
+	return strings.Join(parts, "; ")
+}
+
 func (l *biliLogin) job(parent context.Context) (context.Context, func()) {
 	l.mu.Lock()
 	defer l.mu.Unlock()

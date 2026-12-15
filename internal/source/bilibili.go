@@ -199,7 +199,7 @@ func (r Resolver) biliPlaylist(ctx context.Context, link string, from int) (Feed
 		budget = 0
 	}
 	seen := map[string]bool{}
-	for _, entry := range list.Entries {
+	for j, entry := range list.Entries {
 		v, ok := BilibiliVideo(entry.URL)
 		if !ok {
 			v, ok = BilibiliVideo("https://www.bilibili.com/video/" + entry.ID)
@@ -212,6 +212,9 @@ func (r Resolver) biliPlaylist(ctx context.Context, link string, from int) (Feed
 		}
 		seen[v.ID] = true
 		item := FeedItem{GUID: v.ID, Title: entry.Title, Thumb: entry.Thumbnail, AudioURL: v.PageURL, Duration: entry.Duration}
+		if uploads {
+			item.Position = from + j
+		}
 		if entry.Timestamp > 0 {
 			item.Published = time.Unix(entry.Timestamp, 0)
 		}
@@ -246,4 +249,28 @@ func (r Resolver) biliPlaylist(ctx context.Context, link string, from int) (Feed
 		return Feed{}, errors.New("未读取到哔哩哔哩投稿")
 	}
 	return f, nil
+}
+
+// BiliUploadPositions reads the creator's upload listing without metadata so
+// every saved item keeps its place even when its detail request fails.
+func (r Resolver) BiliUploadPositions(ctx context.Context, link string, count int) map[string]int {
+	positions := make(map[string]int)
+	if !strings.HasSuffix(link, "/video") || count <= 0 {
+		return positions
+	}
+	for from := 1; from <= count; from += 30 {
+		feed, err := r.biliPlaylist(ctx, link, from)
+		if err != nil || ctx.Err() != nil {
+			break
+		}
+		for _, item := range feed.Items {
+			if item.Position > 0 {
+				positions[item.GUID] = item.Position
+			}
+		}
+		if len(feed.Items) < 30 {
+			break
+		}
+	}
+	return positions
 }

@@ -85,3 +85,29 @@ func TestBilibiliCollectionPages(t *testing.T) {
 		}
 	}
 }
+
+func TestBilibiliDataRecoversFrom412WithBuvid(t *testing.T) {
+	var buvidAsked bool
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		switch req.URL.Path {
+		case "/x/frontend/finger/spi":
+			buvidAsked = true
+			io.WriteString(w, `{"code":0,"data":{"b_3":"visitor-3","b_4":"visitor-4"}}`)
+		case "/x/web-interface/view":
+			if !strings.Contains(req.Header.Get("Cookie"), "buvid3=visitor-3") {
+				http.Error(w, "risk control", http.StatusPreconditionFailed)
+				return
+			}
+			io.WriteString(w, `{"code":0,"data":{"bvid":"BV17FySzaEEx","title":"慢速英语"}}`)
+		default:
+			http.NotFound(w, req)
+		}
+	}))
+	defer srv.Close()
+	r := NewResolver()
+	r.HTTP = &http.Client{Transport: rewrite{srv.URL}}
+	info, err := r.biliInfo(context.Background(), "bvid=BV17FySzaEEx")
+	if err != nil || info.Title != "慢速英语" || !buvidAsked {
+		t.Fatalf("info=%+v err=%v buvid=%v", info, err, buvidAsked)
+	}
+}

@@ -336,3 +336,28 @@ func TestNewerLearningRecordIsBackedUpAndAppOpens(t *testing.T) {
 		t.Fatalf("second open backed up again: %q", again.NewerBackup())
 	}
 }
+
+func TestBilibiliSpaceKeepsUploadOrderWhenMetadataMissing(t *testing.T) {
+	s, err := Open(filepath.Join(t.TempDir(), "library.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	show := Show{ID: "space", FeedURL: "https://space.bilibili.com/42/video", BiliOrdered: true}
+	items := []ShowItem{
+		{GUID: "a", Title: "BVaaaaaaaaaa", AudioURL: "https://www.bilibili.com/video/BVaaaaaaaaaa", Position: 1},
+		{GUID: "b", Title: "Second", AudioURL: "https://www.bilibili.com/video/BVbbbbbbbbbb", Published: 200, Position: 2},
+		{GUID: "c", Title: "BVcccccccccc", AudioURL: "https://www.bilibili.com/video/BVcccccccccc", Position: 3},
+	}
+	if _, err := s.SaveShow(show, items); err != nil {
+		t.Fatal(err)
+	}
+	// A later detail fill has no position; it must not wipe the saved one.
+	if _, err := s.SaveShow(show, []ShowItem{{GUID: "c", Title: "第三", Published: 100}}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.ShowItems(show.ID)
+	if err != nil || len(got) != 3 || got[0].GUID != "a" || got[1].GUID != "b" || got[2].GUID != "c" || got[2].Position != 3 || got[2].Title != "第三" {
+		t.Fatalf("items %+v %v", got, err)
+	}
+}

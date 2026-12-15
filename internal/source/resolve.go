@@ -56,6 +56,9 @@ type Resolver struct {
 	HTTP      *http.Client
 	BiliTool  func(context.Context) (string, error)
 	BiliCache func(string) Feed
+	// BiliCookie is the learner's own Bilibili cookie header, when signed in.
+	BiliCookie func() string
+	bili       *biliSession
 	// The endpoints below default to the real services; tests replace them.
 	AppleLookup string
 	AppleSearch string
@@ -63,7 +66,7 @@ type Resolver struct {
 }
 
 func NewResolver() Resolver {
-	return Resolver{HTTP: netx.NewClient(), AppleLookup: "https://itunes.apple.com/lookup", AppleSearch: "https://itunes.apple.com/search", YouTubeSite: "https://www.youtube.com"}
+	return Resolver{HTTP: netx.NewClient(), BiliCookie: nil, bili: &biliSession{}, AppleLookup: "https://itunes.apple.com/lookup", AppleSearch: "https://itunes.apple.com/search", YouTubeSite: "https://www.youtube.com"}
 }
 
 var appleID = regexp.MustCompile(`/id(\d+)`)

@@ -189,6 +189,11 @@ func (a *app) showActions(c *ui.Context, show library.Show) {
 	if button(c, "refresh-show", label, "refresh", secondaryButton).Disabled(a.importing || a.refreshing).Clicked() {
 		a.refreshShow(show)
 	}
+	if source.IsBilibiliSpace(show.FeedURL) && a.hasBiliPending() {
+		if button(c, "fill-bili", "补全信息", "refresh", secondaryButton).Clicked() {
+			a.fillBiliSpace(true)
+		}
+	}
 	newest := a.newestImported()
 	if button(c, "play-newest", "学习最新一集", "play", secondaryButton).Disabled(newest < 0).Clicked() {
 		a.selectEpisode(newest)
@@ -378,7 +383,7 @@ func (a *app) episodeListItem(c *ui.Context, show library.Show, item library.Sho
 					}
 					ui.Row(c).Gap(space1).Padding(space1, 0, 0, 0).Children(func() {
 						a.focusTag(c, item)
-						for _, tag := range a.episodeTags(item, imported) {
+						for _, tag := range a.itemTags(item, imported) {
 							ui.Text(c, tag).FontSize(fontCaption).TextColor(muted).Padding(1, space2).Background(well).Radius(space1).SingleLine()
 						}
 					})
@@ -426,7 +431,7 @@ func (a *app) episodeCard(c *ui.Context, show library.Show, item library.ShowIte
 				}
 				ui.Row(c).Gap(space1).Children(func() {
 					a.focusTag(c, item)
-					for _, tag := range a.episodeTags(item, imported) {
+					for _, tag := range a.itemTags(item, imported) {
 						ui.Text(c, tag).FontSize(fontCaption).TextColor(muted).Padding(1, space2).Background(well).Radius(space1).SingleLine()
 					}
 				})
@@ -507,6 +512,15 @@ func (a *app) focusTag(c *ui.Context, item library.ShowItem) {
 	if item.GUID == a.showFocus {
 		ui.Text(c.Key("focus-tag"), "刚粘贴的").FontSize(fontCaption).Bold().TextColor(onAccent).Padding(1, space2).Background(accent).Radius(space1).SingleLine()
 	}
+}
+
+// itemTags adds the pending state to an item whose metadata has not arrived.
+func (a *app) itemTags(item library.ShowItem, imported bool) []string {
+	tags := a.episodeTags(item, imported)
+	if !imported && biliItemPending(item) {
+		tags = append(tags, "待补全")
+	}
+	return tags
 }
 
 func (a *app) episodeTags(item library.ShowItem, imported bool) []string {
