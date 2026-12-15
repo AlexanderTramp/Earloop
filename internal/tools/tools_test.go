@@ -15,6 +15,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 )
 
@@ -126,6 +127,39 @@ func TestEnsureRejectsBadChecksumAndFallsBackToMirror(t *testing.T) {
 	}
 	if _, ok := m.Find("model:x"); ok {
 		t.Fatal("a rejected download was installed")
+	}
+}
+
+// TestEnsureSelectsReachableRuntimeSource checks that a multi-source program
+// or runtime asset probes its sources and downloads from a reachable mirror.
+func TestEnsureSelectsReachableRuntimeSource(t *testing.T) {
+	body := []byte("runtime-bytes")
+	var blockedDownloads atomic.Int32
+	blocked := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Range") != probeRange {
+			blockedDownloads.Add(1)
+		}
+		http.Error(w, "blocked", http.StatusForbidden)
+	}))
+	defer blocked.Close()
+	good := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Range") == probeRange {
+			serveRange(w, r, body)
+		}
+		w.Write(body)
+	}))
+	defer good.Close()
+	asset := Asset{URLs: []string{blocked.URL + "/runtime", good.URL + "/runtime"}, SHA256: sum(body), Dir: "runtime", Entry: "lib"}
+	m := manager(t, map[string]Asset{"runtime:test": asset})
+	path, err := m.Ensure(t.Context(), "runtime:test", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(path); !bytes.Equal(data, body) {
+		t.Fatalf("runtime = %q", data)
+	}
+	if blockedDownloads.Load() != 0 {
+		t.Fatalf("blocked source was downloaded %d times", blockedDownloads.Load())
 	}
 }
 

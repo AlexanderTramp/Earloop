@@ -107,6 +107,14 @@ const (
 	SherpaRuntime = "runtime:sherpa-onnx"
 )
 
+// githubReleaseURLs returns a GitHub release asset followed by mirrors that
+// serve the same file. GitHub release downloads often fail on mainland China
+// networks, and the pinned SHA-256 verifies whichever source responds.
+func githubReleaseURLs(owner, repo, tag, file string) []string {
+	direct := "https://github.com/" + owner + "/" + repo + "/releases/download/" + tag + "/" + file
+	return []string{direct, "https://gh-proxy.com/" + direct, "https://ghproxy.net/" + direct}
+}
+
 func modelAsset(file, sha string, size int64) Asset {
 	return Asset{
 		URLs:   []string{"https://huggingface.co/ggerganov/whisper.cpp/resolve/main/" + file, "https://hf-mirror.com/ggerganov/whisper.cpp/resolve/main/" + file},
@@ -145,7 +153,7 @@ func DefaultAssets(goos, goarch string) map[string]Asset {
 			Dir:    "translation", Entry: "Hy-MT2-1.8B-Q4_K_M.gguf", Size: 1133080448,
 		},
 		KokoroModel: {
-			URLs:    []string{"https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-multi-lang-v1_0.tar.bz2"},
+			URLs:    githubReleaseURLs("k2-fsa", "sherpa-onnx", "tts-models", "kokoro-multi-lang-v1_0.tar.bz2"),
 			SHA256:  "60703707bc05ccd48d60e1eb723f38b07d6e474795a0b6a588d7220400e0f7a4",
 			Archive: TarBz2, Dir: "kokoro",
 			Entry: "kokoro-multi-lang-v1_0/model.onnx",
@@ -191,7 +199,7 @@ func addSherpaRuntime(assets map[string]Asset, goos, goarch string) {
 			paths[i] = root + "/" + name
 		}
 		assets[SherpaRuntime] = Asset{
-			URLs:     []string{"https://github.com/k2-fsa/sherpa-onnx/releases/download/" + version + "/" + root + ".tar.bz2"},
+			URLs:     githubReleaseURLs("k2-fsa", "sherpa-onnx", version, root+".tar.bz2"),
 			SHA256:   sha,
 			Archive:  TarBz2,
 			Dir:      "sherpa-onnx-" + version,
@@ -349,7 +357,15 @@ func (m *Manager) install(ctx context.Context, a Asset, name string, progress Pr
 	if strings.HasPrefix(name, "model:") {
 		lastErr = m.fetchModel(ctx, a, want, tmp, progress)
 	} else {
-		for _, url := range a.URLs {
+		urls := a.URLs
+		if len(urls) > 1 {
+			sources := m.modelSources(ctx, urls)
+			urls = make([]string, len(sources))
+			for i, source := range sources {
+				urls[i] = source.url
+			}
+		}
+		for _, url := range urls {
 			if _, err = tmp.Seek(0, io.SeekStart); err == nil {
 				err = tmp.Truncate(0)
 			}

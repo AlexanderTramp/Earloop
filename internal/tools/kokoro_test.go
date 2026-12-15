@@ -58,8 +58,15 @@ func TestKokoroAssetIsPinned(t *testing.T) {
 		if !ok {
 			t.Fatalf("%s/%s: missing %s", platform.goos, platform.goarch, KokoroModel)
 		}
-		if len(asset.URLs) != 1 || asset.URLs[0] != "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-multi-lang-v1_0.tar.bz2" {
-			t.Fatalf("%s/%s: URLs = %v", platform.goos, platform.goarch, asset.URLs)
+		direct := "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-multi-lang-v1_0.tar.bz2"
+		wantURLs := []string{direct, "https://gh-proxy.com/" + direct, "https://ghproxy.net/" + direct}
+		if len(asset.URLs) != len(wantURLs) {
+			t.Fatalf("%s/%s: URLs = %v, want %v", platform.goos, platform.goarch, asset.URLs, wantURLs)
+		}
+		for i, want := range wantURLs {
+			if asset.URLs[i] != want {
+				t.Fatalf("%s/%s: URL %d = %q, want %q", platform.goos, platform.goarch, i, asset.URLs[i], want)
+			}
 		}
 		if asset.SHA256 != "60703707bc05ccd48d60e1eb723f38b07d6e474795a0b6a588d7220400e0f7a4" || asset.Size != 349886476 {
 			t.Fatalf("%s/%s: pin changed: %+v", platform.goos, platform.goarch, asset)
@@ -285,8 +292,14 @@ func TestSherpaRuntimeAssetsArePinned(t *testing.T) {
 		if !ok {
 			t.Fatalf("%s/%s: missing %s", tc.goos, tc.goarch, SherpaRuntime)
 		}
-		if len(asset.URLs) != 1 || asset.URLs[0] != tc.url || asset.SHA256 != tc.sha || asset.Size != tc.size || asset.Archive != TarBz2 {
+		wantURLs := []string{tc.url, "https://gh-proxy.com/" + tc.url, "https://ghproxy.net/" + tc.url}
+		if len(asset.URLs) != len(wantURLs) || asset.SHA256 != tc.sha || asset.Size != tc.size || asset.Archive != TarBz2 {
 			t.Fatalf("%s/%s: runtime asset wrong: %+v", tc.goos, tc.goarch, asset)
+		}
+		for i, want := range wantURLs {
+			if asset.URLs[i] != want {
+				t.Fatalf("%s/%s: runtime URL %d = %q, want %q", tc.goos, tc.goarch, i, asset.URLs[i], want)
+			}
 		}
 		if asset.Dir != "sherpa-onnx-v1.13.8" {
 			t.Fatalf("%s/%s: runtime dir = %q, want dedicated sherpa directory", tc.goos, tc.goarch, asset.Dir)
