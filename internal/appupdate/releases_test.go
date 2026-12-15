@@ -2,7 +2,6 @@ package appupdate
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -11,19 +10,17 @@ import (
 
 func TestCheckVersionsAndPlatformInstallers(t *testing.T) {
 	tag := "v1.10.0"
-	var assets []asset
-	for _, platform := range []string{"macos-arm64.dmg", "macos-x86_64.dmg", "windows-x86_64-setup.exe"} {
-		name := "Earloop-1.10.0-offline-" + platform
-		assets = append(assets, asset{Name: name, URL: ReleasesURL + "/download/v1.10.0/" + name})
-	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Accept") != "application/vnd.github+json" || r.Header.Get("Authorization") != "" {
-			t.Error("release checks should use the public JSON API without credentials")
+		if r.Header.Get("Authorization") != "" || r.Header.Get("X-GitHub-Api-Version") != "" {
+			t.Error("release checks must not send API credentials or API headers")
 		}
-		json.NewEncoder(w).Encode(map[string]any{"tag_name": tag, "assets": assets})
+		if !strings.HasSuffix(r.URL.Path, "/releases/latest") {
+			t.Fatalf("unexpected path %s", r.URL.Path)
+		}
+		http.Redirect(w, r, "https://github.com/AlexanderTramp/Earloop/releases/tag/"+tag, http.StatusFound)
 	}))
 	defer server.Close()
-	client := Client{HTTP: server.Client(), Endpoint: server.URL}
+	client := Client{HTTP: server.Client(), Endpoint: server.URL + "/releases/latest"}
 	for _, test := range []struct {
 		current string
 		newer   bool
@@ -33,12 +30,13 @@ func TestCheckVersionsAndPlatformInstallers(t *testing.T) {
 			t.Fatalf("current %s: release=%+v, err=%v", test.current, release, err)
 		}
 		for _, platform := range []struct{ os, arch, suffix string }{
-			{"darwin", "arm64", "macos-arm64.dmg"},
-			{"darwin", "amd64", "macos-x86_64.dmg"},
-			{"windows", "amd64", "windows-x86_64-setup.exe"},
+			{"darwin", "arm64", "Earloop-1.10.0-macos-arm64.dmg"},
+			{"darwin", "amd64", "Earloop-1.10.0-macos-x86_64.dmg"},
+			{"windows", "amd64", "Earloop-1.10.0-windows-x86_64-setup.exe"},
 		} {
-			if url := release.DownloadURL(platform.os, platform.arch); !strings.HasSuffix(url, platform.suffix) {
-				t.Fatalf("wrong installer for %s/%s: %s", platform.os, platform.arch, url)
+			want := ReleasesURL + "/download/v1.10.0/" + platform.suffix
+			if url := release.DownloadURL(platform.os, platform.arch); url != want {
+				t.Fatalf("wrong installer for %s/%s: got %s, want %s", platform.os, platform.arch, url, want)
 			}
 		}
 		if url := release.DownloadURL("linux", "amd64"); url != "" {
@@ -49,23 +47,26 @@ func TestCheckVersionsAndPlatformInstallers(t *testing.T) {
 
 func TestCheckRejectsUnavailableOrInvalidReleases(t *testing.T) {
 	for _, test := range []struct {
-		name, body, message string
-		status              int
+		name, location, message string
+		status                  int
 	}{
-		{"private", `{}`, "私有", 404},
-		{"limited", `{}`, "限制", 403},
-		{"too many requests", `{}`, "限制", 429},
-		{"server error", `{}`, "HTTP 503", 503},
-		{"html", `<html>unavailable</html>`, "有效", 200},
-		{"draft", `{"tag_name":"v2.0.0","draft":true}`, "正式版本", 200},
-		{"prerelease", `{"tag_name":"v2.0.0","prerelease":true}`, "正式版本", 200},
-		{"bad version", `{"tag_name":"v2.0.0-preview"}`, "版本号", 200},
-		{"oversized", strings.Repeat(" ", (2<<20)+1), "无法读取", 200},
+		{"private", "", "私有", 404},
+		{"limited", "", "限制", 403},
+		{"too many requests", "", "限制", 429},
+		{"server error", "", "HTTP 503", 503},
+		{"html", "", "有效", 200},
+		{"missing location", "", "有效", 302},
+		{"not a tag", "https://github.com/AlexanderTramp/Earloop/releases", "有效", 302},
+		{"nested path", "https://github.com/AlexanderTramp/Earloop/releases/tag/v2.0.0/assets", "有效", 302},
+		{"bad version", "https://github.com/AlexanderTramp/Earloop/releases/tag/v2.0.0-preview", "版本号", 302},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				if test.location != "" {
+					w.Header().Set("Location", test.location)
+				}
 				w.WriteHeader(test.status)
-				w.Write([]byte(test.body))
+				w.Write([]byte(`<html>unavailable</html>`))
 			}))
 			defer server.Close()
 			_, err := (Client{HTTP: server.Client(), Endpoint: server.URL}).Check(context.Background(), "1.0.0")
@@ -76,20 +77,19 @@ func TestCheckRejectsUnavailableOrInvalidReleases(t *testing.T) {
 	}
 }
 
-func TestMissingOrExternalInstallerFallsBackToReleasePage(t *testing.T) {
-	release := Release{Version: "1.0.0", assets: []asset{{
-		Name: "Earloop-1.0.0-macos-arm64.dmg", URL: "https://unrelated.example/installer.dmg",
-	}}}
-	if release.DownloadURL("darwin", "arm64") != "" || release.DownloadURL("windows", "amd64") != "" {
-		t.Fatal("offered an absent or unrelated installer")
-	}
-}
-
-func TestDownloadURLAcceptsBothEditions(t *testing.T) {
-	for _, name := range []string{"Earloop-1.0.0-offline-macos-arm64.dmg", "Earloop-1.0.0-macos-arm64.dmg"} {
-		release := Release{Version: "1.0.0", assets: []asset{{Name: name, URL: ReleasesURL + "/download/v1.0.0/" + name}}}
-		if got := release.DownloadURL("darwin", "arm64"); !strings.HasSuffix(got, name) {
-			t.Fatalf("%s: got %q", name, got)
+func TestDownloadURLSupportsAllPlatforms(t *testing.T) {
+	release := Release{Version: "1.0.0", URL: ReleasesURL + "/tag/v1.0.0"}
+	for _, test := range []struct{ os, arch, name string }{
+		{"darwin", "arm64", "Earloop-1.0.0-macos-arm64.dmg"},
+		{"darwin", "amd64", "Earloop-1.0.0-macos-x86_64.dmg"},
+		{"windows", "amd64", "Earloop-1.0.0-windows-x86_64-setup.exe"},
+	} {
+		got := release.DownloadURL(test.os, test.arch)
+		if want := ReleasesURL + "/download/v1.0.0/" + test.name; got != want {
+			t.Fatalf("%s/%s: got %q, want %q", test.os, test.arch, got, want)
 		}
+	}
+	if got := release.DownloadURL("linux", "amd64"); got != "" {
+		t.Fatalf("unsupported platform received %q", got)
 	}
 }
