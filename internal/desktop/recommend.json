@@ -353,6 +353,15 @@
     "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/44/53/dd/4453dde0-6830-63ca-737c-746884ff4155/mza_3673903811199429827.jpeg/300x300bb.jpg"
   },
   {
+    "name": "Madeline Argy",
+    "link": "https://www.youtube.com/channel/UCw24-aQvuVMP3C8gAduidPg",
+    "region": "global",
+    "group": "podcast",
+    "about": "Madeline Argy 用英语分享日常生活和个人经历。",
+    "default": false,
+    "cover": "https://yt3.googleusercontent.com/dkJM_qfegh9jC6u_s4YIbH-Rga4_cUANA7GxynWowE__ejdhHIx6Lkz9l4HEN58u7Ed-KokTNrs=s240-c-k-c0x00ffffff-no-rj"
+  },
+  {
     "name": "The World Today",
     "link": "https://cgtn-radio-data.cgtn.com/rss/programother/673",
     "region": "china",
