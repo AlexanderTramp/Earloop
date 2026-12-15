@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Earloop · 基于真实音视频的分级英语听说训练</title>
-  <meta name="description" content="Earloop 是 macOS 和 Windows 桌面应用。订阅素材、生成字幕、逐句聆听、影子跟读、听写和定期复习集中在一个应用中，学习记录保存在本机。">
+  <meta name="description" content="Earloop 是 macOS 和 Windows 桌面应用。订阅节目、导入音视频和文档、生成字幕、逐句聆听、影子跟读、听写和定期复习集中在一个应用中，学习记录保存在本机。">
   <meta name="color-scheme" content="light dark">
   <script>
     try {
@@ -16,7 +16,7 @@
   <meta name="theme-color" content="#171513" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Earloop · 基于真实音视频的分级英语听说训练">
-  <meta property="og:description" content="订阅素材、生成字幕、逐句练习和定期复习集中在一个桌面应用中。">
+  <meta property="og:description" content="订阅节目、导入文档、生成字幕、逐句练习和定期复习集中在一个桌面应用中。">
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
   <link rel="preload" as="image" href="assets/playback.webp">
@@ -56,7 +56,7 @@
   <main id="main">
     <div class="hero">
       <div class="wrap">
-        <a class="edition" href="#changelog">Earloop <span data-version>1.1.11</span> ↗</a>
+        <a class="edition" href="#changelog">Earloop <span data-version>1.1.14</span> ↗</a>
         <h1><span>逐句<em>听<svg class="listen" aria-hidden="true" viewBox="0 0 60 18">
           <path d="M6 8v2"/><path d="M12 6v6"/><path d="M18 3v12"/><path d="M24 6v6"/><path d="M30 1.5v15"/><path d="M36 4v10"/><path d="M42 6v6"/><path d="M48 5v8"/><path d="M54 8v2"/>
         </svg></em>，</span><span>逐句<em>说<svg class="speak" aria-hidden="true" viewBox="0 0 60 18">
@@ -64,7 +64,7 @@
         </svg></em>，</span><span>逐句<em>写<svg class="write" aria-hidden="true" viewBox="0 0 60 18">
           <path pathLength="1" d="M2 10Q30 2 56 4C65 5 12 12 19 13Q30 11 45 12"/>
         </svg></em></span></h1>
-        <p class="hero-lead">用英语播客和视频练习听力、跟读与听写。Earloop 在本机生成字幕，按句循环播放，将错句与生词排入复习计划。</p>
+        <p class="hero-lead">用英语播客、视频和文档练习听力、跟读与听写。Earloop 在本机生成字幕，按句循环播放，将错句与生词排入复习计划。</p>
         <div class="hero-actions">
           <a class="btn" href="#download">下载 Earloop</a>
           <a class="btn btn-outline" href="#materials">了解功能</a>
@@ -82,12 +82,14 @@
     <section id="materials">
       <div class="wrap">
         <p class="kicker">01　素材</p>
-        <h2>导入音视频，生成字幕</h2>
-        <p class="lede">订阅节目、添加单集或导入本地文件。字幕优先使用官方字幕，没有时在本机用 Whisper 转写，首批字幕生成后即可开始练习。</p>
+        <h2>导入音视频与文档，生成字幕</h2>
+        <p class="lede">订阅节目、添加单集或导入本地音视频与文档。本地音视频优先使用官方字幕，没有时在本机用 Whisper 转写；TXT、DOCX 和文字型 PDF 在本机分段分句。素材可归入自定义分组，并设置封面图片。</p>
         <div class="split">
           <dl class="facts">
             <div><dt><span class="mark sky"></span>订阅与单集</dt><dd>YouTube 频道、哔哩哔哩、BBC Learning English、小宇宙、Apple Podcasts、RSS 和音频直链。</dd></div>
-            <div><dt><span class="mark sky"></span>本地文件</dt><dd>导入本地音视频，自动匹配同名的 SRT 或 VTT 字幕。</dd></div>
+            <div><dt><span class="mark sky"></span>本地文件</dt><dd>导入本地音视频，自动匹配同名的 SRT 或 VTT 字幕；导入时可选择封面图片。</dd></div>
+            <div><dt><span class="mark sky"></span>文档</dt><dd>导入 TXT、DOCX 和文字型 PDF；正文相同的多份文件可对比并选定主文本，导入前可设置标题、课程序号、页码范围、分组和封面。</dd></div>
+            <div><dt><span class="mark sky"></span>素材分组</dt><dd>素材库按来源或自定义分组查看，可新建、重命名、排序和删除分组，搜索、筛选并批量移动素材；侧边栏显示分组及数量。</dd></div>
             <div><dt><span class="mark sky"></span>OPML</dt><dd>已经订阅的节目可以一次导入。</dd></div>
             <div><dt><span class="mark jade"></span>新概念英语</dt><dd>全四册 276 篇课文，美音朗读，逐句中英对照字幕。</dd></div>
             <div><dt><span class="mark jade"></span>BBC 官方练习</dt><dd>6 Minute English 等节目的练习 PDF 自动读取，在字幕面板内完成。</dd></div>
@@ -178,6 +180,7 @@
           <div><dt>字幕转写</dt><dd>Whisper 在本机运行。长内容分批生成，已生成的部分可以先练。</dd></div>
           <div><dt>跟读录音</dt><dd>录音保存在本机，Real Easy English 的口头回答在本机用 Whisper 转成文字，不会上传。</dd></div>
           <div><dt>字幕翻译</dt><dd>默认使用本机的离线模型。约 1.1 GB，首次需要时先询问，选择「下载」或「稍后」。</dd></div>
+          <div><dt>文档朗读</dt><dd>默认使用本机 Kokoro 离线模型，约 334 MB，应用初始化时自动下载；在线音色需手动选择并确认后才发送文档。</dd></div>
           <div><dt>AI 服务</dt><dd>可选。只有在设置中配置后才会发出请求，费用由所选服务商按请求计算。</dd></div>
         </dl>
       </div>
@@ -194,6 +197,8 @@
           <div><dt>查词</dt><dd>点字幕里的单词查看离线释义，保存单词和所在的句子。</dd></div>
           <div><dt>语法分析与内容总结</dt><dd>配置 AI 服务后，分析长句，或按单词、表达、语法、难点生成整集总结。</dd></div>
           <div><dt>收藏</dt><dd>生词、语法、表达和难点集中在「收藏」页面。</dd></div>
+          <div><dt>文档阅读与朗读</dt><dd>纯文本文档可逐句阅读并记住位置；可生成合成朗读在播放页练习，默认 0.75 倍速播放，可更换美式或英式本地音色。</dd></div>
+          <div><dt>素材封面</dt><dd>本地音视频和文档可在导入时或素材库卡片上设置、更换封面图片。</dd></div>
           <div><dt>纠正断句</dt><dd>用本机 Whisper 的词级时间，合并或拆分不合理的字幕块，可预览和撤销。</dd></div>
           <div><dt>后台任务</dt><dd>下载、字幕生成、翻译和组件下载集中在一处查看，可取消或重试。</dd></div>
           <div><dt>应用内更新</dt><dd>在「设置 → 关于」检查更新，学习记录在更新后保留。</dd></div>
@@ -210,17 +215,17 @@
           <article>
             <h3>macOS · Apple 芯片</h3>
             <p>磁盘映像（.dmg）。打开后把 Earloop 拖进「应用程序」。</p>
-            <a class="btn btn-primary" data-installer="macos-arm64.dmg" aria-label="下载 Apple 芯片 安装包" href="https://github.com/AlexanderTramp/Earloop/releases/download/v1.1.11/Earloop-1.1.11-macos-arm64.dmg"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>下载</a>
+            <a class="btn btn-primary" data-installer="macos-arm64.dmg" aria-label="下载 Apple 芯片 安装包" href="https://github.com/AlexanderTramp/Earloop/releases/download/v1.1.14/Earloop-1.1.14-macos-arm64.dmg"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>下载</a>
           </article>
           <article>
             <h3>macOS · Intel</h3>
             <p>磁盘映像（.dmg）。打开后把 Earloop 拖进「应用程序」。</p>
-            <a class="btn btn-outline" data-installer="macos-x86_64.dmg" aria-label="下载 Intel 安装包" href="https://github.com/AlexanderTramp/Earloop/releases/download/v1.1.11/Earloop-1.1.11-macos-x86_64.dmg"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>下载</a>
+            <a class="btn btn-outline" data-installer="macos-x86_64.dmg" aria-label="下载 Intel 安装包" href="https://github.com/AlexanderTramp/Earloop/releases/download/v1.1.14/Earloop-1.1.14-macos-x86_64.dmg"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>下载</a>
           </article>
           <article>
             <h3>Windows 10 / 11 · 64 位</h3>
             <p>安装程序（.exe）。运行后按提示安装。</p>
-            <a class="btn btn-outline" data-installer="windows-x86_64-setup.exe" aria-label="下载 Windows 安装包" href="https://github.com/AlexanderTramp/Earloop/releases/download/v1.1.11/Earloop-1.1.11-windows-x86_64-setup.exe"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>下载</a>
+            <a class="btn btn-outline" data-installer="windows-x86_64-setup.exe" aria-label="下载 Windows 安装包" href="https://github.com/AlexanderTramp/Earloop/releases/download/v1.1.14/Earloop-1.1.14-windows-x86_64-setup.exe"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>下载</a>
           </article>
         </div>
         <p class="fine">macOS 首次打开未签名安装包时会被系统拦截。进入「系统设置 → 隐私与安全性」，在页面下方点击「仍要打开」，输入本机密码后即可使用。项目暂未购买 Apple Developer 账号进行签名和公证，应用是开源的。</p>
@@ -235,8 +240,23 @@
           <p>按发布日期查看新功能、改进与修复。<br><a href="https://github.com/AlexanderTramp/Earloop/releases">全部版本与校验文件 ↗</a></p>
         </div>
         <ol class="timeline">
+          <li id="v1.1.14">
+            <h3><a href="https://github.com/AlexanderTramp/Earloop/releases/tag/v1.1.14">1.1.14</a><span class="latest">最新</span><time datetime="2026-12-15">2026年12月15日</time></h3>
+            <h4>新功能</h4>
+            <ul><li>支持导入 TXT、DOCX 和文字型 PDF 文档，提供逐句阅读页，并生成离线合成朗读用于练习。</li><li>素材库支持自定义分组与批量管理，侧边栏显示分组及数量；本地素材和文档可设置封面图片。</li></ul>
+            <h4>改进</h4>
+            <ul><li>文档合成朗读默认以 0.75 倍速播放，朗读失败时记录原因并提示在线服务限流。</li><li>统一句子和单词复习完成页；国外推荐订阅新增 Madeline Argy。</li></ul>
+          </li>
+          <li id="v1.1.13">
+            <h3><a href="https://github.com/AlexanderTramp/Earloop/releases/tag/v1.1.13">1.1.13</a><time datetime="2026-12-15">2026年12月15日</time></h3>
+            <ul><li>侧栏和订阅总览按节目类型分组，国内和国外默认订阅顺序一致。</li><li>「推荐订阅」页新增「国内」和「国外」筛选，切换筛选只改变推荐列表。</li></ul>
+          </li>
+          <li id="v1.1.12">
+            <h3><a href="https://github.com/AlexanderTramp/Earloop/releases/tag/v1.1.12">1.1.12</a><time datetime="2026-12-14">2026年12月14日</time></h3>
+            <ul><li>上线 Earloop 官网，更新使用说明和应用截图；调整自动化测试分组和安装包构建流程。</li></ul>
+          </li>
           <li id="v1.1.11">
-            <h3><a href="https://github.com/AlexanderTramp/Earloop/releases/tag/v1.1.11">1.1.11</a><span class="latest">最新</span><time datetime="2026-12-14">2026年12月14日</time></h3>
+            <h3><a href="https://github.com/AlexanderTramp/Earloop/releases/tag/v1.1.11">1.1.11</a><time datetime="2026-12-14">2026年12月14日</time></h3>
             <h4>新功能</h4>
             <ul><li>连续影子跟读支持跟随原声逐句练习，并对练过的句子评分。</li><li>支持导入哔哩哔哩视频，订阅 UP 主与合集。</li></ul>
             <h4>改进</h4>
