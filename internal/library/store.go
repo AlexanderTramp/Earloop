@@ -6,6 +6,7 @@ package library
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -19,7 +20,10 @@ import (
 // schemaVersion 5 adds text snapshots and optional material groups.
 const schemaVersion = 5
 
-type Store struct{ db *sqlite.DB }
+type Store struct {
+	db          *sqlite.DB
+	newerBackup string
+}
 type Item struct {
 	Episode study.Episode
 	Session study.Session
@@ -49,8 +53,21 @@ func Open(path string) (*Store, error) {
 		return nil, err
 	}
 	if len(version.Values) > 0 && version.Values[0][0].(int64) > schemaVersion {
-		db.Close()
-		return nil, fmt.Errorf("学习记录来自较新版本，请使用更新的应用打开")
+		// A newer version wrote this learning record. Keep it intact beside the
+		// new file instead of refusing to start or downgrading its marker.
+		from := version.Values[0][0].(int64)
+		if err = db.Close(); err != nil {
+			return nil, err
+		}
+		backup, err := backupNewerDatabase(path, from)
+		if err != nil {
+			return nil, err
+		}
+		db, err = sqlite.Open(context.Background(), path, sqlite.OpenOptions{})
+		if err != nil {
+			return nil, err
+		}
+		s = &Store{db: db, newerBackup: backup}
 	}
 	if err = os.Chmod(path, 0600); err != nil {
 		db.Close()
@@ -86,6 +103,31 @@ func Open(path string) (*Store, error) {
 	}
 	return s, nil
 }
+
+func backupNewerDatabase(path string, version int64) (string, error) {
+	for n := 0; ; n++ {
+		suffix := fmt.Sprintf(".v%d.bak", version)
+		if n > 0 {
+			suffix = fmt.Sprintf(".v%d.%d.bak", version, n)
+		}
+		backup := path + suffix
+		if _, err := os.Stat(backup); err == nil {
+			continue
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return "", err
+		}
+		for _, pair := range [][2]string{{path + "-wal", backup + "-wal"}, {path + "-shm", backup + "-shm"}, {path, backup}} {
+			if err := os.Rename(pair[0], pair[1]); err != nil && !errors.Is(err, os.ErrNotExist) {
+				return "", err
+			}
+		}
+		return backup, nil
+	}
+}
+
+// NewerBackup is the path of a learning record from a newer app version that
+// was moved aside when this store opened with a fresh record; empty otherwise.
+func (s *Store) NewerBackup() string { return s.newerBackup }
 
 func (s *Store) Close() error { return s.db.Close() }
 

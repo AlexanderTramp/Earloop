@@ -6,6 +6,8 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/egoist/mygo/plugins/sqlite"
+
 	"earloop/internal/progress"
 	"earloop/internal/study"
 )
@@ -272,5 +274,65 @@ func TestBilibiliCollectionOrderAndSharedVideo(t *testing.T) {
 	got, err := s.ShowItems(show.ID)
 	if err != nil || len(got) != 2 || got[0].EpisodeID != "local" || got[1].GUID != "C" {
 		t.Fatal(got, err)
+	}
+}
+
+func TestNewerLearningRecordIsBackedUpAndAppOpens(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "library.sqlite")
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ep := study.Episode{ID: "newer-episode", Title: "Newer", TranscriptVersion: "v1"}
+	if err = s.SaveEpisode(ep); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	db, err := sqlite.Open(t.Context(), path, sqlite.OpenOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.Execute(t.Context(), `PRAGMA user_version=999`); err != nil {
+		t.Fatal(err)
+	}
+	if err = db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	s, err = Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	backup := s.NewerBackup()
+	if backup != path+".v999.bak" {
+		t.Fatalf("backup = %q", backup)
+	}
+	items, err := s.List()
+	if err != nil || len(items) != 0 {
+		t.Fatalf("fresh store items = %+v, %v", items, err)
+	}
+	saved, err := sqlite.Open(t.Context(), backup, sqlite.OpenOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer saved.Close()
+	rows, err := saved.Query(t.Context(), `SELECT COUNT(*) FROM transcript_versions`)
+	if err != nil || rows.Values[0][0] != int64(1) {
+		t.Fatalf("backup rows = %+v, %v", rows, err)
+	}
+	// The backup keeps its newer marker; opening the new store again is normal.
+	if s.Close() != nil {
+		t.Fatal("close")
+	}
+	again, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer again.Close()
+	if again.NewerBackup() != "" {
+		t.Fatalf("second open backed up again: %q", again.NewerBackup())
 	}
 }
