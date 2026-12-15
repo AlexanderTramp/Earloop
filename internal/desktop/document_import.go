@@ -24,6 +24,16 @@ type documentImportState struct {
 	pending         *outcome
 	pendingProblems []string
 	generation      int
+	groupEditor     documentImportGroupEditor
+	groupFocus      string
+}
+
+type documentImportGroupEditor struct {
+	active bool
+	path   string
+	name   string
+	serial int
+	err    string
 }
 
 type documentImportItem struct {
@@ -157,6 +167,70 @@ func (s *documentImportState) hasMedia() bool {
 	return s.pending != nil && len(s.pending.episodes)+len(s.pending.shows) > 0
 }
 
+func (a *app) startDocumentGroupEditor(path string) {
+	s := &a.docImport
+	serial := s.groupEditor.serial + 1
+	s.groupEditor = documentImportGroupEditor{active: true, path: path, serial: serial}
+	s.groupFocus = "document-group-input"
+}
+
+func (a *app) documentGroupMenuFocus(path string) string {
+	if path == "" {
+		return "document-group-batch"
+	}
+	return "document-group-item-" + path
+}
+
+func (a *app) cancelDocumentGroupEditor() {
+	s := &a.docImport
+	if !s.groupEditor.active {
+		return
+	}
+	s.groupFocus = a.documentGroupMenuFocus(s.groupEditor.path)
+	s.closeGroupEditor()
+}
+
+func (s *documentImportState) closeGroupEditor() {
+	serial := s.groupEditor.serial + 1
+	s.groupEditor = documentImportGroupEditor{serial: serial}
+}
+
+func (a *app) createDocumentGroupFromImport() {
+	s := &a.docImport
+	ed := &s.groupEditor
+	if !ed.active {
+		return
+	}
+	name := strings.TrimSpace(ed.name)
+	if name == "" {
+		return
+	}
+	if a.groupNameExists(name, "") {
+		ed.err = errGroupNameTaken.Error()
+		return
+	}
+	id, err := a.store.CreateGroup(name)
+	if err != nil {
+		ed.err = groupStoreError(err).Error()
+		return
+	}
+	if err := a.reloadMaterials(); err != nil {
+		ed.err = err.Error()
+		return
+	}
+	path := ed.path
+	s.groupFocus = a.documentGroupMenuFocus(path)
+	s.closeGroupEditor()
+	if path == "" {
+		s.batchGroup = id
+		return
+	}
+	if index := s.indexOf(path); index >= 0 {
+		s.items[index].UseBatch = false
+		s.items[index].Group = id
+	}
+}
+
 func newDocumentImportItem(path string) documentImportItem {
 	return documentImportItem{Path: path, UseBatch: true}
 }
@@ -287,6 +361,8 @@ func (a *app) applyDocumentImportPayload(payload *documentImportPayload) {
 	s.expanded = map[string]bool{}
 	s.pending = payload.media
 	s.pendingProblems = payload.mediaProblems
+	s.groupEditor = documentImportGroupEditor{}
+	s.groupFocus = ""
 	a.page = pageImport
 }
 
@@ -438,7 +514,7 @@ func documentImportExcerpt(doc document.Document) string {
 
 func (a *app) documentImportCanConfirm() bool {
 	s := &a.docImport
-	if !s.open {
+	if !s.open || s.groupEditor.active {
 		return false
 	}
 	for _, item := range s.items {
@@ -476,6 +552,8 @@ func (a *app) cancelDocumentImport() {
 	s.expanded = nil
 	s.pending = nil
 	s.pendingProblems = nil
+	s.groupEditor = documentImportGroupEditor{}
+	s.groupFocus = ""
 }
 
 func (a *app) cancelDocumentImportItem(path string) {
@@ -484,7 +562,12 @@ func (a *app) cancelDocumentImportItem(path string) {
 	if index < 0 {
 		return
 	}
+	removed := s.items[index].Path
 	s.items = append(s.items[:index], s.items[index+1:]...)
+	if s.groupEditor.active && s.groupEditor.path == removed {
+		s.groupFocus = ""
+		s.closeGroupEditor()
+	}
 	if len(s.items) == 0 && !s.hasMedia() {
 		a.cancelDocumentImport()
 	}
