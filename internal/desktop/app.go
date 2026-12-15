@@ -295,15 +295,14 @@ func Run(dataDir, media, subtitle string) (runErr error) {
 			a.stopAutoUpdate = a.startAutoUpdate()
 			a.autoUpdate()
 		}
-		// Components are fetched when a task needs them (consent); only a
-		// learner who asked for it has them prepared ahead.
+		// Startup reads what is installed, then prepares the missing local
+		// narration components in the background unless the learner asked to
+		// prepare everything ahead.
 		a.refreshComponents()
 		after := a.components.after
 		a.components.after = nil
 		after()
-		if a.prefs.PrepareAll {
-			a.prepareAhead()
-		}
+		a.prepareStartupComponents()
 	})
 	mygo.App.OnWillQuit(func(e *mygo.QuitEvent) {
 		if err := a.save(); err != nil {

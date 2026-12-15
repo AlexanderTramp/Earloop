@@ -63,14 +63,27 @@ func (a *app) ensureTool(ctx context.Context, report func(string), name string) 
 	})
 }
 
-// Serialize installs because concurrent jobs share the same tools folder.
+// Serialize installs because concurrent jobs share the same tools folder. The
+// two local speech assets use their own cancellable gate so a long Kokoro
+// download neither holds toolMu nor blocks other tools; both still share one
+// gate and are checked again after it is acquired.
 func (a *app) ensureToolProgress(ctx context.Context, name string, progress tools.Progress) (string, error) {
-	a.toolMu.Lock()
-	defer a.toolMu.Unlock()
+	if name == tools.KokoroModel || name == tools.SherpaRuntime {
+		release, err := a.acquireNarrationInstall(ctx)
+		if err != nil {
+			return "", err
+		}
+		defer release()
+	} else {
+		a.toolMu.Lock()
+		defer a.toolMu.Unlock()
+	}
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
 	manager := a.toolbox()
-	_, installed := manager.Find(name)
-	if installed {
-		return manager.Ensure(ctx, name, progress)
+	if path, installed := manager.Find(name); installed {
+		return path, nil
 	}
 	started := time.Now()
 	a.logPerformance(performanceLogEntry{Event: "tool_install", Status: "started", Title: name})

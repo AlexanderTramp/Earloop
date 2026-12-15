@@ -32,9 +32,11 @@ if [[ -z "$bundle_id" ]]; then
   exit 1
 fi
 source ./scripts/package-translation.sh
+source ./scripts/package-offline-speech.sh
 source ./scripts/package-update.sh
 source ./scripts/macos-sign.sh
 stage_translation "darwin-$arch" llama-server
+stage_offline_speech "darwin-$arch"
 
 identity=$(macos_sign_identity) || exit 1
 if [[ "$identity" == "-" ]]; then

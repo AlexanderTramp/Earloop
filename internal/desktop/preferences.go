@@ -41,6 +41,9 @@ type preferences struct {
 	// WordAI asks the model what a word means in the sentence it was met in.
 	WordAI     bool `json:"wordAi"`
 	EdgeSpeech bool `json:"edgeSpeech"`
+	// NarrationVoice is the voice used for document narration: one of the
+	// Kokoro voice ids, edge for Microsoft Edge online, or "" for af_heart.
+	NarrationVoice string `json:"narrationVoice,omitempty"`
 	// KeySwitch is the keyboard switch whose sound is made as the answer of a
 	// dictation is typed: an id of keySwitches, keySwitchOff, or "" for the
 	// default.

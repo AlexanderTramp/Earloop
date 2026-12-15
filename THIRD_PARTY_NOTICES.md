@@ -42,6 +42,32 @@ Earloop 原样收录，没有改动。
 - Battuta — Copyright (c) 2026 Battuta contributors, MIT License
 - kbsim — Copyright (c) Thomas Lai, MIT License
 
+## 离线朗读
+
+朗读文档使用的语音合成由 [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) 和
+[ONNX Runtime](https://github.com/microsoft/onnxruntime) 提供。Earloop 随安装包分发
+`sherpa-onnx` v1.13.8 的 C API 动态库（macOS 为 `libsherpa-onnx-c-api.dylib`、
+`libonnxruntime.dylib`；Windows 为 `sherpa-onnx-c-api.dll`、`onnxruntime.dll`、
+`onnxruntime_providers_shared.dll`），放在应用资源的 `offline-speech/` 目录中。
+
+- sherpa-onnx — Copyright (c) k2-fsa contributors, Apache License 2.0
+  （许可文本见 https://github.com/k2-fsa/sherpa-onnx/blob/master/LICENSE）
+- ONNX Runtime — Copyright (c) Microsoft Corporation, MIT License（许可文本与下文相同）
+
+朗读模型 `kokoro-multi-lang-v1_0` 不随安装包分发，由应用初始化时自动下载（约 334 MB，
+349886476 字节，支持断点续传）到用户数据目录。模型包内包含：
+
+- Kokoro-82M 权重与 voices：Copyright (c) hexgrad，Apache License 2.0
+  （https://huggingface.co/hexgrad/Kokoro-82M，许可说明见模型包的 `LICENSE`）；该 ONNX
+  模型导出自 [taylorchu/kokoro-onnx](https://github.com/taylorchu/kokoro-onnx) v0.2.0。
+  Kokoro 训练数据包含 CC BY 3.0 的 Koniwa 数据与 CC BY 4.0 的 SIWIS 数据。
+- `espeak-ng-data` 音素与词典数据来自 [eSpeak NG](https://github.com/espeak-ng/espeak-ng)，
+  Copyright (c) eSpeak NG contributors，GNU General Public License version 3 or later
+  （许可文本见 https://github.com/espeak-ng/espeak-ng/blob/master/COPYING；对应源码见
+  https://github.com/espeak-ng/espeak-ng）。
+- 随模型分发的中文分词词典来自 [jieba](https://github.com/fxsjy/jieba)，MIT License
+  （许可文本与下文相同）。
+
 MIT License
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of

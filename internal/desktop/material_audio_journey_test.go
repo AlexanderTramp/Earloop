@@ -262,6 +262,7 @@ func TestMaterialAudioJourneyOffline(t *testing.T) {
 	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
 		t.Run(fmt.Sprintf("%dx%d", size[0], size[1]), func(t *testing.T) {
 			a, id, doc := audioJourneyApp(t, "Audio journey lesson", texts)
+			a.prefs.NarrationVoice = "edge"
 			audioJourneyRun(t, a, id, doc, size, sound)
 		})
 	}

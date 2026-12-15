@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+	"time"
 
 	"earloop/internal/document"
 	"earloop/internal/speech"
@@ -29,13 +31,36 @@ type narrationState struct {
 	activeRequest int
 	cancel        context.CancelFunc
 	request       int
-	// narrate is speech.Narrate, or a test's substitute.
+	// narrate is the Edge speech.Narrate, or a test's online substitute.
 	narrate func(context.Context, string, string, document.Document, func(context.Context, string) ([]byte, error), func(int, int)) (study.Episode, error)
+	// offline holds the local components, replaceable in tests.
+	offline narrationOfflineHooks
+	// installOnce/installGate serialize the local speech model and runtime
+	// installs without holding the shared toolMu during a large download.
+	installOnce sync.Once
+	installGate chan struct{}
+}
+
+// acquireNarrationInstall waits for the local speech installation gate and
+// returns its release function, or ctx.Err while waiting.
+func (a *app) acquireNarrationInstall(ctx context.Context) (func(), error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	a.narration.installOnce.Do(func() { a.narration.installGate = make(chan struct{}, 1) })
+	select {
+	case a.narration.installGate <- struct{}{}:
+		return func() { <-a.narration.installGate }, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 }
 
 type narrationEntry struct {
 	doc         document.Document
 	title       string
+	voice       string
+	status      string
 	done, total int
 	request     int
 	failure     string
@@ -47,10 +72,16 @@ func narrationDirectory(dataDir string) string {
 	return filepath.Join(dataDir, "media")
 }
 
-// startNarration queues one document to be read aloud in the background. A
-// request already running or queued for the same document is superseded so its
-// old result is ignored.
+// startNarration queues one document to be read aloud in the background with
+// the current voice preference. A request already running or queued for the
+// same document is superseded so its old result is ignored.
 func (a *app) startNarration(id string, d document.Document) {
+	a.startNarrationVoice(id, d, narrationVoiceChoice(a.prefs.NarrationVoice))
+}
+
+// startNarrationVoice queues a narration with one fixed voice, so a retry uses
+// the voice the task started with.
+func (a *app) startNarrationVoice(id string, d document.Document, voice string) {
 	if !safeNarrationID(id) || a.closed || a.store == nil {
 		return
 	}
@@ -67,7 +98,7 @@ func (a *app) startNarration(id string, d document.Document) {
 		}
 	}
 	n.request++
-	entry := &narrationEntry{doc: d, title: d.Title, total: len(d.Sentences), request: n.request}
+	entry := &narrationEntry{doc: d, title: d.Title, voice: voice, total: len(d.Sentences), request: n.request}
 	n.entries[id] = entry
 	n.order = append(n.order, id)
 	n.queue = append(n.queue, id)
@@ -92,29 +123,104 @@ func (a *app) narrateNext() {
 	}
 }
 
-// startNarrationWork runs speech.Narrate off the UI thread and posts its
-// progress and result back to it.
+// startNarrationWork runs one narration off the UI thread and posts its
+// progress and result back to it. The preference snapshot goes with the job;
+// the online Edge branch keeps the original Narrate injection and the default
+// local branch uses Kokoro without any upload fallback.
 func (a *app) startNarrationWork(id string, entry *narrationEntry) {
 	ctx, cancel := context.WithCancel(context.Background())
+	prefs := a.prefs
+	ctx = withPrefs(ctx, prefs)
 	n := &a.narration
 	request := entry.request
 	doc := entry.doc
-	narrate := n.narrate
-	if narrate == nil {
-		narrate = speech.Narrate
-	}
+	voice := entry.voice
 	dir := narrationDirectory(a.dataDir)
 	n.running, n.active, n.activeRequest, n.cancel = true, id, request, cancel
+	entry.status = "准备中"
 	var ep study.Episode
 	var err error
+	throttle := &narrationProgressThrottle{}
+	reportProgress := func(done, total int) {
+		throttle.update(done, total, func(d, t int) {
+			a.post(func() { a.narrationProgress(id, request, d, t) })
+		})
+	}
+	finish := func() {
+		if d, total := throttle.latest(); d > 0 || total > 0 {
+			a.narrationProgress(id, request, d, total)
+		}
+		a.finishNarration(id, request, ep, err)
+	}
+	if narrationVoiceID(voice) < 0 {
+		narrate := n.narrate
+		if narrate == nil {
+			narrate = speech.Narrate
+		}
+		entry.status = "合成中"
+		a.background(func() {
+			defer cancel()
+			ep, err = narrate(ctx, dir, id, doc, nil, reportProgress)
+		}, finish)
+		return
+	}
+	hooks := n.offline
+	lastStatus := "准备中"
+	reportStatus := func(status string) {
+		if status == "" || status == lastStatus {
+			return
+		}
+		lastStatus = status
+		a.post(func() { a.narrationStatusUpdate(id, request, status) })
+	}
 	a.background(func() {
 		defer cancel()
-		ep, err = narrate(ctx, dir, id, doc, nil, func(done, total int) {
-			a.post(func() { a.narrationProgress(id, request, done, total) })
-		})
-	}, func() {
-		a.finishNarration(id, request, ep, err)
-	})
+		ep, err = a.workOfflineNarration(ctx, hooks, id, dir, doc, voice, reportStatus, reportProgress)
+	}, finish)
+}
+
+// narrationProgressThrottle keeps progress posts from flooding the UI while
+// still publishing the first and final counts.
+type narrationProgressThrottle struct {
+	mu          sync.Mutex
+	last        time.Time
+	done, total int
+	sent        bool
+}
+
+func (t *narrationProgressThrottle) update(done, total int, post func(int, int)) {
+	t.mu.Lock()
+	if total > 0 {
+		t.total = total
+	}
+	done = max(done, 0)
+	changed := !t.sent || done != t.done
+	t.done = done
+	now := time.Now()
+	send := changed && (now.Sub(t.last) >= 120*time.Millisecond || !t.sent || done == t.total)
+	if send {
+		t.sent, t.last = true, now
+		d, tot := t.done, t.total
+		t.mu.Unlock()
+		post(d, tot)
+		return
+	}
+	t.mu.Unlock()
+}
+
+func (t *narrationProgressThrottle) latest() (int, int) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.done, t.total
+}
+
+// narrationStatusUpdate records the short status of one running task.
+func (a *app) narrationStatusUpdate(id string, request int, status string) {
+	entry := a.narration.entries[id]
+	if entry == nil || entry.request != request {
+		return
+	}
+	entry.status = status
 }
 
 // narrationProgress records how many sentences of a document are done.
@@ -127,6 +233,9 @@ func (a *app) narrationProgress(id string, request, done, total int) {
 		entry.total = total
 	}
 	entry.done = max(done, 0)
+	// Once sentence progress arrives, the task's detail is the sentence
+	// counter, not the earlier preparation state.
+	entry.status = ""
 }
 
 // finishNarration applies or discards a finished narration on the UI thread.
@@ -158,10 +267,12 @@ func (a *app) finishNarration(id string, request int, ep study.Episode, err erro
 		n.order = removeNarrationID(n.order, id)
 		a.removeNarrationCache(id)
 	case err != nil:
-		if errors.Is(err, context.Canceled) {
+		switch {
+		case errors.Is(err, context.Canceled):
 			delete(n.entries, id)
 			n.order = removeNarrationID(n.order, id)
-		} else {
+		default:
+			entry.status = ""
 			entry.failure = err.Error()
 			entry.rateLimited = errors.Is(err, speech.ErrEdgeRateLimited)
 			recordError(a.dataDir, fmt.Sprintf("文档朗读失败：文档 %s，已完成 %d / %d 句：%s", id, entry.done, entry.total, entry.failure))
@@ -169,7 +280,9 @@ func (a *app) finishNarration(id string, request int, ep study.Episode, err erro
 	default:
 		delete(n.entries, id)
 		n.order = removeNarrationID(n.order, id)
-		a.applyOutcome(outcome{episodes: []importedEpisode{{episode: ep}}, stay: true})
+		// Document narration only adds the spoken audio; it must not start
+		// the learner's automatic full-text translation.
+		a.applyOutcome(outcome{episodes: []importedEpisode{{episode: ep, skipAutoTranslate: true}}, stay: true})
 	}
 	if active {
 		a.narrateNext()
@@ -207,7 +320,11 @@ func (a *app) retryNarration(id string) {
 	if entry == nil || entry.failure == "" || a.closed {
 		return
 	}
-	a.startNarration(id, entry.doc)
+	voice := entry.voice
+	if voice == "" {
+		voice = narrationVoiceChoice(a.prefs.NarrationVoice)
+	}
+	a.startNarrationVoice(id, entry.doc, voice)
 }
 
 // narrationStatus reports the progress of a document's narration. running is
@@ -294,10 +411,16 @@ func (a *app) narrationGroup(id string) (taskGroup, bool) {
 		stage.retry = func() { a.retryNarration(id) }
 	case a.narration.running && a.narration.active == id:
 		stage.state = taskRunning
-		if entry.total > 0 {
+		switch {
+		case entry.status != "" && entry.status != "合成中":
+			stage.detail = entry.status
+			if entry.total > 0 {
+				stage.fraction = float64(min(entry.done, entry.total)) / float64(entry.total)
+			}
+		case entry.total > 0:
 			stage.detail = fmt.Sprintf("正在合成朗读 %d / %d 句", min(entry.done, entry.total), entry.total)
 			stage.fraction = float64(min(entry.done, entry.total)) / float64(entry.total)
-		} else {
+		default:
 			stage.detail = "正在合成朗读"
 		}
 	default:

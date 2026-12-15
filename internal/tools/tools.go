@@ -34,6 +34,7 @@ const (
 	Plain Archive = iota
 	Zip
 	TarGz
+	TarBz2
 )
 
 // Asset describes one downloadable tool or model.
@@ -57,6 +58,9 @@ type Asset struct {
 	// Whole unpacks every file of a zip, for a program that needs the libraries
 	// beside it; otherwise only Entry is taken out.
 	Whole bool
+	// Required lists files or directories that must exist beside Entry for an
+	// installed archive to be complete.
+	Required []string
 	// Executable marks programs; models are plain data files.
 	Executable bool
 	// System lists program names to look for on the machine first.
@@ -94,6 +98,13 @@ const (
 	// is too large to ship in the installer, so it is downloaded the first time
 	// it is wanted.
 	TranslationModel = "model:hy-mt2"
+	// KokoroModel is the local Kokoro multi-language voice model for reading
+	// documents aloud. Its archive holds model.onnx with its voices, tokens,
+	// espeak data and lexicons beside it.
+	KokoroModel = "model:kokoro"
+	// SherpaRuntime is the sherpa-onnx runtime used as a development fallback.
+	// Its release parameters are filled in separately.
+	SherpaRuntime = "runtime:sherpa-onnx"
 )
 
 func modelAsset(file, sha string, size int64) Asset {
@@ -133,6 +144,28 @@ func DefaultAssets(goos, goarch string) map[string]Asset {
 			SHA256: "dc5f44fcf1fa496ee7ad725982c0c8c553a4de00259b53af84c4b89fb0c06699",
 			Dir:    "translation", Entry: "Hy-MT2-1.8B-Q4_K_M.gguf", Size: 1133080448,
 		},
+		KokoroModel: {
+			URLs:    []string{"https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-multi-lang-v1_0.tar.bz2"},
+			SHA256:  "60703707bc05ccd48d60e1eb723f38b07d6e474795a0b6a588d7220400e0f7a4",
+			Archive: TarBz2, Dir: "kokoro",
+			Entry: "kokoro-multi-lang-v1_0/model.onnx",
+			Required: []string{
+				"kokoro-multi-lang-v1_0/voices.bin",
+				"kokoro-multi-lang-v1_0/tokens.txt",
+				"kokoro-multi-lang-v1_0/espeak-ng-data/phondata",
+				"kokoro-multi-lang-v1_0/espeak-ng-data/phontab",
+				"kokoro-multi-lang-v1_0/espeak-ng-data/phonindex",
+				"kokoro-multi-lang-v1_0/espeak-ng-data/en_dict",
+				"kokoro-multi-lang-v1_0/lexicon-us-en.txt",
+				"kokoro-multi-lang-v1_0/lexicon-gb-en.txt",
+				"kokoro-multi-lang-v1_0/lexicon-zh.txt",
+				"kokoro-multi-lang-v1_0/date-zh.fst",
+				"kokoro-multi-lang-v1_0/number-zh.fst",
+				"kokoro-multi-lang-v1_0/phone-zh.fst",
+				"kokoro-multi-lang-v1_0/dict",
+			},
+			Size: 349886476,
+		},
 	}
 	switch goos {
 	case "darwin":
@@ -142,7 +175,39 @@ func DefaultAssets(goos, goarch string) map[string]Asset {
 			addWindowsTools(assets)
 		}
 	}
+	addSherpaRuntime(assets, goos, goarch)
 	return assets
+}
+
+// addSherpaRuntime adds the sherpa-onnx C API runtime for the platforms whose
+// release archives are pinned. It is the development fallback for local
+// speech synthesis.
+func addSherpaRuntime(assets map[string]Asset, goos, goarch string) {
+	const version = "v1.13.8"
+	add := func(platform, sha string, size int64, entry string, required ...string) {
+		root := "sherpa-onnx-" + version + "-" + platform
+		paths := make([]string, len(required))
+		for i, name := range required {
+			paths[i] = root + "/" + name
+		}
+		assets[SherpaRuntime] = Asset{
+			URLs:     []string{"https://github.com/k2-fsa/sherpa-onnx/releases/download/" + version + "/" + root + ".tar.bz2"},
+			SHA256:   sha,
+			Archive:  TarBz2,
+			Dir:      "sherpa-onnx-" + version,
+			Entry:    root + "/" + entry,
+			Required: paths,
+			Size:     size,
+		}
+	}
+	switch {
+	case goos == "darwin" && goarch == "arm64":
+		add("osx-arm64-shared-lib", "ae77050cdae565496059d96f5ab33d77b397a0864282a4e4a26e3b3b3effb948", 8773198, "lib/libsherpa-onnx-c-api.dylib", "lib/libonnxruntime.dylib")
+	case goos == "darwin" && goarch == "amd64":
+		add("osx-x64-shared-lib", "0f88371565a06372889c76266e253abd1b415fcc6f98232cabd968933efb0711", 10014197, "lib/libsherpa-onnx-c-api.dylib", "lib/libonnxruntime.dylib")
+	case goos == "windows" && goarch == "amd64":
+		add("win-x64-shared-MT-Release-lib", "b8eedf41bd6d3779218887b48367bb7a3ece5aaa7667f01f69ee823a12b0a9e7", 8032957, "lib/sherpa-onnx-c-api.dll", "lib/onnxruntime.dll", "lib/onnxruntime_providers_shared.dll")
+	}
 }
 
 // addMacTools adds the helper programs for macOS. yt-dlp is the folder build
@@ -237,7 +302,7 @@ func (m *Manager) Find(name string) (string, bool) {
 			}
 		}
 	}
-	if info, err := os.Stat(m.path(a)); err == nil && info.Size() > 0 {
+	if info, err := os.Stat(m.path(a)); err == nil && info.Size() > 0 && verifyRequired(filepath.Join(m.Dir, a.Dir), a) {
 		return m.path(a), true
 	}
 	return "", false
@@ -310,6 +375,26 @@ func (m *Manager) install(ctx context.Context, a Asset, name string, progress Pr
 		return lastErr
 	}
 	dir := filepath.Join(m.Dir, a.Dir)
+	if a.Archive == TarBz2 {
+		if err = ctx.Err(); err != nil {
+			return err
+		}
+		staging, err := os.MkdirTemp(m.Dir, "extract-*")
+		if err != nil {
+			return err
+		}
+		defer os.RemoveAll(staging)
+		if err = extractTarBz2Context(ctx, tmp.Name(), staging, progress); err != nil {
+			return err
+		}
+		if err = ctx.Err(); err != nil {
+			return err
+		}
+		if !verifyAssetDir(staging, a) {
+			return errors.New("压缩包缺少运行所需的文件")
+		}
+		return replaceDir(staging, dir)
+	}
 	if err = os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
