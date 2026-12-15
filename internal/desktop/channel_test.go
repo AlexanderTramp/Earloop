@@ -39,6 +39,26 @@ func TestSubscriptionsAreGroupedByKind(t *testing.T) {
 	}
 }
 
+func TestMainlandSubscriptionOverview(t *testing.T) {
+	a := &app{}
+	a.prefs.Region = regionChina
+	var shows []library.Show
+	for _, r := range a.defaultShows() {
+		shows = append(shows, library.Show{Title: r.Name, FeedURL: r.Link})
+	}
+	// An unrelated podcast can have the same title as a BBC mirror.
+	shows = append(shows, library.Show{Title: "6 Minute English", FeedURL: "https://www.xiaoyuzhoufm.com/podcast/custom"})
+	var headings []string
+	for _, row := range showsRows(shows) {
+		if row.show < 0 {
+			headings = append(headings, row.heading)
+		}
+	}
+	if want := []string{"实时新闻", "实时播客", channelBBC, "哔哩哔哩", channelXiaoyuzhou}; !slices.Equal(headings, want) {
+		t.Fatalf("groups = %v, want %v", headings, want)
+	}
+}
+
 // A YouTube channel is subscribed as its feed, not at the address the list
 // gives, and a feed may name itself a little differently.
 func TestRecommendationMatchesItsSubscription(t *testing.T) {

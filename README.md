@@ -31,7 +31,7 @@ Earloop 将素材准备、字幕处理和英语练习整合到一个桌面应用
 ## 快速开始
 
 1. **安装。** 从 [GitHub Releases](https://github.com/AlexanderTramp/Earloop/releases) 下载对应平台的安装包，参见[安装与更新](#安装与更新)。
-2. **准备默认素材。** 首次启动时选择「国内」或「国外」。所需组件准备完成后，Earloop 会订阅对应的推荐节目，不下载任何单集；需要学习的单集由用户在节目页选择下载。
+2. **选择默认订阅。** 首次启动时，点击「选择国内」或「选择国外」。Earloop 会订阅所选地区的 10 个节目。单集由用户在节目页按需下载。
 3. **开始练习。** 从首页选择难度标为「简单」或「合适」的素材。点击右侧任意一句字幕，音视频将跳转至该句的起始位置并播放。在右上角选择观看聆听、影子跟读或听写练习。听写和盲听按完整句练习，整集练完后可重听一遍或复习错句。
 
 使用自定义素材时，点击侧栏「＋」添加链接或本地文件。
@@ -40,28 +40,71 @@ Earloop 将素材准备、字幕处理和英语练习整合到一个桌面应用
   <img src="docs/screenshots/home.png" width="900" alt="首页的练习入口，素材卡片带有简单、合适、难的难度标签">
 </p>
 
-### 默认节目示例
+### 默认订阅
 
-#### 国内
+首次设置后，可在侧栏「推荐订阅」中切换「国内」和「国外」浏览节目。切换筛选条件不会更改已有订阅。点击节目卡片上的「订阅」即可添加该节目。
 
-国内默认订阅包含三个哔哩哔哩 UP 主的公开投稿。[EnglishWithEvie](https://space.bilibili.com/3747575628827676/video) 提供英式英语生活视频，[VolkaEnglish](https://space.bilibili.com/3546896268266167/video) 介绍日常场景中的英语表达，[跟着Lucy学英语](https://space.bilibili.com/385979916/video) 提供英式发音和跟读练习。
+侧栏和订阅总览按相同顺序展示各组节目。国内的实时播客和 BBC Learning English 节目通过小宇宙订阅，视频频道来自哔哩哔哩。国外的视频频道来自 YouTube。
 
-以下为国内播客和新闻节目示例。
+<table>
+  <thead>
+    <tr><th align="left">分组</th><th align="left">国内</th><th align="left">国外</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td valign="top">实时新闻</td>
+      <td valign="top">
+        <p><a href="https://podcasts.apple.com/us/podcast/headline-news/id1483020181"><img src="docs/show-covers/cgtn-headline-news.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;CGTN Headline News</a></p>
+        <p><a href="https://www.ximalaya.com/album/3987311"><img src="docs/show-covers/cd-voice.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;CD Voice</a></p>
+      </td>
+      <td valign="top">
+        <p><a href="https://www.ft.com/ft-news-briefing"><img src="docs/show-covers/ft-news-briefing.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;FT News Briefing</a></p>
+      </td>
+    </tr>
+    <tr>
+      <td valign="top">实时播客</td>
+      <td valign="top">
+        <p><a href="https://www.xiaoyuzhoufm.com/podcast/5e2946c5418a84a0463972a4"><img src="docs/show-covers/all-ears-english-podcast.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;All Ears English</a></p>
+        <p><a href="https://www.xiaoyuzhoufm.com/podcast/5e32801c418a84a046120206"><img src="docs/show-covers/luke-english-podcast.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;Luke's English Podcast</a></p>
+        <p><a href="https://www.xiaoyuzhoufm.com/podcast/5e4b9067418a84a046e35aef"><img src="docs/show-covers/ted-talks-daily.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;TED Talks Daily</a></p>
+      </td>
+      <td valign="top">
+        <p><a href="https://shows.acast.com/theintelligencepodcast"><img src="docs/show-covers/the-intelligence.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;The Intelligence</a></p>
+      </td>
+    </tr>
+    <tr>
+      <td valign="top">BBC Learning English</td>
+      <td valign="top">
+        <p><a href="https://www.xiaoyuzhoufm.com/podcast/5e4b906a418a84a046e36af6"><img src="docs/show-covers/6-minute-english.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;6 Minute English</a></p>
+        <p><a href="https://www.xiaoyuzhoufm.com/podcast/5e650e6d418a84a0461c403b"><img src="docs/show-covers/learning-english-conversations.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;Learning English Conversations</a></p>
+      </td>
+      <td valign="top">
+        <p><a href="https://www.bbc.co.uk/learningenglish/english/features/6-minute-english"><img src="docs/show-covers/6-minute-english.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;6 Minute English</a></p>
+        <p><a href="https://www.bbc.co.uk/learningenglish/english/features/real-easy-english"><img src="docs/show-covers/real-easy-english.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;Real Easy English</a></p>
+        <p><a href="https://www.bbc.co.uk/learningenglish/english/features/the-english-we-speak"><img src="docs/show-covers/the-english-we-speak.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;The English We Speak</a></p>
+        <p><a href="https://www.bbc.co.uk/learningenglish/english/features/learning-english-from-the-news_2026"><img src="docs/show-covers/learning-english-from-the-news.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;Learning English from the News</a></p>
+      </td>
+    </tr>
+    <tr>
+      <td valign="top">视频频道</td>
+      <td valign="top">
+        <p><strong>哔哩哔哩</strong></p>
+        <p><a href="https://space.bilibili.com/3747575628827676/video"><img src="docs/show-covers/bilibili-evie.png" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;EnglishWithEvie</a></p>
+        <p><a href="https://space.bilibili.com/3546896268266167/video"><img src="docs/show-covers/bilibili-volka.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;VolkaEnglish</a></p>
+        <p><a href="https://space.bilibili.com/385979916/video"><img src="docs/show-covers/bilibili-lucy.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;跟着Lucy学英语</a></p>
+      </td>
+      <td valign="top">
+        <p><strong>YouTube</strong></p>
+        <p><a href="https://www.youtube.com/channel/UCajKaiBJSwYcDFbfMICpSpA"><img src="docs/show-covers/all-ears-english.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;All Ears English</a></p>
+        <p><a href="https://www.youtube.com/channel/UC0y5KsJPqgkH-yeuJBJQOKg"><img src="docs/show-covers/english-with-evie.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;English with Evie</a></p>
+        <p><a href="https://www.youtube.com/channel/UCXtj403nEjWU073xESSMi9w"><img src="docs/show-covers/english-by-jay.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;English by Jay</a></p>
+        <p><a href="https://www.youtube.com/channel/UCcvjK35lDPZTlkIrrwxpepg"><img src="docs/show-covers/volka-english.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;Volka English</a></p>
+      </td>
+    </tr>
+  </tbody>
+</table>
 
-| 学习类 | 实时类 |
-| --- | --- |
-| ![6 Minute English 封面](docs/show-covers/6-minute-english.jpg) [6 Minute English](https://www.xiaoyuzhoufm.com/podcast/5e4b906a418a84a046e36af6) | ![CGTN Headline News 封面](docs/show-covers/cgtn-headline-news.jpg) [CGTN Headline News](https://podcasts.apple.com/us/podcast/headline-news/id1483020181) |
-| ![Luke's English Podcast 封面](docs/show-covers/luke-english-podcast.jpg) [Luke's English Podcast](https://www.xiaoyuzhoufm.com/podcast/5e32801c418a84a046120206) | ![CD Voice 封面](docs/show-covers/cd-voice.jpg) [CD Voice](https://www.ximalaya.com/album/3987311) |
-| | ![TED Talks Daily 封面](docs/show-covers/ted-talks-daily.jpg) [TED Talks Daily](https://www.xiaoyuzhoufm.com/podcast/5e4b9067418a84a046e35aef) |
-
-#### 国外
-
-| 学习类 · BBC | 学习类 · YouTube | 实时类 |
-| --- | --- | --- |
-| ![6 Minute English 封面](docs/show-covers/6-minute-english.jpg) [6 Minute English](https://www.bbc.co.uk/learningenglish/english/features/6-minute-english) | ![All Ears English 封面](docs/show-covers/all-ears-english.jpg) [All Ears English](https://www.youtube.com/channel/UCajKaiBJSwYcDFbfMICpSpA) | ![FT News Briefing 封面](docs/show-covers/ft-news-briefing.jpg) [FT News Briefing](https://www.ft.com/ft-news-briefing) |
-| ![Real Easy English 封面](docs/show-covers/real-easy-english.jpg) [Real Easy English](https://www.bbc.co.uk/learningenglish/english/features/real-easy-english) | ![English with Evie 封面](docs/show-covers/english-with-evie.jpg) [English with Evie](https://www.youtube.com/channel/UC0y5KsJPqgkH-yeuJBJQOKg) | ![The Intelligence 封面](docs/show-covers/the-intelligence.jpg) [The Intelligence](https://shows.acast.com/theintelligencepodcast) |
-| ![The English We Speak 封面](docs/show-covers/the-english-we-speak.jpg) [The English We Speak](https://www.bbc.co.uk/learningenglish/english/features/the-english-we-speak) | ![English by Jay 封面](docs/show-covers/english-by-jay.jpg) [English by Jay](https://www.youtube.com/channel/UCXtj403nEjWU073xESSMi9w) | |
-| ![Learning English from the News 封面](docs/show-covers/learning-english-from-the-news.jpg) [Learning English from the News](https://www.bbc.co.uk/learningenglish/english/features/learning-english-from-the-news_2026) | ![Volka English 封面](docs/show-covers/volka-english.jpg) [Volka English](https://www.youtube.com/channel/UCcvjK35lDPZTlkIrrwxpepg) | |
+国内的三个视频频道各有侧重。EnglishWithEvie 以生活场景展示英式英语，VolkaEnglish 介绍日常口语表达，跟着Lucy学英语提供英式发音和跟读练习。
 
 #### 教材
 
@@ -250,7 +293,7 @@ go test ./... -count=1
 
 开发模式默认不含离线翻译引擎，设置页不显示「离线翻译模型」。运行 `scripts/dev-translation.sh` 可把当前平台的 llama.cpp 运行时放入 `resources/<平台>/offline-translation`（已被 `.gitignore` 忽略），重启 `go tool mygo dev` 后生效。打包脚本会暂存并恢复该目录。
 
-推送 `main` 会运行 CI。发版前将 `mygo.json` 和 `internal/desktop/settings_view.go` 改为相同的版本号，再推送对应的 `v版本号` 标签。Release 校验版本后，在打包的同时等待同一提交的 CI 结果。检查和打包均通过后才会发布。详见[使用与开发说明](docs/details.md#开发与发布)。
+推送 `main` 会运行 CI。发版前将 `mygo.json` 和 `internal/desktop/settings_view.go` 改为相同的版本号，在 [CHANGELOG.md](CHANGELOG.md) 的 `## v版本号` 标题下填写本版中文更新说明，再推送对应的标签。Release 校验版本后，在打包的同时等待同一提交的 CI 结果。检查和打包均通过后才会发布。详见[使用与开发说明](docs/details.md#开发与发布)。
 
 ## Star 增长
 

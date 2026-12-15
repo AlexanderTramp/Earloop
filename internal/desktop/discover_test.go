@@ -214,7 +214,7 @@ func TestDiscoverShowsEachShowWithoutWaitingForTheSlowest(t *testing.T) {
 	<-done
 	a.discover.mu.Lock()
 	defer a.discover.mu.Unlock()
-	if _, ok := a.discover.latest[slow]; !ok || a.discover.loading {
+	if _, ok := a.discover.latest[slow]; !ok || len(a.discover.loading) != 0 {
 		t.Fatalf("the slow show must arrive too: %v loading=%v", ok, a.discover.loading)
 	}
 }
@@ -260,5 +260,42 @@ func TestDiscoverReadsOnlyTheHeadOfAFeed(t *testing.T) {
 	}
 	if _, err := resolveLatest(resolver)(context.Background(), srv.URL+"/missing.xml"); err == nil {
 		t.Fatal("a feed that cannot be read was reported as fresh")
+	}
+}
+
+func TestDiscoverRegionFilter(t *testing.T) {
+	for _, size := range homeSizes {
+		a, _ := newProviderApp(t)
+		a.prefs.Region = regionChina
+		a.thumbs.fetch = func(string) ([]byte, error) { return solidPNG(t, 120), nil }
+		a.fetchLatest = func(_ context.Context, link string) (latestEpisode, error) {
+			return latestEpisode{title: "Latest episode", published: time.Now().Unix()}, nil
+		}
+		a.openSettings(settingsUpdate)
+		tt := newTester(a, size[0], size[1])
+		settle(tt)
+		wantTexts(t, tt, "自动检查订阅")
+		rejectTexts(t, tt, "所在地区", "国内", "国外")
+		saveScreenshot(t, tt, "settings-update", size)
+		studyClick(t, tt, "推荐订阅")
+		settle(tt)
+		wantTexts(t, tt, "国内", "国外", "CGTN Headline News")
+		saveScreenshot(t, tt, "discover-china", size)
+		studyClick(t, tt, "国外")
+		settle(tt)
+		wantTexts(t, tt, "BBC Global News Podcast", "最新一集：Latest episode")
+		rejectTexts(t, tt, "CGTN Headline News")
+		if a.prefs.Region != regionChina || len(a.shows) != 0 {
+			t.Fatal("filter changed initial region or subscriptions")
+		}
+		studyClick(t, tt, "设置")
+		settle(tt)
+		studyClick(t, tt, "推荐订阅")
+		settle(tt)
+		wantTexts(t, tt, "BBC Global News Podcast")
+		studyClick(t, tt, "国内")
+		settle(tt)
+		wantTexts(t, tt, "CGTN Headline News")
+		rejectTexts(t, tt, "BBC Global News Podcast")
 	}
 }

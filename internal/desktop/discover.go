@@ -23,7 +23,9 @@ type recommendation struct {
 	// Region is where the show is offered; empty means everywhere.
 	Region string `json:"region"`
 	Group  string `json:"group"`
-	About  string `json:"about"`
+	// BBCLearning identifies BBC courses mirrored outside BBC's own feeds.
+	BBCLearning bool   `json:"bbcLearning"`
+	About       string `json:"about"`
 	// Cover is the picture of the show, given here at the size its card
 	// shows it, so the page draws it without waiting for the show's feed to
 	// be read; a subscription keeps it too. Empty would wait for the feed,
@@ -134,7 +136,8 @@ type discoverState struct {
 	// mu guards latest and loading while reads finish on other threads.
 	mu      sync.Mutex
 	latest  map[string]latestEpisode
-	loading bool
+	loading map[string]bool
+	region  string // Session-only filter, independent of the initial subscriptions.
 	list    ui.ListState
 }
 
@@ -158,13 +161,18 @@ func resolveLatest(resolver source.Resolver) fetchLatest {
 	}
 }
 
-// offeredRecommendations lists what the page shows: the shows of the learner's
-// region (global before a choice) they are not subscribed to yet.
-func (a *app) offeredRecommendations() []recommendation {
-	region := a.prefs.Region
-	if region == "" {
-		region = regionGlobal
+func (a *app) discoverRegion() string {
+	if a.discover.region != "" {
+		return a.discover.region
 	}
+	if a.prefs.Region != "" {
+		return a.prefs.Region
+	}
+	return regionGlobal
+}
+
+func (a *app) offeredRecommendations() []recommendation {
+	region := a.discoverRegion()
 	var offered []recommendation
 	for _, r := range recommendationList() {
 		if (r.Region == "" || r.Region == region) && !a.subscribedTo(r) {
@@ -208,24 +216,31 @@ func groupOf(show library.Show) string {
 // every show on it that has not been read.
 func (a *app) openDiscover() {
 	a.page = pageDiscover
-	if a.discover.loading {
-		return
-	}
-	var wanted []string
-	for _, r := range a.offeredRecommendations() {
-		if got, ok := a.discover.latest[r.Link]; !ok || got.err != "" {
-			wanted = append(wanted, r.Link)
-		}
-	}
-	if len(wanted) == 0 {
-		return
-	}
+	a.loadRecommendations()
+}
+
+func (a *app) loadRecommendations() {
+	offered := a.offeredRecommendations()
 	a.discover.mu.Lock()
-	a.discover.loading = true
 	if a.discover.latest == nil {
 		a.discover.latest = map[string]latestEpisode{}
 	}
+	if a.discover.loading == nil {
+		a.discover.loading = map[string]bool{}
+	}
+	// The other region may still be loading. Deduplicate by feed across switches.
+	latestByLink, loading := a.discover.latest, a.discover.loading
+	var wanted []string
+	for _, r := range offered {
+		if got, ok := latestByLink[r.Link]; !loading[r.Link] && (!ok || got.err != "") {
+			loading[r.Link] = true
+			wanted = append(wanted, r.Link)
+		}
+	}
 	a.discover.mu.Unlock()
+	if len(wanted) == 0 {
+		return
+	}
 	fetch := a.fetchLatest
 	if fetch == nil {
 		fetch = resolveLatest(a.resolver)
@@ -233,15 +248,12 @@ func (a *app) openDiscover() {
 	// Each show is shown as soon as its own feed has been read: one of them,
 	// The Intelligence, has two thousand episodes and takes many seconds, and
 	// the others must not wait for it.
-	remaining := len(wanted)
 	publish := func(link string, latest latestEpisode) {
 		a.post(func() {
 			a.discover.mu.Lock()
 			defer a.discover.mu.Unlock()
-			a.discover.latest[link] = latest
-			if remaining--; remaining == 0 {
-				a.discover.loading = false
-			}
+			latestByLink[link] = latest
+			delete(loading, link)
 		})
 	}
 	a.background(func() {
@@ -286,8 +298,23 @@ const (
 )
 
 func (a *app) discoverPage(c *ui.Context) {
+	ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(space3).Children(func() {
+		ui.Text(c, "推荐订阅").FontSize(fontHeading).Bold().Grow(1)
+		region := a.discoverRegion()
+		names, selected := make([]string, len(regionChoices)), -1
+		for i, choice := range regionChoices {
+			names[i] = choice.name
+			if choice.id == region {
+				selected = i
+			}
+		}
+		if i := segmented(c, "discover-region", names, selected); i >= 0 && i != selected {
+			a.discover.region = regionChoices[i].id
+			a.discover.list = ui.ListState{}
+			a.loadRecommendations()
+		}
+	})
 	offered := a.offeredRecommendations()
-	ui.Text(c, "推荐订阅").FontSize(fontHeading).Bold()
 	if len(offered) == 0 {
 		note(c, "推荐的节目都已经订阅了。")
 		return
@@ -310,7 +337,7 @@ func (a *app) discoverPage(c *ui.Context) {
 		}
 	}
 	a.discover.list.Key = func(i int) any { return rows[i].key() }
-	ui.List(c.Key("discover-list"), &a.discover.list, len(rows), func(i int) {
+	ui.List(c.Key("discover-list-"+a.discoverRegion()), &a.discover.list, len(rows), func(i int) {
 		row := rows[i]
 		if row.heading != "" {
 			ui.Row(c.Key(row.key())).FillWidth().Gap(space2).AlignItems(ui.Center).Padding(space2, 0, space3, space1).Children(func() {

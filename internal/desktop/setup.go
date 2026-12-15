@@ -51,21 +51,3 @@ func recommendedNames(shows []recommendation) string {
 	}
 	return strings.Join(names, "、")
 }
-
-// regionSettings lets the learner change the region after the setup.
-func (a *app) regionSettings(c *ui.Context) {
-	settingsSection(c, "推荐订阅", func() {
-		names, selected := make([]string, len(regionChoices)), -1
-		for i, choice := range regionChoices {
-			names[i] = choice.name
-			if choice.id == a.prefs.Region {
-				selected = i
-			}
-		}
-		settingRow(c, "所在地区", "", func() {
-			if i := segmented(c, "region", names, selected); i >= 0 && regionChoices[i].id != a.prefs.Region {
-				a.chooseRegion(regionChoices[i].id)
-			}
-		})
-	})
-}

@@ -101,7 +101,24 @@ func subscriptionTitle(show library.Show) string {
 }
 
 func subscriptionKind(show library.Show) string {
-	if ch := channelOf(show); ch != channelPodcast {
+	ch := channelOf(show)
+	if ch == channelXiaoyuzhou {
+		// A mirror keeps its original category. Match the canonical podcast
+		// URL so a similarly named personal subscription stays under 小宇宙.
+		for _, r := range recommendationList() {
+			if r.Link != show.FeedURL {
+				continue
+			}
+			if r.BBCLearning {
+				return channelBBC
+			}
+			if r.Group == "news" {
+				return groupName(r.Group)
+			}
+			return groupName("podcast")
+		}
+	}
+	if ch != channelPodcast {
 		return ch
 	}
 	if bbcLearningFeed(show.FeedURL) {

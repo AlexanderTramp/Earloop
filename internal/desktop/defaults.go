@@ -32,8 +32,7 @@ func defaultShowsOf(region string) []recommendation {
 	return shows
 }
 
-// chooseRegion records where the learner is and subscribes to that region's
-// recommendations. Shows of the other region already subscribed to stay.
+// chooseRegion completes first-run setup and starts the initial subscriptions.
 func (a *app) chooseRegion(region string) {
 	a.prefs.Region = region
 	a.needsSetup = false

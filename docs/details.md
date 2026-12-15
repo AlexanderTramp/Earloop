@@ -89,7 +89,7 @@ go tool mygo vet
 - **安装包** 输出到 `build/`。未配置 Developer ID 时，macOS 包为 ad hoc 签名且未公证，Windows 构建未签名。
 - **macOS 签名身份** 正式包和更新包使用同一 Developer ID 时，打包前同时设置 `EARLOOP_MACOS_SIGN_IDENTITY`（`Developer ID Application: 名称 (TEAMID)`）和 `EARLOOP_MACOS_TEAM_ID`（身份末尾括号中的 10 位团队 ID）。两项都未设置时仍为 ad hoc。只设置一项，或身份、团队不正确时，打包失败。`scripts/package-macos.sh` 把该身份传给 `mygo build -sign`。MyGo 先签名应用，再写磁盘映像和更新归档（gzip，根目录为 `Earloop.app`）；打包后用 `codesign --verify` 核对应用、磁盘映像和归档中的应用。本机登录钥匙串已有证书时，只设置上述两项。GitHub Actions 另需 `MACOS_CERTIFICATE`（含私钥的 .p12 的 base64）和 `MACOS_CERTIFICATE_PASSWORD`，仅提供给导入证书的步骤；四项缺一则 macOS 打包失败，证书只写入该次运行的临时钥匙串。ad hoc 的指定要求绑定当次 cdhash，「文件与文件夹」中读取其他应用数据的授权在更新后需要重新授予。该授权不是自动化控制 Chrome。稳定的 Developer ID 也不能保证更新后仍保留它。此配置不进行公证。更新清单另由 `MYGO_UPDATER_PRIVATE_KEY` 签名。
 - **持续集成** 推送 `main` 时，GitHub Actions 运行静态检查和竞态测试。macOS 负责原生界面检查、平台相关测试和其他 Go 包的测试。通过 Linux 验证的桌面测试按耗时分为四组并行运行。涉及打包文件的拉取请求和手动运行的 CI 仍会构建三种安装包。
-- **发布** 先同步应用版本与 `mygo.json`，再推送匹配的 `v版本号` 标签。Release 校验版本后并行构建三种安装包，同时等待同一提交的 `main` 检查结果。若一分钟内未找到对应记录，Release 会自行运行检查。已有检查失败、取消或等待超时时，发布停止。检查和打包均通过后，Release 校验文件、上传草稿并发布。
+- **发布** 先同步应用版本与 `mygo.json`，将 [CHANGELOG.md](../CHANGELOG.md) 中「未发布」下的内容整理为面向用户的中文更新说明，移至与标签完全一致的二级标题下（如 `## v1.1.12`），再推送匹配的 `v版本号` 标签。缺少中文说明或同一版本标题重复时，流程会在打包前停止。Release 校验版本后并行构建三种安装包，同时等待同一提交的 `main` 检查结果。若一分钟内未找到对应记录，Release 会自行运行检查。已有检查失败、取消或等待超时时，发布停止。检查和打包均通过后，Release 校验文件、上传草稿并发布。
 
 ## 许可
 

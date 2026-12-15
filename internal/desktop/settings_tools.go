@@ -33,7 +33,6 @@ func (a *app) updateSettings(c *ui.Context) {
 			}
 		})
 	})
-	a.regionSettings(c)
 }
 
 func (a *app) toolSettings(c *ui.Context) {

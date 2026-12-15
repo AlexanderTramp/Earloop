@@ -101,6 +101,7 @@
   {
     "name": "6 Minute English",
     "link": "https://www.xiaoyuzhoufm.com/podcast/5e4b906a418a84a046e36af6",
+    "bbcLearning": true,
     "region": "china",
     "group": "learning",
     "about": "BBC 学英语：每期 6 分钟，两个人聊一个话题。",
@@ -110,6 +111,7 @@
   {
     "name": "Learning English Conversations",
     "link": "https://www.xiaoyuzhoufm.com/podcast/5e650e6d418a84a0461c403b",
+    "bbcLearning": true,
     "region": "china",
     "group": "learning",
     "about": "BBC 学英语：日常对话，语速适中。",

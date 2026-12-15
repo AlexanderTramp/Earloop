@@ -114,7 +114,9 @@ func (a *app) forgetEverything() {
 	a.shows, a.course, a.updates, a.imported = nil, library.Show{}, nil, nil
 	a.showID, a.showItems, a.showFocus = "", nil, ""
 	a.discover.mu.Lock()
-	a.discover.latest = nil
+	a.discover.region = ""
+	a.discover.list = ui.ListState{}
+	a.discover.latest, a.discover.loading = nil, nil
 	a.discover.mu.Unlock()
 	a.autoUpdatedAt = time.Time{}
 	a.clearRange()

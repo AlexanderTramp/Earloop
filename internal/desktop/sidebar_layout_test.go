@@ -174,3 +174,29 @@ func TestSidebarSubscriptionSources(t *testing.T) {
 		}
 	}
 }
+
+func TestMainlandSubscriptionGroups(t *testing.T) {
+	for _, size := range homeSizes {
+		a, _ := newProviderApp(t)
+		a.page = pageLibrary
+		a.prefs.Region = regionChina
+		for _, r := range a.defaultShows() {
+			a.shows = append(a.shows, library.Show{ID: r.Link, FeedURL: r.Link, Title: r.Name})
+		}
+		tt := newTester(a, size[0], size[1])
+		tt.SetTitleBar(macBar)
+		settle(tt)
+		wantTexts(t, tt, "实时新闻  2", "实时播客  3", "BBC Learning English  2", "哔哩哔哩  3")
+		rejectTexts(t, tt, "小宇宙  5")
+		tt.Scroll(sidebarWidth/2, float32(size[1])/2, 0, 10000)
+		settle(tt)
+		sidebarLayoutScreenshot(t, tt, "mainland", size)
+		studyClick(t, tt, "BBC Learning English  2")
+		settle(tt)
+		rejectTexts(t, tt, "6 Minute English", "Learning English Conversations")
+		wantTexts(t, tt, "TED Talks Daily", "All Ears English", "Luke's English Podcast", "VolkaEnglish")
+		studyClick(t, tt, "BBC Learning English  2")
+		settle(tt)
+		wantTexts(t, tt, "6 Minute English", "Learning English Conversations")
+	}
+}

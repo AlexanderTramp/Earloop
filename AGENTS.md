@@ -74,6 +74,8 @@ The playback page is the only practice page; change its practice UI through the 
 
 文档和官网使用客观、书面化的产品说明。标题直接说明功能，正文明确操作对象、操作方式和结果；避免过于口语化、拟人化、含糊或仅用于营造氛围的描述。引用应用控件时保留实际控件名称。
 
+每次发版都要在 `CHANGELOG.md` 的 `## v版本号` 标题下写明本版中文更新说明。以用户可见的变化为主，说明新增功能、操作变化和修复的问题。发版前核对标签和说明，未发布的内容保留在「未发布」下。
+
 ## Local conventions and verification
 
 - Resolve the framework with `go list -m -f '{{.Dir}}' github.com/egoist/mygo`; read its `ui/doc.go`, `docs/ui/README.md` and the pages for components being changed.

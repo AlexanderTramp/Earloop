@@ -13,21 +13,27 @@ concurrency:
 
 jobs:
   version:
-    name: Validate release version
+    name: Validate release version and Chinese notes
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    outputs:
+      notes: ${{ steps.version.outputs.notes }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
 
-      - name: Match tag to app version
+      - name: Match tag to app version and changelog
+        id: version
         env:
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
           python3 - <<'PY'
+          import base64
           import json
           import os
+          import re
+          from pathlib import Path
 
           with open("mygo.json", encoding="utf-8") as file:
               version = json.load(file)["version"]
@@ -35,6 +41,18 @@ jobs:
           tag = os.environ["RELEASE_TAG"]
           if tag != expected:
               raise SystemExit(f"Tag {tag!r} must match mygo.json version {expected!r}")
+
+          changelog = Path("CHANGELOG.md").read_text(encoding="utf-8")
+          sections = re.split(r"^## +", changelog, flags=re.M)[1:]
+          entries = []
+          for section in sections:
+              heading, _, body = section.partition("\n")
+              if heading.strip() == tag:
+                  entries.append(body.strip())
+          if len(entries) != 1 or not re.search(r"[\u4e00-\u9fff]", entries[0]):
+              raise SystemExit(f"请在 CHANGELOG.md 中为 ## {tag} 填写唯一的中文更新说明")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print("notes=" + base64.b64encode(entries[0].encode()).decode(), file=output)
           PY
 
   # Only a tag with no main run needs its own checks. An existing run that
@@ -103,7 +121,7 @@ jobs:
 
   draft:
     name: Upload draft release
-    needs: [gate, checks, package]
+    needs: [version, gate, checks, package]
     if: >-
       !cancelled() && needs.gate.result == 'success' && needs.package.result == 'success' &&
       ((needs.gate.outputs.ci == 'passed' && needs.checks.result == 'skipped') ||
@@ -133,9 +151,26 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ github.ref_name }}
+          NOTES_BASE64: ${{ needs.version.outputs.notes }}
         run: |
-          cat > "$RUNNER_TEMP/release-notes.md" <<'NOTES'
-          Downloads:
+          : "${NOTES_BASE64:?Missing Chinese release notes}"
+          notes="$RUNNER_TEMP/release-notes.md"
+          printf '## 本版更新\n\n' > "$notes"
+          printf '%s' "$NOTES_BASE64" | base64 --decode >> "$notes"
+          cat >> "$notes" <<'NOTES'
+
+
+          ## 下载与安装
+
+          - macOS（Apple 芯片）选择 `Earloop-*-macos-arm64.dmg`
+          - macOS（Intel 芯片）选择 `Earloop-*-macos-x86_64.dmg`
+          - Windows 10/11（64 位）选择 `Earloop-*-windows-x86_64-setup.exe`
+
+          macOS 用户打开磁盘映像后，将 Earloop 拖入「应用程序」。macOS 安装包未经公证，Windows 安装程序未签名，首次打开时系统可能提示警告。可使用 `SHA256SUMS` 核对文件校验值。
+
+          已安装 Earloop 的用户可在「设置 → 关于」中点击「检查更新」。更新后会保留本地学习记录。离线翻译模型约 1.1 GB，首次使用时按提示下载。
+
+          ## Downloads
           - macOS, Apple silicon (M1 and later): Earloop-*-macos-arm64.dmg
           - macOS, Intel: Earloop-*-macos-x86_64.dmg
           - Windows 10/11, 64-bit: Earloop-*-windows-x86_64-setup.exe
@@ -157,6 +192,8 @@ jobs:
           (recording) works on macOS and Windows. Apps from this release on can
           update themselves: Settings > About > Check for updates downloads the
           update, checks the publisher's update signature, and restarts into it.
+
+          <!-- end-earloop-notes -->
           NOTES
 
           if draft=$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft 2>/dev/null); then
@@ -164,11 +201,19 @@ jobs:
               echo "Refusing to replace assets of an already published release."
               exit 1
             fi
+            # Keep GitHub-generated notes and manual additions below our section.
+            gh release view "$RELEASE_TAG" --json body --jq .body > "$RUNNER_TEMP/old-notes.md"
+            if grep -q '^<!-- end-earloop-notes -->' "$RUNNER_TEMP/old-notes.md"; then
+              sed '1,/^<!-- end-earloop-notes -->/d' "$RUNNER_TEMP/old-notes.md" >> "$notes"
+            else
+              cat "$RUNNER_TEMP/old-notes.md" >> "$notes"
+            fi
+            gh release edit "$RELEASE_TAG" --notes-file "$notes"
             gh release upload "$RELEASE_TAG" artifacts/* --clobber
           else
             gh release create "$RELEASE_TAG" artifacts/* \
               --draft --verify-tag --title "Earloop $RELEASE_TAG" \
-              --notes-file "$RUNNER_TEMP/release-notes.md" --generate-notes
+              --notes-file "$notes" --generate-notes
           fi
 
   publish:
