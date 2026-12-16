@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"runtime/debug"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -109,17 +108,6 @@ func (a *app) clearAICache() {
 	}
 	a.overview = overviewState{}
 	a.notice = "AI 缓存已清除。学习进度、收藏、听写记录和已保存的语法分析已保留。"
-}
-
-func mygoVersion() string {
-	if info, ok := debug.ReadBuildInfo(); ok {
-		for _, dep := range info.Deps {
-			if dep.Path == "github.com/egoist/mygo" {
-				return dep.Version
-			}
-		}
-	}
-	return "未知"
 }
 
 // rainbowSetting offers the prize theme of the Golden Loop once it is won.

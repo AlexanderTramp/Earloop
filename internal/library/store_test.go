@@ -361,3 +361,55 @@ func TestBilibiliSpaceKeepsUploadOrderWhenMetadataMissing(t *testing.T) {
 		t.Fatalf("items %+v %v", got, err)
 	}
 }
+
+func TestDeleteEpisodeRemovesItsRecordsAndFreesTheSubscriptionItem(t *testing.T) {
+	s, err := Open(filepath.Join(t.TempDir(), "library.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	keep := study.Episode{ID: "keep", Title: "Keep", TranscriptVersion: "v", Segments: []study.Segment{{ID: "a", Text: "Hi."}}}
+	gone := study.Episode{ID: "gone", Title: "Gone", TranscriptVersion: "v", Segments: []study.Segment{{ID: "b", Text: "Bye."}}}
+	for _, ep := range []study.Episode{keep, gone} {
+		if err = s.SaveEpisode(ep); err != nil {
+			t.Fatal(err)
+		}
+		if err = s.Bookmark(ep, ep.Segments[0].ID, true); err != nil {
+			t.Fatal(err)
+		}
+		if err = s.SaveGrammarNote(ep, ep.Segments[0].ID, `[{"text":"x"}]`); err != nil {
+			t.Fatal(err)
+		}
+	}
+	show := Show{ID: "show", Title: "Show"}
+	if _, err = s.SaveShow(show, []ShowItem{{GUID: "g1", Title: "One", AudioURL: "http://x/1.mp3"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.MarkImported("show", "g1", "gone"); err != nil {
+		t.Fatal(err)
+	}
+
+	if err = s.DeleteEpisode("gone"); err != nil {
+		t.Fatal(err)
+	}
+	items, _ := s.List()
+	if len(items) != 1 || items[0].Episode.ID != "keep" {
+		t.Fatalf("items = %+v", items)
+	}
+	if marks, _ := s.Bookmarks(gone); len(marks) != 0 {
+		t.Fatalf("bookmarks of a deleted episode stay: %v", marks)
+	}
+	if marks, _ := s.Bookmarks(keep); len(marks) != 1 {
+		t.Fatal("other episodes keep their bookmarks")
+	}
+	if notes, _ := s.GrammarNotes(gone); len(notes) != 0 {
+		t.Fatalf("grammar notes of a deleted episode stay: %v", notes)
+	}
+	if notes, _ := s.GrammarNotes(keep); len(notes) != 1 {
+		t.Fatal("other episodes keep their grammar notes")
+	}
+	shows, _ := s.ShowItems("show")
+	if shows[0].EpisodeID != "" {
+		t.Fatal("the subscription item can be imported again")
+	}
+}

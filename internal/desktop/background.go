@@ -50,3 +50,20 @@ func (a *app) progressReporter(update func(string)) func(string) {
 		}
 	}
 }
+
+// parallel runs fn for every index below n, at most limit at a time, and waits
+// for all of them.
+func parallel(limit, n int, fn func(i int)) {
+	var wg sync.WaitGroup
+	slots := make(chan struct{}, limit)
+	for i := range n {
+		wg.Add(1)
+		slots <- struct{}{}
+		go func() {
+			defer wg.Done()
+			defer func() { <-slots }()
+			fn(i)
+		}()
+	}
+	wg.Wait()
+}

@@ -1,6 +1,10 @@
 package desktop
 
-import "github.com/egoist/mygo"
+import (
+	"runtime/debug"
+
+	"github.com/egoist/mygo"
+)
 
 // fallbackAppVersion mirrors the version in mygo.json. Packaged builds get
 // their version from the bundle that `mygo build` stamps; source and test
@@ -15,4 +19,17 @@ func appVersion() string {
 		return v
 	}
 	return fallbackAppVersion
+}
+
+// mygoVersion returns the version of the MyGo framework the app was built
+// with, for the about page.
+func mygoVersion() string {
+	if info, ok := debug.ReadBuildInfo(); ok {
+		for _, dep := range info.Deps {
+			if dep.Path == "github.com/egoist/mygo" {
+				return dep.Version
+			}
+		}
+	}
+	return "未知"
 }

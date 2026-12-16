@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"earloop/internal/study"
+
 	"github.com/egoist/mygo/ui"
 )
 
@@ -587,5 +588,15 @@ func (a *app) sentenceEntry(c *ui.Context, i int) {
 			return
 		}
 		a.seek(i, true)
+	})
+}
+
+// studyMoreMenu is the player page's more menu, with the way into diagnosis.
+func (a *app) studyMoreMenu(c *ui.Context) {
+	b := iconAction(c, "study-more", "更多", "more")
+	b.PopoverMenuButton(func(m *ui.Menu) {
+		if m.Item("问题诊断").Chosen() {
+			a.openDiagnosis("play", "")
+		}
 	})
 }

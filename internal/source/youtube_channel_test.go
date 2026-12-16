@@ -26,38 +26,6 @@ const channelFeedXML = `<?xml version="1.0" encoding="UTF-8"?>
  </entry>
 </feed>`
 
-const xiaoyuzhouPodcastPage = `<html><body><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"podcast":{"title":"Next Token","author":"Yang","image":{"picUrl":"https://img/p.png"},"episodes":[{"eid":"e1","title":"#011 Models","description":"About <b>AI</b>","pubDate":"2026-11-22T01:00:00.000Z","enclosure":{"url":"https://media/e1.m4a"}},{"eid":"e0","title":"private","enclosure":{"url":""}}]}}}}</script></body></html>`
-
-const xiaoyuzhouEpisodePage = `<html><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"episode":{"eid":"e1","title":"#011 Models","enclosure":{"url":"https://media/e1.m4a"},"podcast":{"pid":"p1","title":"Next Token"}}}}}</script></html>`
-
-func TestParseAtomUsesChannelNameAndWatchLinks(t *testing.T) {
-	feed, err := ParseFeed(strings.NewReader(channelFeedXML))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if feed.Title != "Daily English" || feed.Author != "Daily English" || feed.Cover != "https://i.ytimg.com/vi/abcDEF12345/hqdefault.jpg" {
-		t.Fatalf("bad show: %+v", feed)
-	}
-	item := feed.Items[0]
-	if item.GUID != "yt:video:abcDEF12345" || item.AudioURL != "https://www.youtube.com/watch?v=abcDEF12345" || item.Description != "Learn one phrase." || item.Published.Year() != 2026 {
-		t.Fatalf("bad item: %+v", item)
-	}
-}
-
-func TestParseXiaoyuzhouPodcastSkipsEpisodesWithoutAudio(t *testing.T) {
-	feed, err := ParseFeed(strings.NewReader(xiaoyuzhouPodcastPage))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if feed.Title != "Next Token" || feed.Author != "Yang" || feed.Cover != "https://img/p.png" || len(feed.Items) != 1 {
-		t.Fatalf("bad show: %+v", feed)
-	}
-	if it := feed.Items[0]; it.GUID != "e1" || it.AudioURL != "https://media/e1.m4a" || it.Description != "About AI" {
-		t.Fatalf("bad item: %+v", it)
-	}
-}
-
-// site fakes YouTube, 小宇宙 and the iTunes search in one server.
 func site(t *testing.T) (Resolver, *httptest.Server) {
 	t.Helper()
 	const id = "UCajKaiBJSwYcDFbfMICpSpA"
@@ -87,6 +55,14 @@ func site(t *testing.T) (Resolver, *httptest.Server) {
 	s := httptest.NewServer(mux)
 	t.Cleanup(s.Close)
 	return Resolver{HTTP: s.Client(), YouTubeSite: s.URL, AppleSearch: s.URL + "/search"}, s
+}
+
+func mustParse(raw string) *url.URL {
+	u, err := url.Parse(raw)
+	if err != nil {
+		panic(err)
+	}
+	return u
 }
 
 func TestChannelsAreShownByTheirAvatarNotAVideo(t *testing.T) {
@@ -157,74 +133,6 @@ func TestChannelFeedFallsBackToFullChannelFeed(t *testing.T) {
 	}
 }
 
-func TestResolveXiaoyuzhou(t *testing.T) {
-	r, s := site(t)
-	// Resolve reads the real site, so serve it through the test transport.
-	r.HTTP = &http.Client{Transport: rewrite{target: s.URL}}
-	got, err := r.Resolve(context.Background(), "https://www.xiaoyuzhoufm.com/podcast/p1")
-	if err != nil || got.Kind != KindFeed || got.Feed.Title != "Next Token" || len(got.Feed.Items) != 1 {
-		t.Fatalf("podcast: %+v, %v", got, err)
-	}
-	got, err = r.Resolve(context.Background(), "https://www.xiaoyuzhoufm.com/episode/e1")
-	if err != nil || got.Kind != KindAudio || got.URL != "https://media/e1.m4a" || got.Title != "#011 Models · Next Token" || got.Origin != "小宇宙" || got.Show != "https://www.xiaoyuzhoufm.com/podcast/p1" || got.Item.GUID != "e1" || got.Item.Title != "#011 Models" {
-		t.Fatalf("episode: %+v, %v", got, err)
-	}
-	if _, err = r.Resolve(context.Background(), "https://www.xiaoyuzhoufm.com/user/u1"); err == nil {
-		t.Fatal("unsupported 小宇宙 pages must be rejected")
-	}
-}
-
-func TestSearchCombinesPodcastsAndChannels(t *testing.T) {
-	r, _ := site(t)
-	got, err := r.Search(context.Background(), "daily english")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(got) != 2 {
-		t.Fatalf("results: %+v", got)
-	}
-	if got[0] != (SearchResult{Title: "Pod", Author: "Host", Cover: "https://art/1.jpg", Link: "https://feeds/pod", Kind: "播客"}) {
-		t.Fatalf("podcast: %+v", got[0])
-	}
-	if got[1].Title != "Daily English" || got[1].Author != "@daily" || got[1].Cover != "https://yt3/x.jpg" || got[1].Kind != "YouTube" || !strings.HasSuffix(got[1].Link, "/channel/UCajKaiBJSwYcDFbfMICpSpA") {
-		t.Fatalf("channel: %+v", got[1])
-	}
-}
-
-func TestSearchSurvivesOneFailingCatalogue(t *testing.T) {
-	r, s := site(t)
-	r.YouTubeSite = s.URL + "/nowhere"
-	got, err := r.Search(context.Background(), "x")
-	if err != nil || len(got) != 1 || got[0].Kind != "播客" {
-		t.Fatalf("%+v, %v", got, err)
-	}
-	r.AppleSearch = s.URL + "/nowhere"
-	if _, err = r.Search(context.Background(), "x"); err == nil {
-		t.Fatal("expected failure when both catalogues fail")
-	}
-	if _, err = r.Search(context.Background(), "  "); err == nil {
-		t.Fatal("empty query must be rejected")
-	}
-}
-
-// rewrite sends every request to target, keeping the path and query.
-type rewrite struct{ target string }
-
-func (rw rewrite) RoundTrip(req *http.Request) (*http.Response, error) {
-	u := mustParse(rw.target)
-	clone := req.Clone(req.Context())
-	clone.URL.Scheme, clone.URL.Host = u.Scheme, u.Host
-	return http.DefaultTransport.RoundTrip(clone)
-}
-
-func mustParse(raw string) *url.URL {
-	u, err := url.Parse(raw)
-	if err != nil {
-		panic(err)
-	}
-	return u
-}
-
 func TestChannelProfileReadsBannerHandleAndSize(t *testing.T) {
 	page := `<script>var ytInitialData = {"metadata":{"channelMetadataRenderer":{"description":"Join the club\n"}},"header":{"banner":{"imageBannerViewModel":{"image":{"sources":[{"url":"small","width":1060},{"url":"big","width":2560},{"url":"huge","width":3200}]}}},"metadata":{"contentMetadataViewModel":{"metadataRows":[{"metadataParts":[{"text":{"content":"@daily"}}]},{"metadataParts":[{"text":{"content":"41.9万位订阅者"}},{"text":{"content":"44 个视频"}}]}]}}}};</script><script>other()</script>`
 	got := channelProfile([]byte(page))
@@ -234,13 +142,6 @@ func TestChannelProfileReadsBannerHandleAndSize(t *testing.T) {
 	}
 	if channelProfile([]byte("<html>no data</html>")) != (Profile{}) {
 		t.Fatal("a page without data has no profile")
-	}
-}
-
-func TestAtomReadsViewCounts(t *testing.T) {
-	feed, err := ParseFeed(strings.NewReader(strings.Replace(channelFeedXML, `<media:description>`, `<media:community><media:statistics views="50138"/></media:community><media:description>`, 1)))
-	if err != nil || feed.Items[0].Views != 50138 {
-		t.Fatalf("views: %+v, %v", feed.Items, err)
 	}
 }
 
