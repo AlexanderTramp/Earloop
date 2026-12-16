@@ -39,6 +39,10 @@ type subtitles struct {
 // ensureTool returns the path of a helper program or model, downloading it
 // the first time. Progress is reported as "正在下载 …".
 func (a *app) ensureTool(ctx context.Context, report func(string), name string) (string, error) {
+	return a.ensureToolMode(ctx, report, name, false)
+}
+
+func (a *app) ensureToolMode(ctx context.Context, report func(string), name string, fallback bool) (string, error) {
 	label := name
 	switch name {
 	case tools.YtDlp:
@@ -51,7 +55,7 @@ func (a *app) ensureTool(ctx context.Context, report func(string), name string) 
 	}
 	var source string
 	progress := downloadReporter(func(text string) { report(strings.TrimSpace(text + " " + source)) }, "正在下载 "+label)
-	return a.ensureToolProgress(ctx, name, func(stage string, done, total int64) {
+	return a.ensureToolProgressMode(ctx, name, func(stage string, done, total int64) {
 		if done < 0 {
 			report(stage)
 			return
@@ -60,7 +64,7 @@ func (a *app) ensureTool(ctx context.Context, report func(string), name string) 
 			source = stage
 		}
 		progress(done, total)
-	})
+	}, fallback)
 }
 
 // Serialize installs because concurrent jobs share the same tools folder. The
@@ -68,6 +72,10 @@ func (a *app) ensureTool(ctx context.Context, report func(string), name string) 
 // download neither holds toolMu nor blocks other tools; both still share one
 // gate and are checked again after it is acquired.
 func (a *app) ensureToolProgress(ctx context.Context, name string, progress tools.Progress) (string, error) {
+	return a.ensureToolProgressMode(ctx, name, progress, false)
+}
+
+func (a *app) ensureToolProgressMode(ctx context.Context, name string, progress tools.Progress, fallback bool) (string, error) {
 	if name == tools.KokoroModel || name == tools.SherpaRuntime {
 		release, err := a.acquireNarrationInstall(ctx)
 		if err != nil {
@@ -82,6 +90,9 @@ func (a *app) ensureToolProgress(ctx context.Context, name string, progress tool
 		return "", err
 	}
 	manager := a.toolbox()
+	if fallback {
+		manager.SwitchToLegacyCrispASR()
+	}
 	if path, installed := manager.Find(name); installed {
 		return path, nil
 	}
@@ -238,6 +249,11 @@ func (a *app) speechEngine(ctx context.Context, report func(string), language st
 			return engine, model, err
 		}
 		*step.path = path
+	}
+	if a.toolbox().CanFallbackCrispASR() {
+		engine.SetCrispASRFallback(func(ctx context.Context, _ func(string, int)) (string, error) {
+			return a.ensureToolMode(ctx, report, tools.CrispASR, true)
+		})
 	}
 	return engine, model, nil
 }

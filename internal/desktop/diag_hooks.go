@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"earloop/internal/source"
 	"earloop/internal/study"
 	"earloop/internal/tools"
+	"earloop/internal/transcribe"
 )
 
 // The hook side of the local diagnosis: it records what the business actions
@@ -74,6 +76,7 @@ const (
 	diagHookCodePlayStart = "PLAY-AUDIO"
 	diagHookCodePlayFail  = "PLAY-FAIL"
 	diagHookCodeSubFail   = "SUB-FAIL"
+	diagHookCodeSubCPU    = "SUB-CPU"
 	diagHookCodeSubPaused = "SUB-PAUSED"
 	diagHookCodeTrFail    = "TR-FAIL"
 	diagHookCodeDlComp    = "DL-COMP"
@@ -784,6 +787,8 @@ func diagHookFailureStage(code, dep string) string {
 		return "解析失败"
 	case diagHookCodeSubFail:
 		return "识别失败"
+	case diagHookCodeSubCPU:
+		return diagSubtitleCPUStage
 	case diagHookCodeTrFail:
 		return "翻译失败"
 	case diagHookCodePlayOpen, diagHookCodePlayStart, diagHookCodePlayFail:
@@ -803,6 +808,9 @@ func diagHookErrorCode(err error) (code, dep string) {
 	}
 	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		return "", ""
+	}
+	if errors.Is(err, transcribe.ErrUnsupportedCPU) {
+		return diagHookCodeSubCPU, diagHookDepRecognize
 	}
 	var downloadErr *source.DownloadError
 	if errors.As(err, &downloadErr) {
@@ -848,6 +856,32 @@ func diagHookDownloadSource(item library.ShowItem) string {
 	return diagHookSourcePodcast
 }
 
+// diagEngineFact names the transcription engine with fixed text only: the
+// Windows compatibility decision is useful in a snapshot, while CPU model and
+// instruction-set details are device identifiers that must stay out of it.
+func diagEngineFact(goos string, legacy bool) string {
+	if goos != "windows" {
+		return ""
+	}
+	if legacy {
+		return "转写引擎：兼容引擎"
+	}
+	return "转写引擎：标准引擎"
+}
+
+func (a *app) diagSnapshotEngineFact() string {
+	return a.diagSnapshotEngineFactFor(runtime.GOOS)
+}
+
+// diagSnapshotEngineFactFor reads the engine the toolbox actually resolves to.
+// Non-Windows never touches the toolbox; Windows only reads manager state.
+func (a *app) diagSnapshotEngineFactFor(goos string) string {
+	if goos != "windows" {
+		return ""
+	}
+	return diagEngineFact(goos, a.toolbox().CrispASRIsLegacy())
+}
+
 // diagSnapshot returns the safe Chinese facts about the open episode's
 // playback and subtitles as they are now. It is called on the UI thread, keeps
 // titles, paths, URLs and subtitle text out, and never starts a check or
@@ -857,6 +891,9 @@ func (a *app) diagSnapshot() []string {
 	item := a.item()
 	if item == nil {
 		lines = append(lines, "播放：未打开素材")
+		if engine := a.diagSnapshotEngineFact(); engine != "" {
+			lines = append(lines, engine)
+		}
 		return lines
 	}
 	switch a.media {
@@ -963,6 +1000,9 @@ func (a *app) diagSnapshot() []string {
 		lines = append(lines, "翻译任务：进行中")
 	case a.translating(ep.ID):
 		lines = append(lines, "翻译任务：排队中")
+	}
+	if engine := a.diagSnapshotEngineFact(); engine != "" {
+		lines = append(lines, engine)
 	}
 	return lines
 }

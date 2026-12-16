@@ -10,17 +10,24 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
+	"sync/atomic"
+	"unicode"
 
 	"earloop/internal/subprocess"
 )
 
 // ErrNoSubtitles means the media has no usable embedded text subtitle track.
 var ErrNoSubtitles = errors.New("媒体中没有内嵌字幕")
+
+// ErrUnsupportedCPU means CrispASR cannot run because this CPU lacks an
+// instruction set the build needs.
+var ErrUnsupportedCPU = errors.New("当前 CPU 与语音识别组件所需的指令集不兼容")
 
 var subtitleStream = regexp.MustCompile(`Stream #0:(\d+)(?:\[0x[0-9a-fA-F]+\])?(?:\(([A-Za-z-]*)\))?: Subtitle: (\w+)`)
 
@@ -91,6 +98,21 @@ type Engine struct {
 	// Words has every cue be one word, with the time it was said at, instead
 	// of a sentence.
 	Words bool
+	// CrispASRFallback, when set, returns a CPU-compatible CrispASR executable
+	// after the configured one fails with ErrUnsupportedCPU. Prefer
+	// SetCrispASRFallback so later pieces of the same engine reuse the path.
+	CrispASRFallback func(ctx context.Context, progress func(stage string, percent int)) (string, error)
+	// compatCrispASR is shared by copies of the engine after a fallback, so a
+	// later piece starts with the compatible build instead of failing again.
+	compatCrispASR *atomic.Pointer[string]
+}
+
+// SetCrispASRFallback configures the CPU-compatible CrispASR used when the
+// configured build reports ErrUnsupportedCPU, and shares that choice with
+// copies of the engine.
+func (e *Engine) SetCrispASRFallback(fallback func(ctx context.Context, progress func(stage string, percent int)) (string, error)) {
+	e.CrispASRFallback = fallback
+	e.compatCrispASR = &atomic.Pointer[string]{}
 }
 
 var asrProgress = regexp.MustCompile(`progress\s*=\s*(\d+)%`)
@@ -156,7 +178,30 @@ func (e Engine) Step(ctx context.Context, media string, from, window float64, pr
 	if length < minAudioSeconds {
 		return nil, from + max(length, 0), true, nil
 	}
-	raw, err := e.recognize(ctx, wav, dir, progress)
+	asr := e.CrispASR
+	if e.compatCrispASR != nil {
+		if p := e.compatCrispASR.Load(); p != nil && *p != "" {
+			asr = *p
+		}
+	}
+	raw, err := e.recognize(ctx, asr, wav, dir, progress)
+	if errors.Is(err, ErrUnsupportedCPU) && e.CrispASRFallback != nil && ctx.Err() == nil &&
+		(e.compatCrispASR == nil || e.compatCrispASR.Load() == nil) {
+		compat, fallbackErr := e.CrispASRFallback(ctx, progress)
+		if ctx.Err() != nil {
+			return nil, 0, false, ctx.Err()
+		}
+		if fallbackErr != nil {
+			return nil, 0, false, fallbackErr
+		}
+		if compat != "" && compat != asr {
+			if e.compatCrispASR != nil {
+				e.compatCrispASR.Store(&compat)
+			}
+			_ = os.Remove(filepath.Join(dir, "out.srt"))
+			raw, err = e.recognize(ctx, compat, wav, dir, progress)
+		}
+	}
 	if err != nil {
 		return nil, 0, false, err
 	}
@@ -177,7 +222,7 @@ func (e Engine) Step(ctx context.Context, media string, from, window float64, pr
 
 // recognize runs CrispASR over a WAV file and returns the SRT it wrote. A file
 // without speech gives an empty result.
-func (e Engine) recognize(ctx context.Context, wav, dir string, progress func(stage string, percent int)) ([]byte, error) {
+func (e Engine) recognize(ctx context.Context, crispASR, wav, dir string, progress func(stage string, percent int)) ([]byte, error) {
 	lang := e.Language
 	if lang == "" {
 		lang = "en"
@@ -191,34 +236,47 @@ func (e Engine) recognize(ctx context.Context, wav, dir string, progress func(st
 	if e.Words {
 		args = append(args, "-ml", "1", "-sow")
 	}
-	cmd := subprocess.CommandContext(ctx, e.CrispASR, args...)
+	cmd := subprocess.CommandContext(ctx, crispASR, args...)
 	stderr, err := cmd.StderrPipe()
 	if err != nil {
-		return nil, err
+		return nil, errors.New("无法读取语音识别组件的输出")
 	}
 	if err = cmd.Start(); err != nil {
-		return nil, err
-	}
-	var tail bytes.Buffer
-	scanner := bufio.NewScanner(stderr)
-	scanner.Split(splitLines)
-	progress("正在转写", 0)
-	for scanner.Scan() {
-		line := scanner.Text()
-		if m := asrProgress.FindStringSubmatch(line); m != nil {
-			percent, _ := strconv.Atoi(m[1])
-			progress("正在转写", percent)
-			continue
-		}
-		if tail.Len() < 4096 {
-			tail.WriteString(line + "\n")
-		}
-	}
-	if err = cmd.Wait(); err != nil {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		return nil, fmt.Errorf("语音识别失败：%s", lastLine(tail.String()))
+		return nil, errors.New("无法启动语音识别组件")
+	}
+	var log outputLog
+	unsupported := false
+	progress("正在转写", 0)
+	readErr := drainLines(stderr, func(line string) {
+		if m := asrProgress.FindStringSubmatch(line); m != nil {
+			percent, _ := strconv.Atoi(m[1])
+			progress("正在转写", percent)
+			return
+		}
+		if isUnsupportedCPU(line) {
+			unsupported = true
+		}
+		log.add(line)
+	})
+	err = cmd.Wait()
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	if err != nil {
+		if unsupported {
+			return nil, ErrUnsupportedCPU
+		}
+		reason := failureReason(log.String(), e.Prompt, e.Model, crispASR, e.FFmpeg, wav, dir)
+		if reason == "" {
+			return nil, errors.New("语音识别失败")
+		}
+		return nil, fmt.Errorf("语音识别失败：%s", reason)
+	}
+	if readErr != nil && !errors.Is(readErr, os.ErrClosed) {
+		return nil, errors.New("无法读取语音识别组件的输出")
 	}
 	srt, err := os.ReadFile(filepath.Join(dir, "out.srt"))
 	if err != nil {
@@ -227,16 +285,154 @@ func (e Engine) recognize(ctx context.Context, wav, dir string, progress func(st
 	return srt, nil
 }
 
-// splitLines splits on both \n and \r, because progress meters rewrite one
-// line with carriage returns.
-func splitLines(data []byte, atEOF bool) (int, []byte, error) {
-	if i := bytes.IndexAny(data, "\r\n"); i >= 0 {
-		return i + 1, bytes.TrimRight(data[:i], "\r"), nil
+const (
+	maxLogBytes     = 4096
+	maxLogLines     = 32
+	maxSegmentBytes = 1024
+	maxReasonRunes  = 240
+)
+
+// outputLog is a bounded, progress-free tail of the recogniser's output.
+type outputLog struct {
+	lines []string
+	bytes int
+}
+
+func (l *outputLog) add(line string) {
+	line = strings.TrimSpace(line)
+	if line == "" || asrProgress.MatchString(line) {
+		return
 	}
-	if atEOF && len(data) > 0 {
-		return len(data), data, nil
+	l.lines = append(l.lines, line)
+	l.bytes += len(line) + 1
+	for len(l.lines) > maxLogLines || (l.bytes > maxLogBytes && len(l.lines) > 1) {
+		l.bytes -= len(l.lines[0]) + 1
+		l.lines = l.lines[1:]
 	}
-	return 0, nil, nil
+}
+
+func (l *outputLog) String() string {
+	return strings.Join(l.lines, "\n")
+}
+
+// drainLines reads stderr in bounded segments, splitting on \r and \n and
+// keeping an overlap so a message split across a long line's segments is not
+// lost. It never stops reading on a long line.
+func drainLines(r io.Reader, onLine func(string)) error {
+	const overlap = 128
+	br := bufio.NewReaderSize(r, 32*1024)
+	line := make([]byte, 0, maxSegmentBytes+overlap)
+	add := func(p []byte) {
+		for len(p) > 0 {
+			n := min(maxSegmentBytes-len(line), len(p))
+			line = append(line, p[:n]...)
+			p = p[n:]
+			if len(line) == maxSegmentBytes {
+				onLine(string(line))
+				copy(line, line[len(line)-overlap:])
+				line = line[:overlap]
+			}
+		}
+	}
+	for {
+		chunk, err := br.ReadSlice('\n')
+		for len(chunk) > 0 {
+			if i := bytes.IndexAny(chunk, "\r\n"); i >= 0 {
+				add(chunk[:i])
+				onLine(string(line))
+				line = line[:0]
+				chunk = chunk[i+1:]
+				continue
+			}
+			add(chunk)
+			chunk = nil
+		}
+		if err != nil {
+			if errors.Is(err, bufio.ErrBufferFull) {
+				continue
+			}
+			if len(line) > 0 {
+				onLine(string(line))
+			}
+			if errors.Is(err, io.EOF) {
+				return nil
+			}
+			return err
+		}
+	}
+}
+
+// isUnsupportedCPU matches CrispASR's error for a binary compiled for another
+// CPU, including its truncated last hint line. All ISA mismatches share that
+// AVX2/FMA hint, so the error message stays generic.
+func isUnsupportedCPU(output string) bool {
+	for _, line := range strings.Split(output, "\n") {
+		line = strings.ToLower(strings.Join(strings.Fields(line), " "))
+		if strings.HasPrefix(line, "error: this build was compiled for ") &&
+			strings.Contains(line, ", but this cpu lacks:") {
+			return true
+		}
+		if strings.Contains(line, "for cpus without avx2/fma), or build from source on this machine") {
+			return true
+		}
+	}
+	return false
+}
+
+var failureWords = []string{"error", "failed", "fatal", "panic", "exception", "cannot", "can't", "unable", "invalid", "missing", "not found", "no such", "denied", "corrupt", "out of memory", "unsupported", "required"}
+
+func failureReason(output string, sensitive ...string) string {
+	for _, s := range sensitive {
+		if s != "" {
+			output = strings.ReplaceAll(output, s, "[已隐藏]")
+		}
+	}
+	lines := strings.Split(output, "\n")
+	for i := len(lines) - 1; i >= 0; i-- {
+		line := safeReason(lines[i])
+		if line == "" || strings.Contains(line, "-->") || !isFailureLine(line) {
+			continue
+		}
+		return line
+	}
+	return ""
+}
+
+func isFailureLine(line string) bool {
+	line = strings.ToLower(line)
+	for _, word := range failureWords {
+		if strings.Contains(line, word) {
+			return true
+		}
+	}
+	return false
+}
+
+func safeReason(line string) string {
+	line = strings.ToValidUTF8(line, "")
+	line = strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) || r == '\ufeff' {
+			return ' '
+		}
+		return r
+	}, line)
+	parts := strings.Fields(line)
+	for i, part := range parts {
+		core := strings.Trim(part, "\"'()[]{}<>,;:")
+		if strings.Contains(core, `:\`) || strings.HasPrefix(core, "/") ||
+			strings.HasPrefix(core, `\\`) || strings.HasPrefix(core, "~/") ||
+			strings.Contains(core, "://") {
+			parts[i] = "[路径]"
+		}
+	}
+	line = strings.Join(parts, " ")
+	runes := []rune(line)
+	if len(runes) > maxReasonRunes {
+		head := maxReasonRunes * 2 / 3
+		tail := maxReasonRunes - head - 1
+		line = string(runes[:head]) + "…" + string(runes[len(runes)-tail:])
+	}
+	return line
 }
 
 func lastLine(s string) string {

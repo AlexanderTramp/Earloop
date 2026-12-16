@@ -316,7 +316,7 @@ func TestDiagCodeExactWhitelist(t *testing.T) {
 	a := diagTestApp(t, &now)
 	valid := []string{
 		"PLAY-OPEN", "PLAY-AUDIO", "PLAY-FAIL",
-		"SUB-FAIL", "SUB-PAUSED", "TR-FAIL",
+		"SUB-FAIL", "SUB-CPU", "SUB-PAUSED", "TR-FAIL",
 		"DL-COMP", "DL-DISK", "DL-NET", "DL-AUTH", "DL-PARSE", "DL-FAIL", "DL-WRITE",
 	}
 	id := a.diagStart("download", "播客音频")
@@ -702,7 +702,7 @@ func diagTestAnyEvidence(t *testing.T) (string, diagEvidence) {
 }
 
 func TestDiagEvidenceTablesWhitelisted(t *testing.T) {
-	for _, table := range []map[string]diagEvidence{diagDownloadEvidence, diagSpeechEvidence} {
+	for _, table := range []map[string]diagEvidence{diagDownloadEvidence, diagSpeechEvidence, diagSubtitleEvidence} {
 		for code, ev := range table {
 			if code == "" || len(code) > 24 || strings.TrimSpace(code) != code {
 				t.Fatalf("evidence code %q violates the compact preset rule", code)

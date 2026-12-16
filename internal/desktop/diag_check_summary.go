@@ -227,6 +227,8 @@ func diagSummaryStageHint(stage string) string {
 		return "在后台任务中查看等待组件的确认、下载或安装状态"
 	case "解析失败", "校验失败", "解压失败", "合并失败", "处理失败", "检查失败":
 		return "在后台任务中查看失败步骤，保留已有文件后重试"
+	case diagSubtitleCPUStage:
+		return diagSubtitleEvidence[diagHookCodeSubCPU].Hint
 	case "识别失败", "正在识别", "已识别", "已暂停", "待生成", "生成失败":
 		return "在后台任务中查看识别模型与字幕生成进度"
 	case "翻译失败", "正在翻译", "翻译中":
@@ -402,6 +404,7 @@ func diagSummary(ops []diagOp) []string {
 	sourceSet := map[string]bool{}
 	statusCount := map[string]int{}
 	failedStageCount := map[string]int{}
+	cpuFailed := 0
 	depWaiting := map[string]int{}
 	depFailed := map[string]int{}
 	depAffected := map[string]map[string]bool{}
@@ -442,12 +445,17 @@ func diagSummary(ops []diagOp) []string {
 		switch g.status {
 		case "failed":
 			failedStageCount[g.stage]++
-			if g.failDep != "" {
-				depFailed[g.failDep]++
-				addAffected(g.failDep, g.root)
+			if g.failCode == diagHookCodeSubCPU {
+				cpuFailed++
 			}
 			if g.failCode != "" && firstFailCode == "" {
 				firstFailCode = g.failCode
+			}
+			// A CPU compatibility error is a local recogniser limit, not a
+			// failed component download.
+			if g.failDep != "" && g.failCode != diagHookCodeSubCPU {
+				depFailed[g.failDep]++
+				addAffected(g.failDep, g.root)
 			}
 		case "waiting":
 			if g.waitingDep != "" {
@@ -587,6 +595,12 @@ func diagSummary(ops []diagOp) []string {
 		}
 	}
 	switch {
+	case failed > 0 && cpuFailed == failed:
+		if ev, ok := diagEvidenceFor(diagHookCodeSubCPU); ok {
+			hint = ev.Hint
+		} else {
+			hint = diagSummaryStageHint(diagSubtitleCPUStage)
+		}
 	case failed > 0 && topComponent != "":
 		hint = diagSummaryDepHint(topComponent)
 	case failed > 0 && diagSummaryConnectionStage(dominantStage):

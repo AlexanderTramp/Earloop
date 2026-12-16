@@ -2,12 +2,14 @@ package transcribe
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 const listing = `Input #0, mov,mp4, from 'clip.mp4':
@@ -252,5 +254,195 @@ printf '1\n00:00:00,000 --> 00:00:01,000\nargs:%s\n' "$args" > "$out.srt"
 	srt, _, _, err = e.Step(context.Background(), "in.mp3", 0, 90, func(string, int) {})
 	if err != nil || !strings.Contains(string(srt), "-l zh") || !strings.Contains(string(srt), "--prompt") {
 		t.Fatalf("explicit Chinese with prompt: %q, %v", srt, err)
+	}
+}
+
+func TestStepDetectsUnsupportedCPUError(t *testing.T) {
+	cases := map[string]string{
+		"real first line": `
+printf '%s\n' 'error: this build was compiled for AVX2/FMA, but this CPU lacks: AVX2 (AVX2).' >&2
+exit 1
+`,
+		"missing BMI2": `
+printf '%s\n' 'error: this build was compiled for AVX2/FMA, but this CPU lacks: BMI2 (BMI2).' >&2
+exit 2
+`,
+		"full multiline": `
+printf '%s\n' \
+  'error: failed to load /tmp/secret/model.bin' \
+  'error: this build was compiled for AVX2/FMA, but this CPU lacks: AVX2 (AVX2).' \
+  'Download a build for older CPUs (see releases for CPUs without AVX2/FMA), or build from source on this machine.' >&2
+exit 3
+`,
+		"truncated final hint line": `
+printf ' for CPUs without AVX2/FMA), or build from source on this machine.\n' >&2
+exit 4
+`,
+		"hint line without trailing period": `
+printf 'for CPUs without AVX2/FMA), or build from source on this machine\n' >&2
+exit 5
+`,
+	}
+	for name, body := range cases {
+		t.Run(name, func(t *testing.T) {
+			e := Engine{FFmpeg: script(t, fakeFFmpeg), CrispASR: script(t, body), Model: "/tmp/secret/model.bin", Prompt: "SECRET_PROMPT"}
+			_, _, _, err := e.Step(context.Background(), "in.mp3", 0, 90, func(string, int) {})
+			if !errors.Is(err, ErrUnsupportedCPU) {
+				t.Fatalf("err = %v, want ErrUnsupportedCPU", err)
+			}
+			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+				t.Fatalf("unexpected cancellation: %v", err)
+			}
+			msg := err.Error()
+			if !strings.Contains(msg, "指令集不兼容") {
+				t.Fatalf("message should describe incompatible instruction sets: %s", msg)
+			}
+			for _, leaked := range []string{"/tmp/secret/model.bin", "SECRET_PROMPT", "AVX2", "for CPUs without", "error: failed"} {
+				if strings.Contains(msg, leaked) {
+					t.Fatalf("error leaked %q: %s", leaked, msg)
+				}
+			}
+		})
+	}
+}
+
+func TestStepDoesNotTreatCPUInfoAsUnsupportedCPU(t *testing.T) {
+	const body = `
+printf '%s\n' \
+  'system_info: AVX2 = 1 | FMA = 1 | AVX512 = 0' \
+  'system_info: CPU flags: avx2 fma avx512f' \
+  'model not found' >&2
+exit 3
+`
+	e := Engine{FFmpeg: script(t, fakeFFmpeg), CrispASR: script(t, body), Model: "/secret/model.bin", Prompt: "SECRET_PROMPT"}
+	_, _, _, err := e.Step(context.Background(), "in.mp3", 0, 90, func(string, int) {})
+	if err == nil || errors.Is(err, ErrUnsupportedCPU) {
+		t.Fatalf("err = %v, must not be ErrUnsupportedCPU", err)
+	}
+	if !strings.Contains(err.Error(), "model not found") {
+		t.Fatalf("ordinary failure reason was lost: %v", err)
+	}
+}
+
+func TestStepDoesNotMisreadAVX2MentionsAsUnsupportedCPU(t *testing.T) {
+	cases := map[string]string{
+		"built without AVX2 only": `
+printf '%s\n' \
+  'CrispASR 0.8.54' \
+  'banner: this helper was built without AVX2 support' \
+  'error: model not found' >&2
+exit 3
+`,
+		"model path mentions AVX2": `
+printf 'error: cannot open /models/avx2/fma/model.bin: model not found\n' >&2
+exit 4
+`,
+		"subtitle mentions AVX2": `
+printf '1\n00:00:00,000 --> 00:00:01,000\nHow AVX2 and FMA work\n' >&2
+printf 'error: model not found\n' >&2
+exit 5
+`,
+		"banner says compiled for": `
+printf '%s\n' \
+  'CrispASR 0.8.54 (compiled for AVX2/FMA)' \
+  'error: model not found' >&2
+exit 6
+`,
+	}
+	for name, body := range cases {
+		t.Run(name, func(t *testing.T) {
+			e := Engine{FFmpeg: script(t, fakeFFmpeg), CrispASR: script(t, body), Model: "/models/avx2/fma/model.bin", Prompt: "SECRET_PROMPT"}
+			_, _, _, err := e.Step(context.Background(), "in.mp3", 0, 90, func(string, int) {})
+			if err == nil || errors.Is(err, ErrUnsupportedCPU) {
+				t.Fatalf("err = %v, must not be ErrUnsupportedCPU", err)
+			}
+			msg := err.Error()
+			if !strings.Contains(msg, "model not found") {
+				t.Fatalf("ordinary failure reason was lost: %s", msg)
+			}
+			if strings.Contains(msg, "How AVX2") || strings.Contains(msg, "/models/avx2") {
+				t.Fatalf("error leaked unrelated stderr: %s", msg)
+			}
+		})
+	}
+}
+
+func TestStepSuccessDoesNotTriggerUnsupportedCPU(t *testing.T) {
+	const body = `
+while [ $# -gt 0 ]; do case "$1" in -of) out="$2";; esac; shift; done
+printf 'error: this build was compiled for AVX2/FMA, but this CPU lacks: AVX2 (AVX2).\n' >&2
+printf '1\n00:00:00,000 --> 00:00:01,000\nHello\n' > "$out.srt"
+exit 0
+`
+	e := Engine{FFmpeg: script(t, fakeFFmpeg), CrispASR: script(t, body), Model: "m.bin"}
+	srt, _, _, err := e.Step(context.Background(), "in.mp3", 0, 90, func(string, int) {})
+	if err != nil || !strings.Contains(string(srt), "Hello") {
+		t.Fatalf("srt = %q, err = %v", srt, err)
+	}
+}
+
+func TestStepReadsLongLinesWithoutDeadlock(t *testing.T) {
+	const body = `
+while [ $# -gt 0 ]; do case "$1" in -of) out="$2";; esac; shift; done
+printf 'progress = 25%%\r'
+head -c 200000 /dev/zero | tr '\0' 'x' >&2
+printf 'for CPUs without AVX2/FMA), or build from source on this machine.\n' >&2
+exit 5
+`
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	e := Engine{FFmpeg: script(t, fakeFFmpeg), CrispASR: script(t, body), Model: "m.bin"}
+	_, _, _, err := e.Step(ctx, "in.mp3", 0, 90, func(string, int) {})
+	if errors.Is(err, context.DeadlineExceeded) {
+		t.Fatal("long stderr line deadlocked the reader")
+	}
+	if !errors.Is(err, ErrUnsupportedCPU) {
+		t.Fatalf("err = %v, want ErrUnsupportedCPU", err)
+	}
+}
+
+func TestStepKeepsOrdinaryFailureReasonBoundedAndRedacted(t *testing.T) {
+	const body = `
+printf '1\n00:00:00,000 --> 00:00:01,000\nSECRET_SUBTITLE\n' >&2
+printf 'error: SECRET_PROMPT /tmp/secret/model.bin ' >&2
+head -c 120000 /dev/zero | tr '\0' 'y' >&2
+printf ' failed to load\n' >&2
+exit 6
+`
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	e := Engine{FFmpeg: script(t, fakeFFmpeg), CrispASR: script(t, body), Model: "/tmp/secret/model.bin", Prompt: "SECRET_PROMPT"}
+	_, _, _, err := e.Step(ctx, "in.mp3", 0, 90, func(string, int) {})
+	if err == nil || errors.Is(err, ErrUnsupportedCPU) {
+		t.Fatalf("err = %v", err)
+	}
+	msg := err.Error()
+	if !strings.Contains(msg, "failed to load") {
+		t.Fatalf("failure reason was lost: %s", msg)
+	}
+	for _, leaked := range []string{"SECRET_SUBTITLE", "SECRET_PROMPT", "/tmp/secret/model.bin"} {
+		if strings.Contains(msg, leaked) {
+			t.Fatalf("error leaked %q: %s", leaked, msg)
+		}
+	}
+	if runes := []rune(msg); len(runes) > maxReasonRunes+64 {
+		t.Fatalf("error message is not bounded (%d runes): %q", len(runes), msg)
+	}
+}
+
+func TestStepCancellationBeatsUnsupportedCPUError(t *testing.T) {
+	const body = `
+printf 'error: this build was compiled for AVX2/FMA, but this CPU lacks: BMI2 (BMI2).\n' >&2
+while :; do :; done
+`
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	e := Engine{FFmpeg: script(t, fakeFFmpeg), CrispASR: script(t, body), Model: "m.bin"}
+	_, _, _, err := e.Step(ctx, "in.mp3", 0, 90, func(string, int) {})
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("err = %v, want context deadline", err)
+	}
+	if errors.Is(err, ErrUnsupportedCPU) {
+		t.Fatalf("cancellation must take priority: %v", err)
 	}
 }

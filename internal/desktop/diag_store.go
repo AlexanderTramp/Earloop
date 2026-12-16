@@ -225,7 +225,7 @@ type diagEvidence struct {
 }
 
 // diagEvidenceFor looks up one preset classification code. Unknown codes and
-// anything outside the two fixed tables yield no evidence.
+// anything outside the fixed preset tables yield no evidence.
 func diagEvidenceFor(code string) (diagEvidence, bool) {
 	code = strings.TrimSpace(code)
 	if !diagEvidenceCodeValid(code) {
@@ -235,6 +235,9 @@ func diagEvidenceFor(code string) (diagEvidence, bool) {
 		return ev, true
 	}
 	if ev, ok := diagSpeechEvidence[code]; ok && strings.TrimSpace(ev.Stage) != "" {
+		return ev, true
+	}
+	if ev, ok := diagSubtitleEvidence[code]; ok && strings.TrimSpace(ev.Stage) != "" {
 		return ev, true
 	}
 	return diagEvidence{}, false
@@ -277,6 +280,7 @@ func registerDiagEvidence(m map[string]diagEvidence) {
 func init() {
 	registerDiagEvidence(diagDownloadEvidence)
 	registerDiagEvidence(diagSpeechEvidence)
+	registerDiagEvidence(diagSubtitleEvidence)
 }
 
 // diagCodes is the exact classification-code whitelist used by the hooks and
@@ -285,7 +289,7 @@ func init() {
 // start-up.
 var diagCodes = map[string]bool{
 	"PLAY-OPEN": true, "PLAY-AUDIO": true, "PLAY-FAIL": true,
-	"SUB-FAIL": true, "SUB-PAUSED": true, "TR-FAIL": true,
+	"SUB-FAIL": true, "SUB-CPU": true, "SUB-PAUSED": true, "TR-FAIL": true,
 	"DL-COMP": true, "DL-DISK": true, "DL-NET": true, "DL-AUTH": true,
 	"DL-PARSE": true, "DL-FAIL": true, "DL-WRITE": true,
 }

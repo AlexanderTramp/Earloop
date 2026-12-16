@@ -6,7 +6,7 @@ import "github.com/egoist/mygo"
 // their version from the bundle that `mygo build` stamps; source and test
 // builds use this constant instead. TestFallbackAppVersionMatchesManifest
 // keeps the two in sync.
-const fallbackAppVersion = "1.1.19"
+const fallbackAppVersion = "1.1.20"
 
 // appVersion returns the version of the running app, so the about page, update
 // check and logs agree with the installed bundle.

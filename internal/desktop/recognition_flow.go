@@ -172,7 +172,11 @@ func (a *app) failRecognition(id string, err error) {
 		opID = a.diagHookStart("sub", diagHookSourceSubtitle)
 		a.diagHookRemember(opID, "subtitle:"+id, id)
 	}
-	a.diagHookStep(opID, "识别失败", "failed", diagHookCodeSubFail, diagHookDepRecognize, "")
+	code, dep := diagHookErrorCode(err)
+	if code != diagHookCodeSubCPU {
+		code, dep = diagHookCodeSubFail, diagHookDepRecognize
+	}
+	a.diagHookStep(opID, diagHookFailureStage(code, dep), "failed", code, dep, "")
 	a.diagHookRemember(opID, id, "subtitle:"+id)
 	a.reportError(fmt.Sprintf("语音转写中断：%s", err.Error()))
 	a.noteFailure(failureKey{taskSubtitle, id}, err.Error(), func() { a.queueRecognition(id) })

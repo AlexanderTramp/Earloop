@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -299,6 +300,171 @@ func TestDefaultAssetsAreComplete(t *testing.T) {
 	}
 	if len(DefaultAssets("windows", "arm64")) != len(DefaultAssets("linux", "amd64")) {
 		t.Error("platforms without built-in programs only have the models")
+	}
+}
+
+func TestUsesLegacyCrispASR(t *testing.T) {
+	cases := []struct {
+		avx2, fma bool
+		want      bool
+	}{
+		{true, true, false},
+		{true, false, true},
+		{false, true, true},
+		{false, false, true},
+	}
+	for _, tc := range cases {
+		if got := usesLegacyCrispASR("windows", "amd64", tc.avx2, tc.fma); got != tc.want {
+			t.Errorf("windows/amd64 avx2=%v fma=%v: got %v, want %v", tc.avx2, tc.fma, got, tc.want)
+		}
+		standard := defaultAssetsFor("windows", "amd64", true, true)[CrispASR]
+		selected := defaultAssetsFor("windows", "amd64", tc.avx2, tc.fma)[CrispASR]
+		if tc.want && selected.Dir == standard.Dir {
+			t.Errorf("avx2=%v fma=%v selected the standard build", tc.avx2, tc.fma)
+		}
+		if !tc.want && selected.Dir != standard.Dir {
+			t.Errorf("avx2=%v fma=%v did not keep the standard build", tc.avx2, tc.fma)
+		}
+	}
+	for _, platform := range []struct{ goos, goarch string }{
+		{"darwin", "amd64"},
+		{"darwin", "arm64"},
+		{"windows", "arm64"},
+		{"linux", "amd64"},
+	} {
+		if usesLegacyCrispASR(platform.goos, platform.goarch, false, false) {
+			t.Errorf("%s/%s must not select the Windows legacy build", platform.goos, platform.goarch)
+		}
+	}
+	if (runtime.GOOS != "windows" || runtime.GOARCH != "amd64") && UsesLegacyCrispASR() {
+		t.Fatal("UsesLegacyCrispASR must be false outside Windows amd64")
+	}
+}
+
+func TestLegacyCrispASRAsset(t *testing.T) {
+	legacy := crispASRWindowsAsset(true)
+	standard := crispASRWindowsAsset(false)
+	if len(legacy.URLs) != 1 || legacy.URLs[0] != "https://github.com/CrispStrobe/CrispASR/releases/download/v0.8.54/crispasr-windows-x86_64-cpu-legacy.zip" {
+		t.Fatalf("legacy URLs = %v", legacy.URLs)
+	}
+	if legacy.SHA256 != "0c2c7968e0a35d5919707933dfed2e334d94f371dd451556f74ee3ee1e29234d" {
+		t.Fatalf("legacy SHA256 = %q", legacy.SHA256)
+	}
+	if legacy.Size != 8899393 {
+		t.Fatalf("legacy size = %d", legacy.Size)
+	}
+	if legacy.Archive != Zip || !legacy.Whole || !legacy.Executable {
+		t.Fatalf("legacy archive = %+v", legacy)
+	}
+	if legacy.Entry != "crispasr-windows-x86_64-cpu-legacy/crispasr.exe" {
+		t.Fatalf("legacy entry = %q", legacy.Entry)
+	}
+	if legacy.Dir == "" || legacy.Dir == standard.Dir || standard.Dir != "crispasr-v0.8.54" {
+		t.Fatalf("legacy dir = %q, standard dir = %q", legacy.Dir, standard.Dir)
+	}
+	if standard.URLs[0] != "https://github.com/CrispStrobe/CrispASR/releases/download/v0.8.54/crispasr-windows-x86_64-cpu.zip" || standard.Entry != "crispasr-windows-x86_64-cpu/crispasr.exe" {
+		t.Fatalf("standard asset changed: %+v", standard)
+	}
+}
+
+func TestLegacyCrispASRInstallKeepsStandardCache(t *testing.T) {
+	legacyZip := zipOf(t, map[string]string{
+		"crispasr-windows-x86_64-cpu-legacy/crispasr.exe": "legacy-exe",
+		"crispasr-windows-x86_64-cpu-legacy/ggml.dll":     "dll",
+	})
+	standardZip := zipOf(t, map[string]string{
+		"crispasr-windows-x86_64-cpu/crispasr.exe": "standard-exe",
+		"crispasr-windows-x86_64-cpu/ggml.dll":     "dll",
+	})
+	s := server(t, map[string][]byte{"/legacy.zip": legacyZip, "/standard.zip": standardZip})
+
+	assets := defaultAssetsFor("windows", "amd64", false, false)
+	legacy := assets[CrispASR]
+	legacy.URLs = []string{s.URL + "/legacy.zip"}
+	legacy.SHA256 = sum(legacyZip)
+	// Never run a downloaded executable in a test.
+	legacy.Executable = false
+	assets[CrispASR] = legacy
+	m := manager(t, assets)
+
+	standard := crispASRWindowsAsset(false)
+	standardPath := filepath.Join(m.Dir, standard.Dir, filepath.FromSlash(standard.Entry))
+	if err := os.MkdirAll(filepath.Dir(standardPath), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(standardPath, []byte("standard-exe"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if p, ok := m.Find(CrispASR); ok {
+		t.Fatalf("legacy machine reused the standard install at %q", p)
+	}
+	path, err := m.Ensure(context.Background(), CrispASR, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantPath := filepath.Join(m.Dir, legacy.Dir, filepath.FromSlash(legacy.Entry))
+	if path != wantPath {
+		t.Fatalf("installed path = %q, want %q", path, wantPath)
+	}
+	dll := filepath.Join(m.Dir, legacy.Dir, "crispasr-windows-x86_64-cpu-legacy", "ggml.dll")
+	if data, err := os.ReadFile(dll); err != nil || string(data) != "dll" {
+		t.Fatalf("legacy archive neighbour = %q, %v", data, err)
+	}
+	if data, err := os.ReadFile(standardPath); err != nil || string(data) != "standard-exe" {
+		t.Fatalf("standard install was changed: %q, %v", data, err)
+	}
+	if again, err := m.Ensure(context.Background(), CrispASR, nil); err != nil || again != wantPath {
+		t.Fatalf("second Ensure = %q, %v", again, err)
+	}
+
+	// A machine that needs the standard build likewise ignores a legacy cache.
+	standardAssets := defaultAssetsFor("windows", "amd64", true, true)
+	standardAsset := standardAssets[CrispASR]
+	standardAsset.URLs = []string{s.URL + "/standard.zip"}
+	standardAsset.SHA256 = sum(standardZip)
+	standardAsset.Executable = false
+	standardAssets[CrispASR] = standardAsset
+	other := manager(t, standardAssets)
+	legacyPath := filepath.Join(other.Dir, legacy.Dir, filepath.FromSlash(legacy.Entry))
+	if err := os.MkdirAll(filepath.Dir(legacyPath), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(legacyPath, []byte("legacy-exe"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if p, ok := other.Find(CrispASR); ok {
+		t.Fatalf("standard machine reused the legacy install at %q", p)
+	}
+	path, err = other.Ensure(context.Background(), CrispASR, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantPath = filepath.Join(other.Dir, standardAsset.Dir, filepath.FromSlash(standardAsset.Entry))
+	if path != wantPath {
+		t.Fatalf("standard installed path = %q, want %q", path, wantPath)
+	}
+	if data, err := os.ReadFile(legacyPath); err != nil || string(data) != "legacy-exe" {
+		t.Fatalf("legacy install was changed: %q, %v", data, err)
+	}
+}
+
+func TestLegacyCrispASRRejectsBadChecksum(t *testing.T) {
+	legacyZip := zipOf(t, map[string]string{
+		"crispasr-windows-x86_64-cpu-legacy/crispasr.exe": "legacy-exe",
+	})
+	s := server(t, map[string][]byte{"/legacy.zip": legacyZip})
+	assets := defaultAssetsFor("windows", "amd64", false, false)
+	legacy := assets[CrispASR]
+	legacy.URLs = []string{s.URL + "/legacy.zip"}
+	legacy.SHA256 = strings.Repeat("0", 64)
+	legacy.Executable = false
+	assets[CrispASR] = legacy
+	m := manager(t, assets)
+	if _, err := m.Ensure(context.Background(), CrispASR, nil); err == nil || !strings.Contains(err.Error(), "校验失败") {
+		t.Fatalf("err = %v", err)
+	}
+	if _, ok := m.Find(CrispASR); ok {
+		t.Fatal("a rejected legacy download was installed")
 	}
 }
 

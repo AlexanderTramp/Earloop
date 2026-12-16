@@ -21,7 +21,10 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync/atomic"
 	"time"
+
+	"golang.org/x/sys/cpu"
 
 	"earloop/internal/netx"
 	"earloop/internal/subprocess"
@@ -78,6 +81,10 @@ type Manager struct {
 	// SearchDirs are checked after PATH, because a macOS app starts with a
 	// minimal PATH that lacks Homebrew.
 	SearchDirs []string
+	// legacyCrispASR remembers that the standard Windows CrispASR failed on
+	// this CPU, so later lookups use the compatible build without changing
+	// Assets while other jobs may read it.
+	legacyCrispASR atomic.Bool
 }
 
 // NewManager returns a manager with the built-in assets for this machine.
@@ -135,9 +142,23 @@ func bunAsset(platform, sha, program string, size int64) Asset {
 	}
 }
 
+// UsesLegacyCrispASR reports whether this Windows amd64 machine needs the
+// CPU-compatible CrispASR build because AVX2 or FMA is unavailable.
+func UsesLegacyCrispASR() bool {
+	return usesLegacyCrispASR(runtime.GOOS, runtime.GOARCH, cpu.X86.HasAVX2, cpu.X86.HasFMA)
+}
+
+func usesLegacyCrispASR(goos, goarch string, avx2, fma bool) bool {
+	return goos == "windows" && goarch == "amd64" && (!avx2 || !fma)
+}
+
 // DefaultAssets lists what can be installed on the given platform. The
 // checksums pin the exact files that were tested.
 func DefaultAssets(goos, goarch string) map[string]Asset {
+	return defaultAssetsFor(goos, goarch, cpu.X86.HasAVX2, cpu.X86.HasFMA)
+}
+
+func defaultAssetsFor(goos, goarch string, avx2, fma bool) map[string]Asset {
 	assets := map[string]Asset{
 		"model:base":           modelAsset("ggml-base-q5_1.bin", "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898", 59707625),
 		"model:small":          modelAsset("ggml-small-q5_1.bin", "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb", 190085487),
@@ -180,7 +201,7 @@ func DefaultAssets(goos, goarch string) map[string]Asset {
 		addMacTools(assets, goarch)
 	case "windows":
 		if goarch == "amd64" {
-			addWindowsTools(assets)
+			addWindowsTools(assets, usesLegacyCrispASR(goos, goarch, avx2, fma))
 		}
 	}
 	addSherpaRuntime(assets, goos, goarch)
@@ -263,7 +284,7 @@ func addMacTools(assets map[string]Asset, goarch string) {
 }
 
 // addWindowsTools adds the helper programs for Windows on x86-64.
-func addWindowsTools(assets map[string]Asset) {
+func addWindowsTools(assets map[string]Asset, legacyCrispASR bool) {
 	assets[YtDlp] = Asset{
 		URLs:         []string{"https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe"},
 		ChecksumURL:  "https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS",
@@ -278,11 +299,61 @@ func addWindowsTools(assets map[string]Asset) {
 		Archive: Zip, Dir: "ffmpeg-7.1.1", Entry: "ffmpeg-7.1.1-essentials_build/bin/ffmpeg.exe", Check: []string{"-version"}, Executable: true, Size: 92234348,
 		System: []string{"ffmpeg"},
 	}
-	assets[CrispASR] = Asset{
+	assets[CrispASR] = crispASRWindowsAsset(legacyCrispASR)
+}
+
+func crispASRWindowsAsset(legacy bool) Asset {
+	if legacy {
+		return Asset{
+			URLs:    []string{"https://github.com/CrispStrobe/CrispASR/releases/download/v0.8.54/crispasr-windows-x86_64-cpu-legacy.zip"},
+			SHA256:  "0c2c7968e0a35d5919707933dfed2e334d94f371dd451556f74ee3ee1e29234d",
+			Archive: Zip, Whole: true, Dir: "crispasr-v0.8.54-cpu-legacy", Entry: "crispasr-windows-x86_64-cpu-legacy/crispasr.exe", Check: []string{"--version"}, Executable: true, Size: 8899393,
+		}
+	}
+	return Asset{
 		URLs:    []string{"https://github.com/CrispStrobe/CrispASR/releases/download/v0.8.54/crispasr-windows-x86_64-cpu.zip"},
 		SHA256:  "7bfb1f91babc278032235b9210c2b867f6968152b70a9eccc615db488a8a6c1e",
 		Archive: Zip, Whole: true, Dir: "crispasr-v0.8.54", Entry: "crispasr-windows-x86_64-cpu/crispasr.exe", Check: []string{"--version"}, Executable: true, Size: 9480964,
 	}
+}
+
+// isDefaultStandardWindowsCrispASR reports whether a is the default Windows
+// amd64 standard build, the only asset the runtime fallback may replace.
+func isDefaultStandardWindowsCrispASR(a Asset) bool {
+	standard := crispASRWindowsAsset(false)
+	return a.Dir == standard.Dir && a.Entry == standard.Entry &&
+		a.Archive == standard.Archive && a.Whole == standard.Whole
+}
+
+// CanFallbackCrispASR reports whether the configured CrispASR is the default
+// Windows standard build that may switch to the compatible build at runtime.
+func (m *Manager) CanFallbackCrispASR() bool {
+	a, ok := m.Assets[CrispASR]
+	return ok && isDefaultStandardWindowsCrispASR(a)
+}
+
+// SwitchToLegacyCrispASR records that the default Windows standard CrispASR
+// failed on this CPU. It leaves Assets untouched; lookups resolve the
+// compatible asset from a local copy instead. It returns false for any other
+// asset.
+func (m *Manager) SwitchToLegacyCrispASR() bool {
+	a, ok := m.Assets[CrispASR]
+	if !ok || !isDefaultStandardWindowsCrispASR(a) {
+		return false
+	}
+	m.legacyCrispASR.Store(true)
+	return true
+}
+
+func (m *Manager) asset(name string) (Asset, bool) {
+	a, ok := m.Assets[name]
+	if !ok {
+		return Asset{}, false
+	}
+	if name == CrispASR && m.legacyCrispASR.Load() && isDefaultStandardWindowsCrispASR(a) {
+		return crispASRWindowsAsset(true), true
+	}
+	return a, true
 }
 
 // ErrUnsupported means the asset cannot be installed on this platform.
@@ -295,10 +366,14 @@ func (m *Manager) path(a Asset) string {
 // Find returns the path of an installed asset: a copy already on the machine
 // first, then the app's own. The bool is false when neither exists.
 func (m *Manager) Find(name string) (string, bool) {
-	a, ok := m.Assets[name]
+	a, ok := m.asset(name)
 	if !ok {
 		return "", false
 	}
+	return m.findAsset(a)
+}
+
+func (m *Manager) findAsset(a Asset) (string, bool) {
 	for _, program := range a.System {
 		if p, err := exec.LookPath(program); err == nil {
 			return p, true
@@ -325,12 +400,12 @@ func (m *Manager) Managed(name string) bool {
 // Ensure returns the path of name, downloading and verifying it first when it
 // is not installed.
 func (m *Manager) Ensure(ctx context.Context, name string, progress Progress) (string, error) {
-	if p, ok := m.Find(name); ok {
-		return p, nil
-	}
-	a, ok := m.Assets[name]
+	a, ok := m.asset(name)
 	if !ok {
 		return "", fmt.Errorf("%s：%w", name, ErrUnsupported)
+	}
+	if p, ok := m.findAsset(a); ok {
+		return p, nil
 	}
 	if err := m.install(ctx, a, name, progress); err != nil {
 		return "", fmt.Errorf("安装 %s 失败：%w", strings.TrimPrefix(name, "model:"), err)

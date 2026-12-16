@@ -44,6 +44,7 @@ type retranscribeJob struct {
 	status     string
 	segments   []study.Segment
 	mapping    map[string]string
+	diagID     string
 }
 
 func retranscribeLanguageIndex(language string) int {
@@ -106,13 +107,18 @@ func (a *app) startRetranscription() {
 	}
 	a.playWhenReady = false
 	language := a.retr.language
+	opID := a.diagHookStart("sub", diagHookSourceSubtitle)
+	a.diagHookRemember(opID, "subtitle:"+item.Episode.ID, item.Episode.ID)
 	ctx, cancel := context.WithCancel(withPrefs(context.Background(), a.prefs))
+	ctx = diagHookWithOp(ctx, opID)
 	job := &retranscribeJob{
 		cancel: cancel, basis: basis, media: item.Episode.MediaPath, language: language,
-		running: true, status: "正在准备语音识别…",
+		running: true, status: "正在准备语音识别…", diagID: opID,
 	}
 	a.retr.job = job
+	tracker := &diagStageTracker{}
 	report := a.progressReporter(func(text string) {
+		tracker.step(a, opID, text)
 		a.retranscriptionProgress(job, text)
 	})
 	var (
@@ -142,6 +148,24 @@ func (a *app) finishRetranscription(job *retranscribeJob, segments []study.Segme
 	if job.cancel != nil {
 		job.cancel()
 		job.cancel = nil
+	}
+	if job.diagID != "" {
+		switch {
+		case job.cancelled || errors.Is(runErr, context.Canceled):
+			a.diagHookStep(job.diagID, diagHookStageCancelled, "cancelled", "", "", "")
+		case runErr != nil:
+			code, dep := diagHookErrorCode(runErr)
+			// The generic fallback is an ordinary recognition failure; retain
+			// CPU and component-download classifications.
+			if code == diagHookCodeDlFail {
+				code, dep = diagHookCodeSubFail, diagHookDepRecognize
+			}
+			a.diagHookStep(job.diagID, diagHookFailureStage(code, dep), "failed", code, dep, "")
+		case len(segments) == 0:
+			a.diagHookStep(job.diagID, "识别失败", "failed", diagHookCodeSubFail, diagHookDepRecognize, "")
+		default:
+			a.diagHookStep(job.diagID, "已生成", "ok", "", "", "")
+		}
 	}
 	if a.retr.job != job {
 		return
@@ -291,6 +315,9 @@ func (a *app) applyRetranscription() {
 	a.loadGrammarNotes(item.Episode)
 	if intent == intentFull {
 		a.queueTranslation(id)
+	}
+	if job.diagID != "" {
+		a.diagHookStep(job.diagID, diagHookStageDone, "ok", "", "", "")
 	}
 	a.retr.job = nil
 	a.retr.open = false
