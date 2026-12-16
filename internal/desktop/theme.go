@@ -193,6 +193,15 @@ func cardSurface(c *ui.Context) ui.Element {
 // divider is a one pixel rule spanning the available width.
 func divider(c *ui.Context) { ui.Box(c).FillWidth().Height(1).Background(line) }
 
+// insetDivider is the rule between the rows of a card: it stops space4 short
+// of both edges, aligned with the rows' text, so the card's corners stay
+// clear of it. Page and toolbar rules keep divider, which spans the width.
+func insetDivider(c *ui.Context) {
+	ui.Column(c).FillWidth().Padding(0, space4).Children(func() {
+		ui.Box(c).FillWidth().Height(1).Background(line)
+	})
+}
+
 func caption(c *ui.Context, s string) ui.Element {
 	return ui.Text(c, s).FontSize(fontCaption).TextColor(muted)
 }

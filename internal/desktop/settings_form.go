@@ -61,7 +61,7 @@ func settingsSectionWith(c *ui.Context, heading string, trailing, rows func()) {
 	})
 }
 
-// settingsItem 渲染卡片里的一项：带内边距，并在上一项之后画分隔线。不在卡片里时
+// settingsItem 渲染卡片里的一项：带内边距，并在上一项之后画缩进分隔线。不在卡片里时
 // 原样渲染 body，所以设置项可以在卡片以外复用。
 func settingsItem(c *ui.Context, body func()) {
 	if settingsCardRows < 0 {
@@ -69,39 +69,43 @@ func settingsItem(c *ui.Context, body func()) {
 		return
 	}
 	if settingsCardRows > 0 {
-		divider(c)
+		insetDivider(c)
 	}
 	settingsCardRows++
 	ui.Column(c).FillWidth().Padding(space3, space4).Gap(space2).Children(body)
 }
 
-// settingsRaw 渲染卡片里自带内边距的一项（整行可点的列表行）：只画分隔线，不加内边距。
+// settingsRaw 渲染卡片里自带内边距的一项（整行可点的列表行）：只画缩进分隔线，不加内边距。
 func settingsRaw(c *ui.Context, body func()) {
 	if settingsCardRows < 0 {
 		body()
 		return
 	}
 	if settingsCardRows > 0 {
-		divider(c)
+		insetDivider(c)
 	}
 	settingsCardRows++
 	ui.Column(c).FillWidth().Children(body)
 }
 
 // settingsRowButton 渲染卡片里整行可点的一项：悬停、按下和选中时换底色；first 为
-// false 时，顶部画一条细线与上一行隔开。
+// false 时，顶部画一条缩进细线与上一行隔开，线与行内文字对齐、不到卡片两边。
 func settingsRowButton(c *ui.Context, label string, selected, first bool, body func()) ui.Element {
-	b := ui.ButtonBase(c).FillWidth().Padding(space3, space4).Label(label)
-	if !first {
-		b.BorderWidth(1, 0, 0, 0).BorderColor(line)
-	}
+	b := ui.ButtonBase(c).FillWidth().Label(label)
 	switch {
 	case b.Pressed():
 		b.Background(pressed)
 	case selected || b.Hovered():
 		b.Background(well)
 	}
-	return b.Children(body)
+	return b.Children(func() {
+		ui.Column(c).FillWidth().Children(func() {
+			if !first {
+				insetDivider(c)
+			}
+			ui.Column(c).FillWidth().Padding(space3, space4).Children(body)
+		})
+	})
 }
 
 // settingsNote 在卡片里渲染一行说明文字，作为独立的一项。

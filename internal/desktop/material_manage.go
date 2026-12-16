@@ -112,7 +112,7 @@ func (a *app) manageGroupCard(c *ui.Context, ed *groupEditorState) {
 			ui.Scroll(c.Key("group-manage-list")).FillWidth().MaxHeight(groupListMaxHeight).Children(func() {
 				for i, g := range a.groups {
 					if i > 0 {
-						divider(c)
+						insetDivider(c)
 					}
 					id, name := g.ID, g.Name
 					switch {
@@ -126,7 +126,7 @@ func (a *app) manageGroupCard(c *ui.Context, ed *groupEditorState) {
 				}
 			})
 		}
-		divider(c)
+		insetDivider(c)
 		a.manageGroupNewRow(c, ed)
 	})
 }

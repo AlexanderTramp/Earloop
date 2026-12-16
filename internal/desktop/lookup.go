@@ -137,24 +137,30 @@ func (a *app) englishLine(c *ui.Context, scope string, seg study.Segment, style 
 			wordIndex++
 			key := fmt.Sprintf("word-%s-%s-%d", scope, seg.ID, i)
 			if !lookup {
-				karaokeWord(ui.Text(c.Key(key), part.Text), index, karaoke)
+				word := ui.Text(c.Key(key), part.Text)
+				karaokeWord(word, index, karaoke)
+				hugPunctuation(word, parts, i, karaoke)
 				continue
 			}
 			open := a.lookup.target != nil && a.lookup.target.key == key
 			word := ui.Text(c.Key(key), part.Text).Cursor(ui.CursorPointer)
 			karaokeWord(word, index, karaoke)
+			hugPunctuation(word, parts, i, karaoke)
 			_, saved := book.Words[part.Lemma]
 			_, known := book.Known[part.Lemma]
+			// The word being read keeps its capsule: a saved or hovered word
+			// takes the same rounded shape, but neither covers the reading.
+			reading := index == karaoke
 			switch {
 			case open:
-				word.Background(accent).TextColor(onAccent)
-			case saved:
-				word.Background(pressed)
+				word.Background(accent).TextColor(onAccent).Radius(radiusControl)
+			case saved && !reading:
+				word.Background(pressed).Radius(radiusControl)
 			case part.New && a.prefs.MarkNew && !known:
 				word.DottedUnderline().DecorationColor(ink)
 			}
-			if !open && word.Hovered() {
-				word.Background(well)
+			if !open && !reading && word.Hovered() {
+				word.Background(well).Radius(radiusControl)
 			}
 			if word.Clicked() {
 				a.openWord(key, part.Text, seg)
@@ -168,23 +174,44 @@ func (a *app) englishLine(c *ui.Context, scope string, seg study.Segment, style 
 	})
 }
 
+// hugPunctuation drops the right-hand room karaokeWord reserved for a word
+// that punctuation follows, so the mark keeps hugging the word (or its
+// capsule) instead of floating a padding's width away from it.
+func hugPunctuation(word ui.Element, parts []dict.Part, i int, karaoke int) {
+	if karaoke < 0 || i+1 >= len(parts) {
+		return
+	}
+	if next := parts[i+1]; !next.Word && strings.TrimSpace(next.Text) != "" {
+		word.Padding(0, 0, 0, karaokeWordPadding)
+	}
+}
+
 // karaokeUpcoming is how much of the text colour a word still to come keeps.
 // The muted colour was too close to the text colour to tell the two apart at a
 // glance; this fades the word towards the page instead, in any palette.
 const karaokeUpcoming float32 = .4
 
+// karaokeWordPadding is the room reserved at both sides of every word of
+// the sentence being read. It is there whether or not the word is the one
+// being said, so the capsule never takes room when it appears and the line
+// does not shift as it moves; the padding is also the capsule's own
+// breathing room and the gap that keeps it clear of the words around it.
+const karaokeWordPadding float32 = 5
+
 // karaokeWord colours a word by how far the sentence has been read: words
-// already said keep the text colour, the one being said is highlighted, and
-// those still to come are faded. The colour eases over a moment, so the voice
-// seems to sweep across the line.
+// already said keep the text colour, those still to come are faded, and the
+// one being said sits in a rounded accent capsule with white text, so it
+// reads at a glance on the canvas and on the current sentence's tint alike.
+// The colour eases over a moment, so the voice seems to sweep across the
+// line.
 func karaokeWord(word ui.Element, index, current int) {
 	if current < 0 {
 		return
 	}
-	word.Transition(colorTransition)
+	word.Transition(colorTransition).Padding(0, karaokeWordPadding)
 	switch {
 	case index == current:
-		word.Background(well).TextColor(ink)
+		word.Background(accent).TextColor(onAccent).Radius(radiusControl)
 	case index < current:
 		word.TextColor(ink)
 	default:

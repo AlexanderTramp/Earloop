@@ -87,6 +87,75 @@ func TestKaraokeReadAndUnreadWordsDiffer(t *testing.T) {
 	}
 }
 
+// The word being read wears a rounded accent capsule: it fills behind the
+// word, wider than the glyphs, with its corners cut, so it has a clear edge
+// on the canvas and on the current sentence's tint.
+func TestKaraokeCurrentWordWearsARoundedCapsule(t *testing.T) {
+	a := studyApp(t)
+	a.prefs.Lookup = true // each word is its own element
+	a.setMode(study.Watch)
+	tt := ui.NewTester(a.view, 1340, 900)
+	tt.Frame()
+	seg := a.segment()
+	half := seconds(seg.Start + (seg.End-seg.Start)/2)
+	a.player.Seek(half)
+	a.player.Play()
+	for deadline := time.Now().Add(5 * time.Second); a.player.Position() < half && time.Now().Before(deadline); {
+		time.Sleep(10 * time.Millisecond)
+	}
+	a.player.Pause()
+	a.seekSettles = time.Time{}
+	tt.Frame()
+	tt.Advance(200 * time.Millisecond)
+	tt.Frame()
+	index := a.karaokeWordIndex(seg)
+	words := strings.Fields(seg.Text)
+	if index < 0 || index >= len(words) {
+		t.Fatalf("no word is being read: index %d of %q", index, seg.Text)
+	}
+	word, ok := tt.Find(strings.TrimRight(words[index], ".,!?"))
+	if !ok {
+		t.Fatalf("the word being read is missing: %v", tt.Texts())
+	}
+	img := tt.Image()
+	minX, minY, maxX, maxY, count := 1<<30, 1<<30, -1, -1, 0
+	for y := max(int(word.Y)-8, 0); y < min(int(word.Y+word.H)+8, img.Bounds().Max.Y); y++ {
+		for x := max(int(word.X)-10, 0); x < min(int(word.X+word.W)+10, img.Bounds().Max.X); x++ {
+			if !near(img.At(x, y), accent, 8) {
+				continue
+			}
+			count++
+			minX, minY, maxX, maxY = min(minX, x), min(minY, y), max(maxX, x), max(maxY, y)
+		}
+	}
+	if count < 40 {
+		t.Fatalf("the word being read has no accent capsule: %d accent pixels around %q", count, words[index])
+	}
+	if float32(maxX-minX+1) < word.W-2 {
+		t.Fatalf("the capsule is %d px wide, narrower than the word's reserved %.0f px", maxX-minX+1, word.W)
+	}
+	// The capsule keeps clear of its neighbours: every word of the sentence
+	// reserves the same side room, so a gap remains on both sides.
+	if index+1 < len(words) {
+		if next, ok := tt.Find(strings.TrimRight(words[index+1], ".,!?")); ok && float32(maxX) > next.X-3 {
+			t.Fatalf("the capsule ends at %d, touching the next word at %.0f", maxX, next.X)
+		}
+	}
+	if index > 0 {
+		if prev, ok := tt.Find(strings.TrimRight(words[index-1], ".,!?")); ok && float32(minX) < prev.X+prev.W+3 {
+			t.Fatalf("the capsule starts at %d, touching the previous word ending at %.0f", minX, prev.X+prev.W)
+		}
+	}
+	midY := (minY + maxY) / 2
+	if !near(img.At(minX+1, midY), accent, 8) {
+		t.Fatal("the capsule's left edge is not filled at its middle")
+	}
+	if near(img.At(minX, minY), accent, 8) || near(img.At(maxX, minY), accent, 8) {
+		t.Fatal("the capsule's top corners are square, not rounded")
+	}
+	saveScreenshot(t, tt, "karaoke-capsule", [2]int{1340, 900})
+}
+
 // The sentence list and the caption follow the voice too, and a paused
 // sentence keeps how far it was read.
 func TestKaraokeShowsInTheListAndTheCaption(t *testing.T) {
