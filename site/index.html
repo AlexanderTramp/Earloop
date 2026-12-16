@@ -56,7 +56,7 @@
   <main id="main">
     <div class="hero">
       <div class="wrap">
-        <a class="edition" href="#changelog">Earloop <span data-version>1.1.24</span> ↗</a>
+        <a class="edition" href="#changelog">Earloop <span data-version>1.1.25</span> ↗</a>
         <h1><span>逐句<em>听<svg class="listen" aria-hidden="true" viewBox="0 0 60 18">
           <path d="M6 8v2"/><path d="M12 6v6"/><path d="M18 3v12"/><path d="M24 6v6"/><path d="M30 1.5v15"/><path d="M36 4v10"/><path d="M42 6v6"/><path d="M48 5v8"/><path d="M54 8v2"/>
         </svg></em>，</span><span>逐句<em>说<svg class="speak" aria-hidden="true" viewBox="0 0 60 18">
@@ -257,17 +257,17 @@
           <article>
             <h3>macOS · Apple 芯片</h3>
             <p>磁盘映像（.dmg）。打开后把 Earloop 拖进「应用程序」。</p>
-            <a class="btn btn-primary" data-installer="macos-arm64.dmg" aria-label="下载 Apple 芯片 安装包" href="https://github.com/AlexanderTramp/Earloop/releases/download/v1.1.24/Earloop-1.1.24-macos-arm64.dmg"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>下载</a>
+            <a class="btn btn-primary" data-installer="macos-arm64.dmg" aria-label="下载 Apple 芯片 安装包" href="https://github.com/AlexanderTramp/Earloop/releases/download/v1.1.25/Earloop-1.1.25-macos-arm64.dmg"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>下载</a>
           </article>
           <article>
             <h3>macOS · Intel</h3>
             <p>磁盘映像（.dmg）。打开后把 Earloop 拖进「应用程序」。</p>
-            <a class="btn btn-outline" data-installer="macos-x86_64.dmg" aria-label="下载 Intel 安装包" href="https://github.com/AlexanderTramp/Earloop/releases/download/v1.1.24/Earloop-1.1.24-macos-x86_64.dmg"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>下载</a>
+            <a class="btn btn-outline" data-installer="macos-x86_64.dmg" aria-label="下载 Intel 安装包" href="https://github.com/AlexanderTramp/Earloop/releases/download/v1.1.25/Earloop-1.1.25-macos-x86_64.dmg"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>下载</a>
           </article>
           <article>
             <h3>Windows 10 / 11 · 64 位</h3>
             <p>安装程序（.exe）。运行后按提示安装。</p>
-            <a class="btn btn-outline" data-installer="windows-x86_64-setup.exe" aria-label="下载 Windows 安装包" href="https://github.com/AlexanderTramp/Earloop/releases/download/v1.1.24/Earloop-1.1.24-windows-x86_64-setup.exe"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>下载</a>
+            <a class="btn btn-outline" data-installer="windows-x86_64-setup.exe" aria-label="下载 Windows 安装包" href="https://github.com/AlexanderTramp/Earloop/releases/download/v1.1.25/Earloop-1.1.25-windows-x86_64-setup.exe"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>下载</a>
           </article>
         </div>
         <p class="fine">macOS 首次打开未签名安装包时会被系统拦截。进入「系统设置 → 隐私与安全性」，在页面下方点击「仍要打开」，输入本机密码后即可使用。项目暂未购买 Apple Developer 账号进行签名和公证，应用是开源的。</p>
@@ -282,8 +282,13 @@
           <p>按发布日期查看新功能、改进与修复。<br><a href="https://github.com/AlexanderTramp/Earloop/releases">全部版本与校验文件 ↗</a></p>
         </div>
         <ol class="timeline">
+          <li id="v1.1.25">
+            <h3><a href="https://github.com/AlexanderTramp/Earloop/releases/tag/v1.1.25">1.1.25</a><span class="latest">最新</span><time datetime="2026-12-16">2026年12月16日</time></h3>
+            <h4>改进</h4>
+            <ul><li>逐词跟读覆盖数字与句末词：像 8 这样的数字也会随朗读进度高亮，主字幕与句子列表共用同一套朗读分词，句子的最后一个词不再漏高亮；非词形的内容只跟读、不打开词卡。</li></ul>
+          </li>
           <li id="v1.1.24">
-            <h3><a href="https://github.com/AlexanderTramp/Earloop/releases/tag/v1.1.24">1.1.24</a><span class="latest">最新</span><time datetime="2026-12-16">2026年12月16日</time></h3>
+            <h3><a href="https://github.com/AlexanderTramp/Earloop/releases/tag/v1.1.24">1.1.24</a><time datetime="2026-12-16">2026年12月16日</time></h3>
             <h4>改进</h4>
             <ul><li>正在播放的词改为圆角玫红胶囊（白字），两侧与前后词留有距离，在白色页面和当前句的玫红浅底上都有清楚边界，胶囊移动时整行不移位；已收藏与悬停的词用同一圆角形状。</li><li>设置、分组管理等卡片内的分割线改为与行内文字对齐的缩进线，不再通到卡片两边；设置页各行间距统一，组件名称与状态的字号字重对齐。</li><li>节目详情页的单集列表改为独立卡片：圆角封面、柔和投影、卡与卡之间和筛选栏下方留白，标签改为小胶囊；已下载的单集显示学习进度条和打开入口，视频网格卡同步使用卡面，封面圆角与卡片圆角同心。</li></ul>
           </li>
