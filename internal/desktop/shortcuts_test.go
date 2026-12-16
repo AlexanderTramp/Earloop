@@ -119,6 +119,33 @@ func TestPlaybackShortcutsPressButtons(t *testing.T) {
 	}
 }
 
+// The back button is an icon square, and its shortcut leaves the study
+// page — but an Escape that closes an open menu leaves the page alone.
+func TestBackButtonAndShortcut(t *testing.T) {
+	a := studyApp(t)
+	tt := newTester(a, 1340, 900)
+	tt.Frame()
+	back, ok := tt.Find("返回")
+	if !ok || back.W != backButtonWidth || back.H != heightLarge {
+		t.Fatalf("the back button must be an icon square: %+v, %v", back, ok)
+	}
+	tt.Key(0, ui.KeyP)
+	tt.Frame()
+	tt.Key(0, ui.KeyEscape)
+	tt.Frame()
+	if a.page == pageStudy && a.openMenus["rate"] != nil && *a.openMenus["rate"] {
+		t.Fatal("Escape must close the open menu first")
+	}
+	if a.page != pageStudy {
+		t.Fatal("Escape with a menu open must not leave the study page")
+	}
+	tt.Key(0, ui.KeyEscape)
+	tt.Frame()
+	if a.page == pageStudy {
+		t.Fatal("Escape must leave the study page")
+	}
+}
+
 // On the settings page a row's button waits for a key and stores the press;
 // a combo in use is refused and said so.
 func TestSettingsCaptureShortcut(t *testing.T) {

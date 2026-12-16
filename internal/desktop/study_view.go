@@ -133,6 +133,9 @@ func (a *app) posterNotice(c *ui.Context) {
 // studyPage follows the layout of a video page: a title bar, the video with
 // its controls laid over it and the caption below, and a sentence list.
 func (a *app) studyPage(c *ui.Context) {
+	if a.shortcutPressed(c, scBack) && !a.anyMenuOpen() {
+		a.leaveStudy()
+	}
 	if a.opening != nil {
 		a.openingPage(c)
 		return
@@ -161,7 +164,7 @@ func (a *app) studyPage(c *ui.Context) {
 func (a *app) studyHeader(c *ui.Context) {
 	ep := a.item().Episode
 	ui.Row(c.Key("study-header")).FillWidth().Height(topBarHeight).Shrink(0).Gap(space3).AlignItems(ui.Center).DragWindow().Children(func() {
-		if backButton(c, "back", "返回").Clicked() {
+		if a.withShortcut(backButton(c, "back", "返回"), scBack, "返回").Clicked() {
 			a.leaveStudy()
 		}
 		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {

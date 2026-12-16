@@ -29,13 +29,22 @@ func button(c *ui.Context, key, label, name string, style buttonStyle) ui.Elemen
 	return buttonWith(c, key, label, name, style, false)
 }
 
-const backButtonWidth float32 = 56
+// backButtonWidth is the side of the square back button.
+const backButtonWidth float32 = heightLarge
 
-// backButton is the shared navigation control. The accessible name can
-// identify the destination without changing the visible label or size.
+// backButton is the shared navigation control: a back arrow in an outlined
+// square. The accessible name and the tooltip identify the destination.
 func backButton(c *ui.Context, key, destination string) ui.Element {
-	return button(c, key, "返回", "", secondaryButton).
-		Size(backButtonWidth, heightLarge).Center().Shrink(0).Label(destination).Tooltip(destination)
+	b := ui.ButtonBase(c.Key(key)).Label(destination).Size(backButtonWidth, heightLarge).Radius(radiusControl).Border(1, line).TextColor(ink).Shrink(0)
+	if b.Hovered() {
+		b.Background(well)
+	}
+	if b.Pressed() {
+		b.Background(pressed)
+	}
+	b.Tooltip(destination)
+	b.Children(func() { icon(c, "back", 18) })
+	return b
 }
 
 // buttonAnswer is what a button says for a moment after its action: the label

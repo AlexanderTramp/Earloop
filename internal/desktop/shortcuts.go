@@ -10,6 +10,7 @@ import (
 
 // Playback action ids, as stored in preferences.Shortcuts.
 const (
+	scBack       = "back"
 	scPlay       = "play"
 	scPrevious   = "previous"
 	scNext       = "next"
@@ -38,6 +39,7 @@ type playbackAction struct {
 // bar under it, in the order they stand there. The task area's own buttons
 // are not here: 跟读录音 keeps its fixed R and S.
 var playbackActions = []playbackAction{
+	{scBack, "返回", "back", "escape"},
 	{scPrevious, "上一句", "previous", "left"},
 	{scPlay, "播放 / 暂停", "play", "space"},
 	{scNext, "下一句", "next", "right"},
@@ -61,7 +63,8 @@ type keyCombo struct {
 // shortcutKeys are the keys a shortcut may use, by their stored name.
 var shortcutKeys = func() map[string]ui.Key {
 	m := map[string]ui.Key{
-		"space": ui.KeySpace, "enter": ui.KeyEnter, "left": ui.KeyLeft, "right": ui.KeyRight,
+		"escape": ui.KeyEscape,
+		"space":  ui.KeySpace, "enter": ui.KeyEnter, "left": ui.KeyLeft, "right": ui.KeyRight,
 		"up": ui.KeyUp, "down": ui.KeyDown, "minus": ui.KeyMinus, "equal": ui.KeyEqual,
 		"comma": ui.KeyComma, "period": ui.KeyPeriod, "slash": ui.KeySlash,
 		"semicolon": ui.KeySemicolon, "quote": ui.KeyQuote, "bracketleft": ui.KeyBracketLeft,
@@ -260,6 +263,18 @@ func (a *app) openMenuByShortcut(c *ui.Context, id, menu string, available bool)
 	if available && a.shortcutPressed(c, id) {
 		*a.menuOpen(menu) = true
 	}
+}
+
+// anyMenuOpen reports whether a menu a shortcut opened is showing, so
+// that the back shortcut closes nothing it did not open: the menu takes
+// the Escape that would otherwise leave the page.
+func (a *app) anyMenuOpen() bool {
+	for _, open := range a.openMenus {
+		if *open {
+			return true
+		}
+	}
+	return false
 }
 
 // handlePlaybackShortcuts presses the playback area's function buttons by
