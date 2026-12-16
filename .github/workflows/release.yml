@@ -107,6 +107,11 @@ jobs:
   checks:
     needs: gate
     if: needs.gate.outputs.ci == 'missing'
+    # The called CI asks for actions: read (it looks for a self-hosted
+    # runner); a caller that grants less makes the whole run fail to start.
+    permissions:
+      actions: read
+      contents: read
     uses: ./.github/workflows/ci.yml
 
   package:
