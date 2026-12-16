@@ -133,8 +133,12 @@ type app struct {
 	// capturing is the playback action whose shortcut the settings page is
 	// waiting for a key press for; openMenus are the playback menus a
 	// shortcut opened, by menu id.
-	capturing         string
-	openMenus         map[string]*bool
+	capturing string
+	openMenus map[string]*bool
+	// np is what the system's media controls were last told, and npOff
+	// stops hearing their commands.
+	np                nowPlayingSync
+	npOff             func()
 	noticeShown       string                   // the notice the toast is timing
 	answers           map[string]*buttonAnswer // what buttons show after their action, by key
 	noticeSince       time.Time                // when the toast first showed it
@@ -284,6 +288,7 @@ func Run(dataDir, media, subtitle string) (runErr error) {
 	}
 	a.loadPreferences()
 	a.loadReviews()
+	a.enableNowPlaying()
 	a.needsSetup = a.prefs.Region == ""
 	a.seedNCE()
 	a.reloadShows()
@@ -454,6 +459,10 @@ func (a *app) close() {
 		a.player.Close()
 		a.player = nil
 	}
+	if a.npOff != nil {
+		a.npOff()
+	}
+	mygo.NowPlaying.Clear()
 	a.diagHooks.stop()
 	a.diagStop()
 	a.diagFlush()
@@ -580,6 +589,7 @@ func (a *app) tick(c *ui.Context) {
 	}
 	a.shadowTick(c.After)
 	a.voiceTick(c.After)
+	a.syncNowPlaying()
 	if a.player == nil {
 		return
 	}
