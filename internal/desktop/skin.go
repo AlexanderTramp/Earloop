@@ -305,7 +305,8 @@ func (a *app) themeChip(c *ui.Context, theme themeChoice) {
 		s = theme.dark
 	}
 	chosen := a.themeID() == theme.id
-	chip := ui.ButtonBase(c.Key("theme-"+theme.id)).Label(theme.name).Width(172).Padding(space3).Gap(space2).Radius(radiusControl).Border(1, line).Background(canvas).TextColor(ink).FontSize(fontSmall)
+	chip := ui.ButtonBase(c.Key("theme-" + theme.id)).Label(theme.name).Width(172).Padding(space3).Gap(space2).Radius(radiusControl).TextColor(ink).FontSize(fontSmall)
+	softCard(chip)
 	if chosen {
 		chip.Border(2, ink).Background(well)
 	} else if chip.Hovered() {

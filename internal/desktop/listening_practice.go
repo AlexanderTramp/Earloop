@@ -301,7 +301,7 @@ func segmentedChoice(c *ui.Context, label string, selected *int, options []strin
 		for i, option := range options {
 			segment := parts.Segment(i).Label(option).Height(heightControl-space1).Radius(radiusControl).Border(1, ui.Color{}).TextColor(muted).Transition(colorTransition)
 			if i == *selected {
-				segment.Background(canvas).Border(1, line).TextColor(ink)
+				segment.Background(canvas).Shadow(0, 1, 2, 0, shadowOf(.10)).TextColor(ink)
 			} else if segment.Hovered() {
 				segment.TextColor(ink)
 			}
@@ -388,7 +388,7 @@ func (a *app) fillSlot(c *ui.Context, attempt *study.FillAttempt, i, count int, 
 		if !filled {
 			value = "____"
 		}
-		slot := ui.ButtonBase(c.Key(fmt.Sprintf("word-slot-%d", i))).Label(label+"："+value).Height(heightLarge).MinWidth(88).Padding(0, space3).Gap(space2).Radius(radiusControl).Border(1, line).TextColor(muted).Disabled(!filled)
+		slot := ui.ButtonBase(c.Key(fmt.Sprintf("word-slot-%d", i))).Label(label+"："+value).Height(heightLarge).MinWidth(88).Padding(0, space3).Gap(space2).Radius(radiusControl).Background(well).TextColor(muted).Disabled(!filled)
 		switch {
 		case filled:
 			slot.Background(accentSoft).Border(1, withAlpha(accent, .45)).TextColor(ink).Tooltip("撤销" + label)
@@ -471,12 +471,12 @@ func (a *app) wordBank(c *ui.Context, text string, blanks [][2]int, attempt *stu
 	ui.Row(c.Key("word-bank")).FillWidth().Wrap().Justify(ui.Center).Gap(space2).Children(func() {
 		for _, word := range slices.Sorted(maps.Keys(remaining)) {
 			used := remaining[word] < 1
-			b := ui.ButtonBase(c.Key("word-choice-"+word)).Label(word).Height(heightLarge).Padding(0, space3).Gap(space2).Radius(radiusControl).Border(1, line).TextColor(ink).Disabled(used || next < 0)
+			b := ui.ButtonBase(c.Key("word-choice-"+word)).Label(word).Height(heightLarge).Padding(0, space3).Gap(space2).Radius(radiusControl).Background(well).TextColor(ink).Disabled(used || next < 0)
 			switch {
 			case used:
-				b.Background(well).TextColor(muted).Border(1, ui.Color{})
+				b.Background(pressed).TextColor(muted)
 			case b.Hovered():
-				b.Background(well)
+				b.Background(pressed)
 			}
 			b.Children(func() {
 				ui.Text(c, word).FontSize(fontHeading).SingleLine()

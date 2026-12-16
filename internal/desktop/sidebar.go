@@ -502,7 +502,7 @@ func (a *app) importProgress(c *ui.Context) {
 	if !a.importing {
 		return
 	}
-	ui.Column(c.Key("import-progress")).FillWidth().Padding(space3).Gap(space2).Margin(0, 0, space2, 0).Background(canvas).Border(1, line).Radius(radiusControl).Children(func() {
+	softCard(ui.Column(c.Key("import-progress")).FillWidth().Padding(space3).Gap(space2).Margin(0, 0, space2, 0).Radius(radiusControl)).Children(func() {
 		ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
 			ui.Spinner(c)
 			ui.Text(c, "正在准备素材").FontSize(fontSmall).Bold().Grow(1)

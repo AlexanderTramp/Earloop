@@ -420,7 +420,7 @@ func (a *app) updateCard(c *ui.Context, u library.RecentItem, t time.Time, dated
 		kind = t.Format("15:04") + " · " + kind
 	}
 	ui.Box(c.Key("update-" + u.ShowID + u.Item.GUID)).FillWidth().Children(func() {
-		ui.Column(c).FillWidth().Background(canvas).Border(1, line).Radius(radiusCard).Clip().Children(func() {
+		softCard(ui.Column(c).FillWidth().Radius(radiusCard).Clip()).Children(func() {
 			ui.Row(c).FillWidth().Gap(space3).Padding(space4, space4, space2, space4).AlignItems(ui.Center).Children(func() {
 				a.avatar(c, cover, "rss", 40)
 				ui.Column(c).Grow(1).Children(func() {
@@ -461,7 +461,7 @@ func (a *app) updateCard(c *ui.Context, u library.RecentItem, t time.Time, dated
 func listRowPlain(c *ui.Context, label string, body func()) ui.Element {
 	b := ui.ButtonBase(c).FillWidth().Padding(space2, space4, space4, space4).Label(label)
 	if b.Hovered() {
-		b.Background(surface)
+		b.Background(well)
 	}
 	return b.Children(body)
 }

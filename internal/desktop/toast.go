@@ -102,17 +102,18 @@ func (a *app) toastActions(c *ui.Context, text string) []toastAction {
 	return nil
 }
 
-// toastLink draws the buttons of the message. They are outlined like every
-// secondary button, in the colours of the card they sit on.
+// toastLink draws the buttons of the message. They are filled like every
+// secondary button, in the colours of the card they sit on; on the dark
+// error card an outline keeps them legible.
 func (a *app) toastLink(c *ui.Context, text string, isError bool) {
 	for _, act := range a.toastActions(c, text) {
 		b := ui.ButtonBase(c.Key(act.key)).Label(act.label).Height(heightControl).Padding(0, space3).Radius(radiusControl).FontSize(fontSmall).Shrink(0)
-		hover := well
+		hover := pressed
 		if isError {
 			b.TextColor(onInk).Border(1, onInkMuted)
 			hover = inkHover
 		} else {
-			b.TextColor(ink).Border(1, line)
+			b.TextColor(ink).Background(well)
 		}
 		if b.Hovered() {
 			b.Background(hover)

@@ -131,9 +131,9 @@ func (a *app) barPlayButton(c *ui.Context, i int, loaded *playback.Player) {
 	if loaded != nil && loaded.Playing() {
 		label, name = "暂停", "pause"
 	}
-	b := ui.ButtonBase(c.Key("bar-play")).Label(label).Size(40, 40).Radius(20).Border(1, line).TextColor(ink)
+	b := ui.ButtonBase(c.Key("bar-play")).Label(label).Size(40, 40).Radius(20).Background(well).TextColor(ink).Transition(colorTransition)
 	if b.Hovered() {
-		b.Background(well)
+		b.Background(pressed)
 	}
 	if b.Children(func() { icon(c, name, 16) }).Clicked() {
 		a.playInBar(i)
@@ -175,9 +175,9 @@ func percent(done, total int) int {
 
 // continueButton is the round play button.
 func continueButton(c *ui.Context, key, label string, onClick func()) {
-	b := ui.ButtonBase(c.Key(key)).Label(label).Size(40, 40).Radius(20).Border(1, line).TextColor(ink)
+	b := ui.ButtonBase(c.Key(key)).Label(label).Size(40, 40).Radius(20).Background(well).TextColor(ink).Transition(colorTransition)
 	if b.Hovered() {
-		b.Background(well)
+		b.Background(pressed)
 	}
 	if b.Children(func() { icon(c, "play", 16) }).Clicked() {
 		onClick()

@@ -77,12 +77,12 @@ const presetLogoSize float32 = 28
 // providerLogoSize is the logo tile of a configured service.
 const providerLogoSize float32 = 36
 
-// presetButton is one service to choose from: its logo and name on an
-// outlined button.
+// presetButton is one service to choose from: its logo and name on a
+// gray-filled button.
 func presetButton(c *ui.Context, key, name string, lead func()) ui.Element {
-	b := ui.ButtonBase(c.Key(key)).Label(name).Height(presetLogoSize+space3).Padding(0, space3, 0, space2).Radius(radiusControl).Border(1, line).TextColor(ink)
+	b := ui.ButtonBase(c.Key(key)).Label(name).Height(presetLogoSize+space3).Padding(0, space3, 0, space2).Radius(radiusControl).Background(well).TextColor(ink)
 	if b.Hovered() {
-		b.Background(well)
+		b.Background(pressed)
 	}
 	return b.Children(func() {
 		ui.Row(c).Gap(space2).AlignItems(ui.Center).Children(func() {
@@ -118,9 +118,9 @@ func (a *app) providerRow(c *ui.Context, p providers.Provider) {
 	}).OnClick(func() { a.openEditor(p, false) })
 }
 
-// chip is a small outlined label.
+// chip is a small filled label.
 func chip(c *ui.Context, text string) {
-	ui.Text(c, text).FontSize(fontCaption).Bold().Padding(1, space2).Border(1, line).Radius(space2)
+	ui.Text(c, text).FontSize(fontCaption).Bold().Padding(1, space2).Background(well).Radius(space2)
 }
 
 func (a *app) importCandidates(c *ui.Context) {

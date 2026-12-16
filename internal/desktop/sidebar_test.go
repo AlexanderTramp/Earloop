@@ -74,6 +74,16 @@ func TestSidebarIconsAreNeutralUntilOpen(t *testing.T) {
 	if got := spread("素材库"); got < 40 {
 		t.Errorf("the open entry's icon spread is %d, want the accent", got)
 	}
+	// The open entry is marked by its fill alone: its top edge is the fill,
+	// not an outline drawn around it.
+	if el, ok := tt.AccessByRole(ui.RoleButton, "素材库"); ok {
+		r, g, b, _ := img.At(int(el.Bounds.X+el.Bounds.W/2), int(el.Bounds.Y)).RGBA()
+		lo := min(r>>8, g>>8, b>>8)
+		hi := max(r>>8, g>>8, b>>8)
+		if s := int(hi - lo); s > 30 {
+			t.Errorf("the open entry's top edge spread is %d, want the plain fill with no outline", s)
+		}
+	}
 	for _, label := range []string{"收藏", "学习成果", "播放记录", "推荐订阅", "新概念英语"} {
 		if got := spread(label); got > 16 {
 			t.Errorf("%s: a resting icon's spread is %d, want neutral gray", label, got)

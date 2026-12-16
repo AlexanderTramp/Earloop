@@ -71,7 +71,7 @@ func logoSVG(name string) *ui.SVG {
 // serviceLogo draws the logo of a service on a rounded tile, size pixels
 // square. A service without a logo gets its first letter instead.
 func serviceLogo(c *ui.Context, presetID, name, baseURL string, size float32) {
-	tile := ui.Box(c).Size(size, size).Radius(radiusControl).Border(1, line).Background(canvas).Center()
+	tile := ui.Box(c).Size(size, size).Radius(radiusControl).Background(surface).Center()
 	var svg *ui.SVG
 	if logo := logoName(presetID, name, baseURL); logo != "" {
 		svg = logoSVG(logo)

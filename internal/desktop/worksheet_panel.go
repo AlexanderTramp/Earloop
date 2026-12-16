@@ -175,7 +175,7 @@ func (a *app) worksheetTerms(c *ui.Context) {
 					}
 					audioIconButton(c, fmt.Sprintf("worksheet-term-audio-%d", i), label, heightControl, loading, playing, func() {
 						a.speakWordOver(id, id)
-					}).Border(1, line)
+					}).Background(well)
 				}
 				if a.termSaved(term) {
 					button(c, fmt.Sprintf("worksheet-term-saved-%d", i), "已加入", "check", secondaryButton).Label("生词本里已有 " + term.Phrase).Disabled(true)
@@ -226,22 +226,22 @@ func (a *app) worksheetQuiz(c *ui.Context) {
 	}
 }
 
-// worksheetOption is an option of a question: outlined, and once the question
-// is answered the right one is marked with a heavier outline and a check, and
-// a wrong pick with a cross.
+// worksheetOption is an option of a question: gray-filled, and once the
+// question is answered the right one is marked with a heavier outline and a
+// check, and a wrong pick with a cross.
 func (a *app) worksheetOption(c *ui.Context, q, i int, option string, answer int) {
 	w := &a.worksheet
 	picked, answered := w.progress.Quiz[q]
 	right, wrong := answered && i == answer, answered && picked == i && i != answer
 	b := ui.ButtonBase(c.Key(fmt.Sprintf("worksheet-quiz-%d-%d", q, i))).Label(fmt.Sprintf("第 %d 题选项 %s %s", q+1, optionLetter(i), option)).
-		FillWidth().MinHeight(heightLarge).Padding(space2, space3).Radius(radiusControl).Border(1, line).TextColor(ink)
+		FillWidth().MinHeight(heightLarge).Padding(space2, space3).Radius(radiusControl).Background(well).TextColor(ink)
 	switch {
 	case right:
 		b.Border(2, good).Background(goodSoft)
 	case wrong:
 		b.Border(2, bad).Background(badSoft)
 	case !answered && b.Hovered():
-		b.Background(well)
+		b.Background(pressed)
 	}
 	b.Children(func() {
 		ui.Row(c).FillWidth().Gap(space3).AlignItems(ui.Center).Children(func() {
@@ -274,14 +274,14 @@ func (a *app) worksheetMatch(c *ui.Context) {
 				label, tone = match.Replies[picked], ink
 			}
 			b := ui.ButtonBase(c.Key(fmt.Sprintf("worksheet-match-pick-%d", q))).Label(fmt.Sprintf("问题 %s 的回答：%s", optionLetter(q), label)).
-				FillWidth().MinHeight(heightControl).Padding(space1, space3).Radius(radiusControl).Border(1, line).TextColor(ink)
+				FillWidth().MinHeight(heightControl).Padding(space1, space3).Radius(radiusControl).Background(well).TextColor(ink)
 			switch {
 			case answered && picked == match.Answers[q]:
 				b.Border(2, good).Background(goodSoft)
 			case answered:
 				b.Border(2, bad).Background(badSoft)
 			case b.Hovered():
-				b.Background(well)
+				b.Background(pressed)
 			}
 			b.Children(func() {
 				ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
@@ -319,7 +319,7 @@ func (a *app) worksheetGaps(c *ui.Context) {
 	worksheetHeading(c, "补字母", len(w.progress.Gaps), len(w.sheet.Gaps), "")
 	for i, gap := range w.sheet.Gaps {
 		ui.Row(c.Key(fmt.Sprintf("worksheet-gap-%d", i))).FillWidth().Gap(space3).AlignItems(ui.Start).Children(func() {
-			frame := ui.Box(c).Size(worksheetPictureBox, worksheetPictureBox).Radius(radiusControl).Background(well).Border(1, line).Clip().Center()
+			frame := ui.Box(c).Size(worksheetPictureBox, worksheetPictureBox).Radius(radiusControl).Background(well).Clip().Center()
 			frame.Children(func() {
 				if bmp := w.pictures[i]; bmp != nil {
 					ui.Image(c, bmp).Fill().Fit(ui.Contain)
@@ -513,7 +513,7 @@ func (a *app) worksheetFeedback(c *ui.Context, i int) {
 					loading, playing := a.wordAudioState(id, false)
 					audioIconButton(c, id, "播放参考说法", heightControl, loading, playing, func() {
 						a.speakWordOver(id, f.Model)
-					}).Border(1, line)
+					}).Background(well)
 				}
 			})
 		}

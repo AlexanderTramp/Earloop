@@ -245,7 +245,7 @@ func (a *app) monthCalendar(c *ui.Context, now time.Time) {
 		total += n
 		busiest = max(busiest, n)
 	}
-	ui.Column(c).FillWidth().Padding(space3, space4).Gap(space2).Background(canvas).Border(1, line).Radius(radiusCard).Children(func() {
+	softCard(ui.Column(c).FillWidth().Padding(space3, space4).Gap(space2).Radius(radiusCard)).Children(func() {
 		ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
 			icon(c, "calendar", 15)
 			if iconAction(c, "year-before", "上一年", "back").Disabled(f.year <= first).Clicked() {
@@ -270,9 +270,9 @@ func (a *app) monthCell(c *ui.Context, month, count, busiest int) {
 	b := ui.ButtonBase(c.Key(fmt.Sprintf("month-%d", month))).Label(fmt.Sprintf("%d月 %d 期", month, count)).Grow(1).Padding(space2, 0).Radius(radiusControl).Disabled(count == 0)
 	switch {
 	case f.month == month:
-		b.Background(well).Border(1, line)
+		b.Background(pressed)
 	case b.Hovered() && count > 0:
-		b.Background(surface)
+		b.Background(well)
 	}
 	b.Children(func() {
 		ui.Column(c).FillWidth().Gap(space1).AlignItems(ui.Center).Children(func() {

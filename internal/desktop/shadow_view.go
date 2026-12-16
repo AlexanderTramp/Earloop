@@ -347,12 +347,12 @@ func shadowKey(c *ui.Context, key ui.Key, enabled bool) bool {
 // what it started is under way, so a click never looks like it did nothing.
 func (a *app) saidAction(c *ui.Context, key, label, glyph string, active, disabled bool, run func()) {
 	control := ui.ButtonBase(c.Key(key)).Label(label).Tooltip(label).Height(heightControl).
-		Padding(0, space2).Gap(space2).Radius(radiusControl).Border(1, line)
+		Padding(0, space2).Gap(space2).Radius(radiusControl).Background(well)
 	switch {
 	case active || control.Pressed():
 		control.Background(accent).TextColor(onAccent)
 	case control.Hovered():
-		control.Background(well).TextColor(ink)
+		control.Background(pressed).TextColor(ink)
 	default:
 		control.TextColor(ink)
 	}

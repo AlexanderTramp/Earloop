@@ -23,8 +23,8 @@ const (
 
 // button is the one button component. There are two looks for a standalone
 // button: primary is the filled call to action, one per task; every other
-// action, cancel and skip included, is secondary with a hairline outline.
-// Quiet outline-free text buttons exist only as groupedButton.
+// action, cancel and skip included, is secondary in a quiet gray fill with
+// no outline. Quiet fill-free text buttons exist only as groupedButton.
 func button(c *ui.Context, key, label, name string, style buttonStyle) ui.Element {
 	return buttonWith(c, key, label, name, style, false)
 }
@@ -35,12 +35,12 @@ const backButtonWidth float32 = heightLarge
 // backButton is the shared navigation control: a back arrow in an outlined
 // square. The accessible name and the tooltip identify the destination.
 func backButton(c *ui.Context, key, destination string) ui.Element {
-	b := ui.ButtonBase(c.Key(key)).Label(destination).Size(backButtonWidth, heightLarge).Radius(radiusControl).Border(1, line).TextColor(ink).Shrink(0)
+	b := ui.ButtonBase(c.Key(key)).Label(destination).Size(backButtonWidth, heightLarge).Radius(radiusControl).Background(well).TextColor(ink).Shrink(0).Transition(colorTransition)
 	if b.Hovered() {
-		b.Background(well)
+		b.Background(pressed)
 	}
 	if b.Pressed() {
-		b.Background(pressed)
+		b.Background(mix(pressed, ink, .08))
 	}
 	b.Tooltip(destination)
 	b.Children(func() { icon(c, "back", 18) })
@@ -150,12 +150,12 @@ func buttonFull(c *ui.Context, key, label, name string, style buttonStyle, spinn
 			bg = accentActive
 		}
 	case secondaryButton:
-		b.Border(1, line)
+		bg = well
 		if b.Hovered() {
-			bg = well
+			bg = pressed
 		}
 		if b.Pressed() {
-			bg = pressed
+			bg = mix(pressed, ink, .08)
 		}
 	default:
 		if b.Hovered() {
@@ -289,23 +289,25 @@ func segmented(c *ui.Context, key string, names []string, selected int) int {
 	return clicked
 }
 
-// selectedStyle fills and outlines the entry the learner is on: the accent
-// washed into the canvas in a colour theme, the plain surface in the grayscale.
+// selectedStyle fills the entry the learner is on: the accent washed into
+// the canvas in a colour theme, the plain surface in the grayscale. The
+// fill alone marks the selection; an outline around it would only fence
+// the fill in.
 func selectedStyle(b ui.Element) ui.Element {
 	b.Current(ui.CurrentPage)
 	if branded {
-		return b.Background(accentSoft).BorderColor(withAlpha(accent, .35))
+		return b.Background(accentSoft)
 	}
-	return b.Background(surface).BorderColor(line)
+	return b.Background(surface)
 }
 
 // segmentOn styles the chosen option of a pill track: filled with the accent
-// in a colour theme, else the tint (white, or a rainbow colour) and an outline.
+// in a colour theme, else the tint (white, or a rainbow colour).
 func segmentOn(b ui.Element, tint ui.Color) ui.Element {
 	if branded {
 		return b.Background(accent).BorderColor(accent).TextColor(onAccent)
 	}
-	return b.Background(tint).Border(1, line).TextColor(ink)
+	return b.Background(tint).TextColor(ink)
 }
 
 // selectedFill is the fill of a chosen tab: the accent wash, or the well.

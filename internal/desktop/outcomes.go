@@ -219,14 +219,14 @@ func outcomeSummaryLine(s outcomepkg.Summary) string {
 	return strings.Join(parts, " · ")
 }
 
-// homeOutcomeRow is the compact home row that opens the full outcomes page.
-// It is one quiet row, never a card of its own, and leaves an empty library's
-// first-lesson card untouched.
+// homeOutcomeRow is the compact home row that opens the full outcomes page:
+// one quiet soft-shadowed row, and it leaves an empty library's first-lesson
+// card untouched.
 func (a *app) homeOutcomeRow(c *ui.Context) {
 	s := a.outcomeSummary()
 	summaryText := outcomeSummaryLine(s)
-	b := ui.ButtonBase(c.Key("home-outcomes")).Label("打开学习成果").Tooltip("学习成果："+summaryText).
-		FillWidth().Padding(space2, space4).Radius(radiusControl).Border(1, line).Background(surface).TextColor(ink)
+	b := softCard(ui.ButtonBase(c.Key("home-outcomes")).Label("打开学习成果").Tooltip("学习成果："+summaryText).
+		FillWidth().Padding(space2, space4).Radius(radiusControl).TextColor(ink))
 	if b.Hovered() {
 		b.Background(well)
 	}

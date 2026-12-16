@@ -862,12 +862,12 @@ func (a *app) diagToggleKind(key string) {
 
 // diagPill is a quiet selectable pill for a symptom or scope.
 func diagPill(c *ui.Context, key, label string, on bool) ui.Element {
-	b := ui.ButtonBase(c.Key(key)).Label(label).Height(heightControl).Padding(0, space3).Radius(radiusControl).Border(1, line).FontSize(fontSmall).TextColor(muted)
+	b := ui.ButtonBase(c.Key(key)).Label(label).Height(heightControl).Padding(0, space3).Radius(radiusControl).Background(well).FontSize(fontSmall).TextColor(muted)
 	switch {
 	case on:
-		b.Background(accentSoft).BorderColor(accent).TextColor(accentFg).Bold()
+		b.Background(accentSoft).TextColor(accentFg).Bold()
 	case b.Hovered():
-		b.Background(well).TextColor(ink)
+		b.Background(pressed).TextColor(ink)
 	}
 	b.Children(func() {
 		ui.Text(c, label).FontSize(fontSmall).SingleLine()
@@ -1231,7 +1231,7 @@ func (a *app) diagCardOverlay(c *ui.Context) {
 			a.diag.uiCard = false
 		}
 		box.Children(func() {
-			ui.Column(c.Key("diag-card")).Width(cardWidth).Background(surface).Border(1, line).Radius(radiusCard).Padding(space5).Gap(space3).Children(func() {
+			softCard(ui.Column(c.Key("diag-card")).Width(cardWidth).Radius(radiusCard).Padding(space5).Gap(space3)).Children(func() {
 				ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
 					ui.Text(c, "Earloop").FontSize(fontTitle).Bold()
 					ui.Text(c, " · "+card.title).FontSize(fontTitle).Bold().TextColor(accentFg)
