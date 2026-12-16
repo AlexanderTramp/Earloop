@@ -1,6 +1,8 @@
 package desktop
 
 import (
+	"bytes"
+	"os"
 	"strings"
 	"time"
 
@@ -17,6 +19,11 @@ type nowPlayingSync struct {
 	pos     time.Duration // the position at the last report
 	shown   bool
 	artwork []byte
+	// artAddr is the playback page's picture address for the episode, and
+	// artSettled says its artwork is final: loaded, unusable, or none. A
+	// remote picture still being fetched is reported once it arrives.
+	artAddr    string
+	artSettled bool
 }
 
 // enableNowPlaying starts reporting what the app plays to the system's
@@ -43,11 +50,38 @@ func (a *app) syncNowPlaying() {
 	ep := item.Episode
 	key := ep.ID + "|" + ep.MediaPath
 	playing, rate, pos := p.Playing(), item.Session.Rate, p.Position()
-	switch {
-	case a.np.key != key:
-		a.np.artwork = a.nowPlayingArtwork(ep.ID)
+	if a.np.key != key {
+		a.np = nowPlayingSync{key: key, playing: playing, rate: rate, pos: pos, shown: true, artAddr: a.episodeThumb(ep)}
+		a.np.artwork, a.np.artSettled = a.nowPlayingArtwork(a.np.artAddr)
 		mygo.NowPlaying.Set(a.nowPlayingInfo(pos, rate, playing))
-		a.np = nowPlayingSync{key: key, playing: playing, rate: rate, pos: pos, shown: true, artwork: a.np.artwork}
+		return
+	}
+	if addr := a.episodeThumb(ep); addr != a.np.artAddr {
+		// The episode's picture changed under the same episode, as when a
+		// cover is set while it plays: report the new one when it is ready.
+		a.np.artAddr, a.np.artwork, a.np.artSettled = addr, nil, false
+	}
+	if !a.np.artSettled {
+		// A remote picture may only arrive after the episode was reported;
+		// while it is on its way the state reports below go on without it.
+		artwork, settled := a.nowPlayingArtwork(a.np.artAddr)
+		if !settled {
+			a.reportPlayback(playing, rate, pos)
+			return
+		}
+		a.np.artwork, a.np.artSettled = artwork, true
+		mygo.NowPlaying.Set(a.nowPlayingInfo(pos, rate, playing))
+		a.np.playing, a.np.rate, a.np.pos = playing, rate, pos
+		return
+	}
+	a.reportPlayback(playing, rate, pos)
+}
+
+// reportPlayback reports a rate change with a full report, and a play,
+// pause or jump with the light one; the system advances the position
+// itself while the state is playing.
+func (a *app) reportPlayback(playing bool, rate float64, pos time.Duration) {
+	switch {
 	case a.np.rate != rate:
 		mygo.NowPlaying.Set(a.nowPlayingInfo(pos, rate, playing))
 		a.np.playing, a.np.rate, a.np.pos = playing, rate, pos
@@ -83,23 +117,39 @@ func nowPlayingState(playing bool) mygo.PlaybackState {
 	return mygo.PlaybackPaused
 }
 
-// nowPlayingArtwork is the episode's chosen cover, when it is a PNG or a
-// JPEG the system's controls can show; empty otherwise.
-func (a *app) nowPlayingArtwork(episodeID string) []byte {
-	file := a.covers[episodeID]
-	if file == "" {
-		return nil
+// nowPlayingArtwork is the picture at the playback page's address for an
+// episode, as the PNG or JPEG bytes the system's controls can show. The
+// second result is false while a remote picture is still being fetched,
+// so that a later frame reports again once it has arrived; a picture that
+// cannot be used settles empty at once.
+func (a *app) nowPlayingArtwork(addr string) ([]byte, bool) {
+	if addr == "" {
+		return nil, true
 	}
-	switch strings.ToLower(file[strings.LastIndex(file, ".")+1:]) {
-	case "png", "jpg", "jpeg":
-	default:
-		return nil
+	if file, ok := strings.CutPrefix(addr, coverPrefix); ok {
+		data, err := a.readCoverFile(file)
+		if err != nil {
+			return nil, true
+		}
+		return pngOrJPEG(data), true
 	}
-	data, err := a.readCoverFile(file)
+	if a.thumbImage(addr) == nil {
+		return nil, false
+	}
+	data, err := os.ReadFile(a.thumbFile(addr))
 	if err != nil {
-		return nil
+		return nil, true
 	}
-	return data
+	return pngOrJPEG(data), true
+}
+
+// pngOrJPEG keeps only the image kinds the system's media controls take,
+// whichever name the stored file goes by.
+func pngOrJPEG(data []byte) []byte {
+	if bytes.HasPrefix(data, []byte("\x89PNG\r\n\x1a\n")) || bytes.HasPrefix(data, []byte{0xff, 0xd8, 0xff}) {
+		return data
+	}
+	return nil
 }
 
 // mediaCommand hears the media keys and the system's media controls. It
