@@ -145,9 +145,7 @@ func (a *app) studyPage(c *ui.Context) {
 		// The mode is not offered or not unlocked yet, so an episode left in it comes back.
 		a.setMode(study.Watch)
 	}
-	if a.player != nil && a.player.Ready() && a.media == mediaUsable && !c.FocusTakesText() && c.Shortcut(0, ui.KeySpace) && !c.ShortcutRepeated() {
-		a.togglePlay()
-	}
+	a.handlePlaybackShortcuts(c)
 	a.watchCoverage()
 	a.watchTranslation()
 	a.watchTranslationNeed()
@@ -730,7 +728,7 @@ func (a *app) stageControls(c *ui.Context) {
 func (a *app) stepButton(c *ui.Context, next bool) {
 	if !next {
 		first, _ := a.sentenceBounds()
-		if iconAction(c, "previous", "上一句", "previous").Size(28, 28).Radius(14).Disabled(first <= 0).Clicked() {
+		if a.withShortcut(iconAction(c, "previous", "上一句", "previous"), scPrevious, "上一句").Size(28, 28).Radius(14).Disabled(first <= 0).Clicked() {
 			a.seek(first-1, true)
 		}
 		return
@@ -738,7 +736,7 @@ func (a *app) stepButton(c *ui.Context, next bool) {
 	if a.dictationHasNextAction() {
 		return
 	}
-	if iconAction(c, "next", "下一句", "next").Size(28, 28).Radius(14).Disabled(!a.canAdvanceSentence()).Clicked() {
+	if a.withShortcut(iconAction(c, "next", "下一句", "next"), scNext, "下一句").Size(28, 28).Radius(14).Disabled(!a.canAdvanceSentence()).Clicked() {
 		a.advanceSentence(true)
 	}
 }
@@ -753,7 +751,7 @@ func (a *app) stagePlayAction(c *ui.Context, ready bool) {
 	if p != nil && p.Playing() {
 		label, name = "暂停", "pause"
 	}
-	if ui.ButtonBase(c.Key("play")).Label(label).Size(44, 44).Radius(22).Disabled(!ready).KeyShortcuts(0, ui.KeySpace).Children(func() {
+	if a.withShortcut(ui.ButtonBase(c.Key("play")).Label(label).Size(44, 44).Radius(22).Disabled(!ready), scPlay, "").Children(func() {
 		ui.Box(c).Size(36, 36).Radius(18).Background(accent).TextColor(onAccent).Center().Children(func() {
 			icon(c, name, 15)
 		})
@@ -814,7 +812,7 @@ func (a *app) playbackButtons(c *ui.Context) {
 		// Watching has the loop, the range and the sentence list for hearing a
 		// line again; replay is only for the practice modes, and is no use
 		// while the loop already repeats the sentence.
-		if item.Session.Mode != study.Watch && iconAction(c, "replay", "重听本句", "replay").Size(28, 28).Radius(14).Disabled(p == nil || item.Session.Loop).Clicked() {
+		if item.Session.Mode != study.Watch && a.withShortcut(iconAction(c, "replay", "重听本句", "replay"), scReplay, "重听本句").Size(28, 28).Radius(14).Disabled(p == nil || item.Session.Loop).Clicked() {
 			a.seek(a.index(), true)
 		}
 		if a.blindListeningActive() {
@@ -822,7 +820,7 @@ func (a *app) playbackButtons(c *ui.Context) {
 			if a.listening.BlindReveal {
 				label = "重新隐藏原句"
 			}
-			if iconAction(c, "blind-reveal", label, "eye").Size(28, 28).Radius(14).Clicked() {
+			if a.withShortcut(iconAction(c, "blind-reveal", label, "eye"), scReveal, label).Size(28, 28).Radius(14).Clicked() {
 				a.toggleBlindReveal()
 			}
 		}
@@ -834,31 +832,41 @@ func (a *app) playbackButtons(c *ui.Context) {
 	})
 }
 
+// toggleLoop turns the single-sentence loop on or off: the blind-listening
+// loop while the sentence is hidden, the session's loop otherwise.
+func (a *app) toggleLoop() {
+	a.diagHookResetPlaySample()
+	if a.blindListeningActive() {
+		a.listening.BlindLoop = !a.listening.BlindLoop
+		return
+	}
+	item := a.item()
+	item.Session.Loop = !item.Session.Loop
+	if item.Session.Loop {
+		a.clearRange()
+	}
+}
+
 // loopButton repeats the sentence: the blind-listening loop while the sentence
 // is hidden, the session's loop otherwise.
 func (a *app) loopButton(c *ui.Context) {
 	item := a.item()
 	if a.blindListeningActive() {
-		loop := toneIconAction(c, "blind-loop", "循环本句", "repeat-one", onCanvas()).Size(28, 28).Radius(14)
+		loop := a.withShortcut(toneIconAction(c, "blind-loop", "循环本句", "repeat-one", onCanvas()), scLoop, "循环本句").Size(28, 28).Radius(14)
 		if a.listening.BlindLoop {
 			loop.Background(accent).TextColor(onAccent)
 		}
 		if loop.Clicked() {
-			a.listening.BlindLoop = !a.listening.BlindLoop
-			a.diagHookResetPlaySample()
+			a.toggleLoop()
 		}
 		return
 	}
-	loop := toneIconAction(c, "loop", "单句循环", "repeat-one", onCanvas()).Size(28, 28).Radius(14)
+	loop := a.withShortcut(toneIconAction(c, "loop", "单句循环", "repeat-one", onCanvas()), scLoop, "单句循环").Size(28, 28).Radius(14)
 	if item.Session.Loop {
 		loop.Background(accent).TextColor(onAccent)
 	}
 	if loop.Clicked() {
-		item.Session.Loop = !item.Session.Loop
-		a.diagHookResetPlaySample()
-		if item.Session.Loop {
-			a.clearRange()
-		}
+		a.toggleLoop()
 	}
 }
 
@@ -906,12 +914,12 @@ func (a *app) optionPills(c *ui.Context) {
 	ui.Row(c.Key("option-buttons")).Shrink(0).MinHeight(28).Gap(space1).AlignItems(ui.Center).Children(func() {
 		if label := recognitionLabel(item.Episode, a.recognizing(item.Episode.ID)); label != "" {
 			busy := a.recognizing(item.Episode.ID)
-			if button(c, "recognize-rest", recognitionShortLabel(busy), "", groupedButton).Height(28).Padding(0, space2).Label(label).Tooltip(label).Disabled(busy).Clicked() {
+			if a.withShortcut(button(c, "recognize-rest", recognitionShortLabel(busy), "", groupedButton).Height(28).Padding(0, space2).Label(label).Tooltip(label).Disabled(busy), scRecognize, label).Clicked() {
 				a.queueRecognition(item.Episode.ID)
 			}
 		}
 		a.difficultyButton(c, item.Episode)
-		selectButtonIn(c, "speed", fmt.Sprintf("%g×", item.Session.Rate), groupedButton).Height(28).Padding(0, space2).Disabled(a.player == nil).PopoverMenuButton(a.rateMenu)
+		a.withShortcut(selectButtonIn(c, "speed", fmt.Sprintf("%g×", item.Session.Rate), groupedButton).Height(28).Padding(0, space2).Disabled(a.player == nil), scRate, "").PopoverMenuButton(a.rateMenu, ui.PopoverMenuButtonOptions{Open: a.menuOpen("rate")})
 		if !a.concealsPracticeAnswer() {
 			a.subtitleDisplayMenu(c)
 		}
@@ -926,14 +934,14 @@ var subtitleViews = []string{"双语", "原文", "译文", "隐藏"}
 // made on its button.
 func (a *app) subtitleDisplayMenu(c *ui.Context) {
 	b := buttonFull(c, "subtitle-display", subtitleViews[a.subtitleView], "captions", groupedButton, false, "chevron-down").Height(28).Padding(0, space2)
-	b.PopoverMenuButton(func(m *ui.Menu) {
+	a.withShortcut(b, scSubtitles, "").PopoverMenuButton(func(m *ui.Menu) {
 		for i, view := range subtitleViews {
 			if m.Item(view).Radio(a.subtitleView == i).Chosen() {
 				a.subtitleView = i
 			}
 		}
 		a.translationMenu(m)
-	})
+	}, ui.PopoverMenuButtonOptions{Open: a.menuOpen("subtitle-display")})
 }
 
 // toggleBookmark saves a sentence of the open episode, or takes it back, and

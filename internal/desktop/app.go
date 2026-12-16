@@ -130,10 +130,15 @@ type app struct {
 	lastSave            time.Time
 	lastPersisted       string
 	err, notice         string
-	noticeShown         string                   // the notice the toast is timing
-	answers             map[string]*buttonAnswer // what buttons show after their action, by key
-	noticeSince         time.Time                // when the toast first showed it
-	importing, closed   bool
+	// capturing is the playback action whose shortcut the settings page is
+	// waiting for a key press for; openMenus are the playback menus a
+	// shortcut opened, by menu id.
+	capturing         string
+	openMenus         map[string]*bool
+	noticeShown       string                   // the notice the toast is timing
+	answers           map[string]*buttonAnswer // what buttons show after their action, by key
+	noticeSince       time.Time                // when the toast first showed it
+	importing, closed bool
 	// needsSetup is set while the first-run setup, which asks for the learner's
 	// region, is on screen.
 	needsSetup bool

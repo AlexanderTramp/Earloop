@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -266,7 +267,7 @@ func TestAutoUpdateDueFollowsTheChosenInterval(t *testing.T) {
 func TestPreferencesPersistOverDefaults(t *testing.T) {
 	a := newImportTestApp(t, podcastServer(t))
 	a.loadPreferences()
-	if a.prefs != defaultPreferences {
+	if !reflect.DeepEqual(a.prefs, defaultPreferences) {
 		t.Fatalf("defaults = %+v", a.prefs)
 	}
 	a.prefs.Transcribe, a.prefs.Browser, a.prefs.AutoUpdateHours = false, "chrome", 0

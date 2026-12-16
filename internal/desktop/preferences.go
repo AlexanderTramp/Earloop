@@ -78,6 +78,10 @@ type preferences struct {
 	// Region is where the learner is, regionChina or regionGlobal, which picks
 	// the recommended subscriptions. Empty until the learner has chosen.
 	Region string `json:"region,omitempty"`
+	// Shortcuts are the learner's own combos for the playback actions, by
+	// action id and encoded as in encodeCombo; "none" takes one away, and a
+	// missing id keeps the default of playbackActions.
+	Shortcuts map[string]string `json:"shortcuts,omitempty"`
 }
 
 var defaultPreferences = preferences{AutoUpdateHours: 6, Transcribe: true, AutoTranslate: true, Model: "small.en", Lookup: true, Level: string(dict.CET4), MarkNew: true, StepHints: true, WordAI: true, ReviewSounds: true}

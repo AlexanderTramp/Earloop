@@ -95,6 +95,16 @@ func (a *app) rangeLabel() string {
 	return "AB 循环"
 }
 
+// toggleRange starts picking a range, or cancels one that is being picked
+// or looping.
+func (a *app) toggleRange() {
+	if a.rng.state == rangeOff {
+		a.beginRange()
+	} else {
+		a.clearRange()
+	}
+}
+
 // rangeButton is the pill next to the loop button: it starts picking a
 // range, and cancels one that is being picked or looping.
 func (a *app) rangeButton(c *ui.Context) {
@@ -108,12 +118,8 @@ func (a *app) rangeButton(c *ui.Context) {
 	case b.Hovered():
 		b.Background(well)
 	}
-	if b.Children(func() { ui.Text(c, label).SingleLine() }).Clicked() {
-		if a.rng.state == rangeOff {
-			a.beginRange()
-		} else {
-			a.clearRange()
-		}
+	if a.withShortcut(b, scRange, label).Children(func() { ui.Text(c, label).SingleLine() }).Clicked() {
+		a.toggleRange()
 	}
 }
 

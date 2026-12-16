@@ -281,14 +281,14 @@ func (a *app) practiceMethodMenu(c *ui.Context, style buttonStyle, height float3
 	} else {
 		b.FontSize(fontTitle)
 	}
-	b.PopoverMenuButton(func(m *ui.Menu) {
+	a.withShortcut(b, scMethod, "").PopoverMenuButton(func(m *ui.Menu) {
 		for i, option := range method.options {
 			if m.Item(option).Radio(*method.selected == i).Chosen() && *method.selected != i {
 				*method.selected = i
 				method.changed()
 			}
 		}
-	})
+	}, ui.PopoverMenuButtonOptions{Open: a.menuOpen("practice-method")})
 }
 
 // segmentedChoice is the app's boxed segmented control: a hairline-outlined
