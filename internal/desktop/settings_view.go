@@ -35,8 +35,8 @@ func (a *app) settingsPage(c *ui.Context) {
 						a.shortcutSetting(c, action)
 					}
 					if shadowSupported {
-						shortcutRow(c, "影子跟读：开始 / 停止录音", "R")
-						shortcutRow(c, "影子跟读：回放录音", "S")
+						shortcutRow(c, "影子跟读：开始 / 停止录音", "R", "mic")
+						shortcutRow(c, "影子跟读：回放录音", "S", "volume")
 					}
 					settingRow(c, "恢复默认", "", func() {
 						if button(c, "shortcut-reset", "恢复默认快捷键", "", secondaryButton).Disabled(len(a.prefs.Shortcuts) == 0).Clicked() {
@@ -135,10 +135,24 @@ func (a *app) aiCacheSettings(c *ui.Context) {
 	})
 }
 
-// shortcutRow is one shortcut of the shortcuts page: what it does, and its key.
-func shortcutRow(c *ui.Context, action, key string) {
-	settingRow(c, action, "", func() {
-		caption(c, key).Padding(space1, space2).Background(well).Radius(radiusControl)
+// shortcutRow is one fixed shortcut of the shortcuts page: the icon of
+// what it does, its name, and its key.
+func shortcutRow(c *ui.Context, action, key, iconName string) {
+	settingsItem(c, func() {
+		ui.Row(c).FillWidth().Gap(space4).AlignItems(ui.Center).Children(func() {
+			shortcutLabel(c, action, iconName)
+			caption(c, key).Padding(space1, space2).Background(well).Radius(radiusControl)
+		})
+	})
+}
+
+// shortcutLabel is the left of a shortcut row: the icon of the button the
+// shortcut presses, then its name, so a row is found by the button it
+// belongs to.
+func shortcutLabel(c *ui.Context, name, iconName string) {
+	ui.Row(c).Grow(1).Gap(space3).AlignItems(ui.Center).Children(func() {
+		ui.Icon(c, icons[iconName]).Size(18, 18).TextColor(muted).Shrink(0)
+		settingLabel(c, name, "")
 	})
 }
 
@@ -147,44 +161,53 @@ func shortcutRow(c *ui.Context, action, key string) {
 // Pressing a key then stores it, Escape cancels, and Delete takes the
 // shortcut away; a combo another action already uses is refused.
 func (a *app) shortcutSetting(c *ui.Context, action playbackAction) {
-	settingRow(c, action.name, "", func() {
-		label := "未设置"
-		if combo, ok := a.comboFor(action.id); ok {
-			label = comboText(combo)
-		}
-		capturing := a.capturing == action.id
-		if capturing {
-			label = "请按键…"
-		}
-		b := button(c, "shortcut-"+action.id, label, "", secondaryButton).Label("修改快捷键 " + action.name)
-		b.HandleInput(func(ev ui.InputEvent) bool {
-			if a.capturing != action.id || ev.Kind != ui.InputKeyDown {
-				return false
-			}
-			switch ev.Key {
-			case ui.KeyEscape:
-				a.capturing = ""
-			case ui.KeyTab:
-				a.capturing = ""
-				return false
-			case ui.KeyDelete, ui.KeyBackspace:
-				a.assignShortcut(action.id, keyCombo{}, true)
-				a.capturing = ""
-			case ui.KeyUnknown:
-				// A modifier on its own: keep waiting for the key.
-			default:
-				if _, ok := shortcutKeyNames[ev.Key]; !ok || ev.Repeat {
-					return true
-				}
-				if conflict := a.assignShortcut(action.id, keyCombo{mods: ev.Mods, key: ev.Key}, false); conflict != "" {
-					a.notice = "该快捷键已用于「" + conflict + "」"
-				}
-				a.capturing = ""
-			}
-			return true
+	settingsItem(c, func() {
+		ui.Row(c).FillWidth().Gap(space4).AlignItems(ui.Center).Children(func() {
+			shortcutLabel(c, action.name, action.icon)
+			a.shortcutCaptureButton(c, action)
 		})
-		if b.Clicked() {
-			a.capturing = action.id
-		}
 	})
+}
+
+// shortcutCaptureButton is the right of a changeable shortcut row: it
+// shows the combo and takes the next key pressed while it waits.
+func (a *app) shortcutCaptureButton(c *ui.Context, action playbackAction) {
+	label := "未设置"
+	if combo, ok := a.comboFor(action.id); ok {
+		label = comboText(combo)
+	}
+	capturing := a.capturing == action.id
+	if capturing {
+		label = "请按键…"
+	}
+	b := button(c, "shortcut-"+action.id, label, "", secondaryButton).Label("修改快捷键 " + action.name)
+	b.HandleInput(func(ev ui.InputEvent) bool {
+		if a.capturing != action.id || ev.Kind != ui.InputKeyDown {
+			return false
+		}
+		switch ev.Key {
+		case ui.KeyEscape:
+			a.capturing = ""
+		case ui.KeyTab:
+			a.capturing = ""
+			return false
+		case ui.KeyDelete, ui.KeyBackspace:
+			a.assignShortcut(action.id, keyCombo{}, true)
+			a.capturing = ""
+		case ui.KeyUnknown:
+			// A modifier on its own: keep waiting for the key.
+		default:
+			if _, ok := shortcutKeyNames[ev.Key]; !ok || ev.Repeat {
+				return true
+			}
+			if conflict := a.assignShortcut(action.id, keyCombo{mods: ev.Mods, key: ev.Key}, false); conflict != "" {
+				a.notice = "该快捷键已用于「" + conflict + "」"
+			}
+			a.capturing = ""
+		}
+		return true
+	})
+	if b.Clicked() {
+		a.capturing = action.id
+	}
 }

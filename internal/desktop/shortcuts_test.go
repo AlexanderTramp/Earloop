@@ -28,6 +28,19 @@ func TestShortcutComboRoundTrips(t *testing.T) {
 	}
 }
 
+func TestPlaybackActionsHaveIcons(t *testing.T) {
+	seen := map[string]bool{}
+	for _, action := range playbackActions {
+		if icons[action.icon] == nil {
+			t.Fatalf("%s names the missing icon %q", action.id, action.icon)
+		}
+		if seen[action.id] {
+			t.Fatalf("action %s twice", action.id)
+		}
+		seen[action.id] = true
+	}
+}
+
 func TestAssignShortcutRefusesConflictsAndPersists(t *testing.T) {
 	a, _ := newProviderApp(t)
 	if conflict := a.assignShortcut(scNext, keyCombo{key: ui.KeySpace}, false); conflict != "播放 / 暂停" {

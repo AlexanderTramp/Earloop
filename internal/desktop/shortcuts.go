@@ -28,25 +28,28 @@ const (
 // shortcut can press.
 type playbackAction struct {
 	id, name string
-	def      string // the default combo, encoded as in encodeCombo
+	// icon is the icon of the button in the playback area, or the icon of
+	// what the button does for the text and menu buttons that have none.
+	icon string
+	def  string // the default combo, encoded as in encodeCombo
 }
 
 // playbackActions are the function buttons of the seek row and the control
 // bar under it, in the order they stand there. The task area's own buttons
 // are not here: 跟读录音 keeps its fixed R and S.
 var playbackActions = []playbackAction{
-	{scPrevious, "上一句", "left"},
-	{scPlay, "播放 / 暂停", "space"},
-	{scNext, "下一句", "right"},
-	{scLoop, "单句循环", "l"},
-	{scReplay, "重听本句", "shift+r"},
-	{scReveal, "查看原句", "e"},
-	{scRange, "AB 循环", "a"},
-	{scMethod, "练习方式", "m"},
-	{scRecognize, "继续转写", "g"},
-	{scDifficulty, "难点", "d"},
-	{scRate, "倍速", "p"},
-	{scSubtitles, "字幕显示", "t"},
+	{scPrevious, "上一句", "previous", "left"},
+	{scPlay, "播放 / 暂停", "play", "space"},
+	{scNext, "下一句", "next", "right"},
+	{scLoop, "单句循环", "repeat-one", "l"},
+	{scReplay, "重听本句", "replay", "shift+r"},
+	{scReveal, "查看原句", "eye", "e"},
+	{scRange, "AB 循环", "repeat-range", "a"},
+	{scMethod, "练习方式", "tasks", "m"},
+	{scRecognize, "继续转写", "wave", "g"},
+	{scDifficulty, "难点", "level-fit", "d"},
+	{scRate, "倍速", "gauge", "p"},
+	{scSubtitles, "字幕显示", "captions", "t"},
 }
 
 // keyCombo is one shortcut: modifiers held with a key.
