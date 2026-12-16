@@ -119,8 +119,8 @@ func (a *app) toolSettings(c *ui.Context) {
 
 // toolRow shows whether one tool is ready and offers to install or update it.
 func (a *app) toolRow(c *ui.Context, name, label string) {
-	settingsItem(c, func() {
-		ui.Row(c.Key("tool-" + name)).FillWidth().Gap(space4).AlignItems(ui.Center).Children(func() {
+	settingsRaw(c, func() {
+		settingLine(c.Key("tool-" + name)).Children(func() {
 			ui.Column(c).Grow(1).Gap(space1).Children(func() { settingLabel(c, label, a.toolStatus(name)) })
 			switch {
 			case a.toolbox().Managed(name) && name == tools.YtDlp:

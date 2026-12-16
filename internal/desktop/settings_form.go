@@ -123,10 +123,19 @@ func settingLabel(c *ui.Context, label, hint string) ui.Element {
 	return ui.RichText(c, spans...).FillWidth().FontSize(fontBody).LineHeight(lineHeight)
 }
 
+// settingLine 让文字、开关和菜单行等高，名称换行时仍可撑开。
+func settingLine(c *ui.Context) ui.Element {
+	row := ui.Row(c).FillWidth().Gap(space4).AlignItems(ui.Center)
+	if settingsCardRows >= 0 {
+		row.MinHeight(heightLarge+2*space2).Padding(space2, space4)
+	}
+	return row
+}
+
 // settingRow 渲染一个设置项：名称在左，其后可跟一段当前状态，控件靠右。
 func settingRow(c *ui.Context, label, hint string, control func()) {
-	settingsItem(c, func() {
-		ui.Row(c).FillWidth().Gap(space4).AlignItems(ui.Center).Children(func() {
+	settingsRaw(c, func() {
+		settingLine(c).Children(func() {
 			ui.Column(c).Grow(1).Gap(space1).Children(func() { settingLabel(c, label, hint) })
 			control()
 		})
@@ -147,8 +156,8 @@ func settingBlock(c *ui.Context, label, hint string, control func()) {
 // 开关状态改变时返回 true。
 func settingCheck(c *ui.Context, key, label string, on *bool) bool {
 	changed := false
-	settingsItem(c, func() {
-		ui.Row(c).FillWidth().Gap(space4).AlignItems(ui.Center).Children(func() {
+	settingsRaw(c, func() {
+		settingLine(c).Children(func() {
 			name := settingLabel(c, label, "")
 			changed = ui.Switch(c.Key(key), on).LabelledBy(name).Changed()
 		})

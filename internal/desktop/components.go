@@ -317,13 +317,13 @@ func (a *app) componentRows(c *ui.Context) {
 		if step.name == tools.KokoroModel {
 			continue
 		}
-		settingsItem(c, func() { a.componentRow(c, step) })
+		settingsRaw(c, func() { a.componentRow(c, step) })
 	}
 }
 
 // componentRow shows one learning component with its status and progress.
 func (a *app) componentRow(c *ui.Context, step learningComponent) {
-	ui.Column(c.Key("component-" + step.name)).FillWidth().Gap(space2).Children(func() {
+	ui.Column(c.Key("component-" + step.name)).FillWidth().Children(func() {
 		status := "等待下载"
 		switch {
 		case step.ready:
@@ -333,19 +333,21 @@ func (a *app) componentRow(c *ui.Context, step learningComponent) {
 		case step.status != "":
 			status = step.status
 		}
-		ui.Row(c).FillWidth().Gap(space3).AlignItems(ui.Center).Children(func() {
-			ui.Column(c).Grow(1).Gap(space1).Children(func() {
-				ui.Text(c, step.label).FontSize(fontBody).Bold()
-			})
+		settingLine(c).Children(func() {
+			ui.Column(c).Grow(1).Basis(0).Children(func() { settingLabel(c, step.label, "") })
 			if !step.ready && step.err == nil && step.status != "" && a.components.busy {
 				ui.Spinner(c)
 			}
-			caption(c, status)
+			note(c, status)
 		})
-		if step.err != nil {
-			ui.Text(c, step.err.Error()).FillWidth().FontSize(fontCaption).TextColor(muted).MaxLines(3)
-		} else if !step.ready && step.fraction > 0 {
-			progressBar(c, step.fraction)
+		if step.err != nil || (!step.ready && step.fraction > 0) {
+			ui.Column(c).FillWidth().Padding(0, space4, space2, space4).Children(func() {
+				if step.err != nil {
+					note(c, step.err.Error()).FillWidth().MaxLines(3)
+				} else {
+					progressBar(c, step.fraction)
+				}
+			})
 		}
 	})
 }

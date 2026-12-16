@@ -67,7 +67,7 @@ func narrationVoiceLabel(voice string) string {
 func (a *app) narrationVoiceMenu(c *ui.Context, key string) {
 	choice := narrationVoiceChoice(a.prefs.NarrationVoice)
 	ui.Row(c.Key(key + "-control")).Gap(space2).AlignItems(ui.Center).Children(func() {
-		caption(c, "Kokoro 离线")
+		note(c, "Kokoro 离线")
 		b := selectButton(c, key, narrationVoiceLabel(choice)).Height(heightLarge).Label("朗读音色").Tooltip("朗读音色")
 		b.PopoverMenuButton(func(m *ui.Menu) {
 			for _, voice := range narrationVoiceOrder {

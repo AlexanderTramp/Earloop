@@ -91,3 +91,40 @@ func TestSettingsTabsAreOneBandAboveTheForm(t *testing.T) {
 		saveScreenshot(t, tt, "settings-tabs", size)
 	}
 }
+
+func TestToolSettingsRowSpacing(t *testing.T) {
+	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
+		a := newImportTestApp(t, podcastServer(t))
+		a.prefs = defaultPreferences
+		a.refreshComponents()
+		for i := range a.components.steps {
+			a.components.steps[i].ready = true
+		}
+		a.page, a.settingsTab = pageSettings, settingsTools
+		tt := newTester(a, size[0], size[1])
+		tt.Frame()
+		tt.Advance(time.Second)
+		saveScreenshot(t, tt, "tool-settings-ready", size)
+		status, ok := tt.Find("已就绪")
+		if !ok || status.H > heightControl {
+			t.Fatalf("%v: component status should fit on one line: %+v", size, status)
+		}
+		for _, group := range [][]string{
+			{"提前准备全部组件", "媒体处理", "语音识别", "英语识别模型", "视频下载"},
+			{"没有字幕时自动转写", "快速"},
+		} {
+			var prev float32
+			for i, label := range group {
+				box, ok := tt.Find(label)
+				if !ok {
+					t.Fatalf("%v: missing %s", size, label)
+				}
+				center := box.Y + box.H/2
+				if delta := center - prev - (heightLarge + 2*space2 + 1); i > 0 && (delta < -1 || delta > 1) {
+					t.Errorf("%v: row spacing before %s = %.1f", size, label, center-prev)
+				}
+				prev = center
+			}
+		}
+	}
+}
