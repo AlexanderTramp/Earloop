@@ -496,9 +496,11 @@ func (a *app) progressFraction(libraryIdx int) float32 {
 
 // wideThumb is a 16:9 picture that fills the width it is given, with a thin
 // progress bar along its foot when progress is above zero, and the episode's
-// length over its corner when known.
+// length over its corner when known. It sits inside a grid card (radiusCard
+// with space2 of padding), so its own corner is radiusControl: the two
+// corners run parallel instead of one bulging inside the other.
 func (a *app) wideThumb(c *ui.Context, url, iconName string, progress float32, length string) {
-	frame := ui.Box(c).FillWidth().AspectRatio(stageRatio).Radius(radiusCard).Background(well).Clip().Center()
+	frame := ui.Box(c).FillWidth().AspectRatio(stageRatio).Radius(radiusControl).Background(well).Clip().Center()
 	load := a.thumbImage
 	if source.IsNCEImage(url) {
 		load = a.orderedThumbImage // the course's pictures arrive one by one

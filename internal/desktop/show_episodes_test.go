@@ -180,6 +180,47 @@ func TestEpisodeListRowsAreCardsWithRoomBetweenThem(t *testing.T) {
 	}
 }
 
+// A grid card's picture runs parallel to the card: with space2 of padding
+// inside a radiusCard card, its corner is radiusControl, so a pixel just
+// inside the picture's top edge near its corner is already the picture,
+// where a radiusCard corner would still be showing the card.
+func TestEpisodeGridThumbsUseConcentricCorners(t *testing.T) {
+	s, err := library.Open(filepath.Join(t.TempDir(), "library.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	show := library.Show{ID: "yt", FeedURL: "https://www.youtube.com/feeds/videos.xml?channel_id=x", Title: "Clips"}
+	items := []library.ShowItem{
+		{GUID: "1", Title: "First clip", AudioURL: "https://example.com/1.mp4"},
+		{GUID: "2", Title: "Second clip", AudioURL: "https://example.com/2.mp4"},
+		{GUID: "3", Title: "Third clip", AudioURL: "https://example.com/3.mp4"},
+	}
+	if _, err = s.SaveShow(show, items); err != nil {
+		t.Fatal(err)
+	}
+	a := &app{store: s, current: -1, page: pageShows, prefs: defaultPreferences, bookmarks: map[string]bool{}}
+	a.reloadShows()
+	a.openShow("yt")
+	tt := newTester(a, 1340, 900)
+	tt.Frame()
+	tt.Advance(time.Second)
+	tt.Frame()
+	card, ok := tt.AccessByRole(ui.RoleButton, "First clip")
+	if !ok {
+		t.Fatalf("grid card is missing: %v", tt.Texts())
+	}
+	img := tt.Image()
+	thumbX, thumbY := int(card.Bounds.X+space2), int(card.Bounds.Y+space2)
+	if near(img.At(thumbX+1, thumbY+1), well, 3) {
+		t.Fatal("the picture's corner fills its frame's corner: not rounded")
+	}
+	if !near(img.At(thumbX+int(radiusControl), thumbY+1), well, 3) {
+		t.Fatal("the picture's corner is wider than radiusControl inside a radiusCard card: the corners do not run parallel")
+	}
+	saveScreenshot(t, tt, "episode-grid-cards", [2]int{1340, 900})
+}
+
 func TestEpisodesFillRowsOfThree(t *testing.T) {
 	a := &app{}
 	var items []library.ShowItem

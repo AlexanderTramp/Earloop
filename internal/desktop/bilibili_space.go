@@ -106,7 +106,7 @@ func (a *app) biliListsPage(c *ui.Context, show library.Show) {
 					if r.start < 0 {
 						box := entry.apply(ui.Box(c.Key("bili-list-"+list.URL)).Grow(1).Basis(0), row, 0, columns)
 						box.Children(func() {
-							card := ui.ButtonBase(c.Key("open-list")).Label(list.Title).FillWidth().Padding(space1).Radius(radiusCard)
+							card := ui.ButtonBase(c.Key("open-list")).Label(list.Title).FillWidth().Padding(space2).Radius(radiusCard)
 							if card.Hovered() {
 								card.Background(surface)
 							}
@@ -202,7 +202,7 @@ func (a *app) biliDirectoryCard(c *ui.Context, list library.BiliList, item libra
 	item = a.localizedBiliItem(item)
 	box := entry.apply(ui.Box(c.Key("bili-item-"+item.GUID)).Grow(1).Basis(0), row, column, columns)
 	box.Children(func() {
-		card := ui.ButtonBase(c.Key("bili-open-" + item.GUID)).Label(item.Title).FillWidth().Padding(space1).Radius(radiusCard)
+		card := ui.ButtonBase(c.Key("bili-open-" + item.GUID)).Label(item.Title).FillWidth().Padding(space2).Radius(radiusCard)
 		if card.Hovered() {
 			card.Background(surface)
 		}
