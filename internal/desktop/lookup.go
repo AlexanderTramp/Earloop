@@ -181,7 +181,7 @@ func karaokeWord(word ui.Element, index, current int) {
 	if current < 0 {
 		return
 	}
-	word.Transition(practiceColors)
+	word.Transition(colorTransition)
 	switch {
 	case index == current:
 		word.Background(well).TextColor(ink)

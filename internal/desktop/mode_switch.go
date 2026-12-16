@@ -34,7 +34,7 @@ func (a *app) modeSwitch(c *ui.Context) {
 	parts.Track.Label("学习方式").Padding(space1).Gap(space1).Radius(radiusControl + space1).Background(well).Shrink(0).Children(func() {
 		for i, mode := range modes {
 			locked := !a.modeUnlocked(mode.value)
-			seg := parts.Segment(i).Label(mode.name).Height(heightControl-space1).Padding(0, space2).Gap(space1).Radius(radiusControl).TextColor(muted).Transition(practiceColors)
+			seg := parts.Segment(i).Label(mode.name).Height(heightControl-space1).Padding(0, space2).Gap(space1).Radius(radiusControl).TextColor(muted).Transition(colorTransition)
 			switch {
 			case i == shown:
 				seg.Background(accent).TextColor(onAccent)

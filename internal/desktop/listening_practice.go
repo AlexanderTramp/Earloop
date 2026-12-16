@@ -30,8 +30,10 @@ var practiceSwap = ui.ElementTransition{
 	Enter:    &ui.Motion{Y: 6},
 }
 
-// practiceColors eases a segmented thumb's fill between choices.
-var practiceColors = ui.ElementTransition{Colors: true, Duration: 120 * time.Millisecond}
+// colorTransition eases a control's colours between states (a segmented
+// thumb's fill, a button's hover and press fills, a navigation row's
+// selection), so a state change blends instead of snapping.
+var colorTransition = ui.ElementTransition{Colors: true, Duration: 120 * time.Millisecond}
 
 type listeningPractice struct {
 	ShadowMethod int
@@ -297,7 +299,7 @@ func segmentedChoice(c *ui.Context, label string, selected *int, options []strin
 	parts := ui.SegmentedBase(c, selected, len(options))
 	parts.Track.Label(label).Padding(space1).Gap(space1).Radius(radiusControl + space1).Background(well).Children(func() {
 		for i, option := range options {
-			segment := parts.Segment(i).Label(option).Height(heightControl-space1).Radius(radiusControl).Border(1, ui.Color{}).TextColor(muted).Transition(practiceColors)
+			segment := parts.Segment(i).Label(option).Height(heightControl-space1).Radius(radiusControl).Border(1, ui.Color{}).TextColor(muted).Transition(colorTransition)
 			if i == *selected {
 				segment.Background(canvas).Border(1, line).TextColor(ink)
 			} else if segment.Hovered() {

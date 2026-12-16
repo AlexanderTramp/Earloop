@@ -122,6 +122,18 @@ func buttonWith(c *ui.Context, key, label, name string, style buttonStyle, spinn
 	return buttonFull(c, key, label, name, style, spinning, "")
 }
 
+// pressFeedback eases a button's colours between its states and settles it
+// a touch smaller while pressed (a 0.97 detent), on a snappy spring that
+// keeps its velocity when the press ends mid-flight. It only paints, so the
+// layout and the button's bounds never move.
+func pressFeedback(b ui.Element, pressed bool) ui.Element {
+	scale := float32(1)
+	if pressed {
+		scale = .97
+	}
+	return b.Transition(colorTransition).AnimatePose(ui.Pose{Scale: scale}, ui.Snappy)
+}
+
 // buttonFull is buttonWith with an icon after the label, when trailing names
 // one.
 func buttonFull(c *ui.Context, key, label, name string, style buttonStyle, spinning bool, trailing string) ui.Element {
@@ -154,6 +166,7 @@ func buttonFull(c *ui.Context, key, label, name string, style buttonStyle, spinn
 		}
 	}
 	b.Background(bg)
+	pressFeedback(b, b.Pressed())
 	if rainbowOn && style == primaryButton {
 		b.LinearGradient(rainbowGradient(90))
 	}
@@ -236,7 +249,7 @@ func topBarAction(c *ui.Context, key, label, name string) ui.Element {
 }
 
 func iconButton(c *ui.Context, key, label, name string, tone iconTone, tipBelow bool) ui.Element {
-	b := ui.ButtonBase(c.Key(key)).Label(label).Size(heightControl, heightControl).Radius(radiusControl).TextColor(tone.rest)
+	b := ui.ButtonBase(c.Key(key)).Label(label).Size(heightControl, heightControl).Radius(radiusControl).TextColor(tone.rest).Transition(colorTransition)
 	if tipBelow {
 		b.Description(label)
 		ui.TooltipBase(c, b, func(tip ui.Element) {

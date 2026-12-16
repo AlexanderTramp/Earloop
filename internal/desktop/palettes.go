@@ -7,8 +7,8 @@ import (
 )
 
 // colorPalette is a classic colour scheme: the grounds, the text and the one
-// accent of each appearance, and the supporting colours used for the area
-// roles and the theme picker. Every ground and the text
+// accent of each appearance, and the scheme's other colours, which only the
+// theme picker shows. Every ground and the text
 // come from one hand-tuned ramp, so a palette is coordinated by construction;
 // the rest of a skin (hover and press fills, hairlines, muted text, shadows) is
 // derived from them by mixing, never invented.
@@ -140,7 +140,7 @@ var onAccentText = ui.Hex("#FFFFFF")
 //
 //   - The scheme fixes the canvas, the sidebar, the text and the accent. The
 //     accent is the one strong colour: the main action, what is on or selected,
-//     and progress. The other colours supply the supporting hues.
+//     and progress.
 //   - Text is nudged, if the scheme's own is quieter than the app allows, to
 //     7:1 on the grounds and the selected fill, and the muted text to 5:1.
 //   - Hover and press fills and hairlines are the sidebar mixed toward the text;
@@ -182,7 +182,6 @@ func (p colorPalette) skinOf(dark bool) skin {
 		s.well, s.press, s.line = mix(sidebar, s.ink, wellDark), mix(sidebar, s.ink, pressDark), mix(sidebar, s.ink, lineDark)
 		s.muted = tuned(mixRGB(toRGB(s.ink), toRGB(canvas), .38), white, mutedContrast, canvas, sidebar, s.well, s.press, s.accentSoft)
 		s.shade = mix(canvas, black.color(), .6)
-		s.roles = rolesFrom(s, pickHues(p.colors()))
 		return s
 	}
 	s.surface = mix(canvas, white.color(), .5)
@@ -200,8 +199,28 @@ func (p colorPalette) skinOf(dark bool) skin {
 	s.well, s.press, s.line = mix(sidebar, s.ink, wellLight), mix(sidebar, s.ink, pressLight), mix(sidebar, s.ink, lineLight)
 	s.muted = tuned(mixRGB(toRGB(s.ink), toRGB(canvas), .4), black, mutedContrast, canvas, sidebar, s.well, s.press, s.accentSoft)
 	s.shade = mix(s.ink, black.color(), .5)
-	s.roles = rolesFrom(s, pickHues(p.colors()))
 	return s
+}
+
+// textContrast is the least contrast a colour used as text must hold on the
+// grounds it sits on.
+const textContrast = 4.5
+
+// oklab is a colour in Oklab, where the Euclidean distance is the perceived
+// one. The palette tests measure accent distances and chroma in it.
+func oklab(c ui.Color) (l, a, b float64) {
+	lin := func(v uint8) float64 {
+		x := float64(v) / 255
+		if x <= .04045 {
+			return x / 12.92
+		}
+		return math.Pow((x+.055)/1.055, 2.4)
+	}
+	r, g, bl := lin(c.R), lin(c.G), lin(c.B)
+	lm := math.Cbrt(.4122214708*r + .5363325363*g + .0514459929*bl)
+	m := math.Cbrt(.2119034982*r + .6806995451*g + .1073969566*bl)
+	s := math.Cbrt(.0883024619*r + .2817188376*g + .6299787005*bl)
+	return .2104542553*lm + .7936177850*m - .0040720468*s, 1.9779984951*lm - 2.4285922050*m + .4505937099*s, .0259040371*lm + .7827717662*m - .8086757660*s
 }
 
 // colors is the other colours of the scheme.

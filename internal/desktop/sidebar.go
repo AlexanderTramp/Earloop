@@ -488,7 +488,7 @@ func countPill(c *ui.Context, n int) {
 }
 
 func sidebarNavStyle(b ui.Element, active bool) ui.Element {
-	b.FillWidth().Height(heightControl).Padding(0, space2).Radius(radiusControl).Border(1, ui.Transparent).TextColor(muted)
+	b.FillWidth().Height(heightControl).Padding(0, space2).Radius(radiusControl).Border(1, ui.Transparent).TextColor(muted).Transition(colorTransition)
 	if active {
 		selectedStyle(b).TextColor(ink)
 	} else if b.Hovered() {

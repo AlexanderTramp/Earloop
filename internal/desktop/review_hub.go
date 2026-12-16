@@ -227,7 +227,7 @@ func reviewStats(c *ui.Context, summary study.ReviewSummary) {
 }
 
 func reviewStat(c *ui.Context, key string, count int, label string) {
-	ui.Column(c.Key(key)).Padding(space3, space4).Gap(space1).Background(surface).Border(1, line).Radius(radiusCard).Label(fmt.Sprintf("%s %d 句", label, count)).Children(func() {
+	softCard(ui.Column(c.Key(key)).Padding(space3, space4).Gap(space1).Radius(radiusCard)).Label(fmt.Sprintf("%s %d 句", label, count)).Children(func() {
 		ui.Text(c, strconv.Itoa(count)).FontSize(fontHeading).Bold().SingleLine()
 		caption(c, label).SingleLine()
 	})

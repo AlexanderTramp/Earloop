@@ -74,7 +74,7 @@ func (a *app) homeRecentSection(c *ui.Context) {
 // whole on hover.
 func (a *app) recentCard(c *ui.Context, i int) {
 	item := a.items[i]
-	b := ui.ButtonBase(c.Key("recent-"+item.Episode.ID)).Label("打开 "+item.Episode.Title).Tooltip(item.Episode.Title).FillWidth().Padding(space3).Background(surface).Border(1, line).Radius(radiusCard).Justify(ui.Start)
+	b := softCard(ui.ButtonBase(c.Key("recent-" + item.Episode.ID)).Label("打开 " + item.Episode.Title).Tooltip(item.Episode.Title).FillWidth().Padding(space3).Radius(radiusCard).Justify(ui.Start))
 	if b.Hovered() {
 		b.Background(well)
 	}
@@ -94,14 +94,13 @@ func (a *app) recentCard(c *ui.Context, i int) {
 	})
 }
 
-// recentMode names the way the episode was last practised, in the hue of that
-// mode: its icon and its name, so the hue never stands alone.
+// recentMode names the way the episode was last practised: its icon and its
+// name in muted gray, so the mode reads from its shape and word, not a hue.
 func (a *app) recentMode(c *ui.Context, item library.Item) {
 	mode := item.Session.Mode
-	tint := roleOf(modeRole(mode))
 	ui.Row(c).Gap(space1).AlignItems(ui.Center).Children(func() {
-		ui.Icon(c, icons[modeIcons[mode]]).Size(12, 12).TextColor(tint.fg)
-		ui.Text(c, modeName(mode)).FontSize(fontCaption).Bold().TextColor(tint.fg).SingleLine()
+		ui.Icon(c, icons[modeIcons[mode]]).Size(12, 12).TextColor(muted)
+		ui.Text(c, modeName(mode)).FontSize(fontCaption).Bold().TextColor(muted).SingleLine()
 	})
 }
 

@@ -20,39 +20,31 @@ type skin struct {
 	accentSoft                                    ui.Color // the fill of what is selected: the accent washed into the canvas
 	shade                                         ui.Color // the colour of shadows, before their opacity
 	branded                                       bool     // the accent is a colour of its own, not the ink
-	roles                                         roleSet  // the supporting hues (roles.go)
 }
 
 // Keep large surfaces white; reserve light gray for the sidebar and interaction
 // states so the interface stays bright without losing its visual hierarchy.
-var classicSkin = withGrayRoles(skin{
+var classicSkin = skin{
 	ink: ui.Hex("#0D0D0D"), inkHover: ui.Hex("#333333"), inkActive: ui.Hex("#4D4D4D"), onInk: ui.Hex("#FFFFFF"), muted: ui.Hex("#6B6B6B"),
 	line: ui.Hex("#E5E5E5"), canvas: ui.Hex("#FFFFFF"), sidebarBg: ui.Hex("#F4F4F4"), surface: ui.Hex("#FFFFFF"), well: ui.Hex("#F5F5F5"), press: ui.Hex("#EBEBEB"),
 	accent: ui.Hex("#0D0D0D"), accentHover: ui.Hex("#333333"), accentActive: ui.Hex("#4D4D4D"), onAccent: ui.Hex("#FFFFFF"), accentSoft: ui.Hex("#F5F5F5"), shade: ui.Hex("#000000"),
-})
+}
 
 // rainbowSkin keeps the grounds white and the text neutral, so that colour is
 // carried by what is on them: the top edge, primary buttons, the selected entry
-// of the sidebar, the page titles, progress bars and the calendar wear the
-// colours of the rainbow.
-var rainbowSkin = withRainbowRoles(skin{
+// of the sidebar, the page titles and progress bars wear the colours of the
+// rainbow.
+var rainbowSkin = skin{
 	ink: ui.Hex("#1F1E1C"), inkHover: ui.Hex("#3B3A37"), inkActive: ui.Hex("#55534F"), onInk: ui.Hex("#FFFFFF"), muted: ui.Hex("#6B6963"),
 	line: ui.Hex("#E5E5E5"), canvas: ui.Hex("#FFFFFF"), sidebarBg: ui.Hex("#FAFAFA"), surface: ui.Hex("#FFFFFF"), well: ui.Hex("#F5F5F5"), press: ui.Hex("#EBEBEB"),
 	accent: ui.Hex("#1F1E1C"), accentHover: ui.Hex("#3B3A37"), accentActive: ui.Hex("#55534F"), onAccent: ui.Hex("#FFFFFF"), accentSoft: ui.Hex("#F5F5F5"), shade: ui.Hex("#000000"),
-})
+}
 
 // classicDarkSkin is the grayscale in the dark appearance.
-var classicDarkSkin = withGrayRoles(skin{
+var classicDarkSkin = skin{
 	ink: ui.Hex("#F2F2F2"), inkHover: ui.Hex("#D9D9D9"), inkActive: ui.Hex("#BFBFBF"), onInk: ui.Hex("#0D0D0D"), muted: ui.Hex("#A3A3A3"),
 	line: ui.Hex("#333333"), canvas: ui.Hex("#141414"), sidebarBg: ui.Hex("#1B1B1B"), surface: ui.Hex("#1B1B1B"), well: ui.Hex("#242424"), press: ui.Hex("#2E2E2E"),
 	accent: ui.Hex("#F2F2F2"), accentHover: ui.Hex("#D9D9D9"), accentActive: ui.Hex("#BFBFBF"), onAccent: ui.Hex("#0D0D0D"), accentSoft: ui.Hex("#242424"), shade: ui.Hex("#000000"),
-})
-
-// withRainbowRoles gives the rainbow skin the blue, cyan, orange and violet of
-// the rainbow as its supporting hues.
-func withRainbowRoles(s skin) skin {
-	s.roles = rolesFrom(s, [roleCount]ui.Color{rainbowColors[5], rainbowColors[4], rainbowColors[1], rainbowColors[6]})
-	return s
 }
 
 // Ids of two colour themes: the grayscale, which a learner chooses, and the
@@ -186,14 +178,13 @@ func (a *app) applySkin(systemDark bool) {
 
 // setSkin makes s the colour tokens, with the fixed colours that depend only on
 // the appearance (the veil over a busy row, fine print on ink, the grammar
-// roles and the calendar fills).
+// colours and the calendar fills).
 func setSkin(s skin, dark bool) {
 	appDark = dark
 	ink, inkHover, inkActive, onInk, muted = s.ink, s.inkHover, s.inkActive, s.onInk, s.muted
 	line, canvas, sidebarBg, surface, well, pressed = s.line, s.canvas, s.sidebarBg, s.surface, s.well, s.press
 	accent, accentHover, accentActive, onAccent, accentSoft, shade, branded = s.accent, s.accentHover, s.accentActive, s.onAccent, s.accentSoft, s.shade, s.branded
-	roles = s.roles
-	accentFg = tuned(toRGB(s.accent), toRGB(s.ink), roleTextContrast, s.canvas, s.sidebarBg, s.surface, s.accentSoft, s.well)
+	accentFg = tuned(toRGB(s.accent), toRGB(s.ink), textContrast, s.canvas, s.sidebarBg, s.surface, s.accentSoft, s.well)
 	if dark {
 		veil, onInkMuted = withAlpha(s.canvas, .96), ui.Hex("#5C5C5C")
 		grammarGreen, grammarBlue, grammarRed = ui.Hex("#4FC48D"), ui.Hex("#95B6E7"), ui.Hex("#FF8470")

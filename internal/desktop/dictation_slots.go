@@ -119,7 +119,7 @@ func (b slotBoxes) draw(c *ui.Context) {
 				case input.Focused():
 					underline = accent
 				}
-				ui.Box(c.Key(fmt.Sprintf("dictation-line-%d", i))).FillWidth().Height(2).Radius(1).Background(underline).Transition(practiceColors)
+				ui.Box(c.Key(fmt.Sprintf("dictation-line-%d", i))).FillWidth().Height(2).Radius(1).Background(underline).Transition(colorTransition)
 			})
 		}
 	})

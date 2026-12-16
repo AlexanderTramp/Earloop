@@ -140,8 +140,7 @@ func (a *app) homeReviewState(c *ui.Context) (h homeReview, known bool) {
 
 // homeReviewCard groups each review count with its batch action on one note.
 func (a *app) homeReviewCard(c *ui.Context, h homeReview, stretch bool) {
-	tone := roleOf(roleReview)
-	paper := mix(surface, tone.wash, .8)
+	paper := mix(surface, accentSoft, .8)
 	card := ui.Column(c.Key("home-reviews")).FillWidth().Padding(space5).Gap(space5).
 		Justify(ui.Center).Radius(space2, space2, 0, space2).Background(paper)
 	if stretch {
@@ -149,7 +148,7 @@ func (a *app) homeReviewCard(c *ui.Context, h homeReview, stretch bool) {
 		card.Grow(1).Margin(space3, 0, 0, 0)
 	}
 	card.Children(func() {
-		reviewNoteHeader(c, tone, paper)
+		reviewNoteHeader(c, paper)
 		size := fontHeading
 		if stretch && (h.sentences == 0 || h.words == 0) {
 			size = fontDisplay
@@ -159,7 +158,7 @@ func (a *app) homeReviewCard(c *ui.Context, h homeReview, stretch bool) {
 			ui.Column(c.Key(key)).Center().Gap(space4).Children(func() {
 				ui.Text(c, count).FontSize(size).Bold().TextColor(ink).SingleLine()
 				button(c, "start", label, glyph, secondaryButton).Height(heightLarge).
-					BorderColor(withAlpha(tone.fg, .38)).OnClick(start)
+					BorderColor(withAlpha(accent, .38)).OnClick(start)
 			})
 		}
 		ui.Row(c).FillWidth().Wrap().Center().Gap(space5).Children(func() {
@@ -177,23 +176,25 @@ func (a *app) homeReviewCard(c *ui.Context, h homeReview, stretch bool) {
 	})
 }
 
-func reviewNoteHeader(c *ui.Context, tone tint, paper ui.Color) {
+// reviewNoteHeader heads the review note: its tape, turned corner and title
+// wear the accent, the one colour the note needs, on its rose-washed paper.
+func reviewNoteHeader(c *ui.Context, paper ui.Color) {
 	// The tape and turned corner are part of the paper, outside the tab order.
 	ui.Box(c).Attach(ui.AnchorTop, ui.AnchorCenter).Size(4*space5, space4+2).Rotate(-3).
-		Background(withAlpha(tone.bar, .23)).IgnoreInput(true).AccessHidden(true)
+		Background(withAlpha(accent, .23)).IgnoreInput(true).AccessHidden(true)
 	ui.Box(c).Absolute().Bottom(0).Right(0).Size(space5, space5).Radius(space1, 0, 0, 0).
 		LinearGradient(ui.LinearGradient{Angle: 135, Stops: []ui.GradientStop{
-			{Color: mix(paper, tone.bar, .17), At: 0},
-			{Color: mix(paper, tone.bar, .4), At: .49},
+			{Color: mix(paper, accent, .17), At: 0},
+			{Color: mix(paper, accent, .4), At: .49},
 			{Color: canvas, At: .51},
 		}}).
 		IgnoreInput(true).AccessHidden(true)
 	ui.Row(c).FillWidth().Center().Gap(space3).Children(func() {
-		rule := func() { ui.Box(c).Grow(1).Height(1).Background(withAlpha(tone.fg, .20)) }
+		rule := func() { ui.Box(c).Grow(1).Height(1).Background(withAlpha(accent, .20)) }
 		rule()
 		ui.Row(c).AlignItems(ui.Center).Gap(space2).Children(func() {
-			ui.Icon(c, icons["review"]).Size(space4, space4).TextColor(tone.fg)
-			ui.Text(c, "今日复习").FontSize(fontTitle).Bold().TextColor(tone.fg)
+			ui.Icon(c, icons["review"]).Size(space4, space4).TextColor(accentText())
+			ui.Text(c, "今日复习").FontSize(fontTitle).Bold().TextColor(accentText())
 		})
 		rule()
 	})

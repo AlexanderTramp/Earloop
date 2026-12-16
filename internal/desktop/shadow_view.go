@@ -74,7 +74,7 @@ func shadowRecordingStatus(c *ui.Context, sh *shadow) {
 		ui.Row(c.Key("recording-wave")).Height(space5).Gap(space1).AlignItems(ui.Center).Children(func() {
 			reduceMotion := c.Preferences().ReduceMotion
 			for i, height := range [...]float32{6, 10, 7, 15, 22, 16, 9, 6, 12, 8, 18, 24, 14, 9, 6, 12, 7, 16, 21, 11, 7} {
-				bar := ui.Box(c.Key(i)).Size(2, height).Radius(1).Background(roleOf(roleSpeak).bar)
+				bar := ui.Box(c.Key(i)).Size(2, height).Radius(1).Background(accent)
 				if !reduceMotion {
 					scale := bar.Keyframes("pulse", recordingWaveFrames, ui.KeyframeOptions{
 						Run: uint64(sh.started.UnixNano()), Repeat: ui.RepeatForever,
@@ -147,7 +147,7 @@ func (a *app) shadowStepLine(c *ui.Context, stage shadowStage) {
 		for i, name := range shadowSteps {
 			color, weight := muted, false
 			if i == stage.step() {
-				color, weight = roleOf(roleSpeak).fg, true
+				color, weight = accentText(), true
 			}
 			if i > 0 {
 				ui.Text(c.Key(fmt.Sprintf("arrow-%d", i)), "→").FontSize(fontSmall).TextColor(muted)
@@ -220,7 +220,7 @@ func shadowScores(c *ui.Context, speech *study.Speech) {
 // means to play it. It is kept short, for it shares the page with the video.
 func (a *app) shadowResult(c *ui.Context, sh *shadow) {
 	sp := sh.speech
-	ui.Column(c.Key("shadow-feedback")).FillWidth().Gap(space3).Padding(space3, space4).Background(surface).Border(1, line).Radius(radiusCard).Children(func() {
+	softCard(ui.Column(c.Key("shadow-feedback")).FillWidth().Gap(space3).Padding(space3, space4).Radius(radiusCard)).Children(func() {
 		shadowScores(c, sp)
 		if sh.passage != nil {
 			a.youSaid(c, sh)

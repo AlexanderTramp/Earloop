@@ -328,7 +328,7 @@ func TestOutcomeHeatLevelsMatchRangesAndReadOnEveryTheme(t *testing.T) {
 			}
 			setSkin(s, dark)
 			seen := map[ui.Color]bool{}
-			var lastLum float64
+			var firstStep, lastLum float64
 			for level := 1; level <= 4; level++ {
 				fill, fg := outcomeHeatColors(level)
 				if got := contrastRatio(fg, fill); got < 4.5 {
@@ -338,27 +338,20 @@ func TestOutcomeHeatLevelsMatchRangesAndReadOnEveryTheme(t *testing.T) {
 					t.Errorf("%s dark=%v level %d repeats fill %v", theme.id, dark, level, fill)
 				}
 				seen[fill] = true
-				if outcomeHeatIsGray() {
-					lum := relativeLuminance(fill)
-					if level > 1 && (dark && lum <= lastLum || !dark && lum >= lastLum) {
-						t.Errorf("%s dark=%v grayscale depth %d does not step: %.3f after %.3f", theme.id, dark, level, lum, lastLum)
-					}
-					lastLum = lum
+				// One colour at four depths: the fill's luminance steps the
+				// same way at every level.
+				lum := relativeLuminance(fill)
+				if level == 2 {
+					firstStep = lum - lastLum
 				}
+				if level > 1 && (lum-lastLum)*firstStep <= 0 {
+					t.Errorf("%s dark=%v heat depth %d does not step: %.3f after %.3f", theme.id, dark, level, lum, lastLum)
+				}
+				lastLum = lum
 			}
 			fill, _ := outcomeHeatColors(0)
 			if fill != surface {
 				t.Errorf("%s dark=%v: no-record fill is %v, want surface", theme.id, dark, fill)
-			}
-			// The four levels use the four supporting hues in order.
-			if !outcomeHeatIsGray() {
-				for level, role := range outcomeLevelRoles {
-					fill, fg := outcomeHeatColors(level + 1)
-					tone := roleOf(role)
-					if fill != tone.wash || fg != tone.fg {
-						t.Errorf("%s dark=%v level %d is not its role: %v/%v", theme.id, dark, level+1, fill, fg)
-					}
-				}
 			}
 		}
 	}

@@ -110,7 +110,7 @@ const (
 // Shape and size.
 const (
 	radiusControl float32 = 8  // buttons, inputs, navigation rows
-	radiusCard    float32 = 12 // cards and the media stage
+	radiusCard    float32 = 16 // cards and the media stage: the library card's padding (space2) plus its cover's radiusControl, so the two corners run parallel
 	heightControl float32 = 32
 	heightLarge   float32 = 36 // primary calls to action
 	sidebarWidth  float32 = 232
@@ -163,7 +163,7 @@ func appTheme() *ui.Theme {
 // the paper rather than pure black, as they do in daylight.
 func shadowOf(opacity float32) ui.Color { return withAlpha(shade, opacity) }
 
-// panel is the one card surface: a white block with a quiet border.
+// panel is the one card surface: a soft-shadowed block (see softCard).
 func panel(c *ui.Context) ui.Element {
 	return cardSurface(c).Gap(space3)
 }
@@ -175,8 +175,19 @@ func listCard(c *ui.Context, key string) ui.Element {
 	return cardSurface(c.Key(key)).FillWidth()
 }
 
+// softCard gives an element the card face: in light a soft two-layer shadow
+// and no border, so the card floats on the canvas instead of being fenced
+// in; in dark, where a black shadow cannot be seen, a quiet rim border and
+// the surface's step up in lightness do the same work.
+func softCard(b ui.Element) ui.Element {
+	if appDark {
+		return b.Background(surface).Border(1, line)
+	}
+	return b.Background(surface).Shadow(0, 1, 2, 0, shadowOf(.05)).Shadow(0, 8, 24, 0, shadowOf(.05))
+}
+
 func cardSurface(c *ui.Context) ui.Element {
-	return ui.Column(c).Padding(space4).Background(surface).Border(1, line).Radius(radiusCard)
+	return softCard(ui.Column(c).Padding(space5).Radius(radiusCard))
 }
 
 // divider is a one pixel rule spanning the available width.

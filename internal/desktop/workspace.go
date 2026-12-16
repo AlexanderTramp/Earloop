@@ -340,7 +340,8 @@ type materialCardBody struct {
 // and the check box, delete control or confirmation veil laid over it.
 func (a *app) materialCard(c *ui.Context, el ui.Element, id, title string, selected bool, question, hint string, click func(), body materialCardBody) {
 	el.Children(func() {
-		card := ui.ButtonBase(c.Key("library-card-"+id)).Label(title).FillWidth().Padding(space2).Radius(radiusCard).Background(surface).Border(1, line)
+		card := ui.ButtonBase(c.Key("library-card-" + id)).Label(title).FillWidth().Padding(space2).Radius(radiusCard)
+		softCard(card)
 		if selected {
 			card.Border(2, ink)
 		} else if card.Hovered() {

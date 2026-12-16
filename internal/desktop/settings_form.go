@@ -53,7 +53,7 @@ func settingsSectionWith(c *ui.Context, heading string, trailing, rows func()) {
 				trailing()
 			}
 		})
-		ui.Column(c).FillWidth().Background(surface).Border(1, line).Radius(radiusCard).Clip().Children(func() {
+		softCard(ui.Column(c).FillWidth().Radius(radiusCard).Clip()).Children(func() {
 			settingsCardRows = 0
 			defer func() { settingsCardRows = -1 }()
 			rows()

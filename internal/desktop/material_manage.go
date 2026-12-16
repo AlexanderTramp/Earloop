@@ -103,7 +103,7 @@ func groupErrorLine(c *ui.Context, key, message string) ui.Element {
 // same across normal, rename and delete-confirmation states so the list does
 // not jump when the learner switches between them.
 func (a *app) manageGroupCard(c *ui.Context, ed *groupEditorState) {
-	ui.Column(c.Key("group-manage-card")).FillWidth().Background(surface).Border(1, line).Radius(radiusCard).Clip().Children(func() {
+	softCard(ui.Column(c.Key("group-manage-card")).FillWidth().Radius(radiusCard).Clip()).Children(func() {
 		if len(a.groups) == 0 {
 			ui.Column(c.Key("group-empty")).FillWidth().Padding(space3, space4).Children(func() {
 				note(c, "还没有分组")

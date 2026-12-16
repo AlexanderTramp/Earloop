@@ -242,7 +242,7 @@ func (a *app) homeMainCard(c *ui.Context, suggestion homePractice, preparing boo
 // icon and a word in one colour, on a wash of it.
 func homeTag(c *ui.Context, key, glyph, text string, hue, ground ui.Color) {
 	wash := mix(ground, hue, .12)
-	fg := tuned(toRGB(hue), toRGB(ink), roleTextContrast, wash)
+	fg := tuned(toRGB(hue), toRGB(ink), textContrast, wash)
 	ui.Row(c.Key(key + "-line")).FillWidth().Children(func() {
 		ui.Row(c.Key(key)).Gap(space1).AlignItems(ui.Center).Padding(2, space2, 2, space2).Radius(space3).Background(wash).Children(func() {
 			ui.Icon(c, icons[glyph]).Size(12, 12).TextColor(fg)

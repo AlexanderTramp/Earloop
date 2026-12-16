@@ -429,8 +429,6 @@ func (a *app) outcomeCalendarCard(c *ui.Context, s outcomepkg.Summary) {
 
 // The four heat levels of the outcome calendar, low to high: 1–4, 5–9,
 // 10–19 and 20+.
-var outcomeLevelRoles = [...]int{roleSky, roleTeal, roleAmber, roleMagenta}
-
 var outcomeLevelLabels = [...]string{"1–4", "5–9", "10–19", "20+"}
 
 // outcomeWordCount is the day's word practice: reviewing or mastering words
@@ -465,38 +463,32 @@ func outcomeLevel(amount int) int {
 	}
 }
 
-// outcomeHeatIsGray says the supporting hues are the grayscale theme's one
-// gray, so the heat levels need depth instead of hue.
-func outcomeHeatIsGray() bool {
-	sky := roleOf(roleSky)
-	for _, role := range []int{roleTeal, roleAmber, roleMagenta} {
-		other := roleOf(role)
-		if other.wash != sky.wash || other.fg != sky.fg {
-			return false
-		}
-	}
-	return true
-}
+// heatDepths are how much of one colour each heat level mixes into the
+// surface: four clearly increasing depths, light enough in a colour theme
+// to keep the ink text above 4.5:1 in both appearances.
+var (
+	grayHeatDepths   = [...]float64{0, .07, .15, .24, .34} // of the ink, in the grayscale
+	accentHeatDepths = [...]float64{0, .10, .18, .27, .36} // of the accent, in a colour theme
+)
 
-// grayHeatDepths are how much ink each heat level mixes into the surface in
-// the grayscale theme: four clearly increasing depths, light enough to keep
-// the ink text above 4.5:1 in both appearances.
-var grayHeatDepths = [...]float64{0, .07, .15, .24, .34}
-
-// outcomeHeatColors is the fill and matching dark text of a heat level. Active
-// days use the role's soft wash and its tuned text colour; in the grayscale
-// the same four levels become four increasing ink depths. Level 0 is the
-// quiet, almost unfilled no-record cell.
+// outcomeHeatColors is the fill and matching text of a heat level. Heat is
+// one quantity, so it wears one colour at four depths — the accent, or the
+// ink in the grayscale, whose accent is the ink — never four hues. The text
+// is whichever of the ink and the accent's own text reads better on the
+// fill. Level 0 is the quiet, almost unfilled no-record cell.
 func outcomeHeatColors(level int) (fill, fg ui.Color) {
 	if level <= 0 {
 		return surface, muted
 	}
 	level = min(max(level, 1), 4)
-	if outcomeHeatIsGray() {
+	if !branded {
 		return mix(surface, ink, grayHeatDepths[level]), ink
 	}
-	tone := roleOf(outcomeLevelRoles[level-1])
-	return tone.wash, tone.fg
+	fill = mix(surface, accent, accentHeatDepths[level])
+	if contrastRatio(onAccent, fill) > contrastRatio(ink, fill) {
+		return fill, onAccent
+	}
+	return fill, ink
 }
 
 // outcomeCalendarLegend is the compact range key of the four heat levels.
