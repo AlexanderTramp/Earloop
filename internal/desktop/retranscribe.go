@@ -297,17 +297,22 @@ func (a *app) applyRetranscription() {
 	}
 	item := a.item()
 	id := job.basis.episode
+	oldVersion := job.basis.version
 	intent := a.translationIntent(id)
 	message := fmt.Sprintf("已应用重新转写的字幕：%d 句 → %d 句，可在字幕面板撤销。", len(job.basis.source), len(job.segments))
 	if !a.commitTranscriptRewriteAs(job.segments, job.mapping, message, job.origin) {
 		job.status = a.segmentation.message
 		return
 	}
+	newVersion := oldVersion
+	if current := a.item(); current != nil && current.Episode.ID == id {
+		newVersion = current.Episode.TranscriptVersion
+	}
 	for _, segment := range job.basis.source {
-		delete(a.tr.sentences, segment.ID)
+		delete(a.tr.sentences, sentenceRequestKey(id, oldVersion, segment.ID))
 	}
 	for _, segment := range job.segments {
-		delete(a.tr.sentences, segment.ID)
+		delete(a.tr.sentences, sentenceRequestKey(id, newVersion, segment.ID))
 	}
 	delete(a.tr.autoAsked, id)
 	delete(a.tr.replace, id)

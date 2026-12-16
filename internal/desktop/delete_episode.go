@@ -212,6 +212,7 @@ func (a *app) dropEpisode(id string) (gone study.Episode, ok bool) {
 	a.stopRecognition(id)
 	a.stopPicture(id)
 	a.pauseTranslation(id)
+	a.invalidateSentenceRequests(id)
 	a.cancelNarration(id)
 	a.clearFailures(id)
 	delete(a.rec.paused, id)

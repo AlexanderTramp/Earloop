@@ -24,8 +24,10 @@ type recommendation struct {
 	Region string `json:"region"`
 	Group  string `json:"group"`
 	// BBCLearning identifies BBC courses mirrored outside BBC's own feeds.
-	BBCLearning bool   `json:"bbcLearning"`
-	About       string `json:"about"`
+	BBCLearning  bool   `json:"bbcLearning"`
+	About        string `json:"about"`
+	CEFR         string `json:"cefr"`
+	ListeningTip string `json:"listeningTip"`
 	// Cover is the picture of the show, given here at the size its card
 	// shows it, so the page draws it without waiting for the show's feed to
 	// be read; a subscription keeps it too. Empty would wait for the feed,
@@ -98,6 +100,14 @@ func parseRecommendations(data []byte) ([]recommendation, error) {
 			return nil, fmt.Errorf("recommend.json: default %q needs a region", r.Name)
 		case groupName(r.Group) == "":
 			return nil, fmt.Errorf("recommend.json: %q has an unknown group %q", r.Name, r.Group)
+		}
+		switch r.CEFR {
+		case "A1", "A2", "B1", "B2", "C1", "C2":
+		default:
+			return nil, fmt.Errorf("recommend.json: %q has an invalid CEFR level %q", r.Name, r.CEFR)
+		}
+		if strings.TrimSpace(r.ListeningTip) == "" {
+			return nil, fmt.Errorf("recommend.json: %q needs a listening tip", r.Name)
 		}
 		seen[r.Link] = true
 	}
@@ -377,7 +387,7 @@ func (a *app) discoverCard(c *ui.Context, r recommendation) {
 	}
 	// Cover, text and the action share one row; the button keeps its place at
 	// the end however long the text is.
-	listCard(c, "discover-card-"+r.Link).Children(func() {
+	listCard(c, "discover-card-"+r.Link).Gap(space2).Children(func() {
 		ui.Row(c).FillWidth().Gap(space3).AlignItems(ui.Center).Children(func() {
 			a.thumb(c, latest.cover, "rss", discoverCoverSize, discoverCoverSize)
 			ui.Column(c).Grow(1).MinWidth(0).Gap(space1).Children(func() {
@@ -395,6 +405,28 @@ func (a *app) discoverCard(c *ui.Context, r recommendation) {
 			})
 			button(c, "discover-subscribe-"+r.Link, "订阅", "plus", secondaryButton).Height(heightLarge).Shrink(0).Disabled(a.importing).OnClick(func() { a.subscribe(r.Link) })
 		})
+		listeningGuide(c, r)
+	})
+}
+
+// Match by source only. A similar title alone cannot establish a listening level.
+func recommendationForFeed(feedURL string) recommendation {
+	channel := source.YouTubeChannelURL(feedURL)
+	for _, r := range recommendationList() {
+		if r.Link == feedURL || (channel != "" && r.Link == channel) {
+			return r
+		}
+	}
+	return recommendation{}
+}
+
+func listeningGuide(c *ui.Context, r recommendation) {
+	if r.CEFR == "" {
+		return
+	}
+	ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
+		ui.Text(c, "CEFR "+r.CEFR).FontSize(fontSmall).Bold().SingleLine().Shrink(0).Label("CEFR 听力参考 " + r.CEFR)
+		ui.Text(c, r.ListeningTip).FontSize(fontSmall).Grow(1).MinWidth(0)
 	})
 }
 

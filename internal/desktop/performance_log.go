@@ -47,6 +47,10 @@ type performanceLogEntry struct {
 	Pending          bool             `json:"pending,omitempty"`
 	Final            bool             `json:"final,omitempty"`
 	CacheHit         bool             `json:"cache_hit,omitempty"`
+	Retries          int              `json:"retries,omitempty"`
+	PromptTokens     int              `json:"prompt_tokens,omitempty"`
+	CompletionTokens int              `json:"completion_tokens,omitempty"`
+	Context          bool             `json:"context,omitempty"`
 	Error            string           `json:"error,omitempty"`
 }
 

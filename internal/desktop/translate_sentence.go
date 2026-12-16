@@ -3,6 +3,8 @@ package desktop
 import (
 	"context"
 	"fmt"
+	"strings"
+	"time"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -35,17 +37,28 @@ const (
 	translationStopped
 )
 
+// sentenceRequestKey isolates single-sentence requests by episode, transcript
+// version and segment ID, so equal segment IDs in different episodes or
+// versions do not share busy or failure state.
+func sentenceRequestKey(episodeID, version, segmentID string) string {
+	return episodeID + "\x00" + version + "\x00" + segmentID
+}
+
 // sentenceState is where the Chinese of a sentence of the open episode stands.
 func (a *app) sentenceState(s study.Segment) translationState {
-	if !needsTranslation(s) {
+	item := a.item()
+	if item == nil {
 		return translationNone
 	}
-	id := a.item().Episode.ID
-	if request := a.tr.sentences[s.ID]; request != nil {
+	id := item.Episode.ID
+	if request := a.tr.sentences[sentenceRequestKey(id, item.Episode.TranscriptVersion, s.ID)]; request != nil && (request.retranslate || needsTranslation(s)) {
 		if request.busy {
 			return translationBusy
 		}
 		return translationFailed
+	}
+	if !needsTranslation(s) {
+		return translationNone
 	}
 	switch {
 	case a.tr.paused[id]:
@@ -79,24 +92,203 @@ func translationLabel(state translationState) string {
 // the rest of the episode. It does nothing while an answer is being kept from
 // the learner.
 func (a *app) translateSentence(segmentID string) {
+	a.translateSentenceAs(segmentID, false)
+}
+
+// retranslateSentence translates one sentence that already has Chinese again,
+// from the sentence's own menu. It bypasses the cache and keeps the old
+// Chinese readable until the new one arrives.
+func (a *app) retranslateSentence(segmentID string) {
+	a.translateSentenceAs(segmentID, true)
+}
+
+// sentenceShown reports whether the open episode still shows this sentence's
+// row to the learner, so a correction or callback only acts on visible text.
+func (a *app) sentenceShown(segmentID string) bool {
+	item := a.item()
+	if item == nil {
+		return false
+	}
+	i := blockIndexIn(item.Episode.Segments, segmentID)
+	if i < 0 {
+		return false
+	}
+	return a.listTextShown(i, item.Episode.Segments[i].ID == a.segment().ID)
+}
+
+// canRetranslateSentence reports whether the sentence offers 重新翻译本句: it
+// has Chinese to replace, its English can be translated, and its row shows.
+func (a *app) canRetranslateSentence(segmentID string) bool {
+	item := a.item()
+	if item == nil {
+		return false
+	}
+	i := blockIndexIn(item.Episode.Segments, segmentID)
+	if i < 0 || !a.listTextShown(i, item.Episode.Segments[i].ID == a.segment().ID) {
+		return false
+	}
+	s := item.Episode.Segments[i]
+	return s.Translation != "" && needsTranslationAgain(s)
+}
+
+// sentenceRetranslation looks up the undo of the open sentence's last
+// re-translation, while the Chinese it produced is still shown.
+func (a *app) sentenceRetranslation(segmentID string) *sentenceRetranslation {
+	item := a.item()
+	if item == nil {
+		return nil
+	}
+	i := blockIndexIn(item.Episode.Segments, segmentID)
+	if i < 0 || !a.listTextShown(i, item.Episode.Segments[i].ID == a.segment().ID) {
+		return nil
+	}
+	record := a.tr.retranslations[sentenceRequestKey(item.Episode.ID, item.Episode.TranscriptVersion, segmentID)]
+	if record == nil || item.Episode.Segments[i].Text != record.text || item.Episode.Segments[i].Translation != record.result {
+		return nil
+	}
+	return record
+}
+
+// saveSegmentTranslation stores one sentence's new Chinese before the open
+// episode changes in memory. A save failure leaves the shown line untouched.
+func (a *app) saveSegmentTranslation(episodeID, version, segmentID, translation string) error {
+	for i := range a.items {
+		ep := &a.items[i].Episode
+		if ep.ID != episodeID || ep.TranscriptVersion != version {
+			continue
+		}
+		j := blockIndexIn(ep.Segments, segmentID)
+		if j < 0 {
+			return fmt.Errorf("句子不存在")
+		}
+		if ep.Segments[j].Translation == translation {
+			return nil
+		}
+		updated := *ep
+		updated.Segments = append([]study.Segment(nil), ep.Segments...)
+		updated.Segments[j].Translation = translation
+		if a.store != nil {
+			if err := a.store.SaveEpisode(updated); err != nil {
+				return err
+			}
+		}
+		*ep = updated
+		if i == a.current {
+			a.invalidatePracticeUnits()
+		}
+		return nil
+	}
+	return fmt.Errorf("句子不存在")
+}
+
+// undoRetranslateSentence puts the old Chinese back after storing it, and
+// rejects any request still running for this sentence.
+func (a *app) undoRetranslateSentence(segmentID string) {
+	item := a.item()
+	if item == nil || !a.sentenceShown(segmentID) {
+		return
+	}
+	ep := item.Episode
+	key := sentenceRequestKey(ep.ID, ep.TranscriptVersion, segmentID)
+	if request := a.tr.sentences[key]; request != nil && request.retranslate {
+		if request.cancel != nil {
+			request.cancel()
+		}
+		delete(a.tr.sentences, key)
+	}
+	record := a.sentenceRetranslation(segmentID)
+	if record == nil {
+		return
+	}
+	if err := a.saveSegmentTranslation(ep.ID, ep.TranscriptVersion, segmentID, record.previous); err != nil {
+		a.reportError("译文未保存：" + err.Error())
+		return
+	}
+	delete(a.tr.retranslations, key)
+	if record.cacheKey != "" {
+		delete(a.tr.cache, record.cacheKey)
+	}
+}
+
+// sentenceTargetOnPage reports whether the open episode still shows this
+// exact English line, so a callback continues only where it began.
+func (a *app) sentenceTargetOnPage(episodeID, version, segmentID, text string) bool {
+	item := a.item()
+	if item == nil || item.Episode.ID != episodeID || item.Episode.TranscriptVersion != version {
+		return false
+	}
+	i := blockIndexIn(item.Episode.Segments, segmentID)
+	return i >= 0 && item.Episode.Segments[i].Text == text &&
+		a.listTextShown(i, item.Episode.Segments[i].ID == a.segment().ID)
+}
+
+// sentenceHidden reports whether the open episode is the target and keeps this
+// sentence's row hidden from the learner.
+func (a *app) sentenceHidden(episodeID, version, segmentID string) bool {
+	item := a.item()
+	if item == nil || item.Episode.ID != episodeID || item.Episode.TranscriptVersion != version {
+		return false
+	}
+	i := blockIndexIn(item.Episode.Segments, segmentID)
+	return i < 0 || !a.listTextShown(i, item.Episode.Segments[i].ID == a.segment().ID)
+}
+
+// cancelPendingSentence drops a single-sentence request when the offline model
+// was refused or failed to download, leaving any earlier undo valid.
+func (a *app) cancelPendingSentence(key string, request *sentenceTranslation) {
+	if a.tr.sentences[key] == request {
+		delete(a.tr.sentences, key)
+	}
+}
+
+// resumeOfflineRetranslation continues a re-translation whose offline model
+// was still being fetched, only while the same sentence and request remain.
+func (a *app) resumeOfflineRetranslation(segmentID, episodeID, version, text, key string, request *sentenceTranslation) {
+	if a.tr.sentences[key] != request {
+		return
+	}
+	delete(a.tr.sentences, key)
+	ok := !a.hasTranslationProvider() &&
+		a.tr.replace[episodeID] == 0 && !a.translating(episodeID) &&
+		a.sentenceTargetOnPage(episodeID, version, segmentID, text)
+	if !ok {
+		return
+	}
+	a.translateSentenceAs(segmentID, true)
+}
+
+func (a *app) translateSentenceAs(segmentID string, again bool) {
 	item := a.item()
 	if item == nil || a.concealsPracticeAnswer() {
 		return
 	}
 	i := blockIndexIn(item.Episode.Segments, segmentID)
-	if i < 0 || !needsTranslation(item.Episode.Segments[i]) {
+	if i < 0 {
 		return
 	}
-	if request := a.tr.sentences[segmentID]; request != nil && request.busy {
+	ep := item.Episode
+	seg := ep.Segments[i]
+	if again {
+		if !a.listTextShown(i, seg.ID == a.segment().ID) ||
+			seg.Translation == "" || !needsTranslationAgain(seg) ||
+			a.translating(ep.ID) || a.tr.replace[ep.ID] > 0 {
+			return
+		}
+	} else if !needsTranslation(seg) {
 		return
 	}
-	text, episodeID, version := item.Episode.Segments[i].Text, item.Episode.ID, item.Episode.TranscriptVersion
-	if cached, ok := a.tr.cache[text]; ok {
-		a.applyTranslations(episodeID, version, []string{segmentID}, []string{cached})
+	text, episodeID, version := seg.Text, ep.ID, ep.TranscriptVersion
+	key := sentenceRequestKey(episodeID, version, segmentID)
+	if request := a.tr.sentences[key]; request != nil && request.busy {
 		return
 	}
-	translator, _, setupErr := a.translatorFor()
+	snapshot := snapshotEpisode(ep)
+	line := translationLine{index: i, id: segmentID, text: text}
+	var used translationUsage
+	engine, setupErr := a.translationEngine(used.add)
+	translator, label, modelID := engine.translator, engine.label, engine.identity
 	var bundled translate.Bundled
+	var useBundled bool
 	if setupErr != nil {
 		var found bool
 		if resources, err := mygo.App.Path(mygo.PathResources); err == nil {
@@ -105,16 +297,65 @@ func (a *app) translateSentence(segmentID string) {
 			}
 		}
 		if !found {
-			a.askOfflineModel(func() { a.translateSentence(segmentID) })
+			if again {
+				if _, ok := a.offlineModelPath(); ok {
+					a.reportError("离线翻译模型无法加载。")
+					return
+				}
+				if !a.offlineRuntime() {
+					a.askOfflineModel(func() {})
+					return
+				}
+				in := translationInputForSnapshot(snapshot, line, "离线翻译", false, nil)
+				delete(a.tr.cache, in.key)
+				if a.tr.sentences == nil {
+					a.tr.sentences = map[string]*sentenceTranslation{}
+				}
+				request := &sentenceTranslation{busy: true, retranslate: true, previous: seg.Translation}
+				a.tr.sentences[key] = request
+				a.askOfflineModelAs(
+					func() { a.resumeOfflineRetranslation(segmentID, episodeID, version, text, key, request) },
+					func() { a.cancelPendingSentence(key, request) },
+				)
+				return
+			}
+			in := translationInputForSnapshot(snapshot, line, "离线翻译", false, nil)
+			if cached, ok := a.tr.cache[in.key]; ok {
+				a.applyTranslations(episodeID, version, []string{segmentID}, []string{cached})
+				return
+			}
+			a.askOfflineModel(func() {
+				if a.hasTranslationProvider() || !a.sentenceTargetOnPage(episodeID, version, segmentID, text) {
+					return
+				}
+				a.translateSentence(segmentID)
+			})
 			return
 		}
+		label, modelID, useBundled = "离线翻译", "离线翻译", true
+	}
+	contextEnabled := !useBundled && translationContextEnabled()
+	var terms []string
+	if contextEnabled {
+		terms = episodeTerms(ep)
+	}
+	in := translationInputForSnapshot(snapshot, line, modelID, contextEnabled, terms)
+	if !again {
+		if cached, ok := a.tr.cache[in.key]; ok {
+			a.applyTranslations(episodeID, version, []string{segmentID}, []string{cached})
+			return
+		}
+	}
+	if again {
+		delete(a.tr.cache, in.key)
 	}
 	if a.tr.sentences == nil {
 		a.tr.sentences = map[string]*sentenceTranslation{}
 	}
-	request := &sentenceTranslation{busy: true}
-	a.tr.sentences[segmentID] = request
+	request := &sentenceTranslation{busy: true, retranslate: again, previous: seg.Translation}
+	a.tr.sentences[key] = request
 	ctx, cancel := context.WithCancel(context.Background())
+	request.cancel = cancel
 	var out []string
 	var err error
 	a.background(func() {
@@ -126,31 +367,82 @@ func (a *app) translateSentence(segmentID string) {
 			}
 			defer stop()
 		}
-		out, err = translator.Translate(ctx, []string{text})
+		got := make([]string, 1)
+		var stats translate.RunStats
+		started := time.Now()
+		stats, err = translate.RunItems(ctx, translator, []translate.Item{in.item}, in.terms, 1, func(start int, part []string) {
+			copy(got[start:], part)
+		})
+		promptTokens, completionTokens := used.take()
+		a.logPerformance(performanceLogEntry{
+			Event: "translation", Status: performanceStatus(err), Model: label,
+			Sentences: 1, ElapsedMS: time.Since(started).Milliseconds(),
+			Retries: stats.Retries, PromptTokens: promptTokens, CompletionTokens: completionTokens,
+			Context: contextEnabled,
+		})
+		if err == nil {
+			out = got
+		}
 	}, func() {
 		request.busy = false
+		request.cancel = nil
+		stale := !a.translationTargetCurrent(episodeID, version, segmentID, text) || a.tr.sentences[key] != request
+		if again && a.sentenceHidden(episodeID, version, segmentID) {
+			stale = true
+		}
+		if stale {
+			if a.tr.sentences[key] == request {
+				delete(a.tr.sentences, key)
+			}
+			return
+		}
 		switch {
 		case err != nil:
 			request.err = err.Error()
-		case len(out) != 1:
-			request.err = "译文数量与原句不一致"
+		case len(out) != 1 || strings.TrimSpace(out[0]) == "":
+			request.err = "模型返回了空译文"
 		default:
-			if a.tr.cache == nil {
-				a.tr.cache = map[string]string{}
+			if !again {
+				if a.tr.cache == nil {
+					a.tr.cache = map[string]string{}
+				}
+				if len(a.tr.cache) < 4000 {
+					a.tr.cache[in.key] = out[0]
+				}
+				a.applyTranslations(episodeID, version, []string{segmentID}, out)
+				delete(a.tr.sentences, key)
+				break
 			}
-			a.tr.cache[text] = out[0]
-			a.applyTranslations(episodeID, version, []string{segmentID}, out)
-			if a.tr.sentences[segmentID] == request {
-				delete(a.tr.sentences, segmentID)
+			translated := strings.TrimSpace(out[0])
+			if translated == request.previous {
+				delete(a.tr.sentences, key)
+				break
 			}
+			if saveErr := a.saveSegmentTranslation(episodeID, version, segmentID, translated); saveErr != nil {
+				request.err = "译文未保存：" + saveErr.Error()
+				a.reportError(request.err)
+				break
+			}
+			if a.tr.retranslations == nil {
+				a.tr.retranslations = map[string]*sentenceRetranslation{}
+			}
+			a.tr.retranslations[key] = &sentenceRetranslation{
+				previous: request.previous, result: translated, text: text, cacheKey: in.key,
+			}
+			delete(a.tr.sentences, key)
 		}
 	})
 }
 
 // retrySentence asks again for a sentence whose translation failed.
 func (a *app) retrySentence(segmentID string) {
-	delete(a.tr.sentences, segmentID)
 	if item := a.item(); item != nil {
+		key := sentenceRequestKey(item.Episode.ID, item.Episode.TranscriptVersion, segmentID)
+		if request := a.tr.sentences[key]; request != nil && request.retranslate {
+			a.retranslateSentence(segmentID)
+			return
+		}
+		delete(a.tr.sentences, key)
 		if a.failureOf(failureKey{taskTranslate, item.Episode.ID}) != nil {
 			a.translateFull(item.Episode.ID)
 			return
@@ -215,7 +507,7 @@ func (a *app) translationStateLine(c *ui.Context, s study.Segment) {
 // episode.
 func (a *app) askTranslateFull() {
 	item := a.item()
-	if item == nil {
+	if item == nil || a.concealsPracticeAnswer() {
 		return
 	}
 	if _, _, err := a.translatorFor(); err != nil {
@@ -231,6 +523,9 @@ func (a *app) askTranslateFull() {
 // episode to the subtitle display menu: where it stands and its actions.
 func (a *app) translationMenu(m *ui.Menu) {
 	item := a.item()
+	if item == nil || a.concealsPracticeAnswer() {
+		return
+	}
 	ep := item.Episode
 	left := untranslated(ep)
 	failure := a.failureOf(failureKey{taskTranslate, ep.ID})

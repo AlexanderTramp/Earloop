@@ -120,6 +120,7 @@ func (a *app) showsPage(c *ui.Context) {
 					if show.Author != "" {
 						meta = show.Author + " / " + meta
 					}
+					listeningGuide(c, recommendationForFeed(show.FeedURL))
 					caption(c, meta)
 				})
 			})

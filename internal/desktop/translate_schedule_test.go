@@ -3,7 +3,6 @@ package desktop
 import (
 	"errors"
 	"fmt"
-	"reflect"
 	"testing"
 	"time"
 
@@ -55,10 +54,17 @@ func TestTranslationsGoForwardFromTheLearnerBeforeTheSentencesBehind(t *testing.
 }
 
 func TestARepeatedLineOfABatchIsAskedOnce(t *testing.T) {
-	lines := []translationLine{{id: "a", text: "Hi."}, {id: "b", text: "Bye."}, {id: "c", text: "Hi."}}
-	texts, at := uniqueTexts(lines, []int{0, 1, 2})
-	if !reflect.DeepEqual(texts, []string{"Hi.", "Bye."}) || !reflect.DeepEqual(at, []int{0, 1, 0}) {
-		t.Fatalf("texts = %v, at = %v", texts, at)
+	t.Setenv(translateContextEnv, "")
+	a, rec := contextTranslationApp(t, []string{"Hi.", "Bye.", "Hi."})
+	a.translateFull("ep")
+	if len(rec.calls) != 1 || len(rec.calls[0].items) != 2 {
+		t.Fatalf("a repeated line in one batch must be asked once: %+v", rec.calls)
+	}
+	if rec.calls[0].items[0].Text != "Hi." || rec.calls[0].items[1].Text != "Bye." {
+		t.Fatalf("unique lines sent = %+v", rec.calls[0].items)
+	}
+	if a.items[0].Episode.Segments[0].Translation != "中:Hi." || a.items[0].Episode.Segments[2].Translation != "中:Hi." {
+		t.Fatalf("the repeated line must fill both sentences: %+v", a.items[0].Episode.Segments)
 	}
 }
 

@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "name": "earloop-translation-run-manifest-template",
+  "status": "template-unfilled",
+  "note": "此文件只定义运行记录字段。status 为 template-unfilled 时不得当作实测结果；每次评测复制到临时目录后填写，不覆盖模板。",
+  "manifestTemplate": {
+    "runId": null,
+    "path": null,
+    "purpose": null,
+    "date": null,
+    "operator": null,
+    "upstreamSkill": {
+      "name": "baoyu-translate",
+      "version": "1.117.3",
+      "commit": "bf1ff076e25f8da4a339eb1c8cf03361fea5ea4c"
+    },
+    "samplesFile": "docs/translation-eval/samples.json",
+    "referenceFile": "docs/translation-eval/reference.json",
+    "promptVersion": null,
+    "glossaryVersion": null,
+    "model": {
+      "provider": null,
+      "name": null,
+      "quantizationOrVariant": null
+    },
+    "parameters": {
+      "temperature": null,
+      "topP": null,
+      "maxTokens": null,
+      "contextLines": null,
+      "batchSize": null,
+      "other": {}
+    },
+    "hardware": {
+      "os": null,
+      "device": null,
+      "notes": null
+    },
+    "outputs": {
+      "format": "JSONL: {sampleId, lineId, translation}",
+      "file": null,
+      "lineCount": null,
+      "savedAt": null
+    },
+    "metrics": {
+      "firstLineMs": null,
+      "wholeEpisodeMs": null,
+      "requestCount": null,
+      "retryCount": null,
+      "inputTokens": null,
+      "outputTokens": null,
+      "estimatedCost": null
+    },
+    "notes": null
+  },
+  "manifests": []
+}

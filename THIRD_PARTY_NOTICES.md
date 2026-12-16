@@ -18,6 +18,37 @@
 按原项目的说明，这些内容来自互联网，仅供个人学习研究、非商业用途，Earloop 不拥有其版权。
 请支持正版教材与音频；如有侵权，请联系原项目（qim.dev@icloud.com）处理。
 
+## 字幕翻译规则
+
+在线字幕翻译的上下文提示词参考 [JimLiu/baoyu-skills](https://github.com/JimLiu/baoyu-skills) 中的
+baoyu-translate（固定到提交 `bf1ff076e25f8da4a339eb1c8cf03361fea5ea4c`），按其 MIT License 使用和改编。
+Earloop 只在使用在线翻译模型并显式开启 `EARLOOP_TRANSLATE_CONTEXT=1` 时发送相邻字幕和本集术语；
+不随应用分发该 Skill 的代码，也不要求用户安装 Node.js 或 Bun。
+
+- JimLiu/baoyu-skills — Copyright (c) 2026 Jim Liu, MIT License
+
+MIT License
+
+Copyright (c) 2026 Jim Liu
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
 ## 离线词典
 
 点词查词用的词典数据（`internal/dict/en.json.gz`）由两个来源生成，见 `internal/dict/NOTICE.md`：

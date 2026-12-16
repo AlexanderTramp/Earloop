@@ -24,8 +24,9 @@ type modelDownload struct {
 	// cancel stops a running download.
 	cancel context.CancelFunc
 	// after are what waits for the model: they run once it is there, and are
-	// dropped when it is not.
-	after []func()
+	// dropped when it is not. afterFail clears pending state when it is not.
+	after     []func()
+	afterFail []func()
 	// Tests replace the download and the check for the shipped runtime.
 	fetch      func(ctx context.Context, progress tools.Progress) error
 	hasRuntime func() bool
@@ -142,11 +143,15 @@ func (a *app) downloadOfflineModel() {
 			a.model.err = err.Error()
 			recordError(a.dataDir, "下载离线翻译模型失败："+err.Error())
 		}
-		after := a.model.after
-		a.model.after = nil
+		after, afterFail := a.model.after, a.model.afterFail
+		a.model.after, a.model.afterFail = nil, nil
 		if err == nil {
 			for _, then := range after {
 				then()
+			}
+		} else {
+			for _, cancel := range afterFail {
+				cancel()
 			}
 		}
 		a.translateNext()

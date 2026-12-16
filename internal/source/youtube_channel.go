@@ -112,6 +112,15 @@ func (r Resolver) FetchFeedUpdates(ctx context.Context, feedURL string, known fu
 	return FetchFeedUpdates(ctx, r.HTTP, feedURL, known)
 }
 
+// YouTubeChannelURL returns the channel page for an uploads feed, or "" for other feeds.
+func YouTubeChannelURL(feedURL string) string {
+	const site = "https://www.youtube.com"
+	if id := channelOfFeed(feedURL, site); id != "" {
+		return site + "/channel/" + id
+	}
+	return ""
+}
+
 // channelOfFeed names the channel a feed URL on the YouTube site follows, or "" for
 // other feeds and for playlists that are not a channel's uploads.
 func channelOfFeed(feedURL, site string) string {

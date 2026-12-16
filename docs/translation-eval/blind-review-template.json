@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 1,
+  "name": "earloop-blind-review-record-template",
+  "status": "template-unfilled",
+  "note": "此文件只定义字段和空模板。records 为空表示尚未开展盲评，不代表任何实测结果或人工复核已经完成。",
+  "ratingScale": {
+    "1": "明显错误或难以理解",
+    "2": "有较多问题，需要重写",
+    "3": "基本达意，但有明显生硬或小错误",
+    "4": "自然准确，仅有可忽略的小问题",
+    "5": "自然准确，无需修改"
+  },
+  "criteria": [
+    {
+      "id": "meaningAccuracy",
+      "label": "原意准确",
+      "description": "事实、数字、单位、否定、条件、推测、归因、专名和语境含义是否准确。"
+    },
+    {
+      "id": "naturalness",
+      "label": "中文自然",
+      "description": "是否符合目标语体，是否像中文母语者写的字幕，是否有翻译腔或生硬搭配。"
+    },
+    {
+      "id": "crossLineCoherence",
+      "label": "跨句连贯",
+      "description": "相邻字幕是否衔接自然；当前句是否只译当前句，未提前泄露后句答案，未合并或拆分。"
+    },
+    {
+      "id": "terminologyConsistency",
+      "label": "术语一致",
+      "description": "同组及同素材内专名、固定术语是否统一；普通多义词是否按语境处理。"
+    }
+  ],
+  "errorTags": {
+    "critical": [
+      "added_number_or_unit",
+      "dropped_number_or_unit",
+      "negation_changed",
+      "attribution_changed",
+      "certainty_changed",
+      "context_mismatch",
+      "line_merge_or_split",
+      "line_misalignment",
+      "omission_or_addition_changing_meaning",
+      "proper_noun_wrong"
+    ],
+    "major": [
+      "translationese",
+      "wrong_idiom_sense",
+      "register_mismatch",
+      "lost_teaching_object",
+      "breaks_cross_line_coherence",
+      "terminology_inconsistent"
+    ],
+    "minor": [
+      "awkward_collocation",
+      "punctuation_or_quotes",
+      "minor_style_preference",
+      "optional_note_wording"
+    ]
+  },
+  "recordTemplate": {
+    "recordId": null,
+    "blindPacketId": null,
+    "sampleId": null,
+    "category": null,
+    "path": null,
+    "model": null,
+    "runId": null,
+    "reviewer": null,
+    "reviewedAt": null,
+    "blindOrder": {
+      "A": null,
+      "B": null
+    },
+    "unblinded": {
+      "A": null,
+      "B": null
+    },
+    "ratings": {
+      "meaningAccuracy": { "A": null, "B": null },
+      "naturalness": { "A": null, "B": null },
+      "crossLineCoherence": { "A": null, "B": null },
+      "terminologyConsistency": { "A": null, "B": null }
+    },
+    "criticalErrors": {
+      "A": [],
+      "B": []
+    },
+    "majorErrors": {
+      "A": [],
+      "B": []
+    },
+    "minorErrors": {
+      "A": [],
+      "B": []
+    },
+    "preference": null,
+    "confidence": null,
+    "notes": null,
+    "referenceUsedForAdjudication": false,
+    "referenceHumanAdjudicated": false
+  },
+  "records": []
+}

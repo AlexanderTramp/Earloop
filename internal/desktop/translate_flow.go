@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
+	"time"
 
 	"github.com/egoist/mygo"
 
@@ -17,6 +19,14 @@ import (
 // translateBatch is how many sentences go to the translator at once, away from
 // where the learner is.
 const translateBatch = 20
+
+// translationBackground and translationPost run the episode worker and post
+// its updates to the UI. Tests replace them to reproduce a real window, where
+// updates run after the worker returns.
+var (
+	translationBackground = func(a *app, work, done func()) { a.background(work, done) }
+	translationPost       = func(a *app, fn func()) { a.post(fn) }
+)
 
 // Intents are what the learner asked for an episode, kept in the library so
 // that a restart goes on with it.
@@ -46,22 +56,42 @@ type translation struct {
 	// intents are the requests read from the library, by episode.
 	intents map[string]string
 	// replace are the episodes being translated again: their sentences keep
-	// the old Chinese until the new one arrives.
-	replace map[string]bool
-	// cache holds what this session translated, by English line, so that a
-	// repeated line is not asked again.
+	// the old Chinese until the new one arrives. The value is the request
+	// generation, so an older run cannot clear a newer request.
+	replace map[string]int
+	// cache holds what this session translated, keyed by the full input scope
+	// (episode, transcript version, line, context, terms, model and prompt),
+	// so only equivalent inputs are reused.
 	cache map[string]string
-	// sentences are the requests for one sentence, by its ID.
+	// sentences are the requests for one sentence, keyed by episode,
+	// transcript version and segment ID.
 	sentences map[string]*sentenceTranslation
+	// retranslations keep the old Chinese of a sentence translated again from
+	// its own menu, so that the latest one can be undone.
+	retranslations map[string]*sentenceRetranslation
 	// autoAsked are the episodes whose missing translation the preference
 	// already asked for, so that it asks once.
 	autoAsked map[string]bool
+	// run identifies the active episode worker so late posts from an old run
+	// cannot write or clear state of a newer one.
+	run uint64
 }
 
 // sentenceTranslation is the request for one sentence's Chinese.
 type sentenceTranslation struct {
-	busy bool
-	err  string
+	busy        bool
+	err         string
+	retranslate bool
+	previous    string
+	cancel      context.CancelFunc
+}
+
+// sentenceRetranslation is what one successful sentence replacement can undo.
+type sentenceRetranslation struct {
+	previous string
+	result   string
+	text     string
+	cacheKey string
 }
 
 // needsTranslation reports whether a sentence still lacks its Chinese. A
@@ -81,26 +111,65 @@ func untranslated(ep study.Episode) int {
 	return n
 }
 
+// translationEngine is a resolved translation model. label is for the
+// performance log and never carries an endpoint; identity is the cache scope and
+// includes the service, endpoint and model rather than only the display name.
+type translationEngine struct {
+	translator translate.Translator
+	label      string
+	identity   string
+}
+
 // translatorFor picks the online model for subtitle translation. A missing
 // or explicitly bypassed online model lets callers try the offline runtime.
 func (a *app) translatorFor() (translate.Translator, string, error) {
+	engine, err := a.translationEngine(nil)
+	return engine.translator, engine.label, err
+}
+
+// translationEngine resolves the model with a callback that hears every
+// request's token usage on the worker, including rejected replies.
+func (a *app) translationEngine(onTokens func(prompt, completion int)) (translationEngine, error) {
 	if a.prefersOfflineTranslation() {
-		return nil, "", errors.New("当前无法使用离线翻译模型")
+		return translationEngine{}, errors.New("当前无法使用离线翻译模型")
 	}
 	if a.fakeTranslator != nil {
-		return a.fakeTranslator, "测试翻译", nil
+		return translationEngine{translator: a.fakeTranslator, label: "测试翻译", identity: "测试翻译"}, nil
 	}
 	provider, model, err := a.prov.settings.Resolve(providers.TaskTranslate)
 	if err != nil {
-		return nil, "", fmt.Errorf("请在「设置 → AI 服务」配置字幕翻译模型：%w", err)
+		return translationEngine{}, fmt.Errorf("请在「设置 → AI 服务」配置字幕翻译模型：%w", err)
 	}
 	llm := translate.LLM{
-		Client: assistant.Client{Config: assistant.Config{BaseURL: provider.BaseURL, Model: model}, Key: a.providerKey(provider.ID)},
+		Client:  assistant.Client{Config: assistant.Config{BaseURL: provider.BaseURL, Model: model}, Key: a.providerKey(provider.ID)},
+		Context: translationContextEnabled(),
 		OnUsage: func(u assistant.Usage) {
+			if onTokens != nil {
+				onTokens(u.Prompt, u.Completion)
+			}
 			a.post(func() { a.recordUsage(provider, model, providers.TaskTranslate, u.Prompt, u.Completion) })
 		},
 	}
-	return llm, provider.Name + " · " + model, nil
+	name := provider.Name
+	if name == "" || strings.Contains(name, "://") {
+		name = provider.ID
+	}
+	endpoint := strings.TrimRight(strings.TrimSpace(provider.BaseURL), "/")
+	return translationEngine{
+		translator: llm,
+		label:      name + " · " + model,
+		identity:   provider.ID + "\x00" + endpoint + "\x00" + model,
+	}, nil
+}
+
+// paidTranslationConfigured reports whether a whole-episode request would go
+// to a configured online service and be paid for by the request.
+func (a *app) paidTranslationConfigured() bool {
+	if a.prefersOfflineTranslation() || a.fakeTranslator != nil {
+		return false
+	}
+	_, _, err := a.prov.settings.Resolve(providers.TaskTranslate)
+	return err == nil
 }
 
 // translationIntent is what the learner asked for an episode: "" for nothing,
@@ -136,6 +205,9 @@ func (a *app) setTranslationIntent(episodeID, intent string) {
 // translateFull is the learner's request to translate a whole episode: it
 // goes on with the sentences made later, and after a restart.
 func (a *app) translateFull(episodeID string) {
+	if item := a.item(); item != nil && a.concealsPracticeAnswer() {
+		return
+	}
 	delete(a.tr.paused, episodeID)
 	a.clearFailure(failureKey{taskTranslate, episodeID})
 	a.setTranslationIntent(episodeID, intentFull)
@@ -145,11 +217,35 @@ func (a *app) translateFull(episodeID string) {
 // retranslate translates a whole episode again; each sentence keeps its old
 // Chinese until the new one arrives.
 func (a *app) retranslate(episodeID string) {
-	if a.tr.replace == nil {
-		a.tr.replace = map[string]bool{}
+	if item := a.item(); item != nil && a.concealsPracticeAnswer() {
+		return
 	}
-	a.tr.replace[episodeID] = true
+	a.invalidateSentenceRequests(episodeID)
+	if a.tr.replace == nil {
+		a.tr.replace = map[string]int{}
+	}
+	a.tr.replace[episodeID]++
 	a.translateFull(episodeID)
+}
+
+// invalidateSentenceRequests drops the single-sentence work and undo history
+// of an episode, cancelling any request still running, for a new transcript
+// version, a deletion or a whole-episode re-translation.
+func (a *app) invalidateSentenceRequests(episodeID string) {
+	prefix := episodeID + "\x00"
+	for key, request := range a.tr.sentences {
+		if strings.HasPrefix(key, prefix) {
+			if request.cancel != nil {
+				request.cancel()
+			}
+			delete(a.tr.sentences, key)
+		}
+	}
+	for key := range a.tr.retranslations {
+		if strings.HasPrefix(key, prefix) {
+			delete(a.tr.retranslations, key)
+		}
+	}
 }
 
 // pauseTranslation stops the translation of one episode and keeps it stopped
@@ -192,10 +288,21 @@ func (a *app) resumeTranslations() {
 	}
 }
 
+// translationAllowed reports whether an episode may still start a translation
+// now: a whole-episode request is required before a paid online service is
+// used, and that is checked again just before the work begins because the
+// provider can change while the episode waits in the queue.
+func (a *app) translationAllowed(episodeID string) bool {
+	return !a.paidTranslationConfigured() || a.translationIntent(episodeID) == intentFull
+}
+
 // queueTranslation adds an episode to the translation queue unless it is
 // there already, paused, or has no sentences left to translate.
 func (a *app) queueTranslation(episodeID string) {
 	if a.tr.paused[episodeID] {
+		return
+	}
+	if !a.translationAllowed(episodeID) {
 		return
 	}
 	for _, queued := range a.tr.queue {
@@ -256,6 +363,13 @@ func (a *app) watchTranslation() {
 // The sentence the learner is on goes first, then the round, then the sentences
 // after it; where the learner goes meanwhile changes what is next.
 func (a *app) translateEpisode(id string) {
+	if !a.translationAllowed(id) {
+		if opID := a.diagTaskID("translate:" + id); opID != "" {
+			a.diagHookStep(opID, diagHookStageCancelled, "cancelled", "", "", "")
+			a.diagHookRemember(opID, id, "translate:"+id)
+		}
+		return
+	}
 	item, ok := a.itemByID(id)
 	if !ok {
 		return
@@ -266,14 +380,24 @@ func (a *app) translateEpisode(id string) {
 		opID = a.diagHookStart("sub", diagHookSourceTranslate)
 		a.diagHookRemember(opID, "translate:"+id, id)
 	}
-	replace := a.tr.replace[id]
+	replaceToken := a.tr.replace[id]
+	replace := replaceToken > 0
 	lines := translationLines(ep, replace)
 	if len(lines) == 0 {
-		delete(a.tr.replace, id)
+		if a.tr.replace[id] == replaceToken {
+			delete(a.tr.replace, id)
+		}
 		a.diagHookStep(opID, diagHookStageDone, "ok", "", "", "")
 		return
 	}
-	translator, label, setupErr := a.translatorFor()
+	// Take every piece of mutable episode state the worker may read before it
+	// starts: recognition and resegmentation can replace Segments or Pending
+	// while the translation runs.
+	snapshot := snapshotEpisode(ep)
+	version := ep.TranscriptVersion
+	var used translationUsage
+	engine, setupErr := a.translationEngine(used.add)
+	translator, label, modelID := engine.translator, engine.label, engine.identity
 	var bundled translate.Bundled
 	var useBundled bool
 	if setupErr != nil {
@@ -290,13 +414,24 @@ func (a *app) translateEpisode(id string) {
 			a.noteFailure(failureKey{taskTranslate, id}, message, func() { a.askOfflineModel(func() { a.translateFull(id) }) })
 			return
 		}
-		label = "离线翻译"
+		label, modelID = "离线翻译", "离线翻译"
+	}
+	contextEnabled := !useBundled && translationContextEnabled()
+	var terms []string
+	if contextEnabled {
+		terms = episodeTerms(ep)
+	}
+	inputs := make([]translationInput, len(lines))
+	for i, line := range lines {
+		inputs[i] = translationInputForSnapshot(snapshot, line, modelID, contextEnabled, terms)
+		inputs[i].position = i
 	}
 	a.clearFailure(failureKey{taskTranslate, id})
 	a.diagHookStep(opID, diagHookStageTranslate, "running", "", "", "")
 	ctx, cancel := context.WithCancel(diagHookWithOp(context.Background(), opID))
+	a.tr.run++
+	run := a.tr.run
 	a.tr.running, a.tr.loading, a.tr.episode, a.tr.done, a.tr.total, a.tr.cancel, a.tr.provider = true, useBundled, id, 0, len(lines), cancel, label
-	version := ep.TranscriptVersion
 	focus := a.currentFocus()
 	a.trFocus.Store(&focus)
 	known := a.tr.cache
@@ -307,14 +442,13 @@ func (a *app) translateEpisode(id string) {
 	// A translation asked for again must not be answered from what the
 	// session translated before.
 	local := map[string]string{}
-	for k, v := range known {
-		if !replace {
+	if !replace {
+		for k, v := range known {
 			local[k] = v
 		}
 	}
 	var err error
-	a.background(func() {
-		defer cancel()
+	translationBackground(a, func() {
 		batchSize := translateBatch
 		if useBundled {
 			var stop func()
@@ -324,7 +458,11 @@ func (a *app) translateEpisode(id string) {
 			}
 			defer stop()
 			batchSize = 1
-			a.post(func() { a.tr.loading = false })
+			translationPost(a, func() {
+				if a.tr.run == run {
+					a.tr.loading = false
+				}
+			})
 		}
 		done := make([]bool, len(lines))
 		for left := len(lines); left > 0 && ctx.Err() == nil; {
@@ -336,65 +474,122 @@ func (a *app) translateEpisode(id string) {
 			if len(positions) == 0 {
 				break
 			}
-			// A line already translated in this session, or repeated in the
-			// batch, is not asked again.
-			var ask []int
+			// An equivalent input already translated in this session is not
+			// asked again; different contexts or relevant terms are different
+			// inputs.
+			var ask []translationInput
 			var ids, texts []string
 			for _, p := range positions {
-				if text, ok := local[lines[p].text]; ok {
+				in := inputs[p]
+				if text, ok := local[in.key]; ok {
 					ids, texts = append(ids, lines[p].id), append(texts, text)
 					done[p] = true
 					left--
 					continue
 				}
-				ask = append(ask, p)
+				ask = append(ask, in)
 			}
 			if len(ask) > 0 {
-				unique, at := uniqueTexts(lines, ask)
-				var out []string
-				err = translate.Run(ctx, translator, unique, len(unique), func(start int, part []string) { out = append(out, part...) })
-				if err != nil {
+				unique := make([]translate.Item, 0, len(ask))
+				uniqueInputs := make([]translationInput, 0, len(ask))
+				at := make([]int, 0, len(ask))
+				byKey := map[string]int{}
+				for _, in := range ask {
+					i, ok := byKey[in.key]
+					if !ok {
+						i = len(unique)
+						byKey[in.key] = i
+						unique = append(unique, in.item)
+						uniqueInputs = append(uniqueInputs, in)
+					}
+					at = append(at, i)
+				}
+				out := make([]string, len(unique))
+				started := time.Now()
+				stats, runErr := translate.RunItems(ctx, translator, unique, uniqueInputTerms(uniqueInputs), len(unique), func(start int, part []string) {
+					copy(out[start:], part)
+				})
+				if runErr == nil && ctx.Err() != nil {
+					runErr = ctx.Err()
+				}
+				promptTokens, completionTokens := used.take()
+				a.logPerformance(performanceLogEntry{
+					Event: "translation", Status: performanceStatus(runErr), Model: label,
+					Sentences: len(unique), ElapsedMS: time.Since(started).Milliseconds(),
+					Retries: stats.Retries, PromptTokens: promptTokens, CompletionTokens: completionTokens,
+					Context: contextEnabled,
+				})
+				if runErr != nil {
+					err = runErr
 					return
 				}
-				for i, p := range ask {
-					local[lines[p].text] = out[at[i]]
-					ids, texts = append(ids, lines[p].id), append(texts, out[at[i]])
-					done[p] = true
+				for i, in := range ask {
+					text := out[at[i]]
+					local[in.key] = text
+					ids, texts = append(ids, lines[in.position].id), append(texts, text)
+					done[in.position] = true
 					left--
 				}
 			}
-			a.post(func() {
+			translationPost(a, func() {
+				if a.tr.run != run || ctx.Err() != nil || a.tr.paused[id] || !a.episodeVersionCurrent(id, version) {
+					return
+				}
 				a.applyTranslationsAs(id, version, ids, texts, replace)
 				a.tr.done += len(ids)
 			})
 		}
 	}, func() {
-		again := a.tr.again && err == nil
-		a.tr.running, a.tr.loading, a.tr.cancel, a.tr.again = false, false, nil, false
-		if a.tr.cache == nil {
-			a.tr.cache = map[string]string{}
+		// Cancel after judging the result: a normal finish leaves ctx alive
+		// until every batch update queued before this callback has run, while
+		// an active cancellation is still visible here as context.Canceled.
+		defer cancel()
+		if a.tr.run != run {
+			return
 		}
-		for text, translation := range local {
-			if len(a.tr.cache) < 4000 {
-				a.tr.cache[text] = translation
+		if ctx.Err() != nil {
+			err = context.Canceled
+		}
+		current := a.episodeVersionCurrent(id, version)
+		again := a.tr.again && current
+		a.tr.running, a.tr.loading, a.tr.cancel, a.tr.again = false, false, nil, false
+		if err == nil && current {
+			if a.tr.cache == nil {
+				a.tr.cache = map[string]string{}
+			}
+			for key, translation := range local {
+				if len(a.tr.cache) < 4000 {
+					a.tr.cache[key] = translation
+				}
 			}
 		}
 		switch {
 		case err == nil:
-			delete(a.tr.replace, id)
-			a.diagHookStep(opID, diagHookStageDone, "ok", "", "", "")
+			if a.tr.replace[id] == replaceToken {
+				delete(a.tr.replace, id)
+			}
+			if current {
+				a.diagHookStep(opID, diagHookStageDone, "ok", "", "", "")
+			} else {
+				a.diagHookStep(opID, diagHookStageCancelled, "cancelled", "", "", "")
+			}
 		case errors.Is(err, context.Canceled):
-			// Stopped by the learner or by the app closing; nothing failed.
+			// Stopped by the learner or by the app closing; nothing failed,
+			// and a pending replace request is kept for the next pass.
 			if a.tr.paused[id] {
 				a.diagHookStep(opID, diagHookStagePause, "ok", "", "", "")
 			} else {
 				a.diagHookStep(opID, diagHookStageCancelled, "cancelled", "", "", "")
 			}
 		default:
-			a.diagHookStep(opID, "翻译失败", "failed", diagHookCodeTrFail, diagHookDepTranslate, "")
-			message := fmt.Sprintf("中文翻译中断（%s）：%s", label, err.Error())
-			a.reportError(message)
-			a.noteFailure(failureKey{taskTranslate, id}, err.Error(), func() { a.translateFull(id) })
+			if !current {
+				a.diagHookStep(opID, diagHookStageCancelled, "cancelled", "", "", "")
+			} else {
+				a.diagHookStep(opID, "翻译失败", "failed", diagHookCodeTrFail, diagHookDepTranslate, "")
+				message := fmt.Sprintf("中文翻译中断（%s）：%s", label, err.Error())
+				a.reportError(message)
+				a.noteFailure(failureKey{taskTranslate, id}, err.Error(), func() { a.translateFull(id) })
+			}
 		}
 		a.diagHookRemember(opID, id, "translate:"+id)
 		if again {
@@ -402,6 +597,40 @@ func (a *app) translateEpisode(id string) {
 		}
 		a.translateNext()
 	})
+}
+
+// episodeVersionCurrent reports whether the episode still has this transcript
+// version, so a late worker cannot add cache entries for an old or deleted
+// transcript.
+func (a *app) episodeVersionCurrent(id, version string) bool {
+	for i := range a.items {
+		if a.items[i].Episode.ID == id {
+			return a.items[i].Episode.TranscriptVersion == version
+		}
+	}
+	return false
+}
+
+// translationTargetCurrent reports whether a sentence still exists with the
+// same text in the same episode and transcript version, so a late single-line
+// result is stored only for what it was asked about.
+func (a *app) translationTargetCurrent(id, version, segmentID, text string) bool {
+	for i := range a.items {
+		ep := &a.items[i].Episode
+		if ep.ID != id {
+			continue
+		}
+		if ep.TranscriptVersion != version {
+			return false
+		}
+		for _, s := range ep.Segments {
+			if s.ID == segmentID {
+				return s.Text == text
+			}
+		}
+		return false
+	}
+	return false
 }
 
 // applyTranslations stores translated sentences into the episode they were
@@ -414,6 +643,9 @@ func (a *app) applyTranslations(episodeID, version string, ids, texts []string) 
 // applyTranslationsAs is applyTranslations; with replace, a sentence's old
 // Chinese is put in the place of by the new.
 func (a *app) applyTranslationsAs(episodeID, version string, ids, texts []string, replace bool) {
+	if len(ids) != len(texts) {
+		return
+	}
 	for i := range a.items {
 		ep := &a.items[i].Episode
 		if ep.ID != episodeID || ep.TranscriptVersion != version {
@@ -421,12 +653,15 @@ func (a *app) applyTranslationsAs(episodeID, version string, ids, texts []string
 		}
 		byID := make(map[string]string, len(ids))
 		for j, id := range ids {
-			byID[id] = texts[j]
+			text := strings.TrimSpace(texts[j])
+			if text != "" {
+				byID[id] = text
+			}
 		}
 		for j := range ep.Segments {
 			if text, ok := byID[ep.Segments[j].ID]; ok && (replace || ep.Segments[j].Translation == "") {
 				ep.Segments[j].Translation = text
-				delete(a.tr.sentences, ep.Segments[j].ID)
+				delete(a.tr.sentences, sentenceRequestKey(episodeID, version, ep.Segments[j].ID))
 			}
 		}
 		if i == a.current {

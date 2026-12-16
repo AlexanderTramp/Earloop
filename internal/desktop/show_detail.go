@@ -130,6 +130,7 @@ func (a *app) showHead(c *ui.Context, show library.Show) {
 				if about := strings.Join(strings.Fields(show.About), " "); about != "" {
 					note(c, about).MaxLines(2)
 				}
+				listeningGuide(c, recommendationForFeed(show.FeedURL))
 				if show.Error != "" {
 					ui.Text(c, "上次更新失败："+show.Error).FontSize(fontSmall).Bold()
 				}

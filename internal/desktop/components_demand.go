@@ -141,24 +141,42 @@ func (a *app) dropAsk(label string) {
 // with then once it is there. A model that is there, or being fetched,
 // needs no question.
 func (a *app) askOfflineModel(then func()) {
+	a.askOfflineModelAs(then, nil)
+}
+
+// askOfflineModelAs is askOfflineModel with cancel run when the model is
+// refused or its download fails, instead of then.
+func (a *app) askOfflineModelAs(then, cancel func()) {
 	if _, ok := a.offlineModelPath(); ok {
 		then()
 		return
 	}
 	if !a.offlineRuntime() {
 		a.reportError("请在「设置 → AI 服务」配置字幕翻译模型。")
+		if cancel != nil {
+			cancel()
+		}
 		return
 	}
-	if a.model.running {
+	wait := func() {
 		a.model.after = append(a.model.after, then)
+		if cancel != nil {
+			a.model.afterFail = append(a.model.afterFail, cancel)
+		}
+	}
+	if a.model.running {
+		wait()
 		return
 	}
 	size := a.toolbox().Assets[tools.TranslationModel].Size
 	a.askComponent(componentLabel(tools.TranslationModel), size, func(ok bool) {
 		if !ok {
+			if cancel != nil {
+				cancel()
+			}
 			return
 		}
-		a.model.after = append(a.model.after, then)
+		wait()
 		a.downloadOfflineModel()
 	})
 }

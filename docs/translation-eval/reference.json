@@ -1,0 +1,378 @@
+{
+  "schemaVersion": 1,
+  "name": "earloop-translation-eval-reference",
+  "status": "refined-self-authored-draft-pending-human-review",
+  "provenance": "Produced by following the upstream baoyu-translate Refined steps on samples.json in a temporary workspace. These are self-authored reference drafts, not human-reviewed gold answers and not model outputs.",
+  "upstream": {
+    "skill": "baoyu-translate",
+    "version": "1.117.3",
+    "commit": "bf1ff076e25f8da4a339eb1c8cf03361fea5ea4c"
+  },
+  "review": {
+    "humanReviewed": false,
+    "measuredResults": false,
+    "note": "Do not cite this file as verified test results, human review, or runtime output. Multiple natural renderings are acceptable; line IDs and semantic constraints still apply."
+  },
+  "samples": [
+    {
+      "id": "dlg-01",
+      "notes": "保留口语催促语气；not every day 不作字面逐词翻译。",
+      "lines": [
+        { "id": "dlg-01-1", "reference": "今晚你来吗？", "alternatives": ["今晚你会来吗？"] },
+        { "id": "dlg-01-2", "reference": "还不知道。", "alternatives": ["我还不确定。"] },
+        { "id": "dlg-01-3", "reference": "来吧，咱们这帮人可不是天天都能凑齐的。", "alternatives": ["来嘛，我们这群人可不是天天都能聚齐的。"] }
+      ]
+    },
+    {
+      "id": "dlg-02",
+      "notes": "此处 I'm not buying it 表示不相信借口，不按“购买”直译。",
+      "lines": [
+        { "id": "dlg-02-1", "reference": "他说狗把他的报告吃了。", "alternatives": ["他说他的报告被狗吃了。"] },
+        { "id": "dlg-02-2", "reference": "又是这套？", "alternatives": ["又来了？", "又用这个借口？"] },
+        { "id": "dlg-02-3", "reference": "我不信这一套。", "alternatives": ["我不信。", "我可不吃这一套。"] }
+      ]
+    },
+    {
+      "id": "dlg-03",
+      "notes": "与 dlg-02 同形句，此处指不买外套；fifty percent off 用“打五折”。",
+      "lines": [
+        { "id": "dlg-03-1", "reference": "这件外套打五折。", "alternatives": ["这件外套五折。"] },
+        { "id": "dlg-03-2", "reference": "对我来说还是太贵了。", "alternatives": ["这对我来说还是太贵。"] },
+        { "id": "dlg-03-3", "reference": "我不买这件。", "alternatives": ["这件我不买。"] }
+      ]
+    },
+    {
+      "id": "dlg-04",
+      "notes": "前两行合起来是一句；逐行对应时保持逗号与语序衔接。",
+      "lines": [
+        { "id": "dlg-04-1", "reference": "我没想到的是，", "alternatives": ["有一件事我完全没料到，"] },
+        { "id": "dlg-04-2", "reference": "他们居然把婚礼提前了一周。", "alternatives": ["他们竟然把婚礼提前了一周。"] },
+        { "id": "dlg-04-3", "reference": "那请柬岂不是已经弄错了？", "alternatives": ["那请柬不就已经错了吗？"] }
+      ]
+    },
+    {
+      "id": "dlg-05",
+      "notes": "pull someone's leg 与 I'll bite 均按语境译意，不逐词直译。",
+      "lines": [
+        { "id": "dlg-05-1", "reference": "你在逗我吧。", "alternatives": ["你在跟我开玩笑吧。"] },
+        { "id": "dlg-05-2", "reference": "真的，火车真的停了二十分钟。", "alternatives": ["不，说真的——火车真停了二十分钟。"] },
+        { "id": "dlg-05-3", "reference": "好吧，那你说说看。为什么？", "alternatives": ["好吧，我想听听。为什么？"] }
+      ]
+    },
+    {
+      "id": "dlg-06",
+      "notes": "one regular 指普通牛奶，补出“牛奶”符合中文点单习惯；不增改数量。",
+      "lines": [
+        { "id": "dlg-06-1", "reference": "两杯大杯咖啡，一杯燕麦奶，一杯普通牛奶。", "alternatives": ["两杯大杯咖啡，一杯燕麦奶，一杯普通奶。"] },
+        { "id": "dlg-06-2", "reference": "要点吃的吗？", "alternatives": ["要吃点东西吗？"] },
+        { "id": "dlg-06-3", "reference": "只要香蕉面包。一共多少钱？", "alternatives": ["就要香蕉面包。多少钱？"] }
+      ]
+    },
+    {
+      "id": "dlg-07",
+      "notes": "条件句跨行，第 3 行反问用“那要是下了呢”承接。",
+      "lines": [
+        { "id": "dlg-07-1", "reference": "如果到中午还没下雨，", "alternatives": ["要是到中午还没下雨，"] },
+        { "id": "dlg-07-2", "reference": "我们就带孩子们去湖边。", "alternatives": ["我们就带孩子去湖边。"] },
+        { "id": "dlg-07-3", "reference": "那要是下了呢？", "alternatives": ["要是下了呢？"] }
+      ]
+    },
+    {
+      "id": "dlg-08",
+      "notes": "转述电话留言；区分蓝色与红色文件夹，保留否定对比。",
+      "lines": [
+        { "id": "dlg-08-1", "reference": "你出去的时候玛雅打来电话。", "alternatives": ["你不在时玛雅来过电话。"] },
+        { "id": "dlg-08-2", "reference": "她说有什么事了吗？", "alternatives": ["她说了想要什么吗？"] },
+        { "id": "dlg-08-3", "reference": "她说带蓝色文件夹，不是红色那个。", "alternatives": ["她说带蓝文件夹，别带红的。"] }
+      ]
+    },
+    {
+      "id": "dlg-09",
+      "notes": "Run it by me 意为先给我过目确认。",
+      "lines": [
+        { "id": "dlg-09-1", "reference": "我把第三页的措辞改了。", "alternatives": ["我改了第三页的措辞。"] },
+        { "id": "dlg-09-2", "reference": "发之前先给我过一眼。", "alternatives": ["发之前先让我确认一下。"] },
+        { "id": "dlg-09-3", "reference": "好，我现在把草稿转给你。", "alternatives": ["好，我马上把草稿转给你。"] }
+      ]
+    },
+    {
+      "id": "dlg-10",
+      "notes": "否定反意疑问句按中文习惯用“……吧”表达确认；回答保留承诺语气。",
+      "lines": [
+        { "id": "dlg-10-1", "reference": "你没把派对的事告诉她吧？", "alternatives": ["派对的事你没告诉她吧？"] },
+        { "id": "dlg-10-2", "reference": "当然没有，我答应过不说的。", "alternatives": ["当然没有。我保证过不说。"] },
+        { "id": "dlg-10-3", "reference": "那就好，我还想给她一个惊喜。", "alternatives": ["那就好，我还想让她惊喜一下。"] }
+      ]
+    },
+    {
+      "id": "pod-01",
+      "notes": "break a leg 是教学对象，保留英文；第 3 行解释其含义。",
+      "lines": [
+        { "id": "pod-01-1", "reference": "今天我们要讲一个你会经常听到的说法：", "alternatives": ["今天我们要看一个你常听到的表达："] },
+        { "id": "pod-01-2", "reference": "break a leg。", "alternatives": ["break a leg，"] },
+        { "id": "pod-01-3", "reference": "它的意思不是有人要受伤，而是“祝你好运”。", "alternatives": ["它不是指有人会受伤，而是“祝你好运”的意思。"] }
+      ]
+    },
+    {
+      "id": "pod-02",
+      "notes": "I'm boring / I'm bored 是辨析对象，保留英文形式。",
+      "lines": [
+        { "id": "pod-02-1", "reference": "注意 I'm boring 和 I'm bored 的区别。", "alternatives": ["注意区分 I'm boring 和 I'm bored。"] },
+        { "id": "pod-02-2", "reference": "I'm boring 意思是别人觉得你很无趣。", "alternatives": ["I'm boring 是说别人觉得你乏味。"] },
+        { "id": "pod-02-3", "reference": "I'm bored 意思是没什么有意思的事可做。", "alternatives": ["I'm bored 是说你觉得无事可做、很无聊。"] }
+      ]
+    },
+    {
+      "id": "pod-03",
+      "notes": "did you、didja 和例句是发音教学对象，保留英文。",
+      "lines": [
+        { "id": "pod-03-1", "reference": "在自然口语里，did you 听起来常常像 didja。", "alternatives": ["在日常口语中，did you 听起来常常像 didja。"] },
+        { "id": "pod-03-2", "reference": "所以 Did you eat? 会说成 Didja eat?", "alternatives": ["因此 Did you eat? 就成了 Didja eat?。"] },
+        { "id": "pod-03-3", "reference": "不过正式邮件里可别这么写。", "alternatives": ["但正式邮件里不要这样写。"] }
+      ]
+    },
+    {
+      "id": "pod-04",
+      "notes": "保留调查归因、分数与百分比对应；67% 与 two-thirds 对应。",
+      "lines": [
+        { "id": "pod-04-1", "reference": "最近一项调查发现，近三分之二的上班族", "alternatives": ["最近一项调查显示，近三分之二的职场人士"] },
+        { "id": "pod-04-2", "reference": "会在醒来后五分钟内查看消息。", "alternatives": ["会在醒来五分钟内查看消息。"] },
+        { "id": "pod-04-3", "reference": "也就是大约 67%。", "alternatives": ["约合 67%。"] }
+      ]
+    },
+    {
+      "id": "pod-05",
+      "notes": "错误句与正确句是教学对象，保留英文；最后一行简洁收束。",
+      "lines": [
+        { "id": "pod-05-1", "reference": "有些学习者会说 I very like it。", "alternatives": ["有些学习者会说 I very like it 这样的句子。"] },
+        { "id": "pod-05-2", "reference": "英语里通常说 I really like it 或 I like it a lot。", "alternatives": ["英语中通常说 I really like it 或 I like it a lot。"] },
+        { "id": "pod-05-3", "reference": "只改一点，听起来就自然多了。", "alternatives": ["改动很小，却自然得多。"] }
+      ]
+    },
+    {
+      "id": "pod-06",
+      "notes": "首行保留目标短语；末行例句按中文表达译出，不丢失“逐渐学会”的含义。",
+      "lines": [
+        { "id": "pod-06-1", "reference": "你会听到有人说 I'm getting the hang of it。", "alternatives": ["你会听到人们说 I'm getting the hang of it。"] },
+        { "id": "pod-06-2", "reference": "意思是逐渐熟练掌握一项新技能。", "alternatives": ["意思是慢慢适应并掌握一项新技能。"] },
+        { "id": "pod-06-3", "reference": "比如：我终于慢慢学会开手动挡了。", "alternatives": ["例如：我总算快学会开手动挡了。"] }
+      ]
+    },
+    {
+      "id": "pod-07",
+      "notes": "actually 是讲解对象，保留英文；第 1、2 行合起来是完整一句，逐行对应。",
+      "lines": [
+        { "id": "pod-07-1", "reference": "actually 这个词并不总是表示", "alternatives": ["actually 这个词不一定总是表示"] },
+        { "id": "pod-07-2", "reference": "某件事令人意外。", "alternatives": ["事情出人意料。"] },
+        { "id": "pod-07-3", "reference": "很多时候，它只是让纠正的语气更缓和。", "alternatives": ["很多时候，它只是让纠正听起来不那么生硬。"] }
+      ]
+    },
+    {
+      "id": "pod-08",
+      "notes": "英文问句是语调教学对象，保留；引号内含义自然译出。",
+      "lines": [
+        { "id": "pod-08-1", "reference": "“You didn't like the ending?”", "alternatives": ["You didn't like the ending?"] },
+        { "id": "pod-08-2", "reference": "用升调时，这是一个真正的问题。", "alternatives": ["用升调时，它是在真正发问。"] },
+        { "id": "pod-08-3", "reference": "用降调时，听起来可能像“我还以为你喜欢呢”。", "alternatives": ["用降调时，可能听起来像“我以为你喜欢”。"] }
+      ]
+    },
+    {
+      "id": "pod-09",
+      "notes": "重音示例词是教学对象，保留原拼写与大写重音提示。",
+      "lines": [
+        { "id": "pod-09-1", "reference": "注意重音的位置：ECOnomy，但 ecoNOMic。", "alternatives": ["注意重音落在哪里：ECOnomy，但 ecoNOMic。"] },
+        { "id": "pod-09-2", "reference": "这种重音转移在英语词族里很常见。", "alternatives": ["这种重音变化在英语同族词中很常见。"] },
+        { "id": "pod-09-3", "reference": "试着把它们连起来读。", "alternatives": ["试着把它们放在一起读。"] }
+      ]
+    },
+    {
+      "id": "pod-10",
+      "notes": "by the way / speaking of 是教学对象，末行保留 speaking of。",
+      "lines": [
+        { "id": "pod-10-1", "reference": "顺便说一句，咖啡没了。", "alternatives": ["对了，咖啡没有了。"] },
+        { "id": "pod-10-2", "reference": "说到咖啡，你试过那家新店吗？", "alternatives": ["说起咖啡，你去过那家新店吗？"] },
+        { "id": "pod-10-3", "reference": "发现了吗？speaking of 直接接上了前面的话题。", "alternatives": ["看出来了吗？speaking of 直接承接了上文内容。"] }
+      ]
+    },
+    {
+      "id": "news-01",
+      "notes": "保留归因“分析师认为”、可能性“可能”与 25 个基点单位；不把可能写成确定。",
+      "lines": [
+        { "id": "news-01-1", "reference": "分析师认为，该行可能降息 25 个基点。", "alternatives": ["分析人士称，该行或将降息 25 个基点。"] },
+        { "id": "news-01-2", "reference": "这一决定预计将在下周政策会议后公布。", "alternatives": ["预计该决定将在下周政策会议后作出。"] },
+        { "id": "news-01-3", "reference": "官员拒绝就时间安排置评。", "alternatives": ["官员拒绝评论具体时间。"] }
+      ]
+    },
+    {
+      "id": "news-02",
+      "notes": "两个数字 2.8% 与 3.1% 及月份不得互换；保留数据公布时间。",
+      "lines": [
+        { "id": "news-02-1", "reference": "上月通胀率从 6 月的 3.1% 降至 2.8%。", "alternatives": ["通胀率上月放缓至 2.8%，低于 6 月的 3.1%。"] },
+        { "id": "news-02-2", "reference": "该数据于周二公布。", "alternatives": ["这些数据于周二发布。"] },
+        { "id": "news-02-3", "reference": "经济学家此前预计降幅会略小一些。", "alternatives": ["经济学家原本预计降幅会略小。"] }
+      ]
+    },
+    {
+      "id": "news-03",
+      "notes": "Northstar Energy 统一译“北星能源”；保留 12%、4% 及因果。",
+      "lines": [
+        { "id": "news-03-1", "reference": "北星能源季度利润增长 12%。", "alternatives": ["北星能源公布季度利润增长 12%。"] },
+        { "id": "news-03-2", "reference": "营收不及预期，导致其股价早盘下跌 4%。", "alternatives": ["该公司营收未达预期，股价早盘下跌 4%。"] },
+        { "id": "news-03-3", "reference": "该公司首席执行官表示，供应链成本正在缓解。", "alternatives": ["首席执行官称，供应链成本压力正在缓解。"] }
+      ]
+    },
+    {
+      "id": "news-04",
+      "notes": "保留“可能”与双方提醒；Geneva 译日内瓦，时间周四不变。",
+      "lines": [
+        { "id": "news-04-1", "reference": "谈判代表称，几天内可能达成协议，", "alternatives": ["谈判人员表示，协议有望在数日内达成，"] },
+        { "id": "news-04-2", "reference": "但双方都提醒，关键问题仍未解决。", "alternatives": ["不过双方均警告，关键问题依然存在。"] },
+        { "id": "news-04-3", "reference": "谈判定于周四在日内瓦恢复。", "alternatives": ["会谈将于周四在日内瓦重启。"] }
+      ]
+    },
+    {
+      "id": "news-05",
+      "notes": "2027 年 3 月、三个月与信号设备交付原因均须保留。",
+      "lines": [
+        { "id": "news-05-1", "reference": "新铁路线预计将于 2027 年 3 月开通，", "alternatives": ["新铁路线预计 2027 年 3 月通车，"] },
+        { "id": "news-05-2", "reference": "比原计划推迟三个月。", "alternatives": ["较原计划晚三个月。"] },
+        { "id": "news-05-3", "reference": "官员将延误归因于信号设备交付迟缓。", "alternatives": ["官员称延误源于信号设备交付延迟。"] }
+      ]
+    },
+    {
+      "id": "news-06",
+      "notes": "被动句按中文新闻习惯处理；4 万辆与“未接到受伤报告”不得改动。",
+      "lines": [
+        { "id": "news-06-1", "reference": "周五，超过 4 万辆汽车被召回。", "alternatives": ["周五宣布召回逾 4 万辆汽车。"] },
+        { "id": "news-06-2", "reference": "该公司表示，目前未接到人员受伤报告。", "alternatives": ["该公司称尚未收到人员受伤报告。"] },
+        { "id": "news-06-3", "reference": "车主将通过邮件收到通知。", "alternatives": ["公司将通过邮件通知车主。"] }
+      ]
+    },
+    {
+      "id": "news-07",
+      "notes": "While 表让步；连续第三个月与“喜忧参半”评价保留。",
+      "lines": [
+        { "id": "news-07-1", "reference": "尽管服务业增长依然强劲，", "alternatives": ["虽然服务业增长仍然强劲，"] },
+        { "id": "news-07-2", "reference": "制造业却连续第三个月收缩。", "alternatives": ["制造业却连续三个月萎缩。"] },
+        { "id": "news-07-3", "reference": "分析师称前景喜忧参半。", "alternatives": ["分析师认为前景好坏参半。"] }
+      ]
+    },
+    {
+      "id": "news-08",
+      "notes": "利率、通胀统一用术语表；保留“维持不变”与“需要更多证据”。",
+      "lines": [
+        { "id": "news-08-1", "reference": "央行周三维持利率不变，", "alternatives": ["央行周三将利率保持不变，"] },
+        { "id": "news-08-2", "reference": "并表示需要更多证据确认通胀已得到控制。", "alternatives": ["称需要更多证据表明通胀已受控。"] },
+        { "id": "news-08-3", "reference": "该行将于下月发布最新预测。", "alternatives": ["该行下月将公布更新后的预测。"] }
+      ]
+    },
+    {
+      "id": "news-09",
+      "notes": "合并案与监管机构沿用术语表；三个国家、年底前和股价小幅上涨保留。",
+      "lines": [
+        { "id": "news-09-1", "reference": "该合并案仍需获得三个国家监管机构的批准。", "alternatives": ["这项合并仍需三国监管机构批准。"] },
+        { "id": "news-09-2", "reference": "两家公司表示，预计将在年底前完成交易。", "alternatives": ["两家公司称预计年底前完成交易。"] },
+        { "id": "news-09-3", "reference": "消息公布后，两家公司股价均小幅上涨。", "alternatives": ["公告发布后，两家公司股价均小幅走高。"] }
+      ]
+    },
+    {
+      "id": "news-10",
+      "notes": "12,000 转为中文“1.2 万”不改数量；马拉松用术语表译名。",
+      "lines": [
+        { "id": "news-10-1", "reference": "大雨迫使主办方推迟了周六的马拉松比赛。", "alternatives": ["受大雨影响，主办方推迟了周六的马拉松。"] },
+        { "id": "news-10-2", "reference": "约有 1.2 万名跑者报名参加。", "alternatives": ["约 1.2 万名跑者已报名参赛。"] },
+        { "id": "news-10-3", "reference": "新日期预计将于下周公布。", "alternatives": ["预计下周将公布新的比赛日期。"] }
+      ]
+    },
+    {
+      "id": "sp-01",
+      "notes": "保留开场、提问到论点的顺序；less ... than ... 用“与其说……不如说……”。",
+      "lines": [
+        { "id": "sp-01-1", "reference": "早上好。今天我想谈一个问题：", "alternatives": ["各位早上好。今天我想讨论一个问题："] },
+        { "id": "sp-01-2", "reference": "为什么有些团队能比其他团队更快解决问题？", "alternatives": ["为什么有些团队解决问题比其他团队更快？"] },
+        { "id": "sp-01-3", "reference": "我认为，答案与其说在于天赋，不如说在于信任。", "alternatives": ["在我看来，答案更多取决于信任，而非天赋。"] }
+      ]
+    },
+    {
+      "id": "sp-02",
+      "notes": "2019 年、十二家医院、近三分之一均不得改动。",
+      "lines": [
+        { "id": "sp-02-1", "reference": "2019 年，我们在十二家医院检验了这个想法。", "alternatives": ["2019 年，我们在 12 家医院测试了这一想法。"] },
+        { "id": "sp-02-2", "reference": "凡是及早共享信息的团队，等待时间都缩短了近三分之一。", "alternatives": ["每个及早共享信息的团队都把等待时间缩短了近三分之一。"] },
+        { "id": "sp-02-3", "reference": "这个结果出乎我们的意料。", "alternatives": ["结果让我们很意外。"] }
+      ]
+    },
+    {
+      "id": "sp-03",
+      "notes": "保留转折关系与否定“并不假装”。",
+      "lines": [
+        { "id": "sp-03-1", "reference": "我们常把领导力理解为做决定。", "alternatives": ["我们往往认为领导力就是做决策。"] },
+        { "id": "sp-03-2", "reference": "但我们研究的领导者花更多时间提出更好的问题。", "alternatives": ["但我们研究过的领导者会花更多时间问出更好的问题。"] },
+        { "id": "sp-03-3", "reference": "他们并不假装自己掌握所有答案。", "alternatives": ["他们不会假装自己知道所有答案。"] }
+      ]
+    },
+    {
+      "id": "sp-04",
+      "notes": "前两行合为一句；逐行对应时保持主语衔接与比较结构。",
+      "lines": [
+        { "id": "sp-04-1", "reference": "我们从那些失败中学到的", "alternatives": ["我们从这些失败中总结出的"] },
+        { "id": "sp-04-2", "reference": "比任何计划中的成功都更有价值。", "alternatives": ["比我们预想的任何成功都更有价值。"] },
+        { "id": "sp-04-3", "reference": "它也改变了我们培养新经理的方式。", "alternatives": ["这也改变了我们培训新经理的方式。"] }
+      ]
+    },
+    {
+      "id": "sp-05",
+      "notes": "保留引语和比喻的可理解性，不将 parked car 误译为“停着的车无法启动”。",
+      "lines": [
+        { "id": "sp-05-1", "reference": "一位导师曾告诉我：“停着的车是没法转向的。”", "alternatives": ["一位导师曾对我说：“车停着不动，就没法转向。”"] },
+        { "id": "sp-05-2", "reference": "你得先选定方向，别人才帮得上你调整。", "alternatives": ["你必须先选好方向，别人才可能帮你调整。"] },
+        { "id": "sp-05-3", "reference": "这句话我一直记着。", "alternatives": ["这句建议我一直铭记在心。"] }
+      ]
+    },
+    {
+      "id": "sp-06",
+      "notes": "保留每分钟、约 2% 的因果链；add up 译“累积成大问题”。",
+      "lines": [
+        { "id": "sp-06-1", "reference": "急诊室里，病人每多等一分钟，", "alternatives": ["病人在我们急诊室每多等一分钟，"] },
+        { "id": "sp-06-2", "reference": "我们接诊新病人的能力就下降约 2%。", "alternatives": ["我们接诊新到病人的能力就会下降约 2%。"] },
+        { "id": "sp-06-3", "reference": "事实证明，小小的延误也会累积成大问题。", "alternatives": ["事实证明，小延误也会积少成多。"] }
+      ]
+    },
+    {
+      "id": "sp-07",
+      "notes": "First / Second / Third 保持“第一 / 第二 / 第三”的并列结构；保留两处 not。",
+      "lines": [
+        { "id": "sp-07-1", "reference": "第一，我们衡量人们实际做了什么，而不是他们说自己做了什么。", "alternatives": ["第一，我们衡量的是人们实际做了什么，而非他们声称做了什么。"] },
+        { "id": "sp-07-2", "reference": "第二，我们把结果分享给整个团队，而不只是管理者。", "alternatives": ["第二，我们把结果分享给整个团队，不仅限于管理者。"] },
+        { "id": "sp-07-3", "reference": "第三，我们给员工时间去自行改进流程。", "alternatives": ["第三，我们留出时间让员工自己改进流程。"] }
+      ]
+    },
+    {
+      "id": "sp-08",
+      "notes": "保留转折与否定；In fact 用“事实上”不删去。",
+      "lines": [
+        { "id": "sp-08-1", "reference": "技术让协作更方便，", "alternatives": ["技术让协调变得更容易，"] },
+        { "id": "sp-08-2", "reference": "却并没有增强信任。", "alternatives": ["但并没有让信任更牢固。"] },
+        { "id": "sp-08-3", "reference": "事实上，有些工具反而让人们有了逃避艰难对话的新办法。", "alternatives": ["事实上，有些工具反而给了人们逃避困难对话的新途径。"] }
+      ]
+    },
+    {
+      "id": "sp-09",
+      "notes": "保留 So/Then 的推进关系与 one meeting 的具体动作。",
+      "lines": [
+        { "id": "sp-09-1", "reference": "所以，我想给大家留一个挑战。", "alternatives": ["最后，我想给大家出一道题。"] },
+        { "id": "sp-09-2", "reference": "想一想，这周有哪次会议可以缩短。", "alternatives": ["想想这周哪场会议可以开短一点。"] },
+        { "id": "sp-09-3", "reference": "然后问问参会的人，他们会删掉什么。", "alternatives": ["再问问与会者，他们会砍掉哪些内容。"] }
+      ]
+    },
+    {
+      "id": "sp-10",
+      "notes": "结尾语气礼貌简洁；if 条件不改成确定承诺。",
+      "lines": [
+        { "id": "sp-10-1", "reference": "谢谢大家的聆听。", "alternatives": ["感谢各位聆听。"] },
+        { "id": "sp-10-2", "reference": "我很乐意回答提问。", "alternatives": ["欢迎提问。"] },
+        { "id": "sp-10-3", "reference": "如果各位想要这些案例背后的数据，可以在我们的网站上查阅。", "alternatives": ["如想了解这些案例背后的数据，可访问我们的网站。"] }
+      ]
+    }
+  ]
+}

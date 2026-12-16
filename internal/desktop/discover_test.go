@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"earloop/internal/library"
 	"earloop/internal/source"
 )
 
@@ -36,10 +37,12 @@ func TestEveryRecommendationCarriesItsOwnCover(t *testing.T) {
 
 func TestParseRecommendationsRefusesBadEntries(t *testing.T) {
 	for name, data := range map[string]string{
-		"no link":   `[{"name":"A","link":"","group":"news"}]`,
-		"duplicate": `[{"name":"A","link":"https://a","group":"news"},{"name":"B","link":"https://a","group":"news"}]`,
-		"region":    `[{"name":"A","link":"https://a","region":"mars","group":"news"}]`,
-		"group":     `[{"name":"A","link":"https://a","group":"odd"}]`,
+		"invalid CEFR": `[{"name":"A","link":"https://a","group":"news","cefr":"B3","listeningTip":"听新闻"}]`,
+		"missing tip":  `[{"name":"A","link":"https://a","group":"news","cefr":"B1","listeningTip":"  "}]`,
+		"no link":      `[{"name":"A","link":"","group":"news"}]`,
+		"duplicate":    `[{"name":"A","link":"https://a","group":"news","cefr":"B1","listeningTip":"听新闻"},{"name":"B","link":"https://a","group":"news"}]`,
+		"region":       `[{"name":"A","link":"https://a","region":"mars","group":"news"}]`,
+		"group":        `[{"name":"A","link":"https://a","group":"odd"}]`,
 	} {
 		if _, err := parseRecommendations([]byte(data)); err == nil {
 			t.Fatalf("%s: accepted", name)
@@ -279,7 +282,7 @@ func TestDiscoverRegionFilter(t *testing.T) {
 		saveScreenshot(t, tt, "settings-update", size)
 		studyClick(t, tt, "推荐订阅")
 		settle(tt)
-		wantTexts(t, tt, "国内", "国外", "CGTN Headline News")
+		wantTexts(t, tt, "国内", "国外", "CGTN Headline News", "CEFR 听力参考 B1", "听新闻导语，找出人物和主要事件")
 		saveScreenshot(t, tt, "discover-china", size)
 		studyClick(t, tt, "国外")
 		settle(tt)
@@ -292,10 +295,35 @@ func TestDiscoverRegionFilter(t *testing.T) {
 		settle(tt)
 		studyClick(t, tt, "推荐订阅")
 		settle(tt)
-		wantTexts(t, tt, "BBC Global News Podcast")
+		wantTexts(t, tt, "BBC Global News Podcast", "CEFR 听力参考 B2", "听多条国际报道，辨认事件发生地")
 		studyClick(t, tt, "国内")
 		settle(tt)
 		wantTexts(t, tt, "CGTN Headline News")
 		rejectTexts(t, tt, "BBC Global News Podcast")
+	}
+}
+
+func TestListeningGuideForSubscriptions(t *testing.T) {
+	for _, size := range homeSizes {
+		a, _ := newProviderApp(t)
+		show := library.Show{ID: "test", Title: "Renamed", FeedURL: "https://www.youtube.com/feeds/videos.xml?playlist_id=UULFajKaiBJSwYcDFbfMICpSpA"}
+		a.shows = []library.Show{show}
+		a.page = pageShows
+		tt := newTester(a, size[0], size[1])
+		settle(tt)
+		const tip = "听两人闲聊，辨认美式口语中的连读"
+		wantTexts(t, tt, "CEFR 听力参考 B2", tip)
+		saveScreenshot(t, tt, "level-overview", size)
+		studyClick(t, tt, show.Title)
+		settle(tt)
+		if a.showID != show.ID {
+			t.Fatal("show did not open")
+		}
+		wantTexts(t, tt, "CEFR 听力参考 B2", tip)
+		saveScreenshot(t, tt, "level-detail", size)
+		a.shows[0].Title = "All Ears English"
+		a.shows[0].FeedURL = "https://example.org/custom"
+		tt.Frame()
+		rejectTexts(t, tt, "CEFR 听力参考 B2", tip)
 	}
 }

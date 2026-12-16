@@ -5,6 +5,8 @@
     "region": "global",
     "group": "learning",
     "about": "BBC 学英语：每期 6 分钟，两个人聊一个话题，有视频和字幕。",
+    "cefr": "B1",
+    "listeningTip": "从双人讨论中听出双方的主要观点",
     "default": true,
     "cover": "https://ichef.bbci.co.uk/images/ic/640x640/p0hxqkd0.jpg"
   },
@@ -14,6 +16,8 @@
     "region": "global",
     "group": "learning",
     "about": "BBC 学英语：用慢而清楚的英语讲日常生活，适合入门。",
+    "cefr": "A2",
+    "listeningTip": "从慢速日常对话中辨认时间和地点",
     "default": true,
     "cover": "https://ichef.bbci.co.uk/images/ic/640x640/p0hsrvhm.jpg"
   },
@@ -23,6 +27,8 @@
     "region": "global",
     "group": "learning",
     "about": "BBC 学英语：每期学一个地道说法，只有几分钟。",
+    "cefr": "B1",
+    "listeningTip": "结合例句判断习语在对话中的含义",
     "default": true,
     "cover": "https://ichef.bbci.co.uk/images/ic/640x640/p0hxqknd.jpg"
   },
@@ -31,7 +37,9 @@
     "link": "https://feeds.bbci.co.uk/learningenglish/english/features/learning-english-from-the-news_2026/rss",
     "region": "global",
     "group": "learning",
-    "about": "BBC 学英语：用简单的英语讲一条新闻，地址每年 1 月要换。",
+    "about": "BBC 学英语：用简明英语讲解新闻和相关词汇。",
+    "cefr": "B1",
+    "listeningTip": "听新闻开头，找出人物和事件",
     "default": true,
     "cover": "https://ichef.bbci.co.uk/images/ic/640x640/p0hvw5fz.jpg"
   },
@@ -41,6 +49,8 @@
     "region": "global",
     "group": "learning",
     "about": "两位美国老师聊日常英语和地道表达。",
+    "cefr": "B2",
+    "listeningTip": "听两人闲聊，辨认美式口语中的连读",
     "default": true,
     "cover": "https://yt3.googleusercontent.com/200BUon5hZ0oISIJ5N9r209LgJJEMQHTFKrg5jfb1PV6Xo9rUuMmg8r3Ieh-jyquq-a1bFQZzGI=s240-c-k-c0x00ffffff-no-rj"
   },
@@ -50,6 +60,8 @@
     "region": "global",
     "group": "learning",
     "about": "英国老师 Evie 讲词汇、语法和日常表达的短视频。",
+    "cefr": "B1",
+    "listeningTip": "听词汇讲解，比较例句中的用法",
     "default": true,
     "cover": "https://yt3.googleusercontent.com/qA-ixmUrXLc3oFdHzFHNFQA-Vx8EurpzfD9OTLFqRhGvHbzVU_XLt5kGLUam-in1O8ZOIU8YKg=s240-c-k-c0x00ffffff-no-rj"
   },
@@ -59,6 +71,8 @@
     "region": "global",
     "group": "learning",
     "about": "用日常场景讲口语和发音的英语课。",
+    "cefr": "B1",
+    "listeningTip": "听情景对话，辨认常用问句的重音",
     "default": true,
     "cover": "https://yt3.googleusercontent.com/ZDrbLYqeIyq0jOEsmdaAuGXUcg1xKx2eVckYzM_YRhvCvRApngw6RpfLw418JqdYYtQWuM6hmA=s240-c-k-c0x00ffffff-no-rj"
   },
@@ -68,6 +82,8 @@
     "region": "global",
     "group": "learning",
     "about": "用故事和对话练听力的英语频道。",
+    "cefr": "B1",
+    "listeningTip": "听短故事，按顺序复述主要情节",
     "default": true,
     "cover": "https://yt3.googleusercontent.com/1VNunCWJS2XjOpJBb0d1Zpqo29Wz29xDdfIa2vdMXfTZpk2Agf5pa6kDoHsIef6fte10B1sIKw=s240-c-k-c0x00ffffff-no-rj"
   },
@@ -77,6 +93,8 @@
     "region": "china",
     "group": "learning",
     "about": "英式英语生活视频，围绕日常场景练习听力和口语。",
+    "cefr": "B1",
+    "listeningTip": "听生活片段，辨认英式口语表达",
     "default": true,
     "cover": "https://i0.hdslb.com/bfs/face/7148df6fd3b22ade6545a265b36c565e9723567b.png"
   },
@@ -86,6 +104,8 @@
     "region": "china",
     "group": "learning",
     "about": "通过做饭、购物和出行等场景学习日常英语表达。",
+    "cefr": "B1",
+    "listeningTip": "听购物对话，辨认商品、数量和价格",
     "default": true,
     "cover": "https://i1.hdslb.com/bfs/face/fd98060b9ff2a26d6e316eac7360d9f1b4e6ced8.jpg"
   },
@@ -95,6 +115,8 @@
     "region": "china",
     "group": "learning",
     "about": "英式发音、常用口语表达和跟读练习。",
+    "cefr": "B1",
+    "listeningTip": "跟读发音示范，比较连读和语调",
     "default": true,
     "cover": "https://i0.hdslb.com/bfs/face/dc47f55099c8644e17f97f7d382ba76dcdfa457a.jpg"
   },
@@ -105,6 +127,8 @@
     "region": "china",
     "group": "learning",
     "about": "BBC 学英语：每期 6 分钟，两个人聊一个话题。",
+    "cefr": "B1",
+    "listeningTip": "从双人讨论中听出双方的主要观点",
     "default": true,
     "cover": "https://bts-image.xyzcdn.net/aHR0cDovL2ljaGVmLmJiY2kuY28udWsvaW1hZ2VzL2ljLzMwMDB4MzAwMC9wMGh4cWtkMC5qcGc=.jpg?imageView2/2/w/320"
   },
@@ -115,6 +139,8 @@
     "region": "china",
     "group": "learning",
     "about": "BBC 学英语：日常对话，语速适中。",
+    "cefr": "B1",
+    "listeningTip": "听日常问答，判断说话人的意图",
     "default": true,
     "cover": "https://bts-image.xyzcdn.net/aHR0cDovL2ljaGVmLmJiY2kuY28udWsvaW1hZ2VzL2ljLzMwMDB4MzAwMC9wMGh4cWwyYy5qcGc=.jpg?imageView2/2/w/320"
   },
@@ -124,6 +150,8 @@
     "region": "china",
     "group": "learning",
     "about": "两位美国老师聊日常英语和地道表达。",
+    "cefr": "B2",
+    "listeningTip": "听两人闲聊，辨认美式口语中的连读",
     "default": true,
     "cover": "https://bts-image.xyzcdn.net/aHR0cHM6Ly9tZWdhcGhvbmUtaW1hZ2VzLnNwb3RpZnljZG4uY29tL3BvZGNhc3RzLzg4Yjg1ZjEwLWEwYzAtMTFlYy05ZTUyLWJmY2Y5NDQxZjc0Mi9pbWFnZS9BbGxfRWFyc19FbmdsaXNoX05ld19Db3Zlcl93aXRoX01pY2hlbGxlX1VuZGVyXzUwMF9LQi5qcGc_bWF4LXc9MzAwMCZtYXgtaD0zMDAwJmZpdD1jcm9wJmF1dG89Zm9ybWF0LGNvbXByZXNz.jpg?imageView2/2/w/320"
   },
@@ -133,8 +161,32 @@
     "region": "china",
     "group": "learning",
     "about": "英国老师 Luke 聊天式的长节目，适合进阶。",
+    "cefr": "B2",
+    "listeningTip": "分段听长篇谈话，梳理话题的转换",
     "default": true,
     "cover": "https://bts-image.xyzcdn.net/aHR0cHM6Ly9hc3NldHMucGlwcGEuaW8vc2hvd3MvNjJiMGFkYTI1YzdlYTEwMDEyZjU0MWNiLzE2NTYzMjU4MjUxMzItOWFjNTQ1Mjc2YjViM2QxOTMwY2MyMWU1YTdlMTM5MWIuanBlZw==.jpeg?imageView2/2/w/320"
+  },
+  {
+    "name": "Daily Easy English Expression Podcast",
+    "link": "https://www.xiaoyuzhoufm.com/podcast/5e283906418a84a046241699",
+    "region": "china",
+    "group": "learning",
+    "about": "Coach Shane 每期讲解一个日常英语表达，用对话示范含义和用法。",
+    "cefr": "B1",
+    "listeningTip": "先听示范对话，再用讲解核对词义",
+    "default": false,
+    "cover": "https://bts-image.xyzcdn.net/aHR0cHM6Ly9zdGF0aWMubGlic3luLmNvbS9wL2Fzc2V0cy9hL2IvZC9kL2FiZGQxMjNiOGFkMTg0MTMvRkxBR19FQ1VCRURfRE9ORS5qcGc=.jpg"
+  },
+  {
+    "name": "Daily Easy English Expression Podcast",
+    "link": "https://rss.libsyn.com/shows/54133/destinations/197908.xml",
+    "region": "global",
+    "group": "learning",
+    "about": "Coach Shane 每期讲解一个日常英语表达，用对话示范含义和用法。",
+    "cefr": "B1",
+    "listeningTip": "先听示范对话，再用讲解核对词义",
+    "default": false,
+    "cover": "https://static.libsyn.com/p/assets/a/b/d/d/abdd123b8ad18413/FLAG_ECUBED_DONE.jpg"
   },
   {
     "name": "TED Talks Daily",
@@ -142,6 +194,8 @@
     "region": "china",
     "group": "podcast",
     "about": "每天一场 TED 演讲，主题不限。",
+    "cefr": "B2",
+    "listeningTip": "听演讲主体，区分论点和例证",
     "default": true,
     "cover": "https://bts-image.xyzcdn.net/aHR0cHM6Ly9hc3NldHMucGlwcGEuaW8vc2hvd3MvNjc1ODdlNzdjNzA1ZTQ0MTc5N2FmZjk2L3Nob3ctY292ZXIucG5n.png?imageView2/2/w/320"
   },
@@ -151,6 +205,8 @@
     "region": "global",
     "group": "podcast",
     "about": "《经济学人》每天一期的国际时政与财经，每期约 22 到 25 分钟。",
+    "cefr": "C1",
+    "listeningTip": "听时政分析，梳理政策与市场的关系",
     "default": true,
     "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/63/dd/cf/63ddcf01-0ea9-b6da-72f0-67fe5bba6ff7/mza_9059330379365777168.jpeg/300x300bb.jpg"
   },
@@ -160,6 +216,8 @@
     "region": "global",
     "group": "news",
     "about": "《金融时报》每天一期的新闻快讯，每期约 11 到 14 分钟。",
+    "cefr": "B2",
+    "listeningTip": "听财经快讯，记录关键数字和变化方向",
     "default": true,
     "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/60/fd/0c/60fd0c79-808e-cc79-e121-27527becbdc6/mza_1413179331890984538.jpeg/300x300bb.jpg"
   },
@@ -169,6 +227,8 @@
     "region": "global",
     "group": "news",
     "about": "每天约 10 分钟的国际新闻，语速清楚，有画面。",
+    "cefr": "B1",
+    "listeningTip": "听国际新闻，再对照画面核实细节",
     "default": false,
     "cover": "https://yt3.googleusercontent.com/FVw973DVqNFEula32rlRJ1jEoo4AJr5Hd7KDRfkQJAjweI2aerwiR07jNTBHxIcShVu2MHXmZZc=s240-c-k-c0x00ffffff-no-rj"
   },
@@ -178,6 +238,8 @@
     "region": "global",
     "group": "news",
     "about": "BBC 每天两期的国际新闻，覆盖面广，每期约 30 分钟。",
+    "cefr": "B2",
+    "listeningTip": "听多条国际报道，辨认事件发生地",
     "default": false,
     "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/f1/4f/d1/f14fd1cf-7b5c-0bb7-683d-325c83bb089e/mza_17540730169954302156.jpg/300x300bb.jpg"
   },
@@ -187,6 +249,8 @@
     "region": "global",
     "group": "news",
     "about": "BBC World Service 的商业与经济报道，用故事讲金钱和工作，每期约 20 分钟。",
+    "cefr": "B2",
+    "listeningTip": "听商业故事，梳理企业决策的原因",
     "default": false,
     "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/0c/a1/2b/0ca12b14-4682-a5e5-da3a-e79aa89e8b8f/mza_14965223976430597152.jpg/300x300bb.jpg"
   },
@@ -196,6 +260,8 @@
     "region": "global",
     "group": "news",
     "about": "NPR 工作日早间新闻，美国视角，每期约 15 到 25 分钟。",
+    "cefr": "B2",
+    "listeningTip": "听早间头条，概括每条新闻的要点",
     "default": false,
     "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/0e/35/25/0e352569-e694-81d9-ea55-5f935981c15a/mza_1788275989855583986.png/300x300bb.jpg"
   },
@@ -205,6 +271,8 @@
     "region": "global",
     "group": "news",
     "about": "ABC News 工作日新闻播客，约 20 分钟梳理当天美国与国际头条。",
+    "cefr": "B2",
+    "listeningTip": "听新闻回顾，按时间顺序梳理事件",
     "default": false,
     "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts122/v4/2e/b5/e2/2eb5e266-1312-4e77-565d-5f7c28f61b24/mza_4079247101203743703.jpg/300x300bb.jpg"
   },
@@ -214,6 +282,8 @@
     "region": "global",
     "group": "news",
     "about": "ABC News 官方频道：全国新闻视频和 World News Tonight 片段，免费观看。",
+    "cefr": "B2",
+    "listeningTip": "听电视报道，区分主播概述与现场细节",
     "default": false,
     "cover": "https://yt3.googleusercontent.com/GJ8V0NX6NddGh9bf4zED4tsjPjjBK2hdp5FWHMy09pV7sdSkkE3yEhCRSch4waEb9ZavyUrWfw=s240-c-k-c0x00ffffff-no-rj"
   },
@@ -223,6 +293,8 @@
     "region": "global",
     "group": "news",
     "about": "纽约本地台 ABC7（WABC）官方频道：纽约突发、交通和天气报道。",
+    "cefr": "B2",
+    "listeningTip": "听天气和交通播报，记录受影响的区域",
     "default": false,
     "cover": "https://yt3.googleusercontent.com/ytc/AIdro_k1_mRYQG-HAspwbSjYcshWT6yECtfxdmfmCfIchUZsWHB9=s240-c-k-c0x00ffffff-no-rj"
   },
@@ -232,6 +304,8 @@
     "region": "global",
     "group": "podcast",
     "about": "《纽约时报》工作日每天拆解一条主新闻，每期约 35 分钟。",
+    "cefr": "C1",
+    "listeningTip": "听专题报道，区分事件背景和最新进展",
     "default": false,
     "cover": "https://image.simplecastcdn.com/images/7f2f4c05-9c2f-4deb-82b7-b538062bc22d/73549bf1-94b3-40ff-8aeb-b4054848ec1b/3000x3000/the-daily-album-art-original.jpg?aid=rss_feed"
   },
@@ -241,6 +315,8 @@
     "region": "china",
     "group": "news",
     "about": "CGTN 一天多期的中国英文新闻快报，每期约 5 分钟。",
+    "cefr": "B1",
+    "listeningTip": "听新闻导语，找出人物和主要事件",
     "default": true,
     "cover": "https://radio-res.cgtn.com/image/2112/1640241102016.jpg"
   },
@@ -250,6 +326,8 @@
     "region": "china",
     "group": "news",
     "about": "《中国日报》每天更新的英语新闻音频，每期约 2 到 6 分钟；部分标题是中文。",
+    "cefr": "B1",
+    "listeningTip": "选熟悉的国内新闻，听辨英文专名",
     "default": true,
     "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/6b/8a/b2/6b8ab21b-f8b6-1c3c-1e10-9500b0d64a06/mza_1083506277674883853.jpeg/300x300bb.jpg"
   },
@@ -259,6 +337,8 @@
     "region": "global",
     "group": "podcast",
     "about": "每天一场 TED 演讲，主题不限，时长从 15 分钟到近一小时。",
+    "cefr": "B2",
+    "listeningTip": "听演讲主体，区分论点和例证",
     "default": false,
     "cover": "https://assets.pippa.io/shows/67587e77c705e441797aff96/show-cover.png"
   },
@@ -268,6 +348,8 @@
     "region": "global",
     "group": "podcast",
     "about": "每周一期的中国时政、经济与社会访谈，篇幅长，适合进阶。",
+    "cefr": "C1",
+    "listeningTip": "听访谈中的追问，比较双方的立场",
     "default": false,
     "cover": "https://substackcdn.com/image/fetch/$s_!hki0!,w_256,c_limit,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F2502d26c-e974-417b-878d-0571b80581f6_600x600.png"
   },
@@ -277,6 +359,8 @@
     "region": "global",
     "group": "news",
     "about": "CNN 工作日日更，每期约 7 到 9 分钟，速览当天 5 条头条。",
+    "cefr": "B2",
+    "listeningTip": "听五条快讯，分别用一句话概括",
     "default": false,
     "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/b4/bb/35/b4bb3524-380c-7e63-c799-5c0203559cf8/mza_13140286244608796188.jpg/300x300bb.jpg"
   },
@@ -286,6 +370,8 @@
     "region": "global",
     "group": "news",
     "about": "路透记者的全球快报，工作日日更，每期约 13 分钟，语气克制。",
+    "cefr": "B2",
+    "listeningTip": "听记者连线，区分已知事实与推测",
     "default": false,
     "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/37/79/ed/3779ed28-900c-fe28-3fd4-177873c3bba4/mza_6421898793909046859.jpg/300x300bb.jpg"
   },
@@ -295,6 +381,8 @@
     "region": "global",
     "group": "news",
     "about": "《华尔街日报》一天两更的头条快讯，每期约 9 到 15 分钟，偏财经。",
+    "cefr": "B2",
+    "listeningTip": "听财经头条，辨认公司名称和业绩变化",
     "default": false,
     "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/1d/24/b0/1d24b0c2-4412-a301-bc4f-71bb99a8b0de/mza_17463252986028945340.jpg/300x300bb.jpg"
   },
@@ -304,6 +392,8 @@
     "region": "global",
     "group": "news",
     "about": "彭博亚太开盘前后的市场、公司与政策简报，每期约 15 到 25 分钟。",
+    "cefr": "C1",
+    "listeningTip": "听市场简报，追踪政策与行情的关联",
     "default": false,
     "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts123/v4/51/35/8f/51358f33-b337-efa3-251b-2e785052263c/mza_1779122520823912689.jpg/300x300bb.jpg"
   },
@@ -313,6 +403,8 @@
     "region": "global",
     "group": "podcast",
     "about": "《卫报》每天深挖一条新闻，每期约 12 到 33 分钟，英国视角。",
+    "cefr": "B2",
+    "listeningTip": "听专题叙述，梳理事件的转折点",
     "default": false,
     "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts126/v4/f1/13/71/f113715f-56e4-f542-a08c-b5890c0841bc/mza_18228009703397905678.jpg/300x300bb.jpg"
   },
@@ -322,6 +414,8 @@
     "region": "global",
     "group": "podcast",
     "about": "Vox 工作日日更，每期约 26 分钟，把一条核心新闻的来龙去脉讲清楚。",
+    "cefr": "B2",
+    "listeningTip": "听新闻解读，理清事件的前因后果",
     "default": false,
     "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/57/bc/e4/57bce477-b6e7-ba7d-5bca-6289f3f32e26/mza_17986217629149107841.jpeg/300x300bb.jpg"
   },
@@ -331,6 +425,8 @@
     "region": "global",
     "group": "podcast",
     "about": "彭博接近日更的商业与市场特稿，每期约 15 到 60 分钟。",
+    "cefr": "C1",
+    "listeningTip": "听商业特稿，比较不同当事人的观点",
     "default": false,
     "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/ac/01/b8/ac01b8bb-211e-0778-9f90-bb58122861ba/mza_11830189738414095793.jpg/300x300bb.jpg"
   },
@@ -340,6 +436,8 @@
     "region": "global",
     "group": "podcast",
     "about": "工作日日更的 AI 行业评论，每期约 22 到 30 分钟，信息密度高。",
+    "cefr": "C1",
+    "listeningTip": "听行业评论，区分技术进展与趋势预测",
     "default": false,
     "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/9c/78/d8/9c78d82d-a2d1-a026-6ca2-f92ea61be9ae/mza_18421328158594577747.jpg/300x300bb.jpg"
   },
@@ -349,6 +447,8 @@
     "region": "global",
     "group": "podcast",
     "about": "工作日日更的科技新闻对谈，每期约 26 到 36 分钟，语气轻松。",
+    "cefr": "B2",
+    "listeningTip": "听科技对谈，辨认赞同与反驳的表达",
     "default": false,
     "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/44/53/dd/4453dde0-6830-63ca-737c-746884ff4155/mza_3673903811199429827.jpeg/300x300bb.jpg"
   },
@@ -358,6 +458,8 @@
     "region": "global",
     "group": "podcast",
     "about": "Madeline Argy 用英语分享日常生活和个人经历。",
+    "cefr": "B2",
+    "listeningTip": "听个人经历，辨认口语中的情绪变化",
     "default": false,
     "cover": "https://yt3.googleusercontent.com/dkJM_qfegh9jC6u_s4YIbH-Rga4_cUANA7GxynWowE__ejdhHIx6Lkz9l4HEN58u7Ed-KokTNrs=s240-c-k-c0x00ffffff-no-rj"
   },
@@ -367,6 +469,8 @@
     "region": "china",
     "group": "news",
     "about": "CGTN Radio 工作日日更的国内外要闻综述与演播室讨论，每期约 50 分钟。",
+    "cefr": "C1",
+    "listeningTip": "听演播室讨论，比较不同观点的依据",
     "default": false,
     "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/7b/76/5e/7b765ed2-c353-4ba6-c88f-7cb0cc7caaea/mza_12421948476157266701.jpg/300x300bb.jpg"
   },
@@ -376,6 +480,8 @@
     "region": "china",
     "group": "news",
     "about": "CGTN Radio 工作日傍晚更新的新闻杂志，每期约 1 小时，适合完整回顾当天。",
+    "cefr": "C1",
+    "listeningTip": "分段听新闻综述，归纳各主题的要点",
     "default": false,
     "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts126/v4/08/f3/b6/08f3b6ee-e5c7-a0ce-19c1-c8a6a842366d/mza_12520058069258188771.jpg/300x300bb.jpg"
   }

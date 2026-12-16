@@ -69,7 +69,11 @@ func (a *app) blindListeningActive() bool {
 }
 
 func (a *app) concealsPracticeAnswer() bool {
-	return a.blindListeningActive() || a.item().Session.Mode == study.Dictation && a.fillActive()
+	item := a.item()
+	if item == nil {
+		return false
+	}
+	return a.blindListeningActive() || item.Session.Mode == study.Dictation && a.fillActive()
 }
 
 func (a *app) listeningPrompt(c *ui.Context, showCaptions func()) {

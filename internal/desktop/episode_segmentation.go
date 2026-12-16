@@ -175,6 +175,7 @@ func (a *app) commitTranscriptRewriteAs(merged []study.Segment, oldToNew map[str
 		s.message = "字幕纠正未保存：" + err.Error()
 		return false
 	}
+	a.invalidateSentenceRequests(old.episode.ID)
 	if err := a.store.SaveSession(newEpisode.ID, session); err != nil {
 		a.reportError("字幕纠正后学习进度未保存：" + err.Error())
 	}

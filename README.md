@@ -44,6 +44,27 @@ Earloop 将素材准备、字幕处理和英语练习整合到一个桌面应用
 
 首次设置后，可在侧栏「推荐订阅」中切换「国内」和「国外」浏览节目。切换筛选条件不会更改已有订阅。点击节目卡片上的「订阅」即可添加该节目。
 
+#### CEFR 听力分级与选材说明
+
+欧洲委员会制定的《欧洲语言共同参考框架》（CEFR）用 A1 至 C2 六个等级描述语言能力。下表概括各级听力能力，并列出适合练习的素材。
+
+| 等级 | 听力能力概述 | 选材示例 |
+| --- | --- | --- |
+| **A1** | 能从缓慢、清晰的讲话中辨认熟悉的词和短语。 | 自我介绍、家庭成员称谓 |
+| **A2** | 能听懂日常高频表达和简短通知的要点。 | Real Easy English 的日常对话 |
+| **B1** | 能听懂发音清晰、话题熟悉的谈话或广播的主旨。 | 6 Minute English 的双人讨论 |
+| **B2** | 能听懂较长的讲话，跟上熟悉话题中的复杂论证。 | TED Talks Daily 的主题演讲 |
+| **C1** | 即使结构不明显，也能听懂长篇讲话并推断隐含的联系。 | The Intelligence 的时政分析 |
+| **C2** | 适应口音后，能轻松听懂几乎各类自然快速的口语。 | 多位嘉宾即兴交谈的圆桌讨论 |
+
+Earloop 根据节目常见的语速、词汇难度、话题和信息密度，估算不看字幕听懂主旨所需的听力水平。默认订阅和推荐订阅目前覆盖 A2 至 C1。等级由 Earloop 评估，仅供选材参考，单集难度可能不同。
+
+在「推荐订阅」、订阅总览或节目详情页查看等级和选材建议。可先关闭字幕试听一段，尝试复述要点。如果只能听出零散词语，可换用低一级的素材。
+
+参考资料　© Council of Europe · [CEFR 官方分级图](https://www.coe.int/en/web/common-european-framework-reference-languages/level-descriptions) · [语言能力自评表（听力栏）](https://www.coe.int/en/web/common-european-framework-reference-languages/table-2-cefr-3.3-common-reference-levels-self-assessment-grid)
+
+#### 国内与国外默认节目
+
 侧栏和订阅总览按相同顺序展示各组节目。国内的实时播客和 BBC Learning English 节目通过小宇宙订阅，视频频道来自哔哩哔哩。国外的视频频道来自 YouTube。
 
 <table>
@@ -54,51 +75,51 @@ Earloop 将素材准备、字幕处理和英语练习整合到一个桌面应用
     <tr>
       <td valign="top">实时新闻</td>
       <td valign="top">
-        <p><a href="https://podcasts.apple.com/us/podcast/headline-news/id1483020181"><img src="docs/show-covers/cgtn-headline-news.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;CGTN Headline News</a></p>
-        <p><a href="https://www.ximalaya.com/album/3987311"><img src="docs/show-covers/cd-voice.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;CD Voice</a></p>
+        <p><a href="https://podcasts.apple.com/us/podcast/headline-news/id1483020181"><img src="docs/show-covers/cgtn-headline-news.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;CGTN Headline News</a> · B1</p>
+        <p><a href="https://www.ximalaya.com/album/3987311"><img src="docs/show-covers/cd-voice.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;CD Voice</a> · B1</p>
       </td>
       <td valign="top">
-        <p><a href="https://www.ft.com/ft-news-briefing"><img src="docs/show-covers/ft-news-briefing.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;FT News Briefing</a></p>
+        <p><a href="https://www.ft.com/ft-news-briefing"><img src="docs/show-covers/ft-news-briefing.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;FT News Briefing</a> · B2</p>
       </td>
     </tr>
     <tr>
       <td valign="top">实时播客</td>
       <td valign="top">
-        <p><a href="https://www.xiaoyuzhoufm.com/podcast/5e2946c5418a84a0463972a4"><img src="docs/show-covers/all-ears-english-podcast.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;All Ears English</a></p>
-        <p><a href="https://www.xiaoyuzhoufm.com/podcast/5e32801c418a84a046120206"><img src="docs/show-covers/luke-english-podcast.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;Luke's English Podcast</a></p>
-        <p><a href="https://www.xiaoyuzhoufm.com/podcast/5e4b9067418a84a046e35aef"><img src="docs/show-covers/ted-talks-daily.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;TED Talks Daily</a></p>
+        <p><a href="https://www.xiaoyuzhoufm.com/podcast/5e2946c5418a84a0463972a4"><img src="docs/show-covers/all-ears-english-podcast.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;All Ears English</a> · B2</p>
+        <p><a href="https://www.xiaoyuzhoufm.com/podcast/5e32801c418a84a046120206"><img src="docs/show-covers/luke-english-podcast.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;Luke's English Podcast</a> · B2</p>
+        <p><a href="https://www.xiaoyuzhoufm.com/podcast/5e4b9067418a84a046e35aef"><img src="docs/show-covers/ted-talks-daily.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;TED Talks Daily</a> · B2</p>
       </td>
       <td valign="top">
-        <p><a href="https://shows.acast.com/theintelligencepodcast"><img src="docs/show-covers/the-intelligence.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;The Intelligence</a></p>
+        <p><a href="https://shows.acast.com/theintelligencepodcast"><img src="docs/show-covers/the-intelligence.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;The Intelligence</a> · C1</p>
       </td>
     </tr>
     <tr>
       <td valign="top">BBC Learning English</td>
       <td valign="top">
-        <p><a href="https://www.xiaoyuzhoufm.com/podcast/5e4b906a418a84a046e36af6"><img src="docs/show-covers/6-minute-english.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;6 Minute English</a></p>
-        <p><a href="https://www.xiaoyuzhoufm.com/podcast/5e650e6d418a84a0461c403b"><img src="docs/show-covers/learning-english-conversations.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;Learning English Conversations</a></p>
+        <p><a href="https://www.xiaoyuzhoufm.com/podcast/5e4b906a418a84a046e36af6"><img src="docs/show-covers/6-minute-english.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;6 Minute English</a> · B1</p>
+        <p><a href="https://www.xiaoyuzhoufm.com/podcast/5e650e6d418a84a0461c403b"><img src="docs/show-covers/learning-english-conversations.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;Learning English Conversations</a> · B1</p>
       </td>
       <td valign="top">
-        <p><a href="https://www.bbc.co.uk/learningenglish/english/features/6-minute-english"><img src="docs/show-covers/6-minute-english.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;6 Minute English</a></p>
-        <p><a href="https://www.bbc.co.uk/learningenglish/english/features/real-easy-english"><img src="docs/show-covers/real-easy-english.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;Real Easy English</a></p>
-        <p><a href="https://www.bbc.co.uk/learningenglish/english/features/the-english-we-speak"><img src="docs/show-covers/the-english-we-speak.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;The English We Speak</a></p>
-        <p><a href="https://www.bbc.co.uk/learningenglish/english/features/learning-english-from-the-news_2026"><img src="docs/show-covers/learning-english-from-the-news.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;Learning English from the News</a></p>
+        <p><a href="https://www.bbc.co.uk/learningenglish/english/features/6-minute-english"><img src="docs/show-covers/6-minute-english.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;6 Minute English</a> · B1</p>
+        <p><a href="https://www.bbc.co.uk/learningenglish/english/features/real-easy-english"><img src="docs/show-covers/real-easy-english.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;Real Easy English</a> · A2</p>
+        <p><a href="https://www.bbc.co.uk/learningenglish/english/features/the-english-we-speak"><img src="docs/show-covers/the-english-we-speak.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;The English We Speak</a> · B1</p>
+        <p><a href="https://www.bbc.co.uk/learningenglish/english/features/learning-english-from-the-news_2026"><img src="docs/show-covers/learning-english-from-the-news.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;Learning English from the News</a> · B1</p>
       </td>
     </tr>
     <tr>
       <td valign="top">视频频道</td>
       <td valign="top">
         <p><strong>哔哩哔哩</strong></p>
-        <p><a href="https://space.bilibili.com/3747575628827676/video"><img src="docs/show-covers/bilibili-evie.png" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;EnglishWithEvie</a></p>
-        <p><a href="https://space.bilibili.com/3546896268266167/video"><img src="docs/show-covers/bilibili-volka.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;VolkaEnglish</a></p>
-        <p><a href="https://space.bilibili.com/385979916/video"><img src="docs/show-covers/bilibili-lucy.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;跟着Lucy学英语</a></p>
+        <p><a href="https://space.bilibili.com/3747575628827676/video"><img src="docs/show-covers/bilibili-evie.png" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;EnglishWithEvie</a> · B1</p>
+        <p><a href="https://space.bilibili.com/3546896268266167/video"><img src="docs/show-covers/bilibili-volka.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;VolkaEnglish</a> · B1</p>
+        <p><a href="https://space.bilibili.com/385979916/video"><img src="docs/show-covers/bilibili-lucy.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;跟着Lucy学英语</a> · B1</p>
       </td>
       <td valign="top">
         <p><strong>YouTube</strong></p>
-        <p><a href="https://www.youtube.com/channel/UCajKaiBJSwYcDFbfMICpSpA"><img src="docs/show-covers/all-ears-english.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;All Ears English</a></p>
-        <p><a href="https://www.youtube.com/channel/UC0y5KsJPqgkH-yeuJBJQOKg"><img src="docs/show-covers/english-with-evie.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;English with Evie</a></p>
-        <p><a href="https://www.youtube.com/channel/UCXtj403nEjWU073xESSMi9w"><img src="docs/show-covers/english-by-jay.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;English by Jay</a></p>
-        <p><a href="https://www.youtube.com/channel/UCcvjK35lDPZTlkIrrwxpepg"><img src="docs/show-covers/volka-english.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;Volka English</a></p>
+        <p><a href="https://www.youtube.com/channel/UCajKaiBJSwYcDFbfMICpSpA"><img src="docs/show-covers/all-ears-english.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;All Ears English</a> · B2</p>
+        <p><a href="https://www.youtube.com/channel/UC0y5KsJPqgkH-yeuJBJQOKg"><img src="docs/show-covers/english-with-evie.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;English with Evie</a> · B1</p>
+        <p><a href="https://www.youtube.com/channel/UCXtj403nEjWU073xESSMi9w"><img src="docs/show-covers/english-by-jay.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;English by Jay</a> · B1</p>
+        <p><a href="https://www.youtube.com/channel/UCcvjK35lDPZTlkIrrwxpepg"><img src="docs/show-covers/volka-english.jpg" width="36" height="36" align="bottom" alt="">&nbsp;&nbsp;Volka English</a> · B1</p>
       </td>
     </tr>
   </tbody>

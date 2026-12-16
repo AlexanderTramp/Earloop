@@ -56,7 +56,7 @@
   <main id="main">
     <div class="hero">
       <div class="wrap">
-        <a class="edition" href="#changelog">Earloop <span data-version>1.1.20</span> ↗</a>
+        <a class="edition" href="#changelog">Earloop <span data-version>1.1.21</span> ↗</a>
         <h1><span>逐句<em>听<svg class="listen" aria-hidden="true" viewBox="0 0 60 18">
           <path d="M6 8v2"/><path d="M12 6v6"/><path d="M18 3v12"/><path d="M24 6v6"/><path d="M30 1.5v15"/><path d="M36 4v10"/><path d="M42 6v6"/><path d="M48 5v8"/><path d="M54 8v2"/>
         </svg></em>，</span><span>逐句<em>说<svg class="speak" aria-hidden="true" viewBox="0 0 60 18">
@@ -97,6 +97,25 @@
           <figure class="shot">
             <img src="assets/import.webp" width="1800" height="1255" loading="lazy" decoding="async" alt="添加素材页，提供节目搜索、链接解析、本地文件、文档和 OPML 导入入口，以及本地文件封面选择">
           </figure>
+        </div>
+
+        <div id="cefr" aria-labelledby="cefr-title" role="region">
+          <h3 id="cefr-title">CEFR 听力分级与选材说明</h3>
+          <p>欧洲委员会制定的《欧洲语言共同参考框架》（CEFR）用 A1 至 C2 六个等级描述语言能力。下表概括各级听力能力，并列出适合练习的素材。</p>
+          <table aria-labelledby="cefr-title">
+            <thead><tr><th scope="col">等级</th><th scope="col">听力能力概述</th><th scope="col">选材示例</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">A1</th><td>能从缓慢、清晰的讲话中辨认熟悉的词和短语。</td><td>自我介绍、家庭成员称谓</td></tr>
+              <tr><th scope="row">A2</th><td>能听懂日常高频表达和简短通知的要点。</td><td>Real Easy English 的日常对话</td></tr>
+              <tr><th scope="row">B1</th><td>能听懂发音清晰、话题熟悉的谈话或广播的主旨。</td><td>6 Minute English 的双人讨论</td></tr>
+              <tr><th scope="row">B2</th><td>能听懂较长的讲话，跟上熟悉话题中的复杂论证。</td><td>TED Talks Daily 的主题演讲</td></tr>
+              <tr><th scope="row">C1</th><td>即使结构不明显，也能听懂长篇讲话并推断隐含的联系。</td><td>The Intelligence 的时政分析</td></tr>
+              <tr><th scope="row">C2</th><td>适应口音后，能轻松听懂几乎各类自然快速的口语。</td><td>多位嘉宾即兴交谈的圆桌讨论</td></tr>
+            </tbody>
+          </table>
+          <p>Earloop 根据节目常见的语速、词汇难度、话题和信息密度，估算不看字幕听懂主旨所需的听力水平。默认订阅和推荐订阅目前覆盖 A2 至 C1。等级由 Earloop 评估，仅供选材参考，单集难度可能不同。</p>
+          <p>在「推荐订阅」、订阅总览或节目详情页查看等级和选材建议。可先关闭字幕试听一段，尝试复述要点。如果只能听出零散词语，可换用低一级的素材。</p>
+          <p class="credit">© Council of Europe · <a href="https://www.coe.int/en/web/common-european-framework-reference-languages/level-descriptions">CEFR 官方分级图</a> · <a href="https://www.coe.int/en/web/common-european-framework-reference-languages/table-2-cefr-3.3-common-reference-levels-self-assessment-grid">语言能力自评表（听力栏）</a></p>
         </div>
 
         <div class="split" style="margin-block-start:3rem">
@@ -238,17 +257,17 @@
           <article>
             <h3>macOS · Apple 芯片</h3>
             <p>磁盘映像（.dmg）。打开后把 Earloop 拖进「应用程序」。</p>
-            <a class="btn btn-primary" data-installer="macos-arm64.dmg" aria-label="下载 Apple 芯片 安装包" href="https://github.com/AlexanderTramp/Earloop/releases/download/v1.1.20/Earloop-1.1.20-macos-arm64.dmg"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>下载</a>
+            <a class="btn btn-primary" data-installer="macos-arm64.dmg" aria-label="下载 Apple 芯片 安装包" href="https://github.com/AlexanderTramp/Earloop/releases/download/v1.1.21/Earloop-1.1.21-macos-arm64.dmg"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>下载</a>
           </article>
           <article>
             <h3>macOS · Intel</h3>
             <p>磁盘映像（.dmg）。打开后把 Earloop 拖进「应用程序」。</p>
-            <a class="btn btn-outline" data-installer="macos-x86_64.dmg" aria-label="下载 Intel 安装包" href="https://github.com/AlexanderTramp/Earloop/releases/download/v1.1.20/Earloop-1.1.20-macos-x86_64.dmg"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>下载</a>
+            <a class="btn btn-outline" data-installer="macos-x86_64.dmg" aria-label="下载 Intel 安装包" href="https://github.com/AlexanderTramp/Earloop/releases/download/v1.1.21/Earloop-1.1.21-macos-x86_64.dmg"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>下载</a>
           </article>
           <article>
             <h3>Windows 10 / 11 · 64 位</h3>
             <p>安装程序（.exe）。运行后按提示安装。</p>
-            <a class="btn btn-outline" data-installer="windows-x86_64-setup.exe" aria-label="下载 Windows 安装包" href="https://github.com/AlexanderTramp/Earloop/releases/download/v1.1.20/Earloop-1.1.20-windows-x86_64-setup.exe"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>下载</a>
+            <a class="btn btn-outline" data-installer="windows-x86_64-setup.exe" aria-label="下载 Windows 安装包" href="https://github.com/AlexanderTramp/Earloop/releases/download/v1.1.21/Earloop-1.1.21-windows-x86_64-setup.exe"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>下载</a>
           </article>
         </div>
         <p class="fine">macOS 首次打开未签名安装包时会被系统拦截。进入「系统设置 → 隐私与安全性」，在页面下方点击「仍要打开」，输入本机密码后即可使用。项目暂未购买 Apple Developer 账号进行签名和公证，应用是开源的。</p>
@@ -263,8 +282,13 @@
           <p>按发布日期查看新功能、改进与修复。<br><a href="https://github.com/AlexanderTramp/Earloop/releases">全部版本与校验文件 ↗</a></p>
         </div>
         <ol class="timeline">
+          <li id="v1.1.21">
+            <h3><a href="https://github.com/AlexanderTramp/Earloop/releases/tag/v1.1.21">1.1.21</a><span class="latest">最新</span><time datetime="2026-12-16">2026年12月16日</time></h3>
+            <h4>新功能</h4>
+            <ul><li>默认订阅和推荐订阅新增 CEFR 听力参考等级与选材建议，订阅后可在订阅总览和节目详情页继续查看。</li><li>单句字幕的「更多」菜单新增重新翻译本句：翻译期间保留旧译文，失败可就地重试，完成后可撤销本次替换。</li></ul>
+          </li>
           <li id="v1.1.20">
-            <h3><a href="https://github.com/AlexanderTramp/Earloop/releases/tag/v1.1.20">1.1.20</a><span class="latest">最新</span><time datetime="2026-12-16">2026年12月16日</time></h3>
+            <h3><a href="https://github.com/AlexanderTramp/Earloop/releases/tag/v1.1.20">1.1.20</a><time datetime="2026-12-16">2026年12月16日</time></h3>
             <h4>修复</h4>
             <ul><li>修复 Windows 上 CPU 不兼容导致自动转写失败的问题：自动选择兼容当前 CPU 的语音识别引擎，标准版报告 CPU 不兼容时使用兼容版自动重试一次。</li><li>问题诊断区分 CPU 不兼容与组件下载失败；CPU 不兼容时提示可为本地音视频导入同名 SRT 或 VTT 字幕。</li></ul>
           </li>

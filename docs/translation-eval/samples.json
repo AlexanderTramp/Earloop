@@ -1,0 +1,577 @@
+{
+  "schemaVersion": 1,
+  "name": "earloop-translation-eval-samples",
+  "sourceLanguage": "en",
+  "targetLanguage": "zh-CN",
+  "provenance": "self-authored fictional or illustrative material for evaluation; not real quotes, news reports, or transcripts",
+  "status": "fixed-source-materials",
+  "upstream": {
+    "skill": "baoyu-translate",
+    "version": "1.117.3",
+    "commit": "bf1ff076e25f8da4a339eb1c8cf03361fea5ea4c",
+    "skillUrl": "https://github.com/jimliu/baoyu-skills/blob/bf1ff076e25f8da4a339eb1c8cf03361fea5ea4c/skills/baoyu-translate/SKILL.md"
+  },
+  "preferences": {
+    "targetLanguage": "zh-CN",
+    "mode": "refined",
+    "audience": "中文母语的英语学习者",
+    "styles": {
+      "dialogue": "conversational",
+      "teaching-podcast": "conversational",
+      "news-finance": "formal",
+      "speech": "formal"
+    }
+  },
+  "segmentation": {
+    "unit": "subtitle line",
+    "rule": "Every line is one translation unit. Do not merge, split, or alter line order. Neighbor lines are read-only context."
+  },
+  "categories": [
+    {
+      "id": "dialogue",
+      "label": "生活对话",
+      "style": "conversational",
+      "count": 10
+    },
+    {
+      "id": "teaching-podcast",
+      "label": "教学播客",
+      "style": "conversational",
+      "count": 10
+    },
+    {
+      "id": "news-finance",
+      "label": "新闻财经",
+      "style": "formal",
+      "count": 10
+    },
+    {
+      "id": "speech",
+      "label": "主题演讲",
+      "style": "formal",
+      "count": 10
+    }
+  ],
+  "samples": [
+    {
+      "id": "dlg-01",
+      "category": "dialogue",
+      "title": "朋友临时邀约",
+      "style": "conversational",
+      "context": "朋友之间临时邀约，语气随意。",
+      "coverage": ["negation", "spoken-tone", "colloquial-expression"],
+      "lines": [
+        { "id": "dlg-01-1", "text": "Are you coming tonight?" },
+        { "id": "dlg-01-2", "text": "I don't know yet." },
+        { "id": "dlg-01-3", "text": "Come on, it's not every day we get the whole gang together." }
+      ]
+    },
+    {
+      "id": "dlg-02",
+      "category": "dialogue",
+      "title": "不信借口",
+      "style": "conversational",
+      "context": "对方刚编了个借口，说话人表示怀疑。",
+      "coverage": ["idiom", "context-dependent", "repeated-source-A", "sentence-break"],
+      "lines": [
+        { "id": "dlg-02-1", "text": "He said the dog ate his report." },
+        { "id": "dlg-02-2", "text": "Again?" },
+        { "id": "dlg-02-3", "text": "I'm not buying it." }
+      ]
+    },
+    {
+      "id": "dlg-03",
+      "category": "dialogue",
+      "title": "嫌外套太贵",
+      "style": "conversational",
+      "context": "店员推销打折外套，顾客仍觉得贵，决定不买。",
+      "coverage": ["context-dependent", "repeated-source-B", "numbers"],
+      "lines": [
+        { "id": "dlg-03-1", "text": "This coat is fifty percent off." },
+        { "id": "dlg-03-2", "text": "It's still too expensive for me." },
+        { "id": "dlg-03-3", "text": "I'm not buying it." }
+      ]
+    },
+    {
+      "id": "dlg-04",
+      "category": "dialogue",
+      "title": "婚礼提前",
+      "style": "conversational",
+      "context": "一人带来意外消息，下一句补完上一句的意思。",
+      "coverage": ["sentence-split-across-lines", "surprise", "negation"],
+      "lines": [
+        { "id": "dlg-04-1", "text": "The part I didn't see coming" },
+        { "id": "dlg-04-2", "text": "was that they'd moved the wedding up a week." },
+        { "id": "dlg-04-3", "text": "So the invitations are already wrong?" }
+      ]
+    },
+    {
+      "id": "dlg-05",
+      "category": "dialogue",
+      "title": "火车晚点",
+      "style": "conversational",
+      "context": "朋友不相信对方说的话，对方认真解释。",
+      "coverage": ["idiom", "negation", "numbers", "sentence-break"],
+      "lines": [
+        { "id": "dlg-05-1", "text": "You're pulling my leg." },
+        { "id": "dlg-05-2", "text": "No, seriously—the train really did stop for twenty minutes." },
+        { "id": "dlg-05-3", "text": "Okay, I'll bite. Why?" }
+      ]
+    },
+    {
+      "id": "dlg-06",
+      "category": "dialogue",
+      "title": "咖啡店点单",
+      "style": "conversational",
+      "context": "咖啡店柜台点单，涉及数量和口味。",
+      "coverage": ["numbers", "omitted-noun", "ellipsis"],
+      "lines": [
+        { "id": "dlg-06-1", "text": "Two large coffees, one oat milk, one regular." },
+        { "id": "dlg-06-2", "text": "Anything to eat?" },
+        { "id": "dlg-06-3", "text": "Just the banana bread. How much is that?" }
+      ]
+    },
+    {
+      "id": "dlg-07",
+      "category": "dialogue",
+      "title": "看天气去湖边",
+      "style": "conversational",
+      "context": "家人商量周末安排，条件句跨行。",
+      "coverage": ["conditional", "negation", "sentence-split-across-lines"],
+      "lines": [
+        { "id": "dlg-07-1", "text": "If it doesn't rain by noon," },
+        { "id": "dlg-07-2", "text": "we'll take the kids to the lake." },
+        { "id": "dlg-07-3", "text": "And if it does?" }
+      ]
+    },
+    {
+      "id": "dlg-08",
+      "category": "dialogue",
+      "title": "转达留言",
+      "style": "conversational",
+      "context": "转述电话留言，区分两个文件夹。",
+      "coverage": ["reported-speech", "negation", "contrast"],
+      "lines": [
+        { "id": "dlg-08-1", "text": "Maya called while you were out." },
+        { "id": "dlg-08-2", "text": "Did she say what she wanted?" },
+        { "id": "dlg-08-3", "text": "She said to bring the blue folder, not the red one." }
+      ]
+    },
+    {
+      "id": "dlg-09",
+      "category": "dialogue",
+      "title": "发送前先过目",
+      "style": "conversational",
+      "context": "同事之间讨论修改文稿。",
+      "coverage": ["phrasal-verb", "idiom", "request"],
+      "lines": [
+        { "id": "dlg-09-1", "text": "I changed the wording on page three." },
+        { "id": "dlg-09-2", "text": "Run it by me before you send it." },
+        { "id": "dlg-09-3", "text": "Sure, I'll forward the draft now." }
+      ]
+    },
+    {
+      "id": "dlg-10",
+      "category": "dialogue",
+      "title": "保守派对惊喜",
+      "style": "conversational",
+      "context": "确认对方没有泄露惊喜派对。",
+      "coverage": ["negative-question", "tag-question", "promise"],
+      "lines": [
+        { "id": "dlg-10-1", "text": "You didn't tell her about the party, did you?" },
+        { "id": "dlg-10-2", "text": "Of course not. I promised I wouldn't." },
+        { "id": "dlg-10-3", "text": "Good, because I want it to be a surprise." }
+      ]
+    },
+    {
+      "id": "pod-01",
+      "category": "teaching-podcast",
+      "title": "讲解 break a leg",
+      "style": "conversational",
+      "context": "教学播客讲解一个英语习语，习语本身是教学对象。",
+      "coverage": ["idiom", "teaching-object", "negation"],
+      "lines": [
+        { "id": "pod-01-1", "text": "Today we're looking at a phrase you'll hear all the time:" },
+        { "id": "pod-01-2", "text": "break a leg." },
+        { "id": "pod-01-3", "text": "It doesn't mean someone is going to get hurt—it means 'good luck.'" }
+      ]
+    },
+    {
+      "id": "pod-02",
+      "category": "teaching-podcast",
+      "title": "boring 与 bored",
+      "style": "conversational",
+      "context": "讲解两个容易混淆的英语形容词，例句是教学对象。",
+      "coverage": ["teaching-object", "confusable-words", "explanation"],
+      "lines": [
+        { "id": "pod-02-1", "text": "Notice the difference between 'I'm boring' and 'I'm bored'." },
+        { "id": "pod-02-2", "text": "'I'm boring' means other people find you dull." },
+        { "id": "pod-02-3", "text": "'I'm bored' means you have nothing interesting to do." }
+      ]
+    },
+    {
+      "id": "pod-03",
+      "category": "teaching-podcast",
+      "title": "did you 的连读",
+      "style": "conversational",
+      "context": "讲解口语连读，英文形式本身是教学对象。",
+      "coverage": ["teaching-object", "pronunciation", "register"],
+      "lines": [
+        { "id": "pod-03-1", "text": "In natural speech, 'did you' often sounds like 'didja'." },
+        { "id": "pod-03-2", "text": "So 'Did you eat?' becomes 'Didja eat?'" },
+        { "id": "pod-03-3", "text": "Don't write it that way in a formal email, though." }
+      ]
+    },
+    {
+      "id": "pod-04",
+      "category": "teaching-podcast",
+      "title": "调查数字换算",
+      "style": "conversational",
+      "context": "教学播客引用调查数据，并口头换算百分比。",
+      "coverage": ["numbers", "fractions", "survey-attribution"],
+      "lines": [
+        { "id": "pod-04-1", "text": "A recent survey found that nearly two-thirds of office workers" },
+        { "id": "pod-04-2", "text": "check their messages within five minutes of waking up." },
+        { "id": "pod-04-3", "text": "That's about sixty-seven percent." }
+      ]
+    },
+    {
+      "id": "pod-05",
+      "category": "teaching-podcast",
+      "title": "I very like it",
+      "style": "conversational",
+      "context": "纠正学习者常见搭配错误，错误句和正确句是教学对象。",
+      "coverage": ["teaching-object", "collocation", "contrast"],
+      "lines": [
+        { "id": "pod-05-1", "text": "Some learners say 'I very like it.'" },
+        { "id": "pod-05-2", "text": "In English, we usually say 'I really like it' or 'I like it a lot.'" },
+        { "id": "pod-05-3", "text": "Small change, much more natural." }
+      ]
+    },
+    {
+      "id": "pod-06",
+      "category": "teaching-podcast",
+      "title": "get the hang of",
+      "style": "conversational",
+      "context": "讲解短语句型并给出例句。",
+      "coverage": ["teaching-object", "idiom", "example"],
+      "lines": [
+        { "id": "pod-06-1", "text": "You'll hear people say, 'I'm getting the hang of it.'" },
+        { "id": "pod-06-2", "text": "It means you're becoming comfortable with a new skill." },
+        { "id": "pod-06-3", "text": "For example: 'I'm finally getting the hang of driving stick.'" }
+      ]
+    },
+    {
+      "id": "pod-07",
+      "category": "teaching-podcast",
+      "title": "actually 的缓和作用",
+      "style": "conversational",
+      "context": "讲解话语标记 actually 的常见功能。",
+      "coverage": ["teaching-object", "word-function", "negation"],
+      "lines": [
+        { "id": "pod-07-1", "text": "The word 'actually' doesn't always mean" },
+        { "id": "pod-07-2", "text": "that something is surprising." },
+        { "id": "pod-07-3", "text": "Often it just softens a correction." }
+      ]
+    },
+    {
+      "id": "pod-08",
+      "category": "teaching-podcast",
+      "title": "否定问句的语调",
+      "style": "conversational",
+      "context": "讲解同一英文问句在不同语调下的含义。",
+      "coverage": ["teaching-object", "negative-question", "intonation"],
+      "lines": [
+        { "id": "pod-08-1", "text": "'You didn't like the ending?'" },
+        { "id": "pod-08-2", "text": "With a rising tone, it's a real question." },
+        { "id": "pod-08-3", "text": "With a falling tone, it can sound like 'I thought you liked it.'" }
+      ]
+    },
+    {
+      "id": "pod-09",
+      "category": "teaching-podcast",
+      "title": "词族重音转移",
+      "style": "conversational",
+      "context": "讲解 economy 与 economic 的重音差别。",
+      "coverage": ["teaching-object", "word-stress", "instruction"],
+      "lines": [
+        { "id": "pod-09-1", "text": "Notice where the stress falls: ECOnomy, but ecoNOMic." },
+        { "id": "pod-09-2", "text": "That shift is common in English word families." },
+        { "id": "pod-09-3", "text": "Try saying them together." }
+      ]
+    },
+    {
+      "id": "pod-10",
+      "category": "teaching-podcast",
+      "title": "by the way 与 speaking of",
+      "style": "conversational",
+      "context": "讲解两个话题转换表达的区别。",
+      "coverage": ["teaching-object", "discourse-marker", "example"],
+      "lines": [
+        { "id": "pod-10-1", "text": "By the way, we're out of coffee." },
+        { "id": "pod-10-2", "text": "Speaking of coffee, did you try that new place?" },
+        { "id": "pod-10-3", "text": "See how 'speaking of' connects directly to what came before?" }
+      ]
+    },
+    {
+      "id": "news-01",
+      "category": "news-finance",
+      "title": "分析师谈降息",
+      "style": "formal",
+      "context": "财经快讯，包含归因、可能性和基点单位。",
+      "coverage": ["attribution", "uncertainty", "numbers", "unit-basis-point"],
+      "lines": [
+        { "id": "news-01-1", "text": "The bank may cut rates by 25 basis points, analysts say." },
+        { "id": "news-01-2", "text": "The decision is expected after the policy meeting next week." },
+        { "id": "news-01-3", "text": "Officials declined to comment on the timing." }
+      ]
+    },
+    {
+      "id": "news-02",
+      "category": "news-finance",
+      "title": "通胀数据回落",
+      "style": "formal",
+      "context": "经济数据报道，包含两个数字、比较关系和发布时间。",
+      "coverage": ["numbers", "comparison", "data-attribution"],
+      "lines": [
+        { "id": "news-02-1", "text": "Inflation eased to 2.8 percent last month, down from 3.1 percent in June." },
+        { "id": "news-02-2", "text": "The figures were released on Tuesday." },
+        { "id": "news-02-3", "text": "Economists had expected a slightly smaller decline." }
+      ]
+    },
+    {
+      "id": "news-03",
+      "category": "news-finance",
+      "title": "能源公司季报",
+      "style": "formal",
+      "context": "公司业绩快讯，包含专名、百分比和股价变动。",
+      "coverage": ["proper-noun", "numbers", "business-terms", "cause-effect"],
+      "lines": [
+        { "id": "news-03-1", "text": "Northstar Energy reported a 12 percent rise in quarterly profit." },
+        { "id": "news-03-2", "text": "Revenue missed forecasts, sending shares down 4 percent in early trading." },
+        { "id": "news-03-3", "text": "The chief executive said supply chain costs were easing." }
+      ]
+    },
+    {
+      "id": "news-04",
+      "category": "news-finance",
+      "title": "谈判或于数日内达成",
+      "style": "formal",
+      "context": "国际新闻，包含消息来源、可能性和提醒。",
+      "coverage": ["attribution", "uncertainty", "concession"],
+      "lines": [
+        { "id": "news-04-1", "text": "Negotiators say a deal could be reached within days," },
+        { "id": "news-04-2", "text": "though both sides cautioned that key issues remain." },
+        { "id": "news-04-3", "text": "Talks are due to resume in Geneva on Thursday." }
+      ]
+    },
+    {
+      "id": "news-05",
+      "category": "news-finance",
+      "title": "铁路线开通推迟",
+      "style": "formal",
+      "context": "基础设施新闻，包含日期、时长和归因。",
+      "coverage": ["numbers", "date", "attribution", "cause"],
+      "lines": [
+        { "id": "news-05-1", "text": "The new rail line is expected to open in March 2027," },
+        { "id": "news-05-2", "text": "three months later than originally planned." },
+        { "id": "news-05-3", "text": "Officials blamed delays in the delivery of signaling equipment." }
+      ]
+    },
+    {
+      "id": "news-06",
+      "category": "news-finance",
+      "title": "汽车召回",
+      "style": "formal",
+      "context": "公司公告式新闻，包含被动结构、数字和否定。",
+      "coverage": ["passive-voice", "numbers", "negation", "announcement"],
+      "lines": [
+        { "id": "news-06-1", "text": "A recall was issued for more than 40,000 vehicles on Friday." },
+        { "id": "news-06-2", "text": "The company said no injuries had been reported." },
+        { "id": "news-06-3", "text": "Owners will be notified by mail." }
+      ]
+    },
+    {
+      "id": "news-07",
+      "category": "news-finance",
+      "title": "服务业与制造业分化",
+      "style": "formal",
+      "context": "经济分析短讯，包含让步关系、持续时间和评价。",
+      "coverage": ["contrast", "numbers", "attribution"],
+      "lines": [
+        { "id": "news-07-1", "text": "While growth in services remained strong," },
+        { "id": "news-07-2", "text": "manufacturing contracted for a third straight month." },
+        { "id": "news-07-3", "text": "Analysts described the outlook as mixed." }
+      ]
+    },
+    {
+      "id": "news-08",
+      "category": "news-finance",
+      "title": "央行维持利率",
+      "style": "formal",
+      "context": "央行决议短讯，包含日期、原因和未来安排。",
+      "coverage": ["attribution", "negation", "future", "terms"],
+      "lines": [
+        { "id": "news-08-1", "text": "The central bank left interest rates unchanged on Wednesday," },
+        { "id": "news-08-2", "text": "saying it needed more evidence that inflation was under control." },
+        { "id": "news-08-3", "text": "It will publish updated projections next month." }
+      ]
+    },
+    {
+      "id": "news-09",
+      "category": "news-finance",
+      "title": "合并案待监管批准",
+      "style": "formal",
+      "context": "并购新闻，包含条件、时间和市场反应。",
+      "coverage": ["business-terms", "numbers", "time", "market-reaction"],
+      "lines": [
+        { "id": "news-09-1", "text": "The merger still requires approval from regulators in three countries." },
+        { "id": "news-09-2", "text": "The companies said they expected to close the deal by the end of the year." },
+        { "id": "news-09-3", "text": "Shares in both firms rose slightly after the announcement." }
+      ]
+    },
+    {
+      "id": "news-10",
+      "category": "news-finance",
+      "title": "马拉松因大雨推迟",
+      "style": "formal",
+      "context": "民生新闻，包含数字、原因和后续安排。",
+      "coverage": ["numbers", "cause", "passive-voice", "date"],
+      "lines": [
+        { "id": "news-10-1", "text": "Heavy rain forced organizers to postpone Saturday's marathon." },
+        { "id": "news-10-2", "text": "About 12,000 runners had registered for the event." },
+        { "id": "news-10-3", "text": "A new date is expected to be announced next week." }
+      ]
+    },
+    {
+      "id": "sp-01",
+      "category": "speech",
+      "title": "开场提出问题",
+      "style": "formal",
+      "context": "主题演讲开场，先提问再给出论点。",
+      "coverage": ["argument-order", "rhetorical-question", "contrast"],
+      "lines": [
+        { "id": "sp-01-1", "text": "Good morning. Today I want to talk about one question:" },
+        { "id": "sp-01-2", "text": "Why do some teams solve problems faster than others?" },
+        { "id": "sp-01-3", "text": "The answer, I think, has less to do with talent than with trust." }
+      ]
+    },
+    {
+      "id": "sp-02",
+      "category": "speech",
+      "title": "医院试验数据",
+      "style": "formal",
+      "context": "演讲者引用自己团队的试验经历，包含年份和比例。",
+      "coverage": ["numbers", "fraction", "past-experiment"],
+      "lines": [
+        { "id": "sp-02-1", "text": "In 2019, we tested this idea with twelve hospitals." },
+        { "id": "sp-02-2", "text": "Every team that shared information early cut its waiting time by nearly a third." },
+        { "id": "sp-02-3", "text": "The result surprised us." }
+      ]
+    },
+    {
+      "id": "sp-03",
+      "category": "speech",
+      "title": "重新理解领导力",
+      "style": "formal",
+      "context": "演讲中段转折，对比通常看法与研究观察。",
+      "coverage": ["contrast", "negation", "argument"],
+      "lines": [
+        { "id": "sp-03-1", "text": "We often think of leadership as making decisions." },
+        { "id": "sp-03-2", "text": "But the leaders we studied spent more time asking better questions." },
+        { "id": "sp-03-3", "text": "They didn't pretend to have all the answers." }
+      ]
+    },
+    {
+      "id": "sp-04",
+      "category": "speech",
+      "title": "从失败中学习",
+      "style": "formal",
+      "context": "一句话跨两条字幕，第二句补完第一句的主语部分。",
+      "coverage": ["sentence-split-across-lines", "comparison", "past-experiment"],
+      "lines": [
+        { "id": "sp-04-1", "text": "What we learned from those failures" },
+        { "id": "sp-04-2", "text": "was more valuable than any success we had planned." },
+        { "id": "sp-04-3", "text": "And it changed how we train new managers." }
+      ]
+    },
+    {
+      "id": "sp-05",
+      "category": "speech",
+      "title": "导师的比喻",
+      "style": "formal",
+      "context": "演讲者引用导师的话并解释其中的比喻。",
+      "coverage": ["metaphor", "quotation", "negation"],
+      "lines": [
+        { "id": "sp-05-1", "text": "A mentor once told me, 'You can't steer a parked car.'" },
+        { "id": "sp-05-2", "text": "You have to choose a direction before anyone can help you adjust it." },
+        { "id": "sp-05-3", "text": "That advice has stayed with me." }
+      ]
+    },
+    {
+      "id": "sp-06",
+      "category": "speech",
+      "title": "急诊等待时间",
+      "style": "formal",
+      "context": "演讲者用急诊室数据说明小延误的累积效应。",
+      "coverage": ["numbers", "causal-chain", "idiom"],
+      "lines": [
+        { "id": "sp-06-1", "text": "Every extra minute a patient waited in our emergency room" },
+        { "id": "sp-06-2", "text": "reduced our capacity to treat new arrivals by about two percent." },
+        { "id": "sp-06-3", "text": "Small delays, it turns out, add up." }
+      ]
+    },
+    {
+      "id": "sp-07",
+      "category": "speech",
+      "title": "三点做法",
+      "style": "formal",
+      "context": "演讲者依次列出三项做法，结构并列。",
+      "coverage": ["parallel-structure", "numbers", "negation"],
+      "lines": [
+        { "id": "sp-07-1", "text": "First, we measured what people actually did, not what they said they did." },
+        { "id": "sp-07-2", "text": "Second, we shared the results with the whole team, not just managers." },
+        { "id": "sp-07-3", "text": "Third, we gave people time to change the process themselves." }
+      ]
+    },
+    {
+      "id": "sp-08",
+      "category": "speech",
+      "title": "技术与信任",
+      "style": "formal",
+      "context": "演讲中段对比技术与信任，并用事实句补充。",
+      "coverage": ["contrast", "negation", "concession"],
+      "lines": [
+        { "id": "sp-08-1", "text": "Technology made coordination easier," },
+        { "id": "sp-08-2", "text": "but it didn't make trust stronger." },
+        { "id": "sp-08-3", "text": "In fact, some tools gave people new ways to avoid difficult conversations." }
+      ]
+    },
+    {
+      "id": "sp-09",
+      "category": "speech",
+      "title": "结尾行动倡议",
+      "style": "formal",
+      "context": "演讲结尾提出具体练习建议。",
+      "coverage": ["argument-order", "instruction", "numbers"],
+      "lines": [
+        { "id": "sp-09-1", "text": "So I'd like to leave you with a challenge." },
+        { "id": "sp-09-2", "text": "Think of one meeting you could make shorter this week." },
+        { "id": "sp-09-3", "text": "Then ask the people in it what they would cut." }
+      ]
+    },
+    {
+      "id": "sp-10",
+      "category": "speech",
+      "title": "致谢与问答",
+      "style": "formal",
+      "context": "演讲收尾，致谢、邀请提问并提供资料位置。",
+      "coverage": ["closing", "offer", "conditional"],
+      "lines": [
+        { "id": "sp-10-1", "text": "Thank you for listening." },
+        { "id": "sp-10-2", "text": "I'm happy to take questions." },
+        { "id": "sp-10-3", "text": "And if you'd like the data behind these examples, it's available on our website." }
+      ]
+    }
+  ]
+}

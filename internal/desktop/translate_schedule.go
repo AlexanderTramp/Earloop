@@ -102,21 +102,3 @@ func translationLines(ep study.Episode, all bool) []translationLine {
 func needsTranslationAgain(s study.Segment) bool {
 	return s.Text != "" && !transcribe.HasHan(s.Text)
 }
-
-// uniqueTexts lists the different lines of a batch in order, with, for each
-// line, where its text is in the list, so that a repeated sentence is asked
-// once.
-func uniqueTexts(lines []translationLine, positions []int) (texts []string, at []int) {
-	seen := map[string]int{}
-	for _, p := range positions {
-		text := lines[p].text
-		i, ok := seen[text]
-		if !ok {
-			i = len(texts)
-			seen[text] = i
-			texts = append(texts, text)
-		}
-		at = append(at, i)
-	}
-	return texts, at
-}

@@ -263,10 +263,12 @@ func (a *app) backToCurrent(c *ui.Context, indices []int) {
 // show on the sentence being practised, under the pointer or holding the
 // keyboard focus, so the list reads as text; a mark that is set stays shown.
 func (a *app) sentenceRow(c *ui.Context, i int) {
-	seg := a.item().Episode.Segments[i]
+	item := a.item()
+	seg := item.Episode.Segments[i]
 	row := ui.Box(c.Key("sentence-" + seg.ID)).FillWidth()
 	current := seg.ID == a.segment().ID
-	tools := current || row.Hovered() || row.FocusWithin()
+	menu := a.sentenceMoreOpen(item.Episode.ID, item.Episode.TranscriptVersion, seg.ID)
+	tools := current || row.Hovered() || row.FocusWithin() || *menu
 	row.Children(func() {
 		a.sentenceEntry(c, i)
 		saved := a.bookmarks[seg.ID]
@@ -286,14 +288,30 @@ func (a *app) sentenceRow(c *ui.Context, i int) {
 			}
 			a.grammarButton(c, seg)
 			if a.sidebarTab == tabSentences {
-				a.sentenceMoreMenu(c, i, seg)
+				a.sentenceMoreMenu(c, i, seg, menu)
 			}
 		})
 	})
 }
 
+// sentenceMoreOpen returns the open state of a sentence's more menu so the
+// row keeps its hover-revealed tools while the menu shows: the menu takes the
+// pointer and the focus, which would otherwise hide the button its menu is for.
+func (a *app) sentenceMoreOpen(episodeID, version, segmentID string) *bool {
+	key := sentenceRequestKey(episodeID, version, segmentID)
+	if a.sentenceMenus == nil {
+		a.sentenceMenus = map[string]*bool{}
+	}
+	open := a.sentenceMenus[key]
+	if open == nil {
+		open = new(bool)
+		a.sentenceMenus[key] = open
+	}
+	return open
+}
+
 // sentenceMoreMenu is the menu of the corrections a sentence rarely needs.
-func (a *app) sentenceMoreMenu(c *ui.Context, i int, seg study.Segment) {
+func (a *app) sentenceMoreMenu(c *ui.Context, i int, seg study.Segment, open *bool) {
 	b := ui.ButtonBase(c.Key("more-"+seg.ID)).Label("更多句子操作 "+seg.ID).Tooltip("更多").Size(24, 24).Radius(radiusControl).TextColor(muted)
 	if b.Hovered() {
 		b.Background(pressed).TextColor(ink)
@@ -303,7 +321,50 @@ func (a *app) sentenceMoreMenu(c *ui.Context, i int, seg study.Segment) {
 		if m.Item("修正这句的断句").Chosen() {
 			a.openBoundaryFix(i)
 		}
-	})
+		item := a.item()
+		if item == nil || !a.listTextShown(i, seg.ID == a.segment().ID) {
+			return
+		}
+		ep := item.Episode
+		request := a.tr.sentences[sentenceRequestKey(ep.ID, ep.TranscriptVersion, seg.ID)]
+		switch {
+		case request != nil && request.retranslate && request.busy:
+			m.Item("重译中").Disabled(true)
+		case request != nil && request.retranslate && request.err != "":
+			if m.Item("重试翻译本句").Chosen() {
+				a.retrySentence(seg.ID)
+			}
+		case a.canRetranslateSentence(seg.ID):
+			if a.translating(ep.ID) || a.tr.replace[ep.ID] > 0 {
+				m.Item("重新翻译本句").Disabled(true)
+			} else if m.Item("重新翻译本句").Chosen() {
+				a.retranslateSentence(seg.ID)
+			}
+		}
+		if a.sentenceRetranslation(seg.ID) != nil && m.Item("撤销本次重译").Chosen() {
+			a.undoRetranslateSentence(seg.ID)
+		}
+	}, ui.PopoverMenuButtonOptions{Open: open})
+}
+
+// sentenceRetranslateStatus is the short state beside a sentence's time while
+// its Chinese is being replaced or the replacement failed.
+func (a *app) sentenceRetranslateStatus(seg study.Segment) string {
+	item := a.item()
+	if item == nil {
+		return ""
+	}
+	request := a.tr.sentences[sentenceRequestKey(item.Episode.ID, item.Episode.TranscriptVersion, seg.ID)]
+	if request == nil || !request.retranslate {
+		return ""
+	}
+	if request.busy {
+		return "重译中"
+	}
+	if request.err != "" {
+		return "重译失败"
+	}
+	return ""
 }
 
 // grammarButton puts the analysis on a sentence: the one way to start it. It
@@ -408,10 +469,14 @@ func (a *app) sentenceMark(i int) rowMark {
 // learner has already checked or looked at in the round is on show again, and
 // so is the current one once its original is revealed.
 func (a *app) listTextShown(i int, active bool) bool {
+	item := a.item()
+	if item == nil {
+		return false
+	}
 	if a.concealsPracticeAnswer() {
 		return false
 	}
-	if a.item().Session.Mode != study.Dictation {
+	if item.Session.Mode != study.Dictation {
 		return true
 	}
 	if active {
@@ -485,6 +550,11 @@ func (a *app) sentenceEntry(c *ui.Context, i int) {
 				}
 				if inRange && a.sidebarTab == tabSentences {
 					ui.Text(c, "AB 段").FontSize(fontCaption).TextColor(muted)
+				}
+				if a.listTextShown(i, active) {
+					if status := a.sentenceRetranslateStatus(seg); status != "" {
+						ui.Text(c, status).FontSize(fontCaption).TextColor(muted).SingleLine()
+					}
 				}
 				ui.Box(c).Grow(1)
 				switch mark {

@@ -88,22 +88,25 @@ type app struct {
 	current        int
 	// documents, groups and memberships are the library's reading documents
 	// and material groups, reloaded by reloadMaterials.
-	documents           []library.DocumentInfo
-	groups              []library.Group
-	memberships         map[string]string
-	covers              map[string]string
-	importCover         string
-	importCoverFile     string
-	docImport           documentImportState
-	reader              documentReaderState
-	groupUI             materialGroupState
-	narration           narrationState
-	player              *playback.Player
-	playerOpened        time.Time
-	converting          string // id of the episode whose audio is being converted for playback
-	bookmarks           map[string]bool
-	analysed            map[string]string // saved grammar analyses by sentence ID
-	list                *ui.ListState
+	documents       []library.DocumentInfo
+	groups          []library.Group
+	memberships     map[string]string
+	covers          map[string]string
+	importCover     string
+	importCoverFile string
+	docImport       documentImportState
+	reader          documentReaderState
+	groupUI         materialGroupState
+	narration       narrationState
+	player          *playback.Player
+	playerOpened    time.Time
+	converting      string // id of the episode whose audio is being converted for playback
+	bookmarks       map[string]bool
+	analysed        map[string]string // saved grammar analyses by sentence ID
+	list            *ui.ListState
+	// sentenceMenus holds the open state of each sentence's more menu, so a
+	// hover-revealed row keeps its tools while the menu shows.
+	sentenceMenus       map[string]*bool
 	historyList         ui.ListState // the playback record page
 	libraryList         ui.ListState
 	query, libraryQuery string
