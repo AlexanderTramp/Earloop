@@ -1,15 +1,15 @@
 /* Earloop site. Colours come from the app's own palette (internal/desktop/palettes.go):
-   a warm white canvas, charcoal text, a light gray sidebar and one deep rose accent. */
+   a neutral off-white canvas, charcoal text, a light gray sidebar and one deep rose accent. */
 
 :root {
   color-scheme: light dark;
 
-  --bg: light-dark(#faf4f2, #171513);
-  --bg-soft: light-dark(#ede7e5, #1f1c1a);
-  --surface: light-dark(#fefaf9, #252220);
-  --ink: light-dark(#29242a, #f3eee9);
-  --muted: light-dark(#6a6066, #b5aba3);
-  --line: light-dark(rgb(41 36 42 / 0.1), rgb(243 238 233 / 0.12));
+  --bg: light-dark(#fafafa, #131314);
+  --bg-soft: light-dark(#f4f4f5, #1b1b1d);
+  --surface: light-dark(#ffffff, #232326);
+  --ink: light-dark(#27272a, #f4f4f5);
+  --muted: light-dark(#71717a, #a1a1aa);
+  --line: light-dark(rgb(39 39 42 / 0.1), rgb(244 244 245 / 0.12));
   --accent: #cd406a;
   --on-accent: #fff;
   --accent-text: light-dark(#b52f58, #ec7a97);

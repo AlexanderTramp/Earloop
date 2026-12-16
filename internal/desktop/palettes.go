@@ -24,8 +24,10 @@ type tones struct {
 	canvas, sidebar, surface, ink, accent string
 }
 
-// Monokai Pro Light (https://monokai.pro/) uses #E14775 for pink.
-// Darken it for white button labels in both appearances.
+// earloopAccent is the default theme's one brand colour: a deep rose dark
+// enough for white button labels in both appearances. The grounds stay
+// neutral, so the rose appears only where it carries the main action, the
+// selection and progress.
 const earloopAccent = "#CD406A"
 
 // colorPalettes are the colour themes after the grayscale, in the order
@@ -33,8 +35,8 @@ const earloopAccent = "#CD406A"
 var colorPalettes = []colorPalette{
 	{
 		id: themeDefault, name: "Earloop",
-		light:  tones{canvas: "#FAF4F2", sidebar: "#EDE7E5", surface: "#FEFAF9", ink: "#29242A", accent: earloopAccent},
-		dark:   tones{canvas: "#171513", sidebar: "#1F1C1A", surface: "#252220", ink: "#F3EEE9", accent: earloopAccent},
+		light:  tones{canvas: "#FAFAFA", sidebar: "#F4F4F5", surface: "#FFFFFF", ink: "#27272A", accent: earloopAccent},
+		dark:   tones{canvas: "#131314", sidebar: "#1B1B1D", surface: "#232326", ink: "#F4F4F5", accent: earloopAccent},
 		others: []string{"#1C8CA8", "#269D69", "#CC7A0A", "#7058BE"},
 	},
 	{
@@ -189,7 +191,7 @@ func (p colorPalette) skinOf(dark bool) skin {
 	}
 	amount := accentSoftLight
 	if p.id == themeDefault {
-		amount = .10 // Earloop's warm paper already has a pink cast.
+		amount = .10 // Earloop keeps its selection wash quiet on the neutral ground.
 	}
 	s.accentSoft = mix(canvas, accent, amount)
 	s.ink = tuned(toRGB(ui.Hex(t.ink)), black, inkContrast, canvas, s.surface, s.accentSoft)

@@ -85,10 +85,11 @@ type navEntry struct {
 	open             func()
 }
 
-// navSection groups destinations under one name and one supporting hue.
+// navSection groups destinations under one name. A group is told apart by
+// its place and its heading, never by a colour: in the sidebar colour says
+// state, not category (see sidebarIconTone).
 type navSection struct {
 	name    string
-	role    int
 	entries []navEntry
 }
 
@@ -103,12 +104,12 @@ func (a *app) navSections() []navSection {
 	}
 	libraryActive := (a.page == pageLibrary || a.page == pageDocument) && materialFilterGroup(a.groups, a.groupUI.filter) == ""
 	return []navSection{
-		{"学习", roleReview, learn},
-		{"资料", roleMaterial, []navEntry{
+		{"学习", learn},
+		{"资料", []navEntry{
 			{"open-library", "素材库", "library", libraryActive, 0, func() { a.page = pageLibrary; a.groupUI.filter = "" }},
 			{"open-history", "播放记录", "history", a.page == pageHistory, 0, func() { a.page = pageHistory }},
 		}},
-		{"发现", roleDiscover, []navEntry{
+		{"发现", []navEntry{
 			{"open-discover", "推荐订阅", "compass", a.page == pageDiscover, 0, a.openDiscover},
 			{"open-nce", "新概念英语", "course", a.nceOpen(), 0, a.openNCE},
 		}},
@@ -135,7 +136,9 @@ func (a *app) reviewDueCount() int {
 
 // sidebar keeps the header actions and settings fixed around one scrolling
 // list of destinations. Destinations and subscription groups share one row
-// rhythm; each section wears the hue of its job.
+// rhythm and one neutral dress; the only colours are the brand mark, the
+// add action and the accent on what is open or due, so the eye reads where
+// it is and what needs it, in that order.
 func (a *app) sidebar(c *ui.Context) {
 	if a.sidebarCompact() {
 		a.sidebarRail(c)
@@ -148,13 +151,13 @@ func (a *app) sidebar(c *ui.Context) {
 		ui.Scroll(c.Key("sidebar-content")).FillWidth().Grow(1).Children(func() {
 			ui.Column(c).FillWidth().Gap(space1).Children(func() {
 				for _, section := range a.navSections() {
-					sectionLabel(c, section.name, section.role)
+					sectionLabel(c, section.name)
 					for _, entry := range section.entries {
-						if navEntryItem(c, entry, section.role).Clicked() {
+						if navEntryItem(c, entry).Clicked() {
 							entry.open()
 						}
 						if entry.key == "open-library" {
-							a.materialGroupNav(c, section.role)
+							a.materialGroupNav(c)
 						}
 					}
 				}
@@ -163,7 +166,7 @@ func (a *app) sidebar(c *ui.Context) {
 		})
 		a.taskEntry(c, false)
 		a.importProgress(c)
-		if navItem(c, "open-settings", "设置", a.page == pageSettings, func() { sidebarIcon(c, "settings", muted) }).Shrink(0).Clicked() {
+		if navItem(c, "open-settings", "设置", a.page == pageSettings, func() { sidebarIcon(c, "settings", sidebarIconTone(a.page == pageSettings)) }).Shrink(0).Clicked() {
 			a.openSettings(a.settingsTab)
 		}
 	})
@@ -310,7 +313,7 @@ func (a *app) sidebarRail(c *ui.Context) {
 			a.page = pageHome
 		}
 		ui.Box(c).Height(space2)
-		if railItem(c, "import", "添加素材", "plus", a.page == pageImport, 0).Clicked() {
+		if railItem(c, "import", "添加素材", "plus", a.page == pageImport).Clicked() {
 			a.page = pageImport
 		}
 		if a.importing {
@@ -324,35 +327,34 @@ func (a *app) sidebarRail(c *ui.Context) {
 		for i, section := range a.navSections() {
 			ui.Box(c.Key(fmt.Sprintf("rail-rule-%d", i))).Width(space5).Height(1).Background(line).Margin(space1, 0)
 			for _, entry := range section.entries {
-				if railEntry(c, entry, section.role).Clicked() {
+				if railEntry(c, entry).Clicked() {
 					entry.open()
 				}
 			}
 		}
 		ui.Box(c.Key("rail-rule-shows")).Width(space5).Height(1).Background(line).Margin(space1, 0)
-		if railItem(c, "open-shows", fmt.Sprintf("订阅 %d", len(a.shows)), "rss", a.page == pageShows, roleSubscribe).Clicked() {
+		if railItem(c, "open-shows", fmt.Sprintf("订阅 %d", len(a.shows)), "rss", a.page == pageShows).Clicked() {
 			a.page = pageShows
 			a.showID = ""
 		}
 		ui.Box(c).Grow(1)
 		a.taskEntry(c, true)
-		if railItem(c, "open-settings", "设置", "settings", a.page == pageSettings, -1).Clicked() {
+		if railItem(c, "open-settings", "设置", "settings", a.page == pageSettings).Clicked() {
 			a.openSettings(a.settingsTab)
 		}
 	})
 }
 
 // railItem is an entry of the folded sidebar: an icon that is named for
-// assistive technology, filled when its page is open. A role of -1 keeps the
-// icon muted; any other tints it with that supporting hue.
-func railItem(c *ui.Context, key, label, name string, active bool, role int) ui.Element {
-	return railItemWith(c, key, label, name, active, role, nil)
+// assistive technology, filled when its page is open.
+func railItem(c *ui.Context, key, label, name string, active bool) ui.Element {
+	return railItemWith(c, key, label, name, active, nil)
 }
 
 // railItemWith is railItem with a mark drawn over the icon's corner, which
 // belongs to the button: it is placed against the button, not against the
 // rail, and takes no input.
-func railItemWith(c *ui.Context, key, label, name string, active bool, role int, mark func()) ui.Element {
+func railItemWith(c *ui.Context, key, label, name string, active bool, mark func()) ui.Element {
 	b := ui.ButtonBase(c.Key(key)).Label(label).Size(heightLarge, heightControl).Radius(radiusControl).Border(1, ui.Transparent).TextColor(muted)
 	if active {
 		selectedStyle(b).TextColor(ink)
@@ -360,7 +362,7 @@ func railItemWith(c *ui.Context, key, label, name string, active bool, role int,
 		b.Background(pressed).TextColor(ink)
 	}
 	b.Children(func() {
-		sidebarIcon(c, name, iconHue(role, active))
+		sidebarIcon(c, name, sidebarIconTone(active))
 		if mark != nil {
 			mark()
 		}
@@ -369,7 +371,7 @@ func railItemWith(c *ui.Context, key, label, name string, active bool, role int,
 }
 
 // railEntry is a destination of the rail; a due count shows as a dot.
-func railEntry(c *ui.Context, entry navEntry, role int) ui.Element {
+func railEntry(c *ui.Context, entry navEntry) ui.Element {
 	label := entry.label
 	if entry.badge > 0 {
 		label = fmt.Sprintf("%s，%d 项到期", entry.label, entry.badge)
@@ -380,32 +382,31 @@ func railEntry(c *ui.Context, entry navEntry, role int) ui.Element {
 			ui.Box(c.Key(entry.key+"-dot")).Absolute().Top(space1).Right(space1).Size(8, 8).Radius(4).Background(accent).Border(1, sidebarBg).IgnoreInput(true)
 		}
 	}
-	return railItemWith(c, entry.key, label, entry.icon, entry.active, role, mark)
+	return railItemWith(c, entry.key, label, entry.icon, entry.active, mark)
 }
 
-// iconHue is the colour of a sidebar icon: the hue of its section, the ink
-// when its entry is open, and muted for an entry with no section.
-func iconHue(role int, active bool) ui.Color {
-	switch {
-	case role < 0:
-		return muted
-	case active:
+// sidebarIconTone is the colour of a sidebar icon. Colour in the sidebar
+// says state, not category: every resting icon is the same muted gray, so
+// no destination shouts over another, and the accent marks only the entry
+// whose page is open, in the expanded sidebar and the rail alike.
+func sidebarIconTone(active bool) ui.Color {
+	if active {
 		return accent
 	}
-	return roleOf(role).fg
+	return muted
 }
 
-// sectionLabel heads a group of destinations: its name behind a dot of its hue.
-func sectionLabel(c *ui.Context, text string, role int) {
-	ui.Row(c.Key("section-"+text)).FillWidth().Gap(space2).AlignItems(ui.Center).Padding(space4, space2, space1, space2).Children(func() {
-		ui.Box(c).Size(6, 6).Radius(3).Background(roleOf(role).bar)
-		caption(c, text).Bold().TextColor(roleOf(role).fg)
+// sectionLabel heads a group of destinations: a quiet muted heading, with
+// the group's spacing, not a colour, setting it apart.
+func sectionLabel(c *ui.Context, text string) {
+	ui.Row(c.Key("section-"+text)).FillWidth().AlignItems(ui.Center).Padding(space4, space2, space1, space2).Children(func() {
+		caption(c, text).Bold()
 	})
 }
 
 // materialGroupNav lists the learner's material groups under 素材库 in the
 // resource section. Clicking one opens the library filtered to it.
-func (a *app) materialGroupNav(c *ui.Context, role int) {
+func (a *app) materialGroupNav(c *ui.Context) {
 	if len(a.groups) == 0 {
 		return
 	}
@@ -426,7 +427,7 @@ func (a *app) materialGroupNav(c *ui.Context, role int) {
 		b.Tooltip(name)
 		b.Children(func() {
 			ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
-				sidebarIcon(c, "folder", iconHue(role, active))
+				sidebarIcon(c, "folder", sidebarIconTone(active))
 				ui.Text(c, name).FontSize(fontBody).SingleLine().Grow(1).MinWidth(0).TextAlign(ui.Start)
 				caption(c, fmt.Sprint(counts[id]))
 			})
@@ -455,9 +456,9 @@ func navItem(c *ui.Context, key, label string, active bool, lead func()) ui.Elem
 	return b
 }
 
-// navEntryItem is a destination of the expanded sidebar: its icon in the hue
-// of its section and, for a count, a pill at the end of the row.
-func navEntryItem(c *ui.Context, entry navEntry, role int) ui.Element {
+// navEntryItem is a destination of the expanded sidebar, with a pill at the
+// end of the row for a count.
+func navEntryItem(c *ui.Context, entry navEntry) ui.Element {
 	label := entry.label
 	if entry.badge > 0 {
 		label = fmt.Sprintf("%s，%d 项到期", entry.label, entry.badge)
@@ -465,7 +466,7 @@ func navEntryItem(c *ui.Context, entry navEntry, role int) ui.Element {
 	b := sidebarNavStyle(ui.ButtonBase(c.Key(entry.key)).Label(label), entry.active)
 	b.Children(func() {
 		ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
-			sidebarIcon(c, entry.icon, iconHue(role, entry.active))
+			sidebarIcon(c, entry.icon, sidebarIconTone(entry.active))
 			ui.Text(c, entry.label).FontSize(fontBody).SingleLine().Grow(1).TextAlign(ui.Start)
 			if entry.badge > 0 {
 				countPill(c, entry.badge)
@@ -557,14 +558,17 @@ func (a *app) subscriptionList(c *ui.Context) {
 	}).FillWidth()
 }
 
+// subscriptionMark is the quiet mark of a kind of subscription, in the
+// sidebar and on the subscriptions page: a muted icon, or a muted dot for a
+// kind without one. The kind is named beside it, so it needs no colour.
 func subscriptionMark(c *ui.Context, name string) {
 	if name == "" {
 		ui.Box(c).Size(16, 16).Center().Children(func() {
-			ui.Box(c).Size(6, 6).Radius(3).Background(roleOf(roleSubscribe).bar)
+			ui.Box(c).Size(6, 6).Radius(3).Background(muted)
 		})
 		return
 	}
-	sidebarIcon(c, name, roleOf(roleSubscribe).fg)
+	sidebarIcon(c, name, muted)
 }
 
 func (a *app) subscriptionGroup(c *ui.Context, g kindGroup, entry listEntry, first int) {
@@ -585,7 +589,7 @@ func (a *app) subscriptionGroup(c *ui.Context, g kindGroup, entry listEntry, fir
 			a.savePreferences()
 		}).Children(func() {
 			subscriptionMark(c, g.icon)
-			caption(c, label).Bold().TextColor(roleOf(roleSubscribe).fg).Grow(1).MinWidth(0).SingleLine()
+			caption(c, label).Bold().Grow(1).MinWidth(0).SingleLine()
 			ui.Icon(c, icons["chevron"]).Size(12, 12).TextColor(muted).Rotate(90 * p.Progress())
 		})
 		p.Panel(func() {

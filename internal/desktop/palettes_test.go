@@ -16,8 +16,20 @@ func TestEarloopLightPalette(t *testing.T) {
 	if s.accent != themeSkin(themeDefault, true).accent {
 		t.Errorf("Earloop must keep its rose accent in both appearances")
 	}
-	if s.canvas != ui.Hex("#FAF4F2") || s.ink != ui.Hex("#29242A") {
-		t.Errorf("expected Monokai Pro Light paper and ink, got %v and %v", s.canvas, s.ink)
+	if s.canvas != ui.Hex("#FAFAFA") || s.ink != ui.Hex("#27272A") {
+		t.Errorf("expected the neutral canvas and ink, got %v and %v", s.canvas, s.ink)
+	}
+	// The grounds carry no hue in either appearance: the rose stays on the
+	// accent, the selection wash and nothing else.
+	for _, dark := range []bool{false, true} {
+		skin := themeSkin(themeDefault, dark)
+		for name, ground := range map[string]ui.Color{"canvas": skin.canvas, "sidebar": skin.sidebarBg, "surface": skin.surface} {
+			lo := min(ground.R, ground.G, ground.B)
+			hi := max(ground.R, ground.G, ground.B)
+			if hi-lo > 3 {
+				t.Errorf("dark=%v: %s %v has a channel spread of %d, want a neutral ground", dark, name, ground, hi-lo)
+			}
+		}
 	}
 	if contrastRatio(s.ink, s.canvas) < 12 {
 		t.Errorf("expected a light reading surface with high-contrast text")

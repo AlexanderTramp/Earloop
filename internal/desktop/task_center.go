@@ -24,14 +24,14 @@ func (a *app) taskEntry(c *ui.Context, rail bool) {
 	label := fmt.Sprintf("后台任务，%d 项", len(groups))
 	var entry ui.Element
 	if rail {
-		entry = railItemWith(c, "open-tasks", label, "tasks", a.tasksOpen, -1, func() {
+		entry = railItemWith(c, "open-tasks", label, "tasks", a.tasksOpen, func() {
 			ui.Box(c.Key("open-tasks-count")).Absolute().Top(-space1).Right(-space1).IgnoreInput(true).Children(func() { countPill(c, len(groups)) })
 		})
 	} else {
 		entry = sidebarNavStyle(ui.ButtonBase(c.Key("open-tasks")).Label(label), a.tasksOpen)
 		entry.Children(func() {
 			ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
-				sidebarIcon(c, "tasks", muted)
+				sidebarIcon(c, "tasks", sidebarIconTone(a.tasksOpen))
 				ui.Text(c, "后台任务").FontSize(fontBody).SingleLine().Grow(1).TextAlign(ui.Start)
 				countPill(c, len(groups))
 			})
