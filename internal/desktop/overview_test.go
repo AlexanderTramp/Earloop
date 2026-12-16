@@ -174,6 +174,80 @@ func TestOverviewIsGeneratedCachedAndLeadsToItsLines(t *testing.T) {
 	}
 }
 
+func TestOverviewCardsShowContextAndQuizChecksOneByOne(t *testing.T) {
+	a, _, reply := overviewTestApp(t)
+	reply.Store(`{"summary":"两句话的练习。","words":[{"text":"another","type":"noun","note":"另一个","line":2}],"grammar":[{"text":"Another one","pattern":"another + 名词","note":"用 another 加名词表示再来一个","line":2}],"questions":[{"text":"第二句是什么意思？","options":["再来一个","已经够了","换一个地方","马上离开"],"answer":0,"line":2},{"text":"第一句是什么语气？","options":["命令","陈述","疑问","感叹"],"answer":1,"line":1},{"text":"这两句一共有几句？","options":["一句","三句","两句","四句"],"answer":2,"line":1}]}`)
+	tt := newTester(a, 1340, 900)
+	tt.Frame()
+	choosePanelView(t, tt, "内容总结")
+	if err := tt.Click("生成"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	tt.Frame()
+	if !tt.HasText("noun") || !tt.HasText("another + 名词") {
+		t.Fatal("a word must show its part of speech and a grammar point its pattern")
+	}
+	if err := tt.Click("单词 another"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(500 * time.Millisecond)
+	if !tt.HasText("另一个") || !tt.HasText("Another one.") {
+		t.Fatal("an opened word must show its explanation and its source sentence")
+	}
+	if err := tt.Click("理解检查"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(500 * time.Millisecond)
+	if !tt.HasText("第 1 / 3 题") || !tt.HasText("第二句是什么意思？") || tt.HasText("第一句是什么语气？") {
+		t.Fatal("the check must show one question at a time")
+	}
+	if err := tt.Click("第 1 题选项 b 已经够了"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !tt.HasText("选错了，正确选项是 a") {
+		t.Fatal("a wrong pick must be marked at once with the right option")
+	}
+	if err := tt.Click("下一题"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !tt.HasText("第 2 / 3 题") {
+		t.Fatal("the next question must follow")
+	}
+	if err := tt.Click("第 2 题选项 b 陈述"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.Click("下一题"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.Click("第 3 题选项 c 两句"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !tt.HasText("答对了") || !tt.HasText("答对 2 / 3") || !tt.HasText("重新检查") {
+		t.Fatal("the last question must show the score and a way to start again")
+	}
+	if err := tt.Click("重新检查"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !tt.HasText("第 1 / 3 题") || tt.HasText("答对 2 / 3") {
+		t.Fatal("starting again must clear the picks")
+	}
+	// The source of a checked answer leads to its line.
+	if err := tt.Click("第 1 题选项 a 再来一个"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.Click("定位句子 b：Another one."); err != nil {
+		t.Fatal(err)
+	}
+	if a.item().Session.SegmentID != "b" {
+		t.Fatalf("the source must lead to its line, playback is at %q", a.item().Session.SegmentID)
+	}
+}
+
 func TestOverviewFailureOffersRetryAndNewTranscriptStartsAgain(t *testing.T) {
 	a, asked, reply := overviewTestApp(t)
 	reply.Store("")
@@ -246,7 +320,7 @@ func TestCollectedWordKeepsSourceAfterSubtitleCorrection(t *testing.T) {
 func TestOverviewFitsBothWindowSizes(t *testing.T) {
 	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
 		a, _, reply := overviewTestApp(t)
-		reply.Store(`{"summary":"两个人聊起了天气和周末的计划，一个想去爬山，另一个更愿意待在家里看书。","points":[{"text":"天气预报说周末会放晴","line":1},{"text":"第二个人更愿意待在家里","line":2}],"difficulties":[{"text":"Spoken line","type":"speech","note":"语速快，连读较多，I'd've 读成 I-duv","line":1},{"text":"Another one","note":"口语里的省略说法","line":2}],"words":[{"text":"another","note":"另一个","line":2}],"grammar":[{"text":"Another one","note":"省略了动词的简短回应","line":2}],"expressions":[{"text":"Another one","note":"再来一个，点餐或请求时常说","line":2}]}`)
+		reply.Store(`{"summary":"两个人聊起了天气和周末的计划，一个想去爬山，另一个更愿意待在家里看书。","points":[{"text":"天气预报说周末会放晴","line":1},{"text":"第二个人更愿意待在家里","line":2}],"difficulties":[{"text":"Spoken line","type":"speech","note":"语速快，连读较多，I'd've 读成 I-duv","line":1},{"text":"Another one","note":"口语里的省略说法","line":2}],"words":[{"text":"another","type":"noun","note":"另一个","line":2}],"grammar":[{"text":"Another one","pattern":"another + 名词","note":"省略了动词的简短回应","line":2}],"expressions":[{"text":"Another one","note":"再来一个，点餐或请求时常说","line":2}],"questions":[{"text":"第二个人周末想做什么？","options":["去爬山","待在家里看书","去上班","去旅行"],"answer":1,"line":2}]}`)
 		tt := newTester(a, size[0], size[1])
 		tt.Frame()
 		choosePanelView(t, tt, "内容总结")
@@ -269,6 +343,20 @@ func TestOverviewFitsBothWindowSizes(t *testing.T) {
 		}
 		tt.Advance(500 * time.Millisecond)
 		saveScreenshot(t, tt, "overview-picked", size)
+		for _, name := range []string{"单词", "表达", "语法"} {
+			if err := tt.Click(name); err != nil {
+				t.Fatal(err)
+			}
+		}
+		tt.Advance(500 * time.Millisecond)
+		if err := tt.Click("理解检查"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Advance(500 * time.Millisecond)
+		if !tt.HasText("第 1 / 1 题") {
+			t.Fatalf("%v: the comprehension check is not shown", size)
+		}
+		saveScreenshot(t, tt, "overview-quiz", size)
 	}
 }
 

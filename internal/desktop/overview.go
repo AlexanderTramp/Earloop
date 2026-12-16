@@ -35,6 +35,12 @@ type overviewState struct {
 	picks []library.Pick
 	// unfold is which folded entries are opened, by kind and text.
 	unfold map[string]*bool
+	// quiz is the comprehension question shown, and quizPicks the option
+	// chosen for each answered one. They last while the overview is open
+	// and are not saved: the check is a reading of this episode, not a
+	// learning record.
+	quiz      int
+	quizPicks map[int]int
 }
 
 // unfolded is whether a folded entry is open, as a value the fold can set.
@@ -48,8 +54,13 @@ func (o *overviewState) unfolded(entry string) *bool {
 	return o.unfold[entry]
 }
 
-// overviewSectionCount is how many sections the overview has.
-const overviewSectionCount = 6
+// overviewSectionCount is how many sections the overview has: the six
+// overviewKinds and the comprehension check after them.
+const overviewSectionCount = 7
+
+// overviewQuizSection is the index of the comprehension check in
+// overviewState.open.
+const overviewQuizSection = 6
 
 // overviewOpenAtFirst is which sections are unfolded when an overview first
 // appears: words, expressions and grammar, the three to study first.
@@ -133,6 +144,7 @@ func (a *app) requestOverview(generate, fresh bool) {
 				o.open = overviewOpenAtFirst
 			}
 			o.data = &merged
+			o.quiz, o.quizPicks = 0, nil
 		}
 	})
 }
@@ -246,8 +258,14 @@ func (a *app) overviewMissing(c *ui.Context, o *overviewState) {
 // overviewCard is one entry as a section shows it.
 type overviewCard struct {
 	text, note string
-	// typ is what makes a difficulty hard, one of assistant.DifficultyTypes.
+	// typ is what makes a difficulty hard, one of assistant.DifficultyTypes,
+	// or the part of speech of a word.
 	typ string
+	// pattern is the formula of a grammar point; empty otherwise.
+	pattern string
+	// source is the subtitle line the entry comes from, shown under the
+	// explanation so that the entry is read in its context.
+	source string
 	// index is the subtitle line the entry comes from, or -1.
 	index int
 }
@@ -269,7 +287,7 @@ type overviewKind struct {
 // overviewKinds are the sections in the order they are shown: what is to be
 // learned first, the content points and the summary after. The index of a
 // kind is the index of its fold in overviewState.open.
-var overviewKinds = [overviewSectionCount]overviewKind{
+var overviewKinds = [...]overviewKind{
 	{"words", "单词", "", true, true},
 	{"expressions", "表达", "", true, true},
 	{"grammar", "语法", "g-tree", true, false},
@@ -300,7 +318,11 @@ func (a *app) overviewCards(o *overviewState, kind string) []overviewCard {
 		if index < 0 || index >= len(segments) {
 			index = -1
 		}
-		cards = append(cards, overviewCard{text: item.Text, note: item.Note, typ: item.Type, index: index})
+		card := overviewCard{text: item.Text, note: item.Note, typ: item.Type, pattern: item.Pattern, index: index}
+		if index >= 0 {
+			card.source = segments[index].Text
+		}
+		cards = append(cards, card)
 	}
 	return cards
 }
@@ -347,6 +369,11 @@ func (a *app) overviewBody(c *ui.Context, o *overviewState) {
 				for j, card := range cards {
 					a.overviewEntry(c, fmt.Sprintf("overview-%s-%d", kind.key, j), kind, card)
 				}
+			})
+		}
+		if len(o.data.Questions) > 0 {
+			section("questions", "理解检查", len(o.data.Questions), &o.open[overviewQuizSection], func() {
+				a.overviewQuiz(c, o)
 			})
 		}
 	})
@@ -467,6 +494,9 @@ func (a *app) foldedEntry(c *ui.Context, key string, kind overviewKind, card ove
 		item.Trigger.Children(func() {
 			ui.Icon(c, icons["chevron"]).Size(foldedChevron, foldedChevron).TextColor(muted).Rotate(90 * item.Progress())
 			ui.Text(c, card.text).Grow(1).FontSize(fontBody).LineHeight(lineHeight).Bold().TextAlign(ui.Start)
+			if kind.key == "words" && card.typ != "" {
+				labelChip(c, card.typ)
+			}
 			ui.Box(c).Width(cornerWidth(kind, card.index >= 0)).Height(pickButtonSize)
 		})
 		item.Panel(func() {
@@ -474,6 +504,9 @@ func (a *app) foldedEntry(c *ui.Context, key string, kind overviewKind, card ove
 				Padding(space1, space3, space2, space3+foldedChevron+space2).Children(func() {
 				if card.note != "" {
 					ui.Text(c, card.note).FillWidth().FontSize(fontBody).LineHeight(lineHeight).TextAlign(ui.Start)
+				}
+				if card.source != "" && card.source != card.text {
+					sourceQuote(c, card.source)
 				}
 				if links {
 					origin := a.item().Episode.ID
@@ -483,6 +516,112 @@ func (a *app) foldedEntry(c *ui.Context, key string, kind overviewKind, card ove
 			})
 		})
 	})
+}
+
+// overviewQuiz is the 理解检查 section: the questions of the overview, one
+// at a time. Choosing an option checks it at once, as in the worksheet's
+// 小测; the line that supports the right answer can be opened from the
+// verdict. The picks live in overviewState only and count nowhere else.
+func (a *app) overviewQuiz(c *ui.Context, o *overviewState) {
+	questions := o.data.Questions
+	index := min(max(o.quiz, 0), len(questions)-1)
+	o.quiz = index
+	question := questions[index]
+	picked, answered := o.quizPicks[index]
+	ui.Column(c.Key("overview-quiz")).FillWidth().Gap(space3).Children(func() {
+		ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
+			caption(c, fmt.Sprintf("第 %d / %d 题", index+1, len(questions))).Shrink(0)
+			ui.Row(c).Grow(1).Gap(space1).Children(func() {
+				for i := range questions {
+					tone := line
+					if _, done := o.quizPicks[i]; done || i == index {
+						tone = accent
+					}
+					ui.Box(c).Grow(1).Height(4).Radius(2).Background(tone)
+				}
+			})
+		})
+		ui.Text(c, question.Text).FillWidth().FontSize(fontBody).Bold().LineHeight(lineHeight)
+		for i, option := range question.Options {
+			a.overviewQuizOption(c, o, index, i, option, question.Answer)
+		}
+		if !answered {
+			return
+		}
+		verdictLine(c, "overview-quiz-verdict", picked == question.Answer,
+			"答对了", "选错了，正确选项是 "+optionLetter(question.Answer))
+		ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
+			if index > 0 {
+				if button(c, "overview-quiz-prev", "上一题", "", secondaryButton).Clicked() {
+					o.quiz--
+				}
+			}
+			ui.Box(c).Grow(1)
+			if question.Line >= 1 && question.Line <= len(a.item().Episode.Segments) {
+				seg := a.item().Episode.Segments[question.Line-1]
+				button(c, "overview-quiz-source", "看原句", "", secondaryButton).
+					Label("定位句子 " + seg.ID + "：" + seg.Text).OnClick(func() { a.jump(question.Line - 1) })
+			}
+			switch {
+			case index+1 < len(questions):
+				if button(c, "overview-quiz-next", "下一题", "", secondaryButton).Clicked() {
+					o.quiz++
+				}
+			case len(o.quizPicks) == len(questions):
+				caption(c, fmt.Sprintf("答对 %d / %d", o.quizRight(), len(questions)))
+				if button(c, "overview-quiz-again", "重新检查", "", secondaryButton).Clicked() {
+					o.quiz, o.quizPicks = 0, nil
+				}
+			}
+		})
+	})
+}
+
+// quizRight is how many questions of the check were answered right.
+func (o *overviewState) quizRight() int {
+	right := 0
+	for i, picked := range o.quizPicks {
+		if i < len(o.data.Questions) && picked == o.data.Questions[i].Answer {
+			right++
+		}
+	}
+	return right
+}
+
+// overviewQuizOption is one option of the question shown: outlined, and
+// once the question is answered the right one is marked with a check and a
+// wrong pick with a cross, as in the worksheet's 小测.
+func (a *app) overviewQuizOption(c *ui.Context, o *overviewState, q, i int, option string, answer int) {
+	picked, answered := o.quizPicks[q]
+	right, wrong := answered && i == answer, answered && picked == i && i != answer
+	b := ui.ButtonBase(c.Key(fmt.Sprintf("overview-quiz-%d-%d", q, i))).Label(fmt.Sprintf("第 %d 题选项 %s %s", q+1, optionLetter(i), option)).
+		FillWidth().MinHeight(heightLarge).Padding(space2, space3).Radius(radiusControl).Border(1, line).TextColor(ink)
+	switch {
+	case right:
+		b.Border(2, good).Background(goodSoft)
+	case wrong:
+		b.Border(2, bad).Background(badSoft)
+	case !answered && b.Hovered():
+		b.Background(well)
+	}
+	b.Children(func() {
+		ui.Row(c).FillWidth().Gap(space3).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, optionLetter(i)).FontSize(fontSmall).TextColor(muted).Width(space3)
+			ui.Text(c, option).Grow(1).FontSize(fontSmall).LineHeight(lineHeight).TextAlign(ui.Start)
+			switch {
+			case right:
+				ui.Icon(c, icons["check"]).Size(16, 16).TextColor(good)
+			case wrong:
+				ui.Icon(c, icons["close"]).Size(16, 16).TextColor(bad)
+			}
+		})
+	})
+	if b.Clicked() && !answered {
+		if o.quizPicks == nil {
+			o.quizPicks = map[int]int{}
+		}
+		o.quizPicks[q] = i
+	}
 }
 
 // overviewPicked reports whether the entry is collected.
@@ -540,6 +679,21 @@ func (a *app) togglePick(kind string, card overviewCard) {
 	o.picks = picks
 }
 
+// labelChip is a short label on a card: the kind of a difficulty, the part
+// of speech of a word, or the pattern of a grammar point.
+func labelChip(c *ui.Context, s string) {
+	ui.Text(c, s).FontSize(fontCaption).Bold().SingleLine().Padding(1, space2).Background(pressed).Radius(space2)
+}
+
+// sourceQuote is the subtitle line an entry comes from, under a hairline,
+// so that the entry is read in the sentence it was heard in.
+func sourceQuote(c *ui.Context, source string) {
+	ui.Column(c).FillWidth().Gap(space2).Children(func() {
+		ui.Box(c).FillWidth().Height(1).Background(line)
+		ui.Text(c, source).FillWidth().FontSize(fontSmall).LineHeight(lineHeight).TextColor(muted).TextAlign(ui.Start)
+	})
+}
+
 // cardBody is the inside of the card of an entry. A word, expression or
 // grammar point is its text in bold with what explains it under it; a
 // difficulty is a quotation of the line, led by what makes it hard, with the
@@ -558,7 +712,7 @@ func cardBody(c *ui.Context, kind overviewKind, card overviewCard, at string, co
 	if kind.key == "difficulties" {
 		ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
 			if label := difficultyLabels[card.typ]; label != "" {
-				ui.Text(c, label).FontSize(fontCaption).Bold().SingleLine().Padding(1, space2).Background(pressed).Radius(space2)
+				labelChip(c, label)
 			}
 			ui.Box(c).Grow(1)
 			timeChip()
@@ -580,9 +734,18 @@ func cardBody(c *ui.Context, kind overviewKind, card overviewCard, at string, co
 			ui.Icon(c, icons[kind.icon]).Size(14, 14).Margin(3, 0, 0, 0)
 		}
 		ui.Text(c, card.text).Grow(1).FontSize(fontBody).LineHeight(lineHeight).Bold().TextAlign(ui.Start)
+		if kind.key == "words" && card.typ != "" {
+			labelChip(c, card.typ)
+		}
 		timeChip()
 	})
+	if kind.key == "grammar" && card.pattern != "" {
+		ui.Row(c).FillWidth().Children(func() { labelChip(c, card.pattern) })
+	}
 	if card.note != "" {
 		ui.Text(c, card.note).FillWidth().FontSize(fontBody).LineHeight(lineHeight).TextAlign(ui.Start)
+	}
+	if card.source != "" && card.source != card.text {
+		sourceQuote(c, card.source)
 	}
 }
