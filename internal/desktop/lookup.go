@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"earloop/internal/assistant"
 	"earloop/internal/dict"
@@ -118,34 +120,47 @@ func (a *app) englishLine(c *ui.Context, scope string, seg study.Segment, style 
 		style(ui.Text(c, seg.Text))
 		return
 	}
-	parts := dict.Tokenize(a.dictionary(), seg.Text, a.level())
+	d, level := a.dictionary(), a.level()
 	book := a.words()
 	line := ui.RichText(c)
 	style(line)
 	line.Children(func() {
-		wordIndex := 0
-		for i, part := range parts {
-			if !part.Word {
-				// Punctuation goes with the word before it.
-				gap := ui.Text(c, part.Text)
-				if karaoke >= 0 && wordIndex-1 >= karaoke {
-					gap.TextColor(withAlpha(ink, karaokeUpcoming))
-				}
-				continue
+		gap := func(text string, previous int) {
+			if text == "" {
+				return
 			}
-			index := wordIndex
-			wordIndex++
-			key := fmt.Sprintf("word-%s-%s-%d", scope, seg.ID, i)
-			if !lookup {
-				word := ui.Text(c.Key(key), part.Text)
-				karaokeWord(word, index, karaoke)
-				hugPunctuation(word, parts, i, karaoke)
-				continue
+			mark := ui.Text(c, text)
+			if karaoke >= 0 && previous > karaoke {
+				mark.TextColor(withAlpha(ink, karaokeUpcoming))
 			}
-			open := a.lookup.target != nil && a.lookup.target.key == key
-			word := ui.Text(c.Key(key), part.Text).Cursor(ui.CursorPointer)
+		}
+		spans := study.SpokenWordSpans(seg.Text)
+		last := 0
+		for index, span := range spans {
+			start, end := span[0], span[1]
+			gap(seg.Text[last:start], index-1)
+			last = end
+			key := fmt.Sprintf("word-%s-%s-%d", scope, seg.ID, start)
+			word := ui.Text(c.Key(key), seg.Text[start:end])
 			karaokeWord(word, index, karaoke)
-			hugPunctuation(word, parts, i, karaoke)
+			// Punctuation hugs the word before it, so a word it follows
+			// keeps only a sliver of right-hand room: its capsule still
+			// breathes, and the mark sits near the word instead of a
+			// full padding's width away.
+			if karaoke >= 0 && end < len(seg.Text) {
+				if r, _ := utf8.DecodeRuneInString(seg.Text[end:]); !unicode.IsSpace(r) && !unicode.IsLetter(r) && !unicode.IsDigit(r) {
+					word.Padding(0, karaokePunctuationRoom, 0, karaokeWordPadding)
+				}
+			}
+			if !lookup {
+				continue
+			}
+			part := dict.WordPart(d, seg.Text[start:end], seg.Text[:start], level)
+			if !part.Word {
+				continue
+			}
+			word.Cursor(ui.CursorPointer)
+			open := a.lookup.target != nil && a.lookup.target.key == key
 			_, saved := book.Words[part.Lemma]
 			_, known := book.Known[part.Lemma]
 			// The word being read keeps its capsule: a saved or hovered word
@@ -171,19 +186,8 @@ func (a *app) englishLine(c *ui.Context, scope string, seg study.Segment, style 
 				a.lookup.anchored = true
 			}
 		}
+		gap(seg.Text[last:], len(spans)-1)
 	})
-}
-
-// hugPunctuation drops the right-hand room karaokeWord reserved for a word
-// that punctuation follows, so the mark keeps hugging the word (or its
-// capsule) instead of floating a padding's width away from it.
-func hugPunctuation(word ui.Element, parts []dict.Part, i int, karaoke int) {
-	if karaoke < 0 || i+1 >= len(parts) {
-		return
-	}
-	if next := parts[i+1]; !next.Word && strings.TrimSpace(next.Text) != "" {
-		word.Padding(0, 0, 0, karaokeWordPadding)
-	}
 }
 
 // karaokeUpcoming is how much of the text colour a word still to come keeps.
@@ -197,6 +201,11 @@ const karaokeUpcoming float32 = .4
 // does not shift as it moves; the padding is also the capsule's own
 // breathing room and the gap that keeps it clear of the words around it.
 const karaokeWordPadding float32 = 5
+
+// karaokePunctuationRoom is the smaller right-hand room of a word that
+// punctuation follows: enough for its capsule to breathe, little enough
+// that the mark still reads as part of the word.
+const karaokePunctuationRoom float32 = 4
 
 // karaokeWord colours a word by how far the sentence has been read: words
 // already said keep the text colour, those still to come are faded, and the

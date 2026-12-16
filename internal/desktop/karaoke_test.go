@@ -188,3 +188,55 @@ func TestKaraokeShowsInTheListAndTheCaption(t *testing.T) {
 		t.Fatalf("the caption and the sentence list must both show word by word, found %d", n)
 	}
 }
+
+func TestKaraokeNumberAndFinalWord(t *testing.T) {
+	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
+		a := studyApp(t)
+		a.prefs.Lookup = size[0] == 1340
+		a.items[0].Episode.Segments[1].Text = "We are launching a brand new podcast series on our channel called 8 Minute English."
+		tt := ui.NewTester(a.view, size[0], size[1])
+		tt.Frame()
+		seg := a.segment()
+		var previous ui.Rect
+		for _, target := range []struct {
+			word  string
+			pos   float64
+			index int
+		}{{"8", 7.9, 12}, {"Minute", 8.3, 13}, {"English", 8.8, 14}} {
+			a.player.Seek(seconds(target.pos))
+			a.seekSettles = time.Time{}
+			tt.Frame()
+			tt.Advance(time.Second)
+			if got := a.karaokeWordIndex(seg); got != target.index {
+				t.Fatalf("expected %s, got index %d", target.word, got)
+			}
+			line, ok := tt.Find(seg.Text)
+			if !ok || (previous.W != 0 && previous != line) {
+				t.Fatalf("%v: caption moved or disappeared: %v -> %v", size, previous, line)
+			}
+			previous = line
+			saveScreenshot(t, tt, "karaoke-"+target.word, size)
+			// Non-clickable digits have no individual tester label. Measure
+			// the accent fill within the caption instead.
+			img := tt.Image()
+			left, right := size[0], -1
+			for y := int(line.Y); y < int(line.Y+line.H); y++ {
+				for x := int(line.X); x < int(line.X+line.W); x++ {
+					if near(img.At(x, y), accent, 8) {
+						left, right = min(left, x), max(right, x)
+					}
+				}
+			}
+			if target.word == "8" {
+				if width := right - left + 1; width < 15 || width > 35 {
+					t.Fatalf("%v: expected a single-digit capsule, width %d", size, width)
+				}
+			} else if a.prefs.Lookup {
+				word, ok := tt.Find(target.word)
+				if !ok || float32(left) > word.X-3 || float32(right+1) < word.X+word.W+3 {
+					t.Fatalf("%v: capsule %d..%d lacks padding around %s %v", size, left, right, target.word, word)
+				}
+			}
+		}
+	}
+}

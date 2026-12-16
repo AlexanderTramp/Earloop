@@ -29,21 +29,26 @@ func Tokenize(d *Dict, text string, level Level) []Part {
 		if start > last {
 			parts = append(parts, Part{Text: text[last:start]})
 		}
-		word := text[start:end]
-		part := Part{Text: word, Word: true}
-		if d != nil {
-			if e, ok := d.Lookup(word); ok {
-				part.Lemma = e.Lemma
-				part.New = e.IsNew(level) && !isName(word, text[:start])
-			}
-		}
-		parts = append(parts, part)
+		parts = append(parts, WordPart(d, text[start:end], text[:start], level))
 		last = end
 	}
 	if last < len(text) {
 		parts = append(parts, Part{Text: text[last:]})
 	}
 	return parts
+}
+
+// WordPart annotates a subtitle token. Numbers and other non-English
+// tokens can be read aloud without becoming dictionary buttons.
+func WordPart(d *Dict, word, before string, level Level) Part {
+	part := Part{Text: word, Word: wordRE.MatchString(word)}
+	if part.Word && d != nil {
+		if e, ok := d.Lookup(word); ok {
+			part.Lemma = e.Lemma
+			part.New = e.IsNew(level) && !isName(word, before)
+		}
+	}
+	return part
 }
 
 // isName guesses a proper noun: a capitalised word in the middle of a

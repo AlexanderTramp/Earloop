@@ -1,6 +1,15 @@
 package study
 
-import "unicode/utf8"
+import (
+	"unicode"
+	"unicode/utf8"
+)
+
+// SpokenWordSpans gives the byte ranges shared by the playback clock and
+// both subtitle views, including numbers that have no dictionary entry.
+func SpokenWordSpans(text string) [][]int {
+	return listeningWords.FindAllStringIndex(text, -1)
+}
 
 // SpokenWordIndex estimates which word of a sentence is being read at pos.
 // Imported subtitles carry sentence timing, not word timing, so the sentence's
@@ -10,12 +19,18 @@ func SpokenWordIndex(text string, start, end, pos float64) int {
 	if end <= start || pos < start || pos >= end {
 		return -1
 	}
-	spans := listeningWords.FindAllStringIndex(text, -1)
+	spans := SpokenWordSpans(text)
 	if len(spans) == 0 {
 		return -1
 	}
 	weight := func(span []int) float64 {
-		return float64(max(utf8.RuneCountInString(text[span[0]:span[1]]), 1))
+		word := text[span[0]:span[1]]
+		n := utf8.RuneCountInString(word)
+		// A digit sounds like a whole word. Give it time to be seen.
+		if first, _ := utf8.DecodeRuneInString(word); unicode.IsDigit(first) {
+			n = max(n, 4)
+		}
+		return float64(n)
 	}
 	var total float64
 	for _, span := range spans {
