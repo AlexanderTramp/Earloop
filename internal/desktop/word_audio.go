@@ -48,10 +48,6 @@ func (a *app) stopWordAudio() {
 	}
 }
 
-func (a *app) startWordAudio(id string, sentence bool, play func(context.Context, func()) error) {
-	a.startAudioSource(id, sentence, true, diagSpeechSourceWord, play)
-}
-
 // startPhraseAudio plays a phrase without touching the episode: the video or
 // audio that is playing goes on, unlike the word book, where a word is heard
 // instead of the sentence.

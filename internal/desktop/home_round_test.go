@@ -9,7 +9,7 @@ import (
 )
 
 // startLabel is the label of the home card's main action.
-func startLabel(a *app) string { return a.homeStartLabel(a.suggestedPractice()) }
+func startLabel(a *app) string { return a.homeCardOf(a.suggestedPractice()).action }
 
 // The home card continues with a round: it names where the learner left off,
 // starts a round of the size last chosen, and goes on with one that is under

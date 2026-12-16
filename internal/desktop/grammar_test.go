@@ -439,7 +439,7 @@ func TestGrammarBookPlaysOnlyDisplayedCaption(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
-		a.openGrammarBook()
+		a.openCollection(collectGrammar)
 		tt := newTester(a, size[0], size[1])
 		if err := tt.Click("查看分析 b"); err != nil {
 			t.Fatal(err)

@@ -162,7 +162,7 @@ func TestReadmeScreenshots(t *testing.T) {
 				}
 			}
 			a.prefs.GrammarAI = true
-			a.openGrammarBook()
+			a.openCollection(collectGrammar)
 		}},
 		{"word-card", func(a *app, tt func() *ui.Tester) {
 			if err := tt().Click("joke"); err != nil {

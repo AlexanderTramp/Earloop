@@ -110,8 +110,8 @@ func TestNarrationSuccessStaysOnPageAndKeepsPlayer(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(a.dataDir, "media", id+".wav")); err != nil {
 		t.Fatalf("synthesized audio is missing: %v", err)
 	}
-	if a.taskCount() != 0 {
-		t.Fatalf("a finished narration left %d tasks", a.taskCount())
+	if len(a.taskGroups()) != 0 {
+		t.Fatalf("a finished narration left %d tasks", len(a.taskGroups()))
 	}
 }
 
@@ -140,8 +140,8 @@ func TestNarrationFailureRetryAndCancel(t *testing.T) {
 	if a.itemByIDExists(id) {
 		t.Fatal("a failed narration must not add an episode")
 	}
-	if a.taskCount() != 1 {
-		t.Fatalf("failed narration task count = %d", a.taskCount())
+	if len(a.taskGroups()) != 1 {
+		t.Fatalf("failed narration task count = %d", len(a.taskGroups()))
 	}
 
 	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
@@ -172,8 +172,8 @@ func TestNarrationFailureRetryAndCancel(t *testing.T) {
 	studyClick(t, tt, "后台任务，1 项")
 	studyClick(t, tt, "重试朗读 A lesson that fails")
 	documentImportFrames(tt)
-	if _, ok := a.itemByID(id); !ok || a.taskCount() != 0 || a.page != pageLibrary || !reused {
-		t.Fatalf("retry did not finish on the same page: item=%v tasks=%d page=%d reused=%v", ok, a.taskCount(), a.page, reused)
+	if _, ok := a.itemByID(id); !ok || len(a.taskGroups()) != 0 || a.page != pageLibrary || !reused {
+		t.Fatalf("retry did not finish on the same page: item=%v tasks=%d page=%d reused=%v", ok, len(a.taskGroups()), a.page, reused)
 	}
 
 	// A cancellation keeps the completed-sentence cache so generating again
@@ -194,8 +194,8 @@ func TestNarrationFailureRetryAndCancel(t *testing.T) {
 	if _, _, running, failure := a2.narrationStatus(id2); running || failure != "" {
 		t.Fatalf("cancelled narration still reported: running=%v failure=%q", running, failure)
 	}
-	if a2.taskCount() != 0 {
-		t.Fatalf("cancelled narration left %d tasks", a2.taskCount())
+	if len(a2.taskGroups()) != 0 {
+		t.Fatalf("cancelled narration left %d tasks", len(a2.taskGroups()))
 	}
 	if _, err := os.Stat(parts); err != nil {
 		t.Fatalf("cancelled narration dropped its sentence cache: %v", err)
@@ -667,8 +667,8 @@ func TestOfflineNarrationRunsLocallyWithVoiceAndStatus(t *testing.T) {
 			t.Fatalf("status %q was not recorded in %v", status, statuses)
 		}
 	}
-	if !a.itemByIDExists(id) || a.taskCount() != 0 {
-		t.Fatalf("offline narration did not finish: item=%v tasks=%d", a.itemByIDExists(id), a.taskCount())
+	if !a.itemByIDExists(id) || len(a.taskGroups()) != 0 {
+		t.Fatalf("offline narration did not finish: item=%v tasks=%d", a.itemByIDExists(id), len(a.taskGroups()))
 	}
 }
 
@@ -757,8 +757,8 @@ func TestOfflineNarrationCancelDuringModelWaitStopsBeforeEngine(t *testing.T) {
 	if opened || narrated {
 		t.Fatalf("cancelled wait still opened/ran: opened=%v narrated=%v", opened, narrated)
 	}
-	if a.narration.entries[id] != nil || a.taskCount() != 0 || a.itemByIDExists(id) {
-		t.Fatalf("cancelled wait left state: entry=%+v tasks=%d item=%v", a.narration.entries[id], a.taskCount(), a.itemByIDExists(id))
+	if a.narration.entries[id] != nil || len(a.taskGroups()) != 0 || a.itemByIDExists(id) {
+		t.Fatalf("cancelled wait left state: entry=%+v tasks=%d item=%v", a.narration.entries[id], len(a.taskGroups()), a.itemByIDExists(id))
 	}
 	if done, total, running, failure := a.narrationStatus(id); done != 0 || total != 0 || running || failure != "" {
 		t.Fatalf("cancelled wait still reported: %d/%d running=%v failure=%q", done, total, running, failure)
@@ -793,8 +793,8 @@ func TestOfflineNarrationFailureRetryKeepsVoiceAndCancelClears(t *testing.T) {
 	if entry == nil || entry.failure != "本地合成失败" || entry.status != "" || entry.voice != "bf_emma" {
 		t.Fatalf("offline failure entry = %+v", entry)
 	}
-	if a.itemByIDExists(id) || a.taskCount() != 1 {
-		t.Fatalf("offline failure state: item=%v tasks=%d", a.itemByIDExists(id), a.taskCount())
+	if a.itemByIDExists(id) || len(a.taskGroups()) != 1 {
+		t.Fatalf("offline failure state: item=%v tasks=%d", a.itemByIDExists(id), len(a.taskGroups()))
 	}
 	// Retry keeps the original voice even if the preference changed meanwhile.
 	a.prefs.NarrationVoice = "edge"
@@ -805,8 +805,8 @@ func TestOfflineNarrationFailureRetryKeepsVoiceAndCancelClears(t *testing.T) {
 	if len(sids) < 2 || sids[0] != 21 || sids[1] != 21 {
 		t.Fatalf("retry sid = %v", sids)
 	}
-	if !a.itemByIDExists(id) || a.taskCount() != 0 {
-		t.Fatalf("offline retry did not finish: item=%v tasks=%d", a.itemByIDExists(id), a.taskCount())
+	if !a.itemByIDExists(id) || len(a.taskGroups()) != 0 {
+		t.Fatalf("offline retry did not finish: item=%v tasks=%d", a.itemByIDExists(id), len(a.taskGroups()))
 	}
 
 	// Cancelling an offline run clears the task and leaves no failure.
@@ -820,8 +820,8 @@ func TestOfflineNarrationFailureRetryKeepsVoiceAndCancelClears(t *testing.T) {
 	}
 	a2.narration.offline = hooks2
 	a2.startNarration(id2, doc2)
-	if a2.itemByIDExists(id2) || a2.taskCount() != 0 || a2.narration.entries[id2] != nil {
-		t.Fatalf("offline cancel left state: item=%v tasks=%d entry=%+v", a2.itemByIDExists(id2), a2.taskCount(), a2.narration.entries[id2])
+	if a2.itemByIDExists(id2) || len(a2.taskGroups()) != 0 || a2.narration.entries[id2] != nil {
+		t.Fatalf("offline cancel left state: item=%v tasks=%d entry=%+v", a2.itemByIDExists(id2), len(a2.taskGroups()), a2.narration.entries[id2])
 	}
 	if _, _, running, failure := a2.narrationStatus(id2); running || failure != "" {
 		t.Fatalf("offline cancel still reported: running=%v failure=%q", running, failure)
@@ -860,8 +860,8 @@ func TestNarrationDoesNotAutoTranslateWithDefaultPreference(t *testing.T) {
 		if !a.itemByIDExists(id) {
 			t.Fatal("narration was not stored")
 		}
-		if len(a.tr.queue) != 0 || a.tr.running || a.taskCount() != 0 {
-			t.Fatalf("narration started automatic translation: queue=%v running=%v tasks=%d", a.tr.queue, a.tr.running, a.taskCount())
+		if len(a.tr.queue) != 0 || a.tr.running || len(a.taskGroups()) != 0 {
+			t.Fatalf("narration started automatic translation: queue=%v running=%v tasks=%d", a.tr.queue, a.tr.running, len(a.taskGroups()))
 		}
 	})
 
@@ -877,8 +877,8 @@ func TestNarrationDoesNotAutoTranslateWithDefaultPreference(t *testing.T) {
 		if !a.itemByIDExists(id) {
 			t.Fatal("offline narration was not stored")
 		}
-		if len(a.tr.queue) != 0 || a.tr.running || a.taskCount() != 0 {
-			t.Fatalf("offline narration started automatic translation: queue=%v running=%v tasks=%d", a.tr.queue, a.tr.running, a.taskCount())
+		if len(a.tr.queue) != 0 || a.tr.running || len(a.taskGroups()) != 0 {
+			t.Fatalf("offline narration started automatic translation: queue=%v running=%v tasks=%d", a.tr.queue, a.tr.running, len(a.taskGroups()))
 		}
 	})
 }

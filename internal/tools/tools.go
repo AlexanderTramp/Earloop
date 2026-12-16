@@ -142,12 +142,6 @@ func bunAsset(platform, sha, program string, size int64) Asset {
 	}
 }
 
-// UsesLegacyCrispASR reports whether this Windows amd64 machine needs the
-// CPU-compatible CrispASR build because AVX2 or FMA is unavailable.
-func UsesLegacyCrispASR() bool {
-	return usesLegacyCrispASR(runtime.GOOS, runtime.GOARCH, cpu.X86.HasAVX2, cpu.X86.HasFMA)
-}
-
 func usesLegacyCrispASR(goos, goarch string, avx2, fma bool) bool {
 	return goos == "windows" && goarch == "amd64" && (!avx2 || !fma)
 }

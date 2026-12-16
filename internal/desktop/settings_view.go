@@ -111,11 +111,6 @@ func (a *app) clearAICache() {
 	a.notice = "AI 缓存已清除。学习进度、收藏、听写记录和已保存的语法分析已保留。"
 }
 
-// settingsCard 渲染设置页中的一组相关内容。
-func settingsCard(c *ui.Context, body func()) {
-	panel(c).FillWidth().Children(body)
-}
-
 func mygoVersion() string {
 	if info, ok := debug.ReadBuildInfo(); ok {
 		for _, dep := range info.Deps {

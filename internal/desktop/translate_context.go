@@ -95,12 +95,6 @@ func (u *translationUsage) take() (prompt, completion int) {
 	return int(u.prompt.Swap(0)), int(u.completion.Swap(0))
 }
 
-// translationInputFor builds the translation input for one line from the
-// current episode. Background workers use translationInputForSnapshot.
-func translationInputFor(ep study.Episode, line translationLine, model string, contextEnabled bool, terms []string) translationInput {
-	return translationInputForSnapshot(snapshotEpisode(ep), line, model, contextEnabled, terms)
-}
-
 func translationInputForSnapshot(ep translationSnapshot, line translationLine, model string, contextEnabled bool, terms []string) translationInput {
 	in := translationInput{line: line, item: translate.Item{Text: line.text}}
 	if contextEnabled {
@@ -164,13 +158,6 @@ func translationCacheKey(episodeID, version, text, model string, before, after, 
 	}{episodeID, version, text, before, after, terms, "zh-CN", model, prompt}
 	b, _ := json.Marshal(key)
 	return study.Digest(b)
-}
-
-// translationNeighbors returns the immediate previous and next English lines
-// in original time order, unless a missing stretch of the transcript lies
-// between them and the target. It never jumps across a recognition gap.
-func translationNeighbors(ep study.Episode, index int) (before, after []string) {
-	return snapshotEpisode(ep).neighbors(index)
 }
 
 func translationGapBetween(gaps []study.Span, end, start float64) bool {

@@ -783,18 +783,6 @@ func diagCheckSelected(ctx context.Context, dataDir string, ops []diagOp) []stri
 	return append(lines, diagCheckNetwork(ctx)...)
 }
 
-// diagCheck is the automatic local check shown when the diagnosis panel opens.
-// It never touches the network; the explicit quick check calls
-// diagCheckSelected.
-func (a *app) diagCheck(ctx context.Context) []string {
-	dataDir := a.dataDir
-	ops := a.diagHistory()
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	return diagCheckPaths(ctx, dataDir, ops)
-}
-
 type diagCheckSiteState int
 
 const (

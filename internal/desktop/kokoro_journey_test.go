@@ -365,8 +365,8 @@ func TestKokoroStartupAndNarrate(t *testing.T) {
 	if _, _, running, failure := a.narrationStatus(id); running || failure != "" {
 		t.Fatalf("narration did not finish cleanly: running=%v failure=%q", running, failure)
 	}
-	if a.taskCount() != 0 {
-		t.Fatalf("finished narration left %d tasks", a.taskCount())
+	if len(a.taskGroups()) != 0 {
+		t.Fatalf("finished narration left %d tasks", len(a.taskGroups()))
 	}
 	item, ok := a.itemByID(id)
 	if !ok || item.Episode.ID != id || item.Episode.Source != "文档 · 合成朗读" {

@@ -25,10 +25,6 @@ type grammarEntry struct {
 	analysis grammar.Analysis
 }
 
-// openGrammarBook shows the collected analyses, reading them again so the
-// page is current.
-func (a *app) openGrammarBook() { a.openCollection(collectGrammar) }
-
 // grammarCollection reads the saved analyses of every episode. The store is
 // asked once per visit, not once per frame.
 func (a *app) grammarCollection() []grammarEntry {

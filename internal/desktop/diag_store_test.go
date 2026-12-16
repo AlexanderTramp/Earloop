@@ -668,15 +668,6 @@ func TestDiagReplayWindowHonorsCap(t *testing.T) {
 	}
 }
 
-func diagTestEvidence(t *testing.T, code string) diagEvidence {
-	t.Helper()
-	ev, ok := diagEvidenceFor(code)
-	if !ok {
-		t.Fatalf("diagEvidenceFor(%q) did not resolve preset evidence", code)
-	}
-	return ev
-}
-
 func diagTestAnyEvidence(t *testing.T) (string, diagEvidence) {
 	t.Helper()
 	for code, ev := range diagDownloadEvidence {

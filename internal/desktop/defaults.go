@@ -136,21 +136,6 @@ func (a *app) reportDefaults(pending []recommendation, results []refreshed) {
 	}
 }
 
-// applyDefaults stores a batch of fetched shows, as seedDefaults does one by
-// one as they arrive.
-func (a *app) applyDefaults(pending []recommendation, results []refreshed) {
-	subscribed := false
-	for i, r := range results {
-		if a.applyDefault(pending[i], r) {
-			subscribed = true
-		}
-	}
-	a.reportDefaults(pending, results)
-	if subscribed {
-		a.reloadShows()
-	}
-}
-
 // subscribedDefault finds the subscription made for a recommendation.
 func (a *app) subscribedDefault(r recommendation) (library.Show, bool) {
 	for _, show := range a.shows {

@@ -237,9 +237,6 @@ func (a *app) taskGroups() []taskGroup {
 	return groups
 }
 
-// taskCount is how many materials have something in the background.
-func (a *app) taskCount() int { return len(a.taskGroups()) }
-
 // splitDownloadKey is the show and the GUID a download key was made of.
 func splitDownloadKey(id string) (showID, guid string) {
 	for i := 0; i < len(id); i++ {

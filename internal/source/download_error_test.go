@@ -41,9 +41,6 @@ func TestDownloadErrorKeepsUnwrapAndClassifiesRealErrors(t *testing.T) {
 		if tc.name == "permission" && !errors.Is(wrapped, fs.ErrPermission) {
 			t.Fatal("permission error lost fs.ErrPermission through unwrap")
 		}
-		if got := DownloadErrorCode(wrapped); got != tc.code {
-			t.Fatalf("%s: DownloadErrorCode = %q, want %q", tc.name, got, tc.code)
-		}
 	}
 }
 

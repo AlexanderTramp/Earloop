@@ -24,9 +24,6 @@ const (
 	blindHidden
 )
 
-// promptMaxWidth keeps a wrong fill word from stretching its line.
-const promptMaxWidth float32 = 880
-
 // practiceSwap fades and lifts practice content as the chosen mode changes.
 var practiceSwap = ui.ElementTransition{
 	Duration: 160 * time.Millisecond,

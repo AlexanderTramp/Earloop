@@ -62,15 +62,6 @@ func recommendationList() []recommendation {
 	return recommendations
 }
 
-// setRecommendationList replaces the list and returns the previous one.
-func setRecommendationList(list []recommendation) []recommendation {
-	recommendationsMu.Lock()
-	defer recommendationsMu.Unlock()
-	previous := recommendations
-	recommendations = list
-	return previous
-}
-
 func mustLoadRecommendations(data []byte) []recommendation {
 	list, err := parseRecommendations(data)
 	if err != nil {

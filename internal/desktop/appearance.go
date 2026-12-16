@@ -165,13 +165,6 @@ func buttonFull(c *ui.Context, key, label, name string, style buttonStyle, spinn
 	return b
 }
 
-func action(c *ui.Context, key, label, name string, primary bool) ui.Element {
-	if primary {
-		return button(c, key, label, name, primaryButton)
-	}
-	return button(c, key, label, name, secondaryButton)
-}
-
 // iconTone is the set of colors an icon button uses on a given surface.
 type iconTone struct{ rest, hover, hoverFill ui.Color }
 

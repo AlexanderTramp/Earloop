@@ -204,8 +204,8 @@ func TestBilingualMaterialNeedsNoModelAndShowsNoTranslationControls(t *testing.T
 			t.Fatalf("a bilingual episode offers no %q", absent)
 		}
 	}
-	if tr.calls != 0 || a.taskCount() != 0 || len(a.failures) != 0 || len(a.tr.queue) != 0 {
-		t.Fatalf("nothing is asked, queued or kept: %d calls, %d tasks", tr.calls, a.taskCount())
+	if tr.calls != 0 || len(a.taskGroups()) != 0 || len(a.failures) != 0 || len(a.tr.queue) != 0 {
+		t.Fatalf("nothing is asked, queued or kept: %d calls, %d tasks", tr.calls, len(a.taskGroups()))
 	}
 }
 

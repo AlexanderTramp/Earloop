@@ -132,7 +132,7 @@ func TestDeleteEpisodeAndResetRemoveOutcomeEvents(t *testing.T) {
 		t.Fatalf("events = %+v", events)
 	}
 	id := a.item().Episode.ID
-	a.deleteEpisode(id)
+	a.deleteMaterial(id)
 	if events, _ := a.store.LearningEvents(); len(events) != 0 {
 		t.Fatalf("deleted episode events remain: %+v", events)
 	}

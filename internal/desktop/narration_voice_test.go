@@ -291,8 +291,8 @@ func TestStartupNarrationFailureShowsTaskCentreAndRetriesOnlyIt(t *testing.T) {
 	if counts["0"] != 0 || counts["1"] != 0 {
 		t.Fatalf("retry fetched an unrelated component: %v", counts)
 	}
-	if a.taskCount() != 0 {
-		t.Fatalf("task count after retry = %d", a.taskCount())
+	if len(a.taskGroups()) != 0 {
+		t.Fatalf("task count after retry = %d", len(a.taskGroups()))
 	}
 }
 

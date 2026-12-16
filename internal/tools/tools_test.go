@@ -18,6 +18,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+
+	"golang.org/x/sys/cpu"
 )
 
 const script = "#!/bin/sh\necho ok\n"
@@ -336,8 +338,8 @@ func TestUsesLegacyCrispASR(t *testing.T) {
 			t.Errorf("%s/%s must not select the Windows legacy build", platform.goos, platform.goarch)
 		}
 	}
-	if (runtime.GOOS != "windows" || runtime.GOARCH != "amd64") && UsesLegacyCrispASR() {
-		t.Fatal("UsesLegacyCrispASR must be false outside Windows amd64")
+	if (runtime.GOOS != "windows" || runtime.GOARCH != "amd64") && usesLegacyCrispASR(runtime.GOOS, runtime.GOARCH, cpu.X86.HasAVX2, cpu.X86.HasFMA) {
+		t.Fatal("legacy CrispASR must not be selected outside Windows amd64")
 	}
 }
 

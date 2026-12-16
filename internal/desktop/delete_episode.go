@@ -38,13 +38,6 @@ func (a *app) deleteControlFor(c *ui.Context, id, title string) {
 	}
 }
 
-// deleteVeil is the confirmation laid over an episode's card: the card fades
-// behind a veil that asks once, with the way out beside the one way through.
-// The veil takes the clicks, so the card underneath cannot open meanwhile.
-func (a *app) deleteVeil(c *ui.Context, ep study.Episode) {
-	a.deleteVeilFor(c, ep.ID, ep.Title, "删除这一集？", a.episodeDeleteHint(ep))
-}
-
 // deleteVeilFor is the confirmation veil over a material's card, asking the
 // question for an episode or a document with its own reassurance.
 func (a *app) deleteVeilFor(c *ui.Context, id, title, question, hint string) {
@@ -163,19 +156,6 @@ func (a *app) deleteMaterial(id string) {
 	a.notice = "已删除《" + gone.Title + "》。"
 }
 
-// deleteEpisode removes an episode from the library, with the media file the
-// app downloaded for it. A file the user imported from their own folders is
-// never touched. Studying another episode is not interrupted.
-func (a *app) deleteEpisode(id string) {
-	a.confirmDelete = ""
-	gone, ok := a.dropEpisode(id)
-	if !ok {
-		return
-	}
-	a.afterDeletion()
-	a.notice = "已删除《" + gone.Title + "》。订阅里仍可重新下载。"
-}
-
 // afterDeletion brings the subscription pages up to date with the library.
 func (a *app) afterDeletion() {
 	a.reloadShows()
@@ -187,7 +167,7 @@ func (a *app) afterDeletion() {
 	}
 }
 
-// dropEpisode does the work of deleteEpisode and leaves the pages to its
+// dropEpisode does the work of deleteMaterial and leaves the pages to its
 // caller. It reports the episode it removed, or false when there was none or
 // the removal failed, in which case a.err says why.
 func (a *app) dropEpisode(id string) (gone study.Episode, ok bool) {

@@ -90,13 +90,3 @@ func downloadErrKind(err error) DownloadErrKind {
 	}
 	return DownloadErrOther
 }
-
-// DownloadErrorCode returns the stable code of a typed download failure, or ""
-// when err is not one.
-func DownloadErrorCode(err error) string {
-	var de *DownloadError
-	if errors.As(err, &de) {
-		return de.Code()
-	}
-	return ""
-}

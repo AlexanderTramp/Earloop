@@ -85,11 +85,6 @@ func (a *app) homeCardOf(s homePractice) homeCardModel {
 	return m
 }
 
-// homeStartLabel is the main action of the home card: go on with the round
-// being practised, go back to it, or begin a round of the sentences that can
-// really be practised.
-func (a *app) homeStartLabel(s homePractice) string { return a.homeCardOf(s).action }
-
 // homeRoundSize is the length of the round the home card offers for an
 // episode: the lesson of a new learner is a short one, the others follow the
 // size last chosen.

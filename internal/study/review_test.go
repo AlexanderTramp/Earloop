@@ -1,7 +1,6 @@
 package study
 
 import (
-	"slices"
 	"testing"
 	"time"
 )
@@ -56,15 +55,6 @@ func TestSentenceReviewHardRetestAndFirstSubmission(t *testing.T) {
 	r.FinishDaily(now.AddDate(0, 0, 10), &passed)
 	if r.Status != ReviewDone || r.StuckDays != 0 {
 		t.Fatalf("review after passing = %+v", r)
-	}
-}
-
-func TestRecoveredWordsUsesTheOriginalPosition(t *testing.T) {
-	prompt := "You can make tea and you can make coffee."
-	before := GradeDictation(prompt, "you make tea and you can make coffee")
-	after := GradeDictation(prompt, "you can make tea and you really make coffee")
-	if words := RecoveredWords(before, after); !slices.Equal(words, []string{"can"}) || after.Passed() {
-		t.Fatalf("recovery = %v, answer = %+v", words, after)
 	}
 }
 

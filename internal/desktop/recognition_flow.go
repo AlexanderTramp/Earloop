@@ -192,16 +192,6 @@ func (a *app) itemByID(id string) (item library.Item, ok bool) {
 	return library.Item{}, false
 }
 
-// appendRecognized adds a recognised piece to the end of its episode and
-// stores it. next is where recognition reached; done says the media ended.
-func (a *app) appendRecognized(id string, srt []byte, next float64, done bool) {
-	from := 0.0
-	if item, ok := a.itemByID(id); ok && item.Episode.Pending != nil {
-		from = item.Episode.Pending.Done
-		a.applyRecognized(id, item.Episode.TranscriptVersion, srt, from, next, done)
-	}
-}
-
 // applyRecognized stores a piece of the transcript that began at from, in the
 // episode it was asked for and only while that transcript is the one it was
 // made for. The piece joins in time order, and the episode's account of what

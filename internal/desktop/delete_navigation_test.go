@@ -56,7 +56,7 @@ func TestSubscriptionDeletionRefreshesWithoutResettingView(t *testing.T) {
 	a.openShow(show.ID)
 	a.showFilter.year = 2020
 	list := a.showList
-	a.deleteEpisode("mine")
+	a.deleteMaterial("mine")
 	if a.page != pageShows || a.showID != show.ID || a.showFilter.year != 2020 || a.showList != list {
 		t.Fatal("refresh reset subscription navigation, scroll state or filters")
 	}

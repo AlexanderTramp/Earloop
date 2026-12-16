@@ -392,35 +392,6 @@ func (a *app) diagStartQuickCheck() {
 // diagKindSelected reports whether a symptom is picked.
 func (a *app) diagKindSelected(key string) bool { return a.diag.uiKinds[key] }
 
-// diagAnyKind reports whether a symptom is picked at all.
-func (a *app) diagAnyKind() bool { return len(a.diag.uiKinds) > 0 }
-
-// diagAllowedKinds is the set of operation kinds the picked symptoms relate
-// to; ok is false when every kind is relevant. The speech symptom narrows to
-// its recorded sources in diagFilteredOps instead of widening to every play
-// operation.
-func (a *app) diagAllowedKinds() (map[string]bool, bool) {
-	if len(a.diag.uiKinds) == 0 {
-		return nil, false
-	}
-	allowed := map[string]bool{}
-	for _, p := range diagPhenomena {
-		if !a.diag.uiKinds[p.key] {
-			continue
-		}
-		if len(p.kinds) == 0 {
-			return nil, false
-		}
-		for _, kind := range p.kinds {
-			allowed[kind] = true
-		}
-	}
-	if len(allowed) == 0 {
-		return nil, false
-	}
-	return allowed, true
-}
-
 func (a *app) diagMatchesSymptoms(op diagOp) bool {
 	if len(a.diag.uiKinds) == 0 {
 		return true

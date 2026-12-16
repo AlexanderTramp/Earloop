@@ -14,6 +14,18 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+// appendRecognized feeds one recognised piece into an episode the way the
+// recognition worker does: from where coverage had reached, in the current
+// transcript version. Production calls applyRecognized with the values its
+// job captured; the tests derive them from the episode instead.
+func (a *app) appendRecognized(id string, srt []byte, next float64, done bool) {
+	from := 0.0
+	if item, ok := a.itemByID(id); ok && item.Episode.Pending != nil {
+		from = item.Episode.Pending.Done
+		a.applyRecognized(id, item.Episode.TranscriptVersion, srt, from, next, done)
+	}
+}
+
 // studyApp is the study page on a synthetic episode: five invented sentences
 // and 27 seconds of silence. It uses the real native audio transport, session
 // store, and rendered controls.

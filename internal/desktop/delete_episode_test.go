@@ -96,11 +96,11 @@ func TestDeletingTheEpisodeInStudyLeavesNothingSelectedAndKeepsOthersSelected(t 
 	if current == "mine" {
 		other = "own"
 	}
-	a.deleteEpisode(other)
+	a.deleteMaterial(other)
 	if a.item() == nil || a.item().Episode.ID != current {
 		t.Fatalf("deleting another episode must not change the one being studied: %+v", a.item())
 	}
-	a.deleteEpisode(current)
+	a.deleteMaterial(current)
 	if a.item() != nil || a.player != nil {
 		t.Fatal("deleting the episode being studied clears the selection")
 	}

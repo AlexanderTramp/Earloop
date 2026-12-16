@@ -17,6 +17,19 @@ import (
 	"earloop/internal/translate"
 )
 
+// translationInputFor builds the translation input for one line of an
+// episode. Production workers snapshot the episode first and call
+// translationInputForSnapshot; this wrapper keeps the tests terse.
+func translationInputFor(ep study.Episode, line translationLine, model string, contextEnabled bool, terms []string) translationInput {
+	return translationInputForSnapshot(snapshotEpisode(ep), line, model, contextEnabled, terms)
+}
+
+// translationNeighbors returns the immediate previous and next English lines
+// of an episode, never jumping across a recognition gap.
+func translationNeighbors(ep study.Episode, index int) (before, after []string) {
+	return snapshotEpisode(ep).neighbors(index)
+}
+
 type translationCall struct {
 	items []translate.Item
 	terms []string

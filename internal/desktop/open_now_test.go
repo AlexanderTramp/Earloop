@@ -102,7 +102,7 @@ func TestAFailedDownloadIsKeptWithItsRetry(t *testing.T) {
 	job := &importJob{show: show, item: item, running: true, cancel: func() {}}
 	a.jobs = []*importJob{job}
 	a.finishJob(job, outcome{}, errors.New("网络连接已断开"))
-	if a.failureOf(downloadKey(show.ID, item.GUID)) == nil || a.taskCount() != 1 {
+	if a.failureOf(downloadKey(show.ID, item.GUID)) == nil || len(a.taskGroups()) != 1 {
 		t.Fatalf("the failure stays until handled: %+v", a.failures)
 	}
 	tt := newTester(a, 1340, 900)
@@ -111,7 +111,7 @@ func TestAFailedDownloadIsKeptWithItsRetry(t *testing.T) {
 		t.Fatalf("the failure shows its reason: %v", tt.Texts())
 	}
 	studyClick(t, tt, fmt.Sprintf("忽略下载失败 %s", item.Title))
-	if len(a.failures) != 0 || a.taskCount() != 0 {
+	if len(a.failures) != 0 || len(a.taskGroups()) != 0 {
 		t.Fatal("dismissing clears it")
 	}
 	tt.Frame()
@@ -170,8 +170,8 @@ func TestFailedStagesOfferTheRecoveryThatFitsThem(t *testing.T) {
 			t.Fatalf("recovery lacks %q: %v", want, tt.Texts())
 		}
 	}
-	if a.taskCount() != 1 || len(a.failures) != 3 {
-		t.Fatalf("one material with three failed stages: %d tasks, %d failures", a.taskCount(), len(a.failures))
+	if len(a.taskGroups()) != 1 || len(a.failures) != 3 {
+		t.Fatalf("one material with three failed stages: %d tasks, %d failures", len(a.taskGroups()), len(a.failures))
 	}
 	for _, f := range a.failures {
 		f.retry()

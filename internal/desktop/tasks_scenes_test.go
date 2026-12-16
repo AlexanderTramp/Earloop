@@ -41,12 +41,12 @@ func TestBackgroundTaskScenesInBothAppearances(t *testing.T) {
 					a.items[0].Episode.Pending = nil
 					a.prefs.CompactSidebar = folded
 					setup(a)
-					a.tasksOpen = a.taskCount() > 0
+					a.tasksOpen = len(a.taskGroups()) > 0
 					tt := newTester(a, size[0], size[1])
 					tt.SetDark(dark)
 					tt.Advance(time.Second)
-					if (name == "done") == (a.taskCount() > 0) {
-						t.Fatalf("%s: tasks = %d", name, a.taskCount())
+					if (name == "done") == (len(a.taskGroups()) > 0) {
+						t.Fatalf("%s: tasks = %d", name, len(a.taskGroups()))
 					}
 					saveScreenshot(t, tt, fmt.Sprintf("tasks-%s-dark%t-folded%t", name, dark, folded), size)
 				}

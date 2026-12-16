@@ -162,29 +162,6 @@ func (g Grade) Passed() bool {
 	})
 }
 
-// RecoveredWords matches positions in the original sentence, including when a
-// word occurs more than once. An extra word does not advance that position.
-func RecoveredWords(before, after Grade) []string {
-	var corrected []string
-	for _, change := range after.Changes {
-		if change.Kind == "extra" {
-			continue
-		}
-		for len(before.Changes) > 0 && before.Changes[0].Kind == "extra" {
-			before.Changes = before.Changes[1:]
-		}
-		if len(before.Changes) == 0 {
-			break
-		}
-		old := before.Changes[0]
-		before.Changes = before.Changes[1:]
-		if change.Kind == "correct" && old.Kind == "missing" && old.Text == change.Text {
-			corrected = append(corrected, change.Text)
-		}
-	}
-	return corrected
-}
-
 // ReviewPrompt resolves the exact span represented by the saved transcript IDs.
 func ReviewPrompt(ep Episode, key ReviewKey, ids []string) (Segment, bool) {
 	if ep.ID != key.EpisodeID || ep.TranscriptVersion != key.Version {

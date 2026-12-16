@@ -370,6 +370,3 @@ func uniqueEvents(events []Event) []Event {
 	}
 	return out
 }
-
-// Compare returns the signed change from last to this as measured.
-func Compare(this, last int) int { return this - last }
