@@ -2,6 +2,43 @@
 
 Earloop uses Go and MyGo's native UI. Read `go.mod` for the pinned framework version; do not introduce web UI. New Go dependencies are allowed when they are the better choice over hand-written code; keep the MyGo version pinned unless the task is to upgrade it.
 
+## 所有 AI 必须遵守的产品设计规范
+
+本规范适用于整个仓库。所有参与 Earloop 设计、开发和审查的 AI 都必须遵守。开始工作前阅读本节，交付前逐项核对本次改动涉及的规则。委派任务时，要求子代理同样遵守。下文的具体界面约定与本节一并执行。
+
+### 一、视觉设计
+
+- 禁止无意义的装饰性小字。
+- 禁止无意义的解释性文案。
+- 禁止在功能界面随意添加宣传口号。
+- 禁止把页面塞得太满。
+- 禁止过度卡片化，避免不必要的容器嵌套。
+- 颜色、阴影、渐变都要有明确用途。
+- 允许高信息密度，但必须有清晰的视觉层级。
+
+### 二、交互设计
+
+- 复杂度留在底层，用户界面尽可能简单。
+- 动画的进入和退出必须保持空间连续性，让用户看得出对象从哪里来、到哪里去。
+- 用户操作后必须立即获得反馈。
+- 二级功能按需展开，避免一次性全部展示。
+- 日常操作保持克制，关键时刻可以有仪式感。
+
+### 三、产品文案
+
+- 说人话，一句话只表达一个意思。
+- 禁止 PRD 腔、工程师腔和咨询报告腔。
+- 不向普通用户解释内部架构和技术实现。
+- 能删掉 30% 的文案，就继续删。
+- 用户要的是结果，后台处理尽量无感。
+
+### 四、产品哲学
+
+- 功能可用只是基本要求。
+- 所有 Demo 尽可能使用真实产品交互。
+- 即使用户一辈子只看一次的首次使用引导（Onboarding），也值得打磨四五个版本。
+- 整个产品必须拥有统一的设计语言。
+
 ## MyGo skills
 
 Skills are installed locally in `.agents/skills/`. Read the matching `SKILL.md` before work and its linked references when relevant.

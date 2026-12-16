@@ -1,0 +1,6 @@
+---
+description: Earloop 全项目开发与产品设计规范
+alwaysApply: true
+---
+
+阅读并遵守仓库根目录的 @AGENTS.md 中的全部指令，包括「所有 AI 必须遵守的产品设计规范」。交付前逐项核对本次改动涉及的规则。
