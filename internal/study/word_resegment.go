@@ -395,9 +395,32 @@ func SentencesFromWords(heard []TimedWord, final bool) (sentences []Segment, res
 			texts = append(texts, tokens[i].text)
 		}
 		a, b := tokens[chunk[0]], tokens[chunk[1]]
-		sentences = append(sentences, Segment{Start: a.start, End: max(b.end, a.start+minSentenceSeconds), Text: strings.Join(texts, " ")})
+		sentences = append(sentences, Segment{Start: a.start, End: max(b.end, a.start+minSentenceSeconds), Text: joinTokens(texts)})
 	}
 	return sentences, restart, held
+}
+
+// joinTokens joins recognised word tokens: Latin words keep a space, while
+// Chinese words and punctuation are written together without one.
+func joinTokens(words []string) string {
+	var b strings.Builder
+	for i, word := range words {
+		if i > 0 && needsTokenSpace(words[i-1], word) {
+			b.WriteByte(' ')
+		}
+		b.WriteString(word)
+	}
+	return b.String()
+}
+
+func needsTokenSpace(left, right string) bool {
+	l, _ := utf8.DecodeLastRuneInString(left)
+	r, _ := utf8.DecodeRuneInString(right)
+	return !isCJK(l) && !isCJK(r)
+}
+
+func isCJK(r rune) bool {
+	return unicode.Is(unicode.Han, r) || strings.ContainsRune("，。！？；：、（）【】《》「」『』…—“”‘’", r)
 }
 
 // FormatSRT writes segments as an SRT file.

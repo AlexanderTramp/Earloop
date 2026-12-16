@@ -36,7 +36,7 @@ func TestLongRecordingOpensWithItsFirstSentences(t *testing.T) {
 	if texts(ep) != "First.|Second." {
 		t.Fatalf("a sentence cut off by the end of the piece must wait for the next one: %s", texts(ep))
 	}
-	want := study.Pending{Done: 55, Total: 90, Language: "en"}
+	want := study.Pending{Done: 55, Total: 90, Language: "auto"}
 	if ep.Pending == nil || !reflect.DeepEqual(*ep.Pending, want) || ep.TranscriptVersion != study.RecognizedVersion(ep.ID) {
 		t.Fatalf("pending = %+v, version %q", ep.Pending, ep.TranscriptVersion)
 	}

@@ -164,6 +164,9 @@ func (a *app) subtitleFixEntry(c *ui.Context) {
 	}
 	menu.Children(func() { icon(c, "more", 16) })
 	menu.PopoverMenuButton(func(m *ui.Menu) {
+		if m.Item("重新转写字幕").Chosen() {
+			a.retr.open = true
+		}
 		if m.Item("纠正整集断句").Chosen() {
 			a.resetSegmentation()
 			a.subtitleFixOpen = true

@@ -40,6 +40,7 @@ func newImportTestApp(t *testing.T, srv *httptest.Server) *app {
 	t.Cleanup(func() { s.Close() })
 	a := &app{store: s, current: -1, bookmarks: map[string]bool{}, dataDir: t.TempDir(), resolver: source.Resolver{HTTP: srv.Client(), AppleLookup: srv.URL + "/lookup"}}
 	t.Cleanup(a.close)
+	t.Cleanup(a.diagFlush)
 	return a
 }
 

@@ -141,3 +141,16 @@ func TestSentencesFromWordsHoldsBackAnUnfinishedTail(t *testing.T) {
 		t.Fatalf("%+v", got)
 	}
 }
+
+func TestSentencesFromWordsJoinsChineseWithoutSpaces(t *testing.T) {
+	words := []TimedWord{
+		{Text: "你好", Start: 0, End: .5},
+		{Text: "，", Start: .5, End: .6},
+		{Text: "世界", Start: .6, End: 1},
+		{Text: "。", Start: 1, End: 1.1},
+	}
+	got, _, _ := SentencesFromWords(words, true)
+	if len(got) != 1 || got[0].Text != "你好，世界。" {
+		t.Fatalf("Chinese words were not joined without spaces: %+v", got)
+	}
+}

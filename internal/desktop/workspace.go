@@ -42,6 +42,7 @@ func (a *app) view(c *ui.Context) {
 		a.appearanceWaveOverlay(c)
 		a.componentAskModal(c)
 		a.setupOverlay(c)
+		a.diagnosisView(c)
 		if !a.review.open && a.page == pageStudy {
 			shadowFireworks(c, a.celebration)
 		}

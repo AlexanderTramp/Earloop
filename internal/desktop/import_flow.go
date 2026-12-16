@@ -96,18 +96,25 @@ func (a *app) runImport(status string, work func(ctx context.Context, report fun
 	a.importing, a.importStatus, a.importCancel = true, status, cancel
 	// Workers read this copy, so changing settings mid-import cannot race.
 	ctx = withPrefs(ctx, a.prefs)
+	diagID := a.diagHookStart(diagHookRunKind(status), diagHookRunSource(status))
+	a.diagHookRemember(diagID, "import")
+	ctx = a.diagDownloadContext(ctx, diagID)
+	a.diagHookStep(diagID, diagHookStagePrepare, "running", "", "", "")
 	var out outcome
 	var err error
+	tracker := &diagStageTracker{}
 	a.background(func() {
 		defer cancel()
 		report := a.progressReporter(func(text string) {
 			if a.importing {
 				a.importStatus = text
 			}
+			tracker.step(a, diagID, text)
 		})
 		out, err = work(ctx, report)
 	}, func() {
 		a.importing, a.importStatus, a.importCancel = false, "", nil
+		a.diagHookFinishRun(diagID, err)
 		switch {
 		case errors.Is(err, errNoSelection):
 		case errors.Is(err, context.Canceled):
@@ -564,7 +571,7 @@ func (a *app) workPathsWithCover(ctx context.Context, report func(string), paths
 	}
 	for _, media := range pairing.Unpaired {
 		name := filepath.Base(media)
-		found, err := a.findSubtitles(ctx, report, media, name, transcribe.Language(name), askUser)
+		found, err := a.findSubtitles(ctx, report, media, name, transcribe.Auto, askUser)
 		if err == nil {
 			var ep study.Episode
 			if ep, err = a.episodeWith(media, "", "本地文件", found); err == nil {
@@ -726,7 +733,7 @@ func (a *app) workAudio(ctx context.Context, report func(string), resolved sourc
 	if title == "" {
 		title = filepath.Base(path)
 	}
-	found, err := a.findSubtitles(ctx, report, path, title, transcribe.Language(title), true)
+	found, err := a.findSubtitles(ctx, report, path, title, transcribe.Auto, true)
 	if err != nil {
 		return outcome{}, err
 	}
@@ -820,7 +827,7 @@ func (a *app) fetchPodcastEpisode(ctx context.Context, report func(string), show
 			// The file is not whole, so how long it is has to be told.
 			ctx = withMediaTotal(ctx, a.mediaTotalOf(ctx, *rest, item))
 		}
-		if found, err = a.findSubtitles(ctx, report, path, item.Title, transcribe.Language(item.Title, show.Title, item.Description), false); err != nil {
+		if found, err = a.findSubtitles(ctx, report, path, item.Title, transcribe.Auto, false); err != nil {
 			return study.Episode{}, nil, err
 		}
 	}

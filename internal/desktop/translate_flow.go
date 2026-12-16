@@ -159,6 +159,9 @@ func (a *app) pauseTranslation(episodeID string) {
 		a.tr.paused = map[string]bool{}
 	}
 	a.tr.paused[episodeID] = true
+	if opID := a.diagTaskID("translate:" + episodeID); opID != "" {
+		a.diagHookStep(opID, diagHookStagePause, "ok", "", "", "")
+	}
 	if a.translationIntent(episodeID) == intentFull {
 		a.setTranslationIntent(episodeID, intentPaused)
 	}
@@ -204,6 +207,9 @@ func (a *app) queueTranslation(episodeID string) {
 		a.tr.again = true
 		return
 	}
+	opID := a.diagHookStart("sub", diagHookSourceTranslate)
+	a.diagHookRemember(opID, "translate:"+episodeID, episodeID)
+	a.diagHookStep(opID, diagHookStageQueued, "waiting", "", "", "")
 	a.tr.queue = append(a.tr.queue, episodeID)
 	a.translateNext()
 }
@@ -255,10 +261,16 @@ func (a *app) translateEpisode(id string) {
 		return
 	}
 	ep := item.Episode
+	opID := a.diagTaskID("translate:" + id)
+	if opID == "" {
+		opID = a.diagHookStart("sub", diagHookSourceTranslate)
+		a.diagHookRemember(opID, "translate:"+id, id)
+	}
 	replace := a.tr.replace[id]
 	lines := translationLines(ep, replace)
 	if len(lines) == 0 {
 		delete(a.tr.replace, id)
+		a.diagHookStep(opID, diagHookStageDone, "ok", "", "", "")
 		return
 	}
 	translator, label, setupErr := a.translatorFor()
@@ -272,6 +284,8 @@ func (a *app) translateEpisode(id string) {
 		}
 		if !useBundled {
 			message := a.offlineModelMissing(setupErr)
+			a.diagHookStep(opID, "翻译失败", "failed", diagHookCodeTrFail, diagHookDepTranslate, "")
+			a.diagHookRemember(opID, id, "translate:"+id)
 			a.reportError(message)
 			a.noteFailure(failureKey{taskTranslate, id}, message, func() { a.askOfflineModel(func() { a.translateFull(id) }) })
 			return
@@ -279,7 +293,8 @@ func (a *app) translateEpisode(id string) {
 		label = "离线翻译"
 	}
 	a.clearFailure(failureKey{taskTranslate, id})
-	ctx, cancel := context.WithCancel(context.Background())
+	a.diagHookStep(opID, diagHookStageTranslate, "running", "", "", "")
+	ctx, cancel := context.WithCancel(diagHookWithOp(context.Background(), opID))
 	a.tr.running, a.tr.loading, a.tr.episode, a.tr.done, a.tr.total, a.tr.cancel, a.tr.provider = true, useBundled, id, 0, len(lines), cancel, label
 	version := ep.TranscriptVersion
 	focus := a.currentFocus()
@@ -367,13 +382,21 @@ func (a *app) translateEpisode(id string) {
 		switch {
 		case err == nil:
 			delete(a.tr.replace, id)
+			a.diagHookStep(opID, diagHookStageDone, "ok", "", "", "")
 		case errors.Is(err, context.Canceled):
 			// Stopped by the learner or by the app closing; nothing failed.
+			if a.tr.paused[id] {
+				a.diagHookStep(opID, diagHookStagePause, "ok", "", "", "")
+			} else {
+				a.diagHookStep(opID, diagHookStageCancelled, "cancelled", "", "", "")
+			}
 		default:
+			a.diagHookStep(opID, "翻译失败", "failed", diagHookCodeTrFail, diagHookDepTranslate, "")
 			message := fmt.Sprintf("中文翻译中断（%s）：%s", label, err.Error())
 			a.reportError(message)
 			a.noteFailure(failureKey{taskTranslate, id}, err.Error(), func() { a.translateFull(id) })
 		}
+		a.diagHookRemember(opID, id, "translate:"+id)
 		if again {
 			a.queueTranslation(id)
 		}

@@ -63,6 +63,7 @@ type narrationEntry struct {
 	done, total int
 	request     int
 	failure     string
+	diagID      string
 }
 
 // narrationDirectory is where synthesized audio and its cached parts live.
@@ -96,7 +97,10 @@ func (a *app) startNarrationVoice(id string, d document.Document, voice string) 
 		}
 	}
 	n.request++
-	entry := &narrationEntry{doc: d, title: d.Title, voice: voice, total: len(d.Sentences), request: n.request}
+	diagID := a.diagHookStart("other", diagHookSourceNarration)
+	a.diagHookRemember(diagID, "narration:"+id, fmt.Sprintf("narration:%s:%d", id, n.request), id)
+	a.diagHookStep(diagID, diagHookStageQueued, "waiting", "", "", "")
+	entry := &narrationEntry{doc: d, title: d.Title, voice: voice, total: len(d.Sentences), request: n.request, diagID: diagID}
 	n.entries[id] = entry
 	n.order = append(n.order, id)
 	n.queue = append(n.queue, id)
@@ -132,6 +136,12 @@ func (a *app) startNarrationWork(id string, entry *narrationEntry) {
 	voice := entry.voice
 	dir := narrationDirectory(a.dataDir)
 	n.running, n.active, n.activeRequest, n.cancel = true, id, request, cancel
+	opID := entry.diagID
+	if opID == "" {
+		opID = a.diagTaskID("narration:" + id)
+	}
+	a.diagHookStep(opID, diagHookStagePrepare, "running", "", "", "")
+	ctx = diagHookWithOp(ctx, opID)
 	entry.status = "准备中"
 	var ep study.Episode
 	var err error
@@ -241,6 +251,18 @@ func (a *app) finishNarration(id string, request int, ep study.Episode, err erro
 	}
 	entry := n.entries[id]
 	current := entry != nil && entry.request == request
+	opID := a.diagTaskID(fmt.Sprintf("narration:%s:%d", id, request))
+	if opID != "" {
+		switch {
+		case err == nil:
+			a.diagHookStep(opID, diagHookStageDone, "ok", "", "", "")
+		case errors.Is(err, context.Canceled):
+			a.diagHookStep(opID, diagHookStageCancelled, "cancelled", "", "", "")
+		default:
+			a.diagHookStep(opID, "合成失败", "failed", diagHookCodeDlFail, diagHookDepNarration, "")
+		}
+		a.diagHookRemember(opID, id, "narration:"+id)
+	}
 	switch {
 	case a.closed:
 		// The app is closing; a worker that was still running leaves nothing
@@ -288,10 +310,18 @@ func (a *app) cancelNarration(id string) {
 		if n.cancel != nil {
 			n.cancel()
 		}
+		for _, entry := range n.entries {
+			if entry.diagID != "" {
+				a.diagHookStep(entry.diagID, diagHookStageCancelled, "cancelled", "", "", "")
+			}
+		}
 		n.entries, n.order, n.queue = nil, nil, nil
 		return
 	}
-	if _, ok := n.entries[id]; ok {
+	if entry, ok := n.entries[id]; ok {
+		if entry.diagID != "" {
+			a.diagHookStep(entry.diagID, diagHookStageCancelled, "cancelled", "", "", "")
+		}
 		delete(n.entries, id)
 		n.order = removeNarrationID(n.order, id)
 		n.queue = removeNarrationID(n.queue, id)

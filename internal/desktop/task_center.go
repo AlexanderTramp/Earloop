@@ -105,7 +105,7 @@ func (a *app) taskStageView(c *ui.Context, g taskGroup, s taskStage) {
 			progressBar(c, float32(s.fraction))
 		}
 		_, system := source.BrowserAccessSettingsURL(s.detail)
-		if len(s.extras) > 0 || system {
+		if len(s.extras) > 0 || system || s.state == taskFailed {
 			ui.Row(c).FillWidth().Gap(space1).Wrap().Children(func() {
 				for i, extra := range s.extras {
 					button(c, fmt.Sprintf("%s-extra-%d", key, i), extra.label, "", groupedButton).Height(28).Padding(0, space2).OnClick(func() {
@@ -116,6 +116,11 @@ func (a *app) taskStageView(c *ui.Context, g taskGroup, s taskStage) {
 				if system {
 					button(c, key+"-system-settings", browserAccessLabel, "settings", groupedButton).Height(28).Padding(0, space2).OnClick(func() {
 						a.openBrowserAccessSettings(c, s.detail)
+					})
+				}
+				if s.state == taskFailed {
+					button(c, key+"-diagnosis", "问题诊断", "", groupedButton).Height(28).Padding(0, space2).OnClick(func() {
+						a.diagTaskDiagnosis(s.kind, g.key)
 					})
 				}
 			})

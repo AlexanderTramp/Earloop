@@ -32,6 +32,8 @@ type importJob struct {
 	running    bool
 	cancelling bool
 	cancel     context.CancelFunc
+	// diagID is the diagnostic operation of this download attempt.
+	diagID string
 }
 
 // jobFor returns the job importing an episode, or nil.
@@ -64,7 +66,9 @@ func (a *app) enqueueImport(show library.Show, item library.ShowItem) {
 		}
 	}
 	a.clearFailure(downloadKey(show.ID, item.GUID))
-	a.jobs = append(a.jobs, &importJob{show: show, item: item, status: "排队中", open: a.opening.matches(show, item)})
+	id := a.diagHookStart("download", diagHookDownloadSource(item))
+	a.diagHookRemember(id, "job:"+show.ID+"|"+item.GUID, show.ID+"|"+item.GUID)
+	a.jobs = append(a.jobs, &importJob{show: show, item: item, status: "排队中", open: a.opening.matches(show, item), diagID: id})
 	a.pumpJobs()
 }
 
@@ -111,6 +115,10 @@ func (a *app) visibleImportCount() int {
 
 func (a *app) startJob(j *importJob) {
 	ctx, cancel := context.WithCancel(withPrefs(context.Background(), a.prefs))
+	if j.diagID != "" {
+		a.diagHookStep(j.diagID, diagHookStagePrepare, "running", "", "", "")
+		ctx = a.diagDownloadContext(ctx, j.diagID)
+	}
 	j.running, j.cancel, j.status = true, cancel, "准备中…"
 	report := a.jobReporter(j)
 	var out outcome
@@ -124,6 +132,8 @@ func (a *app) startJob(j *importJob) {
 // jobReporter returns the progress callback of a job: throttled, and applied
 // on the UI thread.
 func (a *app) jobReporter(j *importJob) func(string) {
+	id := j.diagID
+	tracker := &diagStageTracker{}
 	return a.progressReporter(func(text string) {
 		if j.cancelling {
 			return
@@ -131,6 +141,7 @@ func (a *app) jobReporter(j *importJob) func(string) {
 		j.status = text
 		j.fraction = max(j.fraction, jobFraction(text))
 		j.known = j.known || progressReported(text)
+		tracker.step(a, id, text)
 	})
 }
 
@@ -139,6 +150,7 @@ func (a *app) jobReporter(j *importJob) func(string) {
 // asked from (see opening); otherwise it is added to the library and nothing
 // else changes, whatever is playing or open.
 func (a *app) finishJob(j *importJob, out outcome, err error) {
+	a.diagHookFinishJob(j, err)
 	a.removeJob(j)
 	title := j.item.Title
 	wanted := a.wanted(j)
@@ -206,8 +218,10 @@ func (a *app) cancelJob(j *importJob) {
 	a.clearOpening(j)
 	if j.running {
 		j.cancelling = true
+		a.diagHookFinishJob(j, context.Canceled)
 		j.cancel()
 	} else {
+		a.diagHookFinishJob(j, context.Canceled)
 		a.removeJob(j)
 	}
 	a.notice = "已取消准备《" + j.item.Title + "》。"

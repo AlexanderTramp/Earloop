@@ -230,3 +230,27 @@ printf '1\n00:00:00,000 --> 00:00:01,000\nargs:%s\n' "$args" > "$out.srt"
 		t.Fatalf("%q, %v", srt, err)
 	}
 }
+
+func TestStepUsesAutoLanguageAndOnlyTheChosenPrompt(t *testing.T) {
+	const crisp = `
+for a in "$@"; do args="$args $a"; done
+while [ $# -gt 0 ]; do case "$1" in -of) out="$2";; esac; shift; done
+printf '1\n00:00:00,000 --> 00:00:01,000\nargs:%s\n' "$args" > "$out.srt"
+`
+	e := Engine{FFmpeg: script(t, fakeFFmpeg), CrispASR: script(t, crisp), Model: "m.bin", Language: Auto}
+	srt, _, _, err := e.Step(context.Background(), "in.mp3", 0, 90, func(string, int) {})
+	if err != nil || !strings.Contains(string(srt), "-l auto") || strings.Contains(string(srt), "--prompt") {
+		t.Fatalf("auto: %q, %v", srt, err)
+	}
+	e.Language = "en"
+	srt, _, _, err = e.Step(context.Background(), "in.mp3", 0, 90, func(string, int) {})
+	if err != nil || !strings.Contains(string(srt), "-l en") || strings.Contains(string(srt), "--prompt") {
+		t.Fatalf("explicit English must not send a prompt: %q, %v", srt, err)
+	}
+	e.Language = "zh"
+	e.Prompt = "以下是普通话的句子。"
+	srt, _, _, err = e.Step(context.Background(), "in.mp3", 0, 90, func(string, int) {})
+	if err != nil || !strings.Contains(string(srt), "-l zh") || !strings.Contains(string(srt), "--prompt") {
+		t.Fatalf("explicit Chinese with prompt: %q, %v", srt, err)
+	}
+}

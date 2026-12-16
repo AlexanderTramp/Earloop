@@ -23,6 +23,7 @@ func (a *app) openMedia(item *library.Item) {
 		return
 	}
 	if !playback.Streamed(item.Episode.MediaPath) {
+		a.diagHookPlayFail(diagHookCodePlayOpen, diagHookDepMedia)
 		a.reportError("媒体打开失败：" + err.Error())
 		return
 	}
@@ -32,6 +33,7 @@ func (a *app) openMedia(item *library.Item) {
 // attachPlayer makes player the open episode's player, paused at the place
 // the session left off.
 func (a *app) attachPlayer(player *playback.Player, item *library.Item) {
+	a.diagHooks.forgetPlay()
 	a.player = player
 	a.player.Pause()
 	a.playerOpened = time.Now()
@@ -61,11 +63,13 @@ func (a *app) openConvertedAudio(ep study.Episode, opened error) {
 			return // the viewer moved on; the copy is kept for next time
 		}
 		if err != nil {
+			a.diagHookPlayFail(diagHookCodePlayFail, diagHookDepMedia)
 			a.reportError("媒体打开失败：" + opened.Error() + "；" + err.Error())
 			return
 		}
 		player, err := playback.Open(copyPath)
 		if err != nil {
+			a.diagHookPlayFail(diagHookCodePlayOpen, diagHookDepMedia)
 			a.reportError("媒体打开失败：" + err.Error())
 			return
 		}

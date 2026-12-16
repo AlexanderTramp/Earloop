@@ -18,6 +18,7 @@ type wordAudio struct {
 	// loading is true while the voice or clip is prepared, before it plays.
 	loading bool
 	cancel  context.CancelFunc
+	trace   *diagSpeechTrace
 }
 
 // wordAudioState is the loading and playing state of one audio button.
@@ -41,26 +42,34 @@ func (a *app) loadingWordAudio(id string, sentence bool) bool {
 
 func (a *app) stopWordAudio() {
 	if audio := a.lookup.audio; audio != nil {
+		audio.trace.stop()
 		audio.cancel()
 		a.lookup.audio = nil
 	}
 }
 
 func (a *app) startWordAudio(id string, sentence bool, play func(context.Context, func()) error) {
-	a.startAudio(id, sentence, true, play)
+	a.startAudioSource(id, sentence, true, diagSpeechSourceWord, play)
 }
 
 // startPhraseAudio plays a phrase without touching the episode: the video or
 // audio that is playing goes on, unlike the word book, where a word is heard
 // instead of the sentence.
 func (a *app) startPhraseAudio(id string, play func(context.Context, func()) error) {
-	a.startAudio(id, false, false, play)
+	a.startAudioSource(id, false, false, diagSpeechSourcePhrase, play)
 }
 
 // startAudio plays one word, phrase or sentence. play calls started when the
 // audio actually begins; until then the button shows a spinner instead of a
 // stop control.
 func (a *app) startAudio(id string, sentence, pause bool, play func(context.Context, func()) error) {
+	a.startAudioSource(id, sentence, pause, "", play)
+}
+
+// startAudioSource starts one word, phrase or sentence attempt. A known source
+// opens a play operation in the local diagnostic journal; direct callers
+// outside these three paths keep no diagnostic record.
+func (a *app) startAudioSource(id string, sentence, pause bool, source string, play func(context.Context, func()) error) {
 	if a.playingWordAudio(id, sentence) || a.loadingWordAudio(id, sentence) {
 		a.stopWordAudio()
 		return
@@ -72,8 +81,12 @@ func (a *app) startAudio(id string, sentence, pause bool, play func(context.Cont
 			a.player.Pause()
 		}
 	}
-	ctx, cancel := context.WithCancel(context.Background())
-	audio := &wordAudio{id: id, sentence: sentence, page: a.page, loading: true, cancel: cancel}
+	var trace *diagSpeechTrace
+	if source != "" {
+		trace = newDiagSpeechTrace(a, a.diagHookStart("play", source))
+	}
+	ctx, cancel := context.WithCancel(diagSpeechWithTrace(context.Background(), trace))
+	audio := &wordAudio{id: id, sentence: sentence, page: a.page, loading: true, cancel: cancel, trace: trace}
 	a.lookup.audio = audio
 	var err error
 	a.background(func() {
@@ -86,6 +99,7 @@ func (a *app) startAudio(id string, sentence, pause bool, play func(context.Cont
 			})
 		})
 	}, func() {
+		trace.finish(err)
 		if a.lookup.audio != audio {
 			return
 		}
@@ -115,11 +129,12 @@ func (a *app) speechPlayer(word bool) func(context.Context, string, func()) erro
 			if err != nil {
 				return err
 			}
-			return playback.PlaySound(ctx, sound, started)
+			return playback.PlaySound(diagSpeechWithProgress(ctx), sound, diagSpeechPlayStarted(ctx, started))
 		}
 	}
 	if local := a.speak; local != nil {
 		return func(ctx context.Context, text string, started func()) error {
+			diagSpeechTraceFrom(ctx).noteLocalCall()
 			if started != nil {
 				started()
 			}
@@ -131,7 +146,7 @@ func (a *app) speechPlayer(word bool) func(context.Context, string, func()) erro
 
 func (a *app) speakWord(id, text string) {
 	if voice := a.speechPlayer(true); voice != nil {
-		a.startWordAudio(id, false, func(ctx context.Context, started func()) error {
+		a.startAudioSource(id, false, true, diagSpeechSourceWord, func(ctx context.Context, started func()) error {
 			return voice(ctx, text, started)
 		})
 	}
@@ -141,7 +156,7 @@ func (a *app) speakWord(id, text string) {
 // of it: the word is heard, the episode goes on.
 func (a *app) speakWordOver(id, text string) {
 	if voice := a.speechPlayer(true); voice != nil {
-		a.startAudio(id, false, false, func(ctx context.Context, started func()) error {
+		a.startAudioSource(id, false, false, diagSpeechSourceWord, func(ctx context.Context, started func()) error {
 			return voice(ctx, text, started)
 		})
 	}
@@ -178,7 +193,7 @@ func (a *app) playSavedSentenceAudio(word wordbook.Word, index int) {
 		}
 	}
 	voice := a.reviewVoice()
-	a.startAudio(word.ID, true, false, func(ctx context.Context, started func()) error {
+	a.startAudioSource(word.ID, true, false, diagSpeechSourceSentence, func(ctx context.Context, started func()) error {
 		return a.playEpisodeClip(ctx, episode, start, end, word.Sentence, voice, started)
 	})
 }
@@ -187,6 +202,8 @@ func (a *app) playSavedSentenceAudio(word wordbook.Word, index int) {
 // voice when the media or its timestamps are gone. It never touches the player
 // that is playing now; the caller decides whether the episode pauses.
 func (a *app) playEpisodeClip(ctx context.Context, episode study.Episode, start, end float64, text string, voice func(context.Context, string, func()) error, started func()) error {
+	trace := diagSpeechTraceFrom(ctx)
+	trace.noteClipPhase()
 	info, err := os.Stat(episode.MediaPath)
 	if err != nil || info.IsDir() || start < 0 || end <= start ||
 		episode.MediaModified != 0 && (info.Size() != episode.MediaSize || info.ModTime().UnixNano() != episode.MediaModified) {
@@ -199,5 +216,6 @@ func (a *app) playEpisodeClip(ctx context.Context, episode study.Episode, start,
 	if err != nil {
 		return err
 	}
-	return playback.PlayAudioClip(ctx, ffmpeg, episode.MediaPath, seconds(start), seconds(end), started)
+	trace.noteOriginalClip()
+	return playback.PlayAudioClip(diagSpeechWithProgress(ctx), ffmpeg, episode.MediaPath, seconds(start), seconds(end), diagSpeechPlayStarted(ctx, started))
 }

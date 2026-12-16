@@ -51,8 +51,9 @@ func DownloadHead(ctx context.Context, client *http.Client, rawURL, dir string, 
 		return Partial{Path: path, Complete: true}, err
 	}
 	if err := os.MkdirAll(dir, 0700); err != nil {
-		return Partial{}, err
+		return Partial{}, downloadErr(DownloadOpMkdir, err)
 	}
+	emitDownloadEvent(ctx, DownloadPhaseDirectory, nil)
 	name := unsafeName.ReplaceAllString(mediaName(rawURL), "_")
 	prefix := study.Digest([]byte(normalizeURL(rawURL)))[:10] + "-"
 	if existing, _ := filepath.Glob(filepath.Join(dir, prefix+"*")); len(existing) > 0 {
@@ -92,7 +93,7 @@ func DownloadHead(ctx context.Context, client *http.Client, rawURL, dir string, 
 	}
 	info, err := os.Stat(headPath)
 	if err != nil {
-		return Partial{}, err
+		return Partial{}, downloadErr(DownloadOpStat, err)
 	}
 	return Partial{Path: headPath, Size: info.Size(), Total: total, URL: resp.Request.URL.String(), Final: final}, nil
 }
@@ -115,17 +116,22 @@ func (p Partial) Finish(ctx context.Context, client *http.Client, progress func(
 	}
 	part, err := os.OpenFile(p.Final+".part", os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0600)
 	if err != nil {
-		return "", err
+		return "", downloadErr(DownloadOpCreate, err)
 	}
 	defer os.Remove(p.Final + ".part")
+	emitDownloadEvent(ctx, DownloadPhaseFile, nil)
 	err = copyHead(part, p.Path)
 	if err == nil {
-		_, err = io.Copy(part, io.LimitReader(&progressReader{r: resp.Body, done: p.Size, total: p.Total, fn: progress}, maxMediaBytes))
+		err = copyDownload(part, io.LimitReader(&progressReader{r: resp.Body, done: p.Size, total: p.Total, fn: progress}, maxMediaBytes), DownloadOpReceive, func() {
+			emitDownloadEvent(ctx, DownloadPhaseReceive, nil)
+		})
 	}
-	if closeErr := part.Close(); err == nil {
-		err = closeErr
+	closeErr := part.Close()
+	if err == nil && closeErr != nil {
+		err = downloadErr(DownloadOpClose, closeErr)
 	}
 	if err == nil {
+		emitDownloadEvent(ctx, DownloadPhaseClose, nil)
 		err = ctx.Err()
 	}
 	if err != nil {
@@ -134,17 +140,20 @@ func (p Partial) Finish(ctx context.Context, client *http.Client, progress func(
 	if info, statErr := os.Stat(p.Final + ".part"); statErr != nil || info.Size() != p.Total {
 		return "", errors.New("下载的文件不完整")
 	}
-	return p.Final, os.Rename(p.Final+".part", p.Final)
+	if err := os.Rename(p.Final+".part", p.Final); err != nil {
+		return p.Final, downloadErr(DownloadOpRename, err)
+	}
+	emitDownloadEvent(ctx, DownloadPhaseSaved, nil)
+	return p.Final, nil
 }
 
 func copyHead(dst io.Writer, path string) error {
 	in, err := os.Open(path)
 	if err != nil {
-		return err
+		return downloadErr(DownloadOpRead, err)
 	}
 	defer in.Close()
-	_, err = io.Copy(dst, in)
-	return err
+	return copyDownload(dst, in, DownloadOpRead, nil)
 }
 
 // getRange is get with a Range header.

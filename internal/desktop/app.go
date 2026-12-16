@@ -47,6 +47,11 @@ type app struct {
 	// are retried or dismissed; tasksOpen shows the task centre.
 	failures  []taskFailure
 	tasksOpen bool
+	// diag keeps the local diagnostic operation summaries and the 60-second
+	// reproduction window, with the diagnosis panel's state.
+	diag diagnosticState
+	// diagHooks maps task keys to recorded operations for the diagnosis views.
+	diagHooks diagHookState
 	// accessResetting is set while the grants of a browser are being cleared.
 	accessResetting bool
 	// componentAsk is the large component the learner is asked to fetch, or
@@ -142,6 +147,7 @@ type app struct {
 	review            reviewState
 	practice          practiceState
 	segmentation      segmentationState
+	retr              retranscribeState
 	settingsTab       settingsTab
 	dataDir           string
 	// configBase is the user's config directory, where the choice of the data
@@ -440,6 +446,9 @@ func (a *app) close() {
 		a.player.Close()
 		a.player = nil
 	}
+	a.diagHooks.stop()
+	a.diagStop()
+	a.diagFlush()
 }
 
 func (a *app) selectEpisode(i int) {
@@ -454,6 +463,7 @@ func (a *app) selectEpisode(i int) {
 	a.practice = practiceState{}
 	a.listening.hideRevealedAnswers()
 	a.media = mediaUsable
+	a.diagHooks.forgetPlay()
 	if a.player != nil {
 		a.player.Close()
 		a.player = nil
@@ -505,6 +515,7 @@ func (a *app) seek(i int, play bool) {
 	}
 	a.stopAfterCaption = false
 	a.practice.Finished, a.practice.RoundEnd = false, false
+	a.diagHookResetPlaySample()
 	if play {
 		a.stopWordAudio()
 	}
@@ -570,6 +581,7 @@ func (a *app) tick(c *ui.Context) {
 		if err := p.Err(); err != nil {
 			message = "媒体加载失败：" + err.Error()
 		}
+		a.diagHookPlayFail(diagHookCodePlayOpen, diagHookDepMedia)
 		a.reportError(message)
 		p.Close()
 		a.player = nil
@@ -592,9 +604,12 @@ func (a *app) tick(c *ui.Context) {
 	}
 	blind := a.blindListeningActive()
 	passage := a.shadow.runningPassage()
+	ended := false
 	if !passage && p.Ended() {
+		ended = true
 		a.stopRoundPlayback(p.Position().Seconds(), true)
 	}
+	a.diagHookSamplePlayback(p, item, ended)
 	if !passage && p.Ready() && p.Playing() && time.Now().After(a.seekSettles) {
 		pos := p.Position().Seconds()
 		a.stopRoundPlayback(pos, false)

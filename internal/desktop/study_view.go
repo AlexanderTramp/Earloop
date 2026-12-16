@@ -154,6 +154,7 @@ func (a *app) studyPage(c *ui.Context) {
 	a.watchTranslationNeed()
 	a.studyBody(c)
 	a.subtitleFixModal(c)
+	a.retranscribeModal(c)
 	a.boundaryFixModal(c)
 }
 
@@ -173,6 +174,7 @@ func (a *app) studyHeader(c *ui.Context) {
 				a.episodeStarRow(c, "study-stars", ep.ID, 14)
 			})
 		})
+		a.studyMoreMenu(c)
 		if isEnglish(ep) {
 			a.modeSwitch(c)
 		}
@@ -774,6 +776,7 @@ func (a *app) updateAudioSeek(c *ui.Context, slider ui.Element, pos float64, cha
 		a.finishAudioSeek(false)
 	case pressed && button == 0:
 		if a.audioSeek.player == nil {
+			a.diagHookResetPlaySample()
 			a.audioSeek = audioSeekDrag{player: a.player, resume: a.player.Playing()}
 			a.player.Pause()
 		}
@@ -790,6 +793,7 @@ func (a *app) updateAudioSeek(c *ui.Context, slider ui.Element, pos float64, cha
 func (a *app) finishAudioSeek(commit bool) {
 	drag := a.audioSeek
 	a.audioSeek = audioSeekDrag{}
+	a.diagHookResetPlaySample()
 	if drag.player == nil || drag.player != a.player {
 		return
 	}
@@ -842,6 +846,7 @@ func (a *app) loopButton(c *ui.Context) {
 		}
 		if loop.Clicked() {
 			a.listening.BlindLoop = !a.listening.BlindLoop
+			a.diagHookResetPlaySample()
 		}
 		return
 	}
@@ -851,6 +856,7 @@ func (a *app) loopButton(c *ui.Context) {
 	}
 	if loop.Clicked() {
 		item.Session.Loop = !item.Session.Loop
+		a.diagHookResetPlaySample()
 		if item.Session.Loop {
 			a.clearRange()
 		}
@@ -867,15 +873,19 @@ func groupDivider(c *ui.Context, key string) {
 func (a *app) togglePlay() {
 	a.stopWordAudio()
 	p, item := a.player, a.item()
+	if p != nil && item != nil && a.media == mediaUsable && p.Ready() && p.Playing() {
+		a.diagHookPlayPause()
+		p.Pause()
+		return
+	}
+	id := a.diagHookPlayClick()
 	if p == nil || item == nil || a.media != mediaUsable {
+		a.diagHookPlayFail(diagHookCodePlayFail, diagHookDepDisk)
 		return
 	}
 	if !p.Ready() {
+		a.diagHookPlayWait(id)
 		a.playWhenReady = true
-		return
-	}
-	if p.Playing() {
-		p.Pause()
 		return
 	}
 	s := a.segment()
@@ -981,6 +991,7 @@ func (a *app) seekToPosition(pos float64) {
 	if item == nil || len(item.Episode.Segments) == 0 || a.player == nil {
 		return
 	}
+	a.diagHookResetPlaySample()
 	i := study.SegmentAt(item.Episode.Segments, pos)
 	if a.blindListeningActive() || item.Session.Mode != study.Watch || item.Session.Loop {
 		a.seek(i, false)

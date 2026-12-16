@@ -82,7 +82,8 @@ func pickSubtitleStream(listing string) int {
 // Engine transcribes speech to SRT.
 type Engine struct {
 	FFmpeg, CrispASR, Model string
-	// Language is the spoken language code, such as "en".
+	// Language is the spoken language code, such as "en", or Auto to detect it
+	// from the audio. Empty means English.
 	Language string
 	// Prompt is optional text that steers the recogniser, such as the
 	// script to write Chinese in.

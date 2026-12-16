@@ -66,6 +66,11 @@ func (a *app) dataSettings(c *ui.Context) {
 				}
 			})
 		}
+		settingRow(c, "问题诊断", "", func() {
+			if button(c, "open-diagnosis", "打开问题诊断", "info", secondaryButton).Clicked() {
+				a.openDiagnosis("", "")
+			}
+		})
 	})
 	a.resetSettings(c)
 }

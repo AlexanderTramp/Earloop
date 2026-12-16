@@ -124,14 +124,19 @@ func (a *app) queueRest(episodeID, rawURL string, partial *source.Partial) {
 		return
 	}
 	startPath := item.Episode.MediaPath
-	ctx, cancel := context.WithCancel(withPrefs(context.Background(), a.prefs))
+	diagID := a.diagHookStart("download", diagHookSourcePodcast)
+	a.diagHookRemember(diagID, "media:"+episodeID, episodeID)
+	a.diagHookStep(diagID, diagHookStageDownload, "running", "", "", "")
+	ctx, cancel := context.WithCancel(a.diagDownloadContext(withPrefs(context.Background(), a.prefs), diagID))
 	a.pictures.cancels[episodeID] = cancel
 	a.clearFailure(failureKey{taskMedia, episodeID})
 	a.pictures.status[episodeID] = "正在下载完整音频"
+	tracker := &diagStageTracker{}
 	report := a.progressReporter(func(text string) {
 		if _, busy := a.pictures.cancels[episodeID]; busy {
 			a.pictures.status[episodeID] = text
 		}
+		tracker.step(a, diagID, text)
 	})
 	var file fingerprint
 	var err error
@@ -143,14 +148,19 @@ func (a *app) queueRest(episodeID, rawURL string, partial *source.Partial) {
 		delete(a.pictures.status, episodeID)
 		switch {
 		case err == nil:
+			a.diagHookStep(diagID, diagHookStageDone, "ok", "", "", "")
 			a.clearFailure(failureKey{taskMedia, episodeID})
 			a.finishRest(episodeID, startPath, file)
 		case errors.Is(err, context.Canceled):
+			a.diagHookStep(diagID, diagHookStageCancelled, "cancelled", "", "", "")
 		default:
+			code, dep := diagHookErrorCode(err)
+			a.diagHookStep(diagID, diagHookFailureStage(code, dep), "failed", code, dep, "")
 			recordError(a.dataDir, "完整音频下载失败："+err.Error())
 			a.notice = "完整音频没有下载成功，转写停在开头。" + err.Error()
 			a.noteFailure(failureKey{taskMedia, episodeID}, "完整音频："+err.Error(), func() { a.queueRest(episodeID, rawURL, nil) })
 		}
+		a.diagHookRemember(diagID, episodeID, "media:"+episodeID)
 	})
 }
 

@@ -62,6 +62,7 @@ func (a *app) playMedia() {
 		return
 	}
 	p.Play()
+	a.diagHookPlayRequested()
 }
 
 // replayPractice starts the episode again from its first sentence.

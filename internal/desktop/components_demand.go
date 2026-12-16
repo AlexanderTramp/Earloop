@@ -78,6 +78,9 @@ func (a *app) consent(ctx context.Context, report func(string), names ...string)
 	}
 	label := strings.Join(labels, "、")
 	report(fmt.Sprintf("等待确认下载%s（约 %s）", label, megabyteText(size)))
+	if op := diagHookOpOf(ctx); op != "" {
+		a.diagHookStep(op, diagHookStageWaitAsk, "waiting", "", diagHookDependencyText(label), "")
+	}
 	reply := make(chan bool, 1)
 	a.post(func() { a.askComponent(label, size, func(ok bool) { reply <- ok }) })
 	select {

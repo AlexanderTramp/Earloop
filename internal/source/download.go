@@ -39,14 +39,16 @@ func Download(ctx context.Context, client *http.Client, rawURL, dir string, prog
 // the file, so a page that links to itself is not read again and again.
 func download(ctx context.Context, client *http.Client, rawURL, dir string, progress func(done, total int64), followPage bool) (string, error) {
 	if err := os.MkdirAll(dir, 0700); err != nil {
-		return "", err
+		return "", downloadErr(DownloadOpMkdir, err)
 	}
+	emitDownloadEvent(ctx, DownloadPhaseDirectory, nil)
 	name := unsafeName.ReplaceAllString(mediaName(rawURL), "_")
 	prefix := study.Digest([]byte(normalizeURL(rawURL)))[:10] + "-"
 	if existing, _ := filepath.Glob(filepath.Join(dir, prefix+"*")); len(existing) > 0 {
 		for _, p := range existing {
 			if !strings.HasSuffix(p, ".part") {
 				if info, err := os.Stat(p); err == nil && info.Size() > 0 {
+					emitDownloadEvent(ctx, DownloadPhaseCache, nil)
 					return p, nil
 				}
 			}
@@ -96,20 +98,74 @@ func finalPath(dir, prefix, name string, resp *http.Response) (string, error) {
 func saveBody(ctx context.Context, resp *http.Response, final string, progress func(done, total int64)) (string, error) {
 	part, err := os.OpenFile(final+".part", os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0600)
 	if err != nil {
-		return "", err
+		return "", downloadErr(DownloadOpCreate, err)
 	}
 	defer os.Remove(final + ".part")
-	_, err = io.Copy(part, io.LimitReader(&progressReader{r: resp.Body, total: resp.ContentLength, fn: progress}, maxMediaBytes))
-	if closeErr := part.Close(); err == nil {
-		err = closeErr
+	emitDownloadEvent(ctx, DownloadPhaseFile, nil)
+	err = copyDownload(part, io.LimitReader(&progressReader{r: resp.Body, total: resp.ContentLength, fn: progress}, maxMediaBytes), DownloadOpReceive, func() {
+		emitDownloadEvent(ctx, DownloadPhaseReceive, nil)
+	})
+	closeErr := part.Close()
+	if err == nil && closeErr != nil {
+		err = downloadErr(DownloadOpClose, closeErr)
 	}
 	if err == nil {
+		emitDownloadEvent(ctx, DownloadPhaseClose, nil)
 		err = ctx.Err()
 	}
 	if err != nil {
 		return "", err
 	}
-	return final, os.Rename(final+".part", final)
+	if err := os.Rename(final+".part", final); err != nil {
+		return final, downloadErr(DownloadOpRename, err)
+	}
+	emitDownloadEvent(ctx, DownloadPhaseSaved, nil)
+	return final, nil
+}
+
+// copyDownload copies source to its destination with io.Copy semantics while
+// naming the read and write sides separately, so a disk failure is not
+// mistaken for a network failure. onData fires once before the first received
+// bytes are written.
+func copyDownload(dst io.Writer, src io.Reader, readOp DownloadOp, onData func()) error {
+	_, err := io.Copy(&downloadWrite{w: dst}, &downloadRead{r: src, op: readOp, onData: onData})
+	return err
+}
+
+type downloadRead struct {
+	r      io.Reader
+	op     DownloadOp
+	onData func()
+	fired  bool
+}
+
+func (r *downloadRead) Read(p []byte) (int, error) {
+	n, err := r.r.Read(p)
+	if n > 0 && !r.fired {
+		r.fired = true
+		if r.onData != nil {
+			r.onData()
+		}
+	}
+	if err != nil && err != io.EOF {
+		return n, downloadErr(r.op, err)
+	}
+	return n, err
+}
+
+type downloadWrite struct {
+	w io.Writer
+}
+
+func (w *downloadWrite) Write(p []byte) (int, error) {
+	n, err := w.w.Write(p)
+	if err != nil {
+		return n, downloadErr(DownloadOpWrite, err)
+	}
+	if n < len(p) {
+		return n, downloadErr(DownloadOpWrite, io.ErrShortWrite)
+	}
+	return n, nil
 }
 
 var audioLink = regexp.MustCompile(`https?://[^"'\s<>\\]+?\.(?:mp3|m4a)(?:\?[^"'\s<>\\]*)?`)

@@ -60,10 +60,10 @@ func TestPerformanceLogRecordsDownloadAndFirstTranscription(t *testing.T) {
 	if got := entries[2]; got.Bytes != int64(len(testWAV())) || got.Received != got.Bytes || got.CacheHit || got.MBPerSecond <= 0 {
 		t.Fatalf("download metrics: %+v", got)
 	}
-	if got := entries[6]; got.Model != "base.en" || got.Sentences != 1 || got.Pending {
+	if got := entries[6]; got.Model != "base" || got.Sentences != 1 || got.Pending {
 		t.Fatalf("transcription metrics: %+v", got)
 	}
-	if got := entries[7]; got.TranscriptSource != "自动转写（Whisper base.en）" || got.Sentences != 1 {
+	if got := entries[7]; got.TranscriptSource != "自动转写（Whisper base）" || got.Sentences != 1 {
 		t.Fatalf("first-ready metrics: %+v", got)
 	}
 	info, err := os.Stat(performanceLogPath(a.dataDir))

@@ -2,10 +2,12 @@ package transcribe
 
 import "unicode"
 
-// Language guesses the spoken language of an episode from the texts that
-// describe it, such as its title and the name of its show. It returns "zh"
-// when they are mostly Chinese and "en" otherwise, which is the app's
-// default: Whisper's English-only models cannot recognise Chinese.
+// Auto asks the recogniser to detect the spoken language from the audio.
+const Auto = "auto"
+
+// Language guesses the spoken language of an episode from its transcript.
+// It returns "zh" when the text is mostly Chinese and "en" otherwise. Titles
+// never choose the recognition language: the audio does.
 func Language(texts ...string) string {
 	han, latin := 0, 0
 	for _, text := range texts {

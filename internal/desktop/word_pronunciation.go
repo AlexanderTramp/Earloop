@@ -44,6 +44,8 @@ func (a *app) shortSynth(preload bool) synthSound {
 		if s.closed || ctx.Err() != nil {
 			return nil, context.Canceled
 		}
+		trace := diagSpeechTraceFrom(ctx)
+		trace.noteSynthStart()
 		if s.engine == nil || s.sid != sid {
 			ctx = withPrefs(ctx, prefs)
 			if hooks.ensureTool == nil {
@@ -82,31 +84,46 @@ func (a *app) shortSynth(preload bool) synthSound {
 				samples = append(samples, float32(sample)/32768)
 			}
 		}
-		return audio.NewSound(24000, 1, samples), nil
+		sound := audio.NewSound(24000, 1, samples)
+		trace.noteSynthDone()
+		return sound, nil
 	}
 }
 
 const wordAudioFolder = "word-audio"
 
 func (a *app) wordSynth(preload bool) synthSound {
-	dir, voice, synth := filepath.Join(a.dataDir, wordAudioFolder), narrationVoiceChoice(a.prefs.NarrationVoice), a.shortSynth(preload)
+	info := a.wordSynthInfo(preload)
 	return func(ctx context.Context, word string) (*audio.Sound, error) {
+		sound, cached, err := info(ctx, word)
+		if cached {
+			diagSpeechTraceFrom(ctx).noteCache()
+		}
+		return sound, err
+	}
+}
+
+// wordSynthInfo also reports whether the sound came from the local cache, so
+// a prepared pronunciation keeps its provenance when the learner hears it.
+func (a *app) wordSynthInfo(preload bool) func(context.Context, string) (*audio.Sound, bool, error) {
+	dir, voice, synth := filepath.Join(a.dataDir, wordAudioFolder), narrationVoiceChoice(a.prefs.NarrationVoice), a.shortSynth(preload)
+	return func(ctx context.Context, word string) (*audio.Sound, bool, error) {
 		path := filepath.Join(dir, speech.OfflinePartKey(voice, word)+".wav")
 		if data, err := os.ReadFile(path); err == nil {
 			if sound, err := audio.DecodeSound(data); err == nil && sound.Duration() > 0 {
-				return sound, nil
+				return sound, true, nil
 			}
 		}
 		sound, err := synth(ctx, word)
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		if ctx.Err() != nil {
-			return nil, ctx.Err()
+			return nil, false, ctx.Err()
 		}
 		// Failure to persist a pronunciation must not prevent hearing it.
 		savePronunciation(ctx, path, sound)
-		return sound, nil
+		return sound, false, nil
 	}
 }
 
@@ -127,9 +144,11 @@ func savePronunciation(ctx context.Context, path string, sound *audio.Sound) {
 }
 
 type wordPronunciation struct {
-	cancel context.CancelFunc
-	ready  chan struct{}
-	sound  *audio.Sound // published by closing ready
+	cancel      context.CancelFunc
+	ready       chan struct{}
+	sound       *audio.Sound // published by closing ready
+	cached      bool
+	synthesized bool
 }
 
 func (r *wordRound) releasePronunciation() {
@@ -144,7 +163,7 @@ func (a *app) preparePronunciation(r *wordRound) {
 	if a.shortSpeech == nil || r.finished() {
 		return
 	}
-	word, synth := r.id(), a.wordSynth(true)
+	word, info := r.id(), a.wordSynthInfo(true)
 	ctx, cancel := context.WithCancel(context.Background())
 	p := &wordPronunciation{cancel: cancel, ready: make(chan struct{})}
 	r.pronunciation = p
@@ -152,7 +171,10 @@ func (a *app) preparePronunciation(r *wordRound) {
 		defer close(p.ready)
 		defer cancel()
 		// Do not prompt for downloads until the learner actually asks to listen.
-		p.sound, _ = synth(ctx, word)
+		sound, cached, _ := info(ctx, word)
+		p.sound = sound
+		p.cached = sound != nil && cached
+		p.synthesized = sound != nil && !cached
 	}, func() {})
 }
 
@@ -163,20 +185,23 @@ func (a *app) playReviewWord(r *wordRound) {
 		return
 	}
 	retry := a.wordSynth(false)
-	a.startAudio(word, false, false, func(ctx context.Context, started func()) error {
+	a.startAudioSource(word, false, false, diagSpeechSourceWord, func(ctx context.Context, started func()) error {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-p.ready:
 		}
+		trace := diagSpeechTraceFrom(ctx)
 		sound := p.sound
-		if sound == nil {
+		if sound != nil {
+			trace.notePrepared(p.cached)
+		} else {
 			var err error
 			sound, err = retry(ctx, word)
 			if err != nil {
 				return err
 			}
 		}
-		return playback.PlaySound(ctx, sound, started)
+		return playback.PlaySound(diagSpeechWithProgress(ctx), sound, diagSpeechPlayStarted(ctx, started))
 	})
 }

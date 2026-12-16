@@ -355,6 +355,12 @@ func (a *app) pauseRecognition(id string) {
 		a.rec.paused = map[string]bool{}
 	}
 	a.rec.paused[id] = true
+	opID := a.diagTaskID("subtitle:" + id)
+	if opID == "" {
+		opID = a.diagHookStart("sub", diagHookSourceSubtitle)
+		a.diagHookRemember(opID, "subtitle:"+id, id)
+	}
+	a.diagHookStep(opID, diagHookStagePause, "ok", diagHookCodeSubPaused, "", "")
 	a.stopRecognition(id)
 }
 

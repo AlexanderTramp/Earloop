@@ -68,6 +68,9 @@ func (a *app) queueRecognition(episodeID string) {
 		a.queueRest(episodeID, item.Episode.SourceURL, nil)
 		return
 	}
+	opID := a.diagHookStart("sub", diagHookSourceSubtitle)
+	a.diagHookRemember(opID, "subtitle:"+episodeID, episodeID)
+	a.diagHookStep(opID, diagHookStageQueued, "waiting", "", "", "")
 	a.rec.queue = append(a.rec.queue, episodeID)
 	a.recognizeNext()
 }
@@ -94,7 +97,14 @@ func (a *app) recognizeRest(id string) {
 	pending, media := *item.Episode.Pending, item.Episode.MediaPath
 	pending.Skipped = append([]study.Span(nil), pending.Skipped...)
 	version := item.Episode.TranscriptVersion
+	opID := a.diagTaskID("subtitle:" + id)
+	if opID == "" {
+		opID = a.diagHookStart("sub", diagHookSourceSubtitle)
+		a.diagHookRemember(opID, "subtitle:"+id, id)
+	}
+	a.diagHookStep(opID, diagHookStageRecognize, "running", "", "", "")
 	ctx, cancel := context.WithCancel(withPrefs(context.Background(), a.prefs))
+	ctx = diagHookWithOp(ctx, opID)
 	a.rec.running, a.rec.episode, a.rec.cancel, a.rec.restart = true, id, cancel, false
 	a.clearFailure(failureKey{taskSubtitle, id})
 	var err error
@@ -139,9 +149,16 @@ func (a *app) recognizeRest(id string) {
 		a.rec.running, a.rec.cancel, a.rec.restart = false, nil, false
 		switch {
 		case restart && errors.Is(err, context.Canceled):
+			a.diagHookStep(opID, diagHookStageCancelled, "cancelled", "", "", "")
 			a.queueRecognition(id)
 		case err != nil && !errors.Is(err, context.Canceled):
 			a.failRecognition(id, err)
+		case errors.Is(err, context.Canceled):
+			if a.rec.paused[id] {
+				a.diagHookStep(opID, diagHookStagePause, "ok", diagHookCodeSubPaused, "", "")
+			} else {
+				a.diagHookStep(opID, diagHookStageCancelled, "cancelled", "", "", "")
+			}
 		}
 		a.recognizeNext()
 	})
@@ -150,6 +167,13 @@ func (a *app) recognizeRest(id string) {
 // failRecognition keeps why the recognition of an episode stopped, where the
 // learner can see it and try again.
 func (a *app) failRecognition(id string, err error) {
+	opID := a.diagTaskID("subtitle:" + id)
+	if opID == "" {
+		opID = a.diagHookStart("sub", diagHookSourceSubtitle)
+		a.diagHookRemember(opID, "subtitle:"+id, id)
+	}
+	a.diagHookStep(opID, "识别失败", "failed", diagHookCodeSubFail, diagHookDepRecognize, "")
+	a.diagHookRemember(opID, id, "subtitle:"+id)
 	a.reportError(fmt.Sprintf("语音转写中断：%s", err.Error()))
 	a.noteFailure(failureKey{taskSubtitle, id}, err.Error(), func() { a.queueRecognition(id) })
 }
@@ -196,6 +220,10 @@ func (a *app) applyRecognized(id, version string, srt []byte, from, next float64
 		if ep.Pending.Advance(from, next, done) {
 			ep.Pending = nil
 			a.clearFailure(failureKey{taskSubtitle, id})
+			if opID := a.diagTaskID("subtitle:" + id); opID != "" {
+				a.diagHookStep(opID, diagHookStageDone, "ok", "", "", "")
+				a.diagHookRemember(opID, id, "subtitle:"+id)
+			}
 		}
 		if i == a.current {
 			a.invalidatePracticeUnits()

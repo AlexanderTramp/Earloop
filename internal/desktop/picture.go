@@ -72,14 +72,19 @@ func (a *app) queuePicture(episodeID string, video source.Video) {
 		return
 	}
 	episode := item.Episode
-	ctx, cancel := context.WithCancel(withPrefs(context.Background(), a.prefs))
+	diagID := a.diagHookStart("download", diagHookSourceVideo)
+	a.diagHookRemember(diagID, "media:"+episodeID, episodeID)
+	a.diagHookStep(diagID, diagHookStagePrepare, "running", "", "", "")
+	ctx, cancel := context.WithCancel(diagHookWithOp(withPrefs(context.Background(), a.prefs), diagID))
 	a.pictures.cancels[episodeID] = cancel
 	a.clearFailure(failureKey{taskMedia, episodeID})
 	a.pictures.status[episodeID] = "正在准备视频画面"
+	tracker := &diagStageTracker{}
 	report := a.progressReporter(func(text string) {
 		if _, busy := a.pictures.cancels[episodeID]; busy {
 			a.pictures.status[episodeID] = text
 		}
+		tracker.step(a, diagID, text)
 	})
 	var file fingerprint
 	var err error
@@ -91,15 +96,20 @@ func (a *app) queuePicture(episodeID string, video source.Video) {
 		delete(a.pictures.status, episodeID)
 		switch {
 		case err == nil:
+			a.diagHookStep(diagID, diagHookStageDone, "ok", "", "", "")
 			a.clearFailure(failureKey{taskMedia, episodeID})
 			a.pictures.ready[episodeID] = file
 			a.applyPictures()
 		case errors.Is(err, context.Canceled):
+			a.diagHookStep(diagID, diagHookStageCancelled, "cancelled", "", "", "")
 		default:
+			code, dep := diagHookErrorCode(err)
+			a.diagHookStep(diagID, diagHookFailureStage(code, dep), "failed", code, dep, "")
 			recordError(a.dataDir, "视频画面下载失败："+err.Error())
 			a.notice = "视频画面没有下载成功，仍可听音频。" + err.Error()
 			a.noteFailure(failureKey{taskMedia, episodeID}, "视频画面（仍可听音频）："+err.Error(), func() { a.queuePicture(episodeID, video) })
 		}
+		a.diagHookRemember(diagID, episodeID, "media:"+episodeID)
 	})
 }
 

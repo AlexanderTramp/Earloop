@@ -85,9 +85,47 @@ func (a *app) ensureToolProgress(ctx context.Context, name string, progress tool
 	if path, installed := manager.Find(name); installed {
 		return path, nil
 	}
+	callerID := diagHookOpOf(ctx)
+	dep := diagHookDependency(name)
+	compID := a.diagHookStart("download", diagHookSourceShared)
+	a.diagHookRemember(compID, "component:"+name, "components")
+	parent := ""
+	if callerID != "" && callerID != compID {
+		parent = callerID
+	}
+	a.diagHookStep(compID, diagHookStageDownload, "running", "", dep, parent)
+	if callerID != "" && callerID != compID {
+		a.diagHookStep(callerID, diagHookStageWaitTool, "waiting", "", dep, "")
+	}
+	inner := progress
+	tracker := &diagStageTracker{}
+	wrapped := func(label string, done, total int64) {
+		stage := diagHookStageDownload
+		if strings.Contains(label, "解压") || strings.Contains(label, "校验") || strings.Contains(label, "测速") {
+			stage = diagHookStageProcess
+		}
+		tracker.set(a, compID, stage, "running")
+		if inner != nil {
+			inner(label, done, total)
+		}
+	}
 	started := time.Now()
 	a.logPerformance(performanceLogEntry{Event: "tool_install", Status: "started", Title: name})
-	path, err := manager.Ensure(ctx, name, progress)
+	path, err := manager.Ensure(ctx, name, wrapped)
+	switch {
+	case err == nil:
+		a.diagHookStep(compID, diagHookStageDone, "ok", "", "", "")
+		if callerID != "" && callerID != compID {
+			a.diagHookStep(callerID, diagHookStagePrepare, "running", "", "", "")
+		}
+	case errors.Is(err, context.Canceled):
+		a.diagHookStep(compID, diagHookStageCancelled, "cancelled", "", "", "")
+	default:
+		a.diagHookStep(compID, "下载失败", "failed", diagHookCodeDlComp, dep, "")
+		if callerID != "" && callerID != compID {
+			a.diagHookStep(callerID, diagHookStageWaitTool, "failed", diagHookCodeDlComp, dep, "")
+		}
+	}
 	entry := performanceLogEntry{Event: "tool_install", Status: performanceStatus(err), Title: name,
 		ElapsedMS: time.Since(started).Milliseconds(), Error: performanceError(err)}
 	if err == nil {
@@ -103,8 +141,8 @@ func (a *app) ensureToolProgress(ctx context.Context, name string, progress tool
 // findSubtitles gets a transcript for media that came without one. It tries,
 // in order: a text subtitle track inside a video, speech recognition (when
 // switched on), and finally asking the user for a file when allowDialog is set.
-// language is the spoken language, as transcribe.Language guesses it. The
-// error explains why nothing worked.
+// language is the spoken language code, or transcribe.Auto to detect it from
+// the audio. The error explains why nothing worked.
 func (a *app) findSubtitles(ctx context.Context, report func(string), media, title, language string, allowDialog bool) (subtitles, error) {
 	var reason error
 	if videoExts[strings.ToLower(filepath.Ext(media))] {
@@ -179,6 +217,9 @@ func pieceSeconds(from float64) float64 {
 // the job in ctx, or its multilingual counterpart for languages other than
 // English; model names it.
 func (a *app) speechEngine(ctx context.Context, report func(string), language string) (engine transcribe.Engine, model string, err error) {
+	if language == "" {
+		language = "en"
+	}
 	model = asrModelFor(a.prefsOf(ctx).Model, language)
 	engine = transcribe.Engine{Language: language}
 	if language == "zh" {
@@ -297,7 +338,7 @@ func (a *app) fetchVideo(ctx context.Context, report func(string), video source.
 			return study.Episode{}, err
 		}
 		found = subtitles{data: data, origin: subtitleOfficial}
-	} else if found, err = a.findSubtitles(ctx, report, downloaded.MediaPath, downloaded.Title, transcribe.Language(downloaded.Title), allowDialog); err != nil {
+	} else if found, err = a.findSubtitles(ctx, report, downloaded.MediaPath, downloaded.Title, transcribe.Auto, allowDialog); err != nil {
 		return study.Episode{}, err
 	}
 	ep, err = a.episodeWith(downloaded.MediaPath, downloaded.Title, video.Origin, found)

@@ -16,6 +16,7 @@ import (
 	"earloop/internal/library"
 	"earloop/internal/source"
 	"earloop/internal/tools"
+	"earloop/internal/transcribe"
 )
 
 const fakeFFmpeg = `#!/bin/sh
@@ -33,6 +34,8 @@ esac
 `
 
 const fakeCrispASR = `#!/bin/sh
+if [ -n "$CRISP_ARGS_FILE" ]; then printf '%s\n' "$*" >> "$CRISP_ARGS_FILE"; fi
+if [ -n "$ASR_FAIL" ]; then echo "$ASR_FAIL" >&2; exit 3; fi
 while [ $# -gt 0 ]; do case "$1" in -of) out="$2";; -f) wav="$2";; esac; shift; done
 printf 'progress = 100%%\n' >&2
 if [ -n "$ASR_SUBTITLES" ]; then
@@ -97,10 +100,10 @@ func TestMediaWithoutSubtitlesIsTranscribed(t *testing.T) {
 		t.Fatalf("subtitle progress should describe the work without filenames: %q", progress)
 	}
 	ep := out.episodes[0].episode
-	if ep.SubtitleSource != "自动转写（Whisper base.en）" || ep.Segments[0].Text != "Spoken line." || ep.Source != "本地文件" {
+	if ep.SubtitleSource != "自动转写（Whisper base）" || ep.Segments[0].Text != "Spoken line." || ep.Source != "本地文件" {
 		t.Fatalf("episode = %+v", ep)
 	}
-	if got := sourceLabel(ep); got != "本地文件 / 自动转写（Whisper base.en）" {
+	if got := sourceLabel(ep); got != "本地文件 / 自动转写（Whisper base）" {
 		t.Fatalf("label = %q", got)
 	}
 }
@@ -495,7 +498,7 @@ func TestChinesePodcastIsRecognisedWithTheMultilingualModel(t *testing.T) {
 	if got := out.episodes[0].episode.SubtitleSource; !strings.HasSuffix(got, "（Whisper base）") {
 		t.Fatalf("a Chinese episode needs the model without .en: %s", got)
 	}
-	if asrModelFor("small.en", "en") != "small.en" || asrModelFor("small.en", "zh") != "small" || asrModelFor("large-v3-turbo", "zh") != "large-v3-turbo" {
+	if asrModelFor("small.en", "en") != "small.en" || asrModelFor("small.en", "zh") != "small" || asrModelFor("small.en", transcribe.Auto) != "small" || asrModelFor("large-v3-turbo", "zh") != "large-v3-turbo" {
 		t.Fatal("model choice per language")
 	}
 }

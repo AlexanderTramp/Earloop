@@ -32,6 +32,8 @@ func (a *app) cancelSegmentation() {
 
 func (a *app) resetSegmentation() {
 	a.cancelSegmentation()
+	a.cancelRetranscription()
+	a.retr = retranscribeState{}
 	a.segmentation = segmentationState{}
 }
 
@@ -107,6 +109,12 @@ func (a *app) episodeSegmentationMatches(b *segmentationBasis) bool {
 // mapping, carrying the session, bookmarks, learning record and reviews over.
 // A nil mapping maps each merged ID to itself.
 func (a *app) commitTranscriptRewrite(merged []study.Segment, oldToNew map[string]string, message string) bool {
+	return a.commitTranscriptRewriteAs(merged, oldToNew, message, "")
+}
+
+// commitTranscriptRewriteAs is commitTranscriptRewrite with a new subtitle
+// source, for a transcript that speech recognition made again.
+func (a *app) commitTranscriptRewriteAs(merged []study.Segment, oldToNew map[string]string, message, subtitleSource string) bool {
 	s := &a.segmentation
 	item := a.item()
 	if item == nil || len(merged) == 0 {
@@ -149,6 +157,9 @@ func (a *app) commitTranscriptRewrite(merged []study.Segment, oldToNew map[strin
 	}
 	newEpisode := old.episode
 	newEpisode.Segments = merged
+	if subtitleSource != "" {
+		newEpisode.SubtitleSource = subtitleSource
+	}
 	ids := make([]string, len(merged))
 	for i, segment := range merged {
 		ids[i] = segment.ID
@@ -183,7 +194,8 @@ func (a *app) commitTranscriptRewrite(merged []study.Segment, oldToNew map[strin
 	item.Episode, item.Session = newEpisode, session
 	a.bookmarks = newBookmarks
 	a.learn = learning{episodeID: newEpisode.ID, record: newRecord}
-	a.review.cards = mergeReviewCards(old.reviews, newReviews)
+	keptCards := dropReviewVersion(slices.Clone(a.review.cards), old.episode.ID, old.episode.TranscriptVersion)
+	a.review.cards = mergeReviewCards(old.reviews, append(keptCards, newReviews...))
 	old.newVersion = newEpisode.TranscriptVersion
 	s.undo = &old
 	a.loadDraft()
@@ -240,7 +252,8 @@ func (a *app) undoSegmentation() {
 	item.Episode, item.Session = old.episode, old.session
 	a.bookmarks = old.bookmarks
 	a.learn = learning{episodeID: old.episode.ID, record: old.record}
-	a.review.cards = dropReviewVersion(a.review.cards, old.episode.ID, newCards)
+	keptCards := dropReviewVersion(slices.Clone(a.review.cards), old.episode.ID, newCards)
+	a.review.cards = mergeReviewCards(old.reviews, append(keptCards, old.reviews...))
 	s.undo = nil
 	a.loadDraft()
 	a.grade, a.revealed = nil, false

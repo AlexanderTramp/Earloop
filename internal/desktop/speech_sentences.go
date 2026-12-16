@@ -16,7 +16,7 @@ import (
 // A sentence still open at the end of a piece is left for the next piece: next
 // is where that sentence began.
 func recognizeSentences(ctx context.Context, engine transcribe.Engine, media string, from, window float64, progress func(string, int)) (srt []byte, next float64, done bool, err error) {
-	if engine.Language != "en" {
+	if engine.Language != "en" && engine.Language != transcribe.Auto {
 		return engine.Step(ctx, media, from, window, progress)
 	}
 	engine.Words = true
