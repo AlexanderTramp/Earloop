@@ -61,7 +61,7 @@ jobs:
 
   test:
     name: Tests with race detection (${{ matrix.slice }})
-    runs-on: ${{ matrix.slice == 'native' && 'macos-15' || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     defaults:
       run:
@@ -69,7 +69,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        slice: [native, 1, 2, 3, 4]
+        slice: [1, 2, 3, 4]
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -86,18 +86,70 @@ jobs:
             go.sum
 
       - name: Install headless text rendering dependencies
-        if: runner.os == 'Linux'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends libpangocairo-1.0-0 fonts-noto-cjk fonts-dejavu-core fonts-liberation
 
+      - name: Run race tests
+        run: python3 scripts/test-shard.py "${{ matrix.slice }}" "${{ strategy.job-total }}"
+
+  # The native tests prefer the self-hosted Mac (label earloop-native, see
+  # scripts/setup-macos-runner.sh) and fall back to a hosted runner when it
+  # is offline. A pull request from a fork never runs on the self-hosted
+  # machine: this repository is public and fork code is untrusted.
+  native_runner:
+    name: Choose the native test runner
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      runner: ${{ steps.choose.outputs.runner }}
+    steps:
+      - name: Prefer the self-hosted Mac when it is online
+        id: choose
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          runner='["macos-15"]'
+          if [[ "$GITHUB_EVENT_NAME" != "pull_request" || "$HEAD_REPO" == "$GH_REPO" ]]; then
+            online=$(gh api "repos/$GH_REPO/actions/runners" --jq '[.runners[] | select(.status == "online") | select([.labels[].name] | index("earloop-native"))] | length' 2>/dev/null || true)
+            if [[ "$online" =~ ^[1-9][0-9]*$ ]]; then
+              runner='["self-hosted", "macOS", "ARM64", "earloop-native"]'
+            fi
+          fi
+          echo "runner=$runner" >> "$GITHUB_OUTPUT"
+
+  test_native:
+    name: Tests with race detection (native)
+    needs: native_runner
+    runs-on: ${{ fromJSON(needs.native_runner.outputs.runner) }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.mod
+            go.sum
+
       - name: Check native UI lifetimes
-        if: runner.os == 'macOS'
         run: go tool mygo vet
 
       - name: Run race tests
-        # One job in this matrix is reserved for the native tests.
-        run: python3 scripts/test-shard.py "${{ matrix.slice }}" "$(( ${{ strategy.job-total }} - 1 ))"
+        run: python3 scripts/test-shard.py native 4
 
   # A main push checks the commit. Only Release builds the signed installers
   # for its tag. Keep packaging previews for relevant PRs and manual CI runs.
