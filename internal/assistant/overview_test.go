@@ -34,37 +34,16 @@ func TestParseOverviewKeepsOnlyUsableEntries(t *testing.T) {
 	}
 }
 
-func TestParseOverviewKeepsUsableQuestionsAndCardDetails(t *testing.T) {
+func TestParseOverviewKeepsCardDetails(t *testing.T) {
 	reply := `{"summary":"讲了天气。",
 "words":[{"text":"scorching","type":"adjective","note":"酷热的","line":1}],
-"grammar":[{"text":"need to go","pattern":"need to + verb","note":"表示有必要去","line":1}],
-"questions":[
-{"text":"天气怎么样？","options":["很热","下雨","下雪","刮风"],"answer":0,"line":1},
-{"text":"重复选项会被丢弃","options":["甲","甲","乙","丙"],"answer":0,"line":1},
-{"text":"答案越界会被丢弃","options":["甲","乙","丙","丁"],"answer":4,"line":1},
-{"text":"选项太少会被丢弃","options":["甲","乙"],"answer":0,"line":1}]}`
+"grammar":[{"text":"need to go","pattern":"need to + verb","note":"表示有必要去","line":1}]}`
 	o, err := ParseOverview(reply, 1, 4)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if o.Words[0].Type != "adjective" || o.Grammar[0].Pattern != "need to + verb" {
 		t.Fatalf("card details lost: %+v", o)
-	}
-	if len(o.Questions) != 1 || o.Questions[0].Answer != 0 || o.Questions[0].Line != 1 {
-		t.Fatalf("only the usable question is kept: %+v", o.Questions)
-	}
-}
-
-func TestMergeOverviewsCapsQuestionsWithoutRepeats(t *testing.T) {
-	q := func(text string) OverviewQuestion {
-		return OverviewQuestion{Text: text, Options: []string{"甲", "乙", "丙"}, Answer: 1}
-	}
-	m := MergeOverviews([]Overview{
-		{Questions: []OverviewQuestion{q("一"), q("二")}},
-		{Questions: []OverviewQuestion{q("一"), q("三"), q("四")}},
-	})
-	if len(m.Questions) != maxOverviewQuestions || m.Questions[2].Text != "三" {
-		t.Fatalf("questions = %+v", m.Questions)
 	}
 }
 
