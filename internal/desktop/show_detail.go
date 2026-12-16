@@ -308,7 +308,9 @@ func countText(n int) string {
 // left, search and the calendar switch on the right.
 func (a *app) episodeFilters(c *ui.Context) {
 	f := &a.showFilter
-	ui.Column(c).FillWidth().Gap(space3).Children(func() {
+	// No rule under the filters: the episode cards below carry their own
+	// faces, so the bar is parted from them by room alone.
+	ui.Column(c).FillWidth().Gap(space3).Padding(0, 0, space3, 0).Children(func() {
 		ui.Row(c).FillWidth().Gap(space3).AlignItems(ui.Center).Children(func() {
 			if a.nceOpen() {
 				a.bookSwitch(c)
@@ -332,7 +334,6 @@ func (a *app) episodeFilters(c *ui.Context) {
 				}
 			}
 		})
-		divider(c)
 	})
 }
 
@@ -354,26 +355,36 @@ func (a *app) episodeRow(c *ui.Context, show library.Show, items []int, now time
 	})
 }
 
-// episodeListItem is a podcast episode on a line of its own: cover, date,
-// title, description and where it stands.
+// episodeListItem is a podcast episode as a card of its own: rounded
+// artwork, date, title, description and where it stands, with room between
+// it and the next card. The card is the button that opens the episode; the
+// download of one that is not in the library stays beside it, inset into
+// the card's top corner in line with the date.
 func (a *app) episodeListItem(c *ui.Context, show library.Show, item library.ShowItem, now time.Time) {
 	idx := a.libraryIndexOf(item)
 	imported := idx >= 0
-	box := ui.Box(c.Key("show-item-" + item.GUID)).FillWidth()
-	if item.GUID == a.showFocus {
-		box.Border(2, ink).Radius(radiusCard).Background(well).Clip()
-	}
+	focused := item.GUID == a.showFocus
+	box := ui.Box(c.Key("show-item-"+item.GUID)).FillWidth().Padding(0, 0, space3, 0)
 	box.Children(func() {
-		listRow(c, item.Title, item.GUID == a.showFocus, func() {
-			row := ui.Row(c).FillWidth().Gap(space4)
+		card := softCard(ui.ButtonBase(c.Key("episode-" + item.GUID)).FillWidth().Padding(space4).Radius(radiusCard).Label(item.Title).Transition(colorTransition))
+		switch {
+		case focused:
+			card.Background(well).Border(2, ink)
+		case card.Pressed():
+			card.Background(pressed)
+		case card.Hovered():
+			card.Background(well)
+		}
+		card.Children(func() {
+			row := ui.Row(c).FillWidth().Gap(space4).AlignItems(ui.Center)
 			if !imported {
 				row.Padding(0, heightLarge, 0, 0)
 			}
 			row.Children(func() {
-				a.thumb(c, itemThumb(&show, item), "headphones", 96, 96)
-				ui.Column(c).Grow(1).Gap(space1).Children(func() {
+				a.framedThumb(c, itemThumb(&show, item), "headphones", episodeArtwork, episodeArtwork, episodeArtworkRadius)
+				ui.Column(c).Grow(1).MinWidth(0).Gap(space2).Children(func() {
 					if line := a.episodeLine(item, now, true); line != "" {
-						caption(c, line)
+						caption(c, line).Bold()
 					}
 					ui.Text(c, item.Title).FontSize(fontTitle).Bold().LineHeight(lineHeight).MaxLines(2)
 					if text, aiMade := a.itemBlurb(show, item); text != "" {
@@ -382,14 +393,22 @@ func (a *app) episodeListItem(c *ui.Context, show library.Show, item library.Sho
 						}
 						note(c, text).MaxLines(2)
 					}
-					ui.Row(c).Gap(space1).Padding(space1, 0, 0, 0).Children(func() {
+					ui.Row(c).Gap(space1).Padding(space1, 0, 0, 0).AlignItems(ui.Center).Children(func() {
 						a.focusTag(c, item)
 						for _, tag := range a.itemTags(item, imported) {
-							ui.Text(c, tag).FontSize(fontCaption).TextColor(muted).Padding(1, space2).Background(well).Radius(space1).SingleLine()
+							episodeTagPill(c, tag)
 						}
 					})
 					a.downloadLine(c, show, item)
+					if fraction := a.progressFraction(idx); fraction > 0 {
+						progressBar(c, fraction)
+					}
 				})
+				if imported {
+					ui.Box(c.Key("episode-open-"+item.GUID)).Size(heightControl, heightControl).Radius(heightControl / 2).Background(well).Center().Shrink(0).Children(func() {
+						ui.Icon(c, icons["chevron"]).Size(14, 14).TextColor(muted)
+					})
+				}
 			})
 		}).OnClick(func() {
 			if imported {
@@ -400,9 +419,22 @@ func (a *app) episodeListItem(c *ui.Context, show library.Show, item library.Sho
 			}
 		})
 		if !imported {
-			a.downloadControl(c, show, item).Absolute().Top(space3).Right(space3)
+			a.downloadControl(c, show, item).Absolute().Top(space4).Right(space4)
 		}
 	})
+}
+
+// episodeArtwork is the side of a list episode's picture and its corner: a
+// softer cut than a control's, as artwork takes in the system lists.
+const (
+	episodeArtwork       float32 = 88
+	episodeArtworkRadius float32 = 12
+)
+
+// episodeTagPill is one quiet fact about an episode (音频, 已下载): a small
+// rounded capsule on the well, never a colour of its own.
+func episodeTagPill(c *ui.Context, tag string) {
+	ui.Text(c, tag).FontSize(fontCaption).TextColor(muted).Padding(2, space2).Background(well).Radius(radiusControl).SingleLine()
 }
 
 // episodeCard is one episode: its picture with progress, title, and how often
@@ -413,15 +445,12 @@ func (a *app) episodeCard(c *ui.Context, show library.Show, item library.ShowIte
 	idx := a.libraryIndexOf(item)
 	imported := idx >= 0
 	box := entry.apply(ui.Box(c.Key("show-item-"+item.GUID)).Grow(1).Basis(0), row, column, columns)
-	if item.GUID == a.showFocus {
-		box.Border(2, ink).Radius(radiusCard).Background(well)
-	}
 	box.Children(func() {
-		card := ui.ButtonBase(c.Key("episode-" + item.GUID)).FillWidth().Padding(space1).Radius(radiusCard).Label(item.Title)
+		card := softCard(ui.ButtonBase(c.Key("episode-" + item.GUID)).FillWidth().Padding(space2).Radius(radiusCard).Label(item.Title).Transition(colorTransition))
 		if item.GUID == a.showFocus {
-			card.Background(well)
+			card.Background(well).Border(2, ink)
 		} else if card.Hovered() {
-			card.Background(surface)
+			card.Background(well)
 		}
 		card.Children(func() {
 			ui.Column(c).FillWidth().Gap(space2).Children(func() {
@@ -433,7 +462,7 @@ func (a *app) episodeCard(c *ui.Context, show library.Show, item library.ShowIte
 				ui.Row(c).Gap(space1).Children(func() {
 					a.focusTag(c, item)
 					for _, tag := range a.itemTags(item, imported) {
-						ui.Text(c, tag).FontSize(fontCaption).TextColor(muted).Padding(1, space2).Background(well).Radius(space1).SingleLine()
+						episodeTagPill(c, tag)
 					}
 				})
 				a.downloadLine(c, show, item)
@@ -511,7 +540,7 @@ func (a *app) episodeLine(item library.ShowItem, now time.Time, withLength bool)
 // the other tags, which is all the colour this interface has.
 func (a *app) focusTag(c *ui.Context, item library.ShowItem) {
 	if item.GUID == a.showFocus {
-		ui.Text(c.Key("focus-tag"), "刚粘贴的").FontSize(fontCaption).Bold().TextColor(onAccent).Padding(1, space2).Background(accent).Radius(space1).SingleLine()
+		ui.Text(c.Key("focus-tag"), "刚粘贴的").FontSize(fontCaption).Bold().TextColor(onAccent).Padding(2, space2).Background(accent).Radius(radiusControl).SingleLine()
 	}
 }
 
