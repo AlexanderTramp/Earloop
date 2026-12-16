@@ -56,7 +56,7 @@
   <main id="main">
     <div class="hero">
       <div class="wrap">
-        <a class="edition" href="#changelog">Earloop <span data-version>1.1.14</span> ↗</a>
+        <a class="edition" href="#changelog">Earloop <span data-version>1.1.19</span> ↗</a>
         <h1><span>逐句<em>听<svg class="listen" aria-hidden="true" viewBox="0 0 60 18">
           <path d="M6 8v2"/><path d="M12 6v6"/><path d="M18 3v12"/><path d="M24 6v6"/><path d="M30 1.5v15"/><path d="M36 4v10"/><path d="M42 6v6"/><path d="M48 5v8"/><path d="M54 8v2"/>
         </svg></em>，</span><span>逐句<em>说<svg class="speak" aria-hidden="true" viewBox="0 0 60 18">
@@ -199,8 +199,9 @@
         <h2>学习记录保存在本机</h2>
         <p class="lede">素材、字幕和学习记录存放在应用的数据目录里，更新应用后保留。</p>
         <dl class="facts">
-          <div><dt>字幕转写</dt><dd>Whisper 在本机运行。长内容分批生成，已生成的部分可以先练。</dd></div>
+          <div><dt>字幕转写</dt><dd>Whisper 在本机运行。长内容分批生成，已生成的部分可以先练。字幕面板顶部菜单可选择「重新转写字幕」，使用已下载的媒体在本机重新转写整集，支持自动识别、英语或中文；应用前保留原字幕，应用后可撤销。</dd></div>
           <div><dt>跟读录音</dt><dd>录音保存在本机，Real Easy English 的口头回答在本机用 Whisper 转成文字，不会上传。</dd></div>
+          <div><dt>本地问题诊断</dt><dd>在「设置 → 数据与缓存」中选择「打开问题诊断」，可查看近期操作与 60 秒内的重试过程，生成便于拍照的反馈卡或复制摘要。诊断记录保存在本机，不会自动上传；手动执行「快速检测」时会访问公开站点。</dd></div>
           <div><dt>字幕翻译</dt><dd>默认使用本机的离线模型。约 1.1 GB，首次需要时先询问，选择「下载」或「稍后」。</dd></div>
           <div><dt>文档朗读</dt><dd>使用本机 Kokoro 离线模型，约 334 MB，应用初始化时自动下载。单词、短语、例句和文档均在本机合成。</dd></div>
           <div><dt>AI 服务</dt><dd>可选。只有在设置中配置后才会发出请求，费用由所选服务商按请求计算。</dd></div>
@@ -237,17 +238,17 @@
           <article>
             <h3>macOS · Apple 芯片</h3>
             <p>磁盘映像（.dmg）。打开后把 Earloop 拖进「应用程序」。</p>
-            <a class="btn btn-primary" data-installer="macos-arm64.dmg" aria-label="下载 Apple 芯片 安装包" href="https://github.com/AlexanderTramp/Earloop/releases/download/v1.1.14/Earloop-1.1.14-macos-arm64.dmg"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>下载</a>
+            <a class="btn btn-primary" data-installer="macos-arm64.dmg" aria-label="下载 Apple 芯片 安装包" href="https://github.com/AlexanderTramp/Earloop/releases/download/v1.1.19/Earloop-1.1.19-macos-arm64.dmg"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>下载</a>
           </article>
           <article>
             <h3>macOS · Intel</h3>
             <p>磁盘映像（.dmg）。打开后把 Earloop 拖进「应用程序」。</p>
-            <a class="btn btn-outline" data-installer="macos-x86_64.dmg" aria-label="下载 Intel 安装包" href="https://github.com/AlexanderTramp/Earloop/releases/download/v1.1.14/Earloop-1.1.14-macos-x86_64.dmg"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>下载</a>
+            <a class="btn btn-outline" data-installer="macos-x86_64.dmg" aria-label="下载 Intel 安装包" href="https://github.com/AlexanderTramp/Earloop/releases/download/v1.1.19/Earloop-1.1.19-macos-x86_64.dmg"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>下载</a>
           </article>
           <article>
             <h3>Windows 10 / 11 · 64 位</h3>
             <p>安装程序（.exe）。运行后按提示安装。</p>
-            <a class="btn btn-outline" data-installer="windows-x86_64-setup.exe" aria-label="下载 Windows 安装包" href="https://github.com/AlexanderTramp/Earloop/releases/download/v1.1.14/Earloop-1.1.14-windows-x86_64-setup.exe"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>下载</a>
+            <a class="btn btn-outline" data-installer="windows-x86_64-setup.exe" aria-label="下载 Windows 安装包" href="https://github.com/AlexanderTramp/Earloop/releases/download/v1.1.19/Earloop-1.1.19-windows-x86_64-setup.exe"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>下载</a>
           </article>
         </div>
         <p class="fine">macOS 首次打开未签名安装包时会被系统拦截。进入「系统设置 → 隐私与安全性」，在页面下方点击「仍要打开」，输入本机密码后即可使用。项目暂未购买 Apple Developer 账号进行签名和公证，应用是开源的。</p>
@@ -262,8 +263,37 @@
           <p>按发布日期查看新功能、改进与修复。<br><a href="https://github.com/AlexanderTramp/Earloop/releases">全部版本与校验文件 ↗</a></p>
         </div>
         <ol class="timeline">
+          <li id="v1.1.19">
+            <h3><a href="https://github.com/AlexanderTramp/Earloop/releases/tag/v1.1.19">1.1.19</a><span class="latest">最新</span><time datetime="2026-12-16">2026年12月16日</time></h3>
+            <h4>新功能</h4>
+            <ul><li>字幕面板顶部菜单新增「重新转写字幕」，可选择自动识别、英语或中文，使用已下载的媒体在本机重新转写整集。应用前保留原字幕，应用后可撤销，学习进度、草稿、标记和复习记录按时间迁移，原译文不沿用。</li><li>新增本地问题诊断。在「设置 → 数据与缓存」中选择「打开问题诊断」，可查看近期操作、记录 60 秒内的重试过程，并生成便于拍照的反馈卡或复制摘要。诊断记录保存在本机，不会自动上传。</li></ul>
+            <h4>修复</h4>
+            <ul><li>修复部分英文视频因标题含中文而被按中文转写的问题。新导入的素材根据音频自动识别语言，手动选择英语时不再附加中文提示。</li></ul>
+          </li>
+          <li id="v1.1.18">
+            <h3><a href="https://github.com/AlexanderTramp/Earloop/releases/tag/v1.1.18">1.1.18</a><time datetime="2026-12-16">2026年12月16日</time></h3>
+            <h4>新功能</h4>
+            <ul><li>新增「学习成果」页面和首页摘要。月历按学习量分为四档，点击日期可查看当日练习、生词复习和相关素材；页面展示上月同期对比和近 30 天趋势。</li><li>单词、短语、例句和文档统一使用本地 Kokoro 离线朗读，首次使用需准备约 334 MB 的模型。单词发音按音色缓存在本机，生词复习会提前准备当前单词的发音。</li></ul>
+            <h4>改进</h4>
+            <ul><li>优化生词复习的答题反馈，突出答对和答错状态，在例句中标出对应单词，并显示朗读准备和播放状态。</li><li>历史作答无法确认是否独立完成时，不计入独立正确率。</li></ul>
+          </li>
+          <li id="v1.1.17">
+            <h3><a href="https://github.com/AlexanderTramp/Earloop/releases/tag/v1.1.17">1.1.17</a><time datetime="2026-12-15">2026年12月15日</time></h3>
+            <h4>修复</h4>
+            <ul><li>修复「设置 → 关于」显示旧版本号、检查更新误报新版本的问题：应用版本改为读取安装包的实际版本，并在源码构建时与 mygo.json 保持一致。</li></ul>
+          </li>
+          <li id="v1.1.16">
+            <h3><a href="https://github.com/AlexanderTramp/Earloop/releases/tag/v1.1.16">1.1.16</a><time datetime="2026-12-15">2026年12月15日</time></h3>
+            <h4>改进</h4>
+            <ul><li>离线朗读模型和朗读组件的下载增加国内可访问的 GitHub 镜像源，下载后仍校验 SHA-256；在国内网络无法直连 GitHub 时自动改用镜像完成下载。</li><li>检查更新改为读取 GitHub 发布页的最新版本跳转，不再调用有匿名请求次数限制的 GitHub API，减少共享网络下无法检查更新的情况。</li><li>修复哔哩哔哩投稿信息补全并优化合集展示：未补全的分集显示「待补全」并可点击「补全信息」补齐，投稿列表保持投稿顺序，合集目录按合集分组展示合集内视频。</li></ul>
+          </li>
+          <li id="v1.1.15">
+            <h3><a href="https://github.com/AlexanderTramp/Earloop/releases/tag/v1.1.15">1.1.15</a><time datetime="2026-12-15">2026年12月15日</time></h3>
+            <h4>修复</h4>
+            <ul><li>修复学习记录来自较新版本时应用无法启动的问题：启动时把较新的记录备份到原数据库旁，并以空白记录继续打开，避免应用被旧版本卡在启动阶段。</li></ul>
+          </li>
           <li id="v1.1.14">
-            <h3><a href="https://github.com/AlexanderTramp/Earloop/releases/tag/v1.1.14">1.1.14</a><span class="latest">最新</span><time datetime="2026-12-15">2026年12月15日</time></h3>
+            <h3><a href="https://github.com/AlexanderTramp/Earloop/releases/tag/v1.1.14">1.1.14</a><time datetime="2026-12-15">2026年12月15日</time></h3>
             <h4>新功能</h4>
             <ul><li>支持导入 TXT、DOCX 和文字型 PDF 文档，提供逐句阅读页，并生成离线合成朗读用于练习。</li><li>素材库支持自定义分组与批量管理，侧边栏显示分组及数量；本地素材和文档可设置封面图片。</li></ul>
             <h4>改进</h4>
