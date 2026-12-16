@@ -14,25 +14,19 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"unicode/utf8"
 
 	"earloop/internal/document"
 	"earloop/internal/study"
-	mp3 "github.com/hajimehoshi/go-mp3"
 )
 
 const (
 	// NarrationSource is the Source of episodes made by document narration.
-	NarrationSource     = "文档 · 合成朗读"
-	narrationSource     = NarrationSource
-	maxSpeechText       = 4 << 10
-	narrationVoice      = "en-US-AndrewMultilingualNeural" // legacy MP3 cache key
-	narrationRate       = "+0%"
-	narrationCacheMagic = "earloop-narrate-v1\n"
-	wavHeaderBytes      = 44
-	wavChannels         = 2
-	wavBitsPerSample    = 16
-	wavBlockAlign       = 4 // 2 channels * 16-bit PCM
+	NarrationSource  = "文档 · 合成朗读"
+	narrationSource  = NarrationSource
+	wavHeaderBytes   = 44
+	wavChannels      = 2
+	wavBitsPerSample = 16
+	wavBlockAlign    = 4 // 2 channels * 16-bit PCM
 )
 
 type narrateOptions struct {
@@ -40,22 +34,6 @@ type narrateOptions struct {
 	partKey     func(string) string
 	cacheMagic  string
 	appendAudio func(context.Context, *wavWriter, []byte) error
-}
-
-// Narrate turns a document's sentences into one PCM WAV file with a matching
-// study episode. Audio is synthesized sentence by sentence and appended to a
-// temporary file, so a failed or cancelled run never publishes a partial WAV.
-// Completed sentence audio is cached under dir/id.parts and reused after a
-// failure; a successful run removes that cache.
-func Narrate(ctx context.Context, dir, id string, d document.Document, synth func(context.Context, string) ([]byte, error), progress func(done, total int)) (study.Episode, error) {
-	return narrate(ctx, dir, id, d, synth, progress, narrateOptions{
-		chunks:     splitSpeechText,
-		partKey:    narrationPartKey,
-		cacheMagic: narrationCacheMagic,
-		appendAudio: func(ctx context.Context, w *wavWriter, audio []byte) error {
-			return w.appendMP3(ctx, audio)
-		},
-	})
 }
 
 func narrate(ctx context.Context, dir, id string, d document.Document, synth func(context.Context, string) ([]byte, error), progress func(done, total int), opt narrateOptions) (study.Episode, error) {
@@ -218,56 +196,6 @@ func narrate(ctx context.Context, dir, id string, d document.Document, synth fun
 	}, nil
 }
 
-// splitSpeechText cuts a sentence into pieces that each fit the online
-// speech limit without splitting a UTF-8 code point. Concatenating the pieces
-// returns the original text.
-func splitSpeechText(text string) []string {
-	if len(text) <= maxSpeechText {
-		return []string{text}
-	}
-	chunks := make([]string, 0, len(text)/maxSpeechText+1)
-	for start := 0; start < len(text); {
-		end := start
-		for end < len(text) {
-			_, size := utf8.DecodeRuneInString(text[end:])
-			if size <= 0 {
-				size = 1
-			}
-			if end-start+size > maxSpeechText {
-				break
-			}
-			end += size
-		}
-		if end == start {
-			_, size := utf8.DecodeRuneInString(text[start:])
-			if size <= 0 {
-				size = 1
-			}
-			end = start + size
-		}
-		chunks = append(chunks, text[start:end])
-		start = end
-	}
-	return chunks
-}
-
-// narrationPartKey identifies cached audio by the fixed voice, speech rate and
-// text that produced it.
-func narrationPartKey(text string) string {
-	h := sha256.New()
-	_, _ = io.WriteString(h, "earloop-narrate-part-v1\x00")
-	_, _ = io.WriteString(h, narrationVoice)
-	_, _ = io.WriteString(h, "\x00")
-	_, _ = io.WriteString(h, narrationRate)
-	_, _ = io.WriteString(h, "\x00")
-	_, _ = io.WriteString(h, text)
-	return hex.EncodeToString(h.Sum(nil))
-}
-
-func writeNarrationPart(path string, audio []byte) error {
-	return writeNarrationPartWithMagic(path, narrationCacheMagic, audio)
-}
-
 func writeNarrationPartWithMagic(path, magic string, audio []byte) (err error) {
 	tmp, err := os.CreateTemp(filepath.Dir(path), ".part-*.tmp")
 	if err != nil {
@@ -301,10 +229,6 @@ func writeNarrationPartWithMagic(path, magic string, audio []byte) (err error) {
 		return err
 	}
 	return nil
-}
-
-func readNarrationPart(raw []byte) ([]byte, bool) {
-	return readNarrationPartWithMagic(raw, narrationCacheMagic)
 }
 
 func readNarrationPartWithMagic(raw []byte, magic string) ([]byte, bool) {
@@ -368,71 +292,6 @@ func newWAVWriter(file *os.File) (*wavWriter, error) {
 		return nil, err
 	}
 	return &wavWriter{file: file}, nil
-}
-
-// appendMP3 decodes MP3 audio as a stream of 16-bit stereo PCM and appends it
-// to the WAV file. On any failure the PCM written by this call is rolled back,
-// so a corrupt cached part cannot leave partial audio in the result.
-func (w *wavWriter) appendMP3(ctx context.Context, audio []byte) error {
-	dec, err := mp3.NewDecoder(bytes.NewReader(audio))
-	if err != nil {
-		return fmt.Errorf("音频格式无效：%w", err)
-	}
-	rate := dec.SampleRate()
-	if rate <= 0 {
-		return errors.New("音频格式无效：采样率未知")
-	}
-	if w.sampleRate != 0 && w.sampleRate != rate {
-		return fmt.Errorf("音频格式不一致：采样率 %d 与 %d", rate, w.sampleRate)
-	}
-	beforeRate, beforeBytes, beforeFrames := w.sampleRate, w.dataBytes, w.frames
-	rollback := func() {
-		w.sampleRate, w.dataBytes, w.frames = beforeRate, beforeBytes, beforeFrames
-		offset := int64(wavHeaderBytes) + beforeBytes
-		_ = w.file.Truncate(offset)
-		_, _ = w.file.Seek(offset, io.SeekStart)
-	}
-	if w.sampleRate == 0 {
-		w.sampleRate = rate
-	}
-	buf := make([]byte, 32*1024)
-	var written int64
-	for {
-		if err := ctx.Err(); err != nil {
-			rollback()
-			return err
-		}
-		n, readErr := dec.Read(buf)
-		if n > 0 {
-			if _, writeErr := w.file.Write(buf[:n]); writeErr != nil {
-				rollback()
-				return writeErr
-			}
-			written += int64(n)
-			if written > math.MaxUint32-wavHeaderBytes-beforeBytes {
-				rollback()
-				return errors.New("朗读音频过长，无法写入 WAV")
-			}
-			w.dataBytes += int64(n)
-		}
-		if readErr != nil {
-			if readErr == io.EOF {
-				break
-			}
-			rollback()
-			return fmt.Errorf("音频格式无效：%w", readErr)
-		}
-		if n == 0 {
-			rollback()
-			return errors.New("音频格式无效：没有解码数据")
-		}
-	}
-	if written == 0 || written%wavBlockAlign != 0 {
-		rollback()
-		return errors.New("音频格式无效：PCM 数据不完整")
-	}
-	w.frames += written / wavBlockAlign
-	return nil
 }
 
 func (w *wavWriter) finish() error {

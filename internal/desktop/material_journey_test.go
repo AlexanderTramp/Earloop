@@ -196,16 +196,16 @@ func TestMaterialJourneyImportOpenSelectReturnReopen(t *testing.T) {
 	}
 }
 
-func journeyNarrationSound(t *testing.T) []byte {
+// journeyNarrationSound is the fake Kokoro output of one narration chunk: a
+// tenth of a second of PCM at the offline sample rate, so segment timing is
+// known without a recorded fixture.
+func journeyNarrationSound(t *testing.T) []int16 {
 	t.Helper()
-	data, err := keySounds.ReadFile("keysounds/buckling/GENERIC_R0.mp3")
-	if err != nil {
-		t.Fatal(err)
+	samples := make([]int16, 2400)
+	for i := range samples {
+		samples[i] = int16(1000 - i%500)
 	}
-	if len(data) == 0 {
-		t.Fatal("key sound fixture is empty")
-	}
-	return data
+	return samples
 }
 
 func journeyWAVDuration(t *testing.T, path string) float64 {
@@ -290,11 +290,12 @@ func TestMaterialJourneyRealDocumentSamples(t *testing.T) {
 		t.Fatalf("imported document has %d sentences, want 559", len(doc.Sentences))
 	}
 
-	// Narrate the real sample locally through the real engine and a keysound
-	// fake synth. The sample text is never sent to the network or printed.
+	// Narrate the real sample locally through the real offline engine and a
+	// fixed PCM fake synth. The sample text is never sent to the network or
+	// printed.
 	sound := journeyNarrationSound(t)
 	dir := t.TempDir()
-	episode, err := speech.Narrate(context.Background(), dir, docs[0].ID, doc, func(context.Context, string) ([]byte, error) {
+	episode, err := speech.NarrateOffline(context.Background(), dir, docs[0].ID, doc, "af_heart", func(context.Context, string) ([]int16, error) {
 		return sound, nil
 	}, nil)
 	if err != nil {

@@ -59,16 +59,16 @@ func audioJourneyReopen(t *testing.T, s *library.Store, dataDir string) *app {
 	return a
 }
 
-func audioJourneySound(t *testing.T) []byte {
+// audioJourneySound is the fake Kokoro output of one sentence: a tenth of a
+// second of PCM at the offline sample rate, so every sentence gets the same
+// known duration without a recorded fixture.
+func audioJourneySound(t *testing.T) []int16 {
 	t.Helper()
-	data, err := keySounds.ReadFile("keysounds/buckling/GENERIC_R0.mp3")
-	if err != nil {
-		t.Fatal(err)
+	samples := make([]int16, 2400)
+	for i := range samples {
+		samples[i] = int16(1000 - i%500)
 	}
-	if len(data) == 0 {
-		t.Fatal("key sound fixture is empty")
-	}
-	return data
+	return samples
 }
 
 func audioJourneyButton(t *testing.T, tt *ui.Tester, name string) ui.Rect {
@@ -82,12 +82,12 @@ func audioJourneyButton(t *testing.T, tt *ui.Tester, name string) ui.Rect {
 
 // audioJourneyRun is the offline acceptance journey for reading a document
 // aloud: the reader's narration action goes through the task interface with
-// the real speech.Narrate engine and a local keysound MP3 as the fake synth.
-func audioJourneyRun(t *testing.T, a *app, id string, doc document.Document, size [2]int, sound []byte) {
+// the real speech.NarrateOffline engine and fixed PCM as the fake synth.
+func audioJourneyRun(t *testing.T, a *app, id string, doc document.Document, size [2]int, sound []int16) {
 	t.Helper()
 	var calls atomic.Int32
-	a.narration.narrate = func(ctx context.Context, dir, narrationID string, d document.Document, _ string, progress func(int, int)) (study.Episode, error) {
-		return speech.Narrate(ctx, dir, narrationID, d, func(ctx context.Context, text string) ([]byte, error) {
+	a.narration.narrate = func(ctx context.Context, dir, narrationID string, d document.Document, voice string, progress func(int, int)) (study.Episode, error) {
+		return speech.NarrateOffline(ctx, dir, narrationID, d, voice, func(ctx context.Context, text string) ([]int16, error) {
 			if strings.TrimSpace(text) == "" {
 				return nil, fmt.Errorf("empty narration text")
 			}

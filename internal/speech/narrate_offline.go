@@ -25,8 +25,8 @@ const (
 
 // NarrateOffline turns a document into a stereo WAV with the local Kokoro
 // engine. synth returns 24000 Hz mono 16-bit PCM samples; each sample is
-// duplicated into the two channels of the same WAV format that online
-// narration uses. The parts cache is isolated by model, voice and engine.
+// duplicated into the two channels of the WAV file. The parts cache is
+// isolated by model, voice and engine.
 func NarrateOffline(ctx context.Context, dir, id string, d document.Document, voice string, synth func(context.Context, string) ([]int16, error), progress func(done, total int)) (study.Episode, error) {
 	if synth == nil {
 		return study.Episode{}, errors.New("离线合成未配置")
@@ -90,8 +90,8 @@ func isOfflineSpeechBoundary(r rune) bool {
 	return unicode.IsSpace(r) || strings.ContainsRune("。！？!?.;；，,、:：", r)
 }
 
-// OfflinePartKey isolates offline parts from Edge parts and from
-// other Kokoro voices and model versions.
+// OfflinePartKey isolates offline parts from parts cached by the retired
+// online narration and from other Kokoro voices and model versions.
 func OfflinePartKey(voice, text string) string {
 	h := sha256.New()
 	_, _ = io.WriteString(h, "earloop-narrate-offline-part-v1\x00")

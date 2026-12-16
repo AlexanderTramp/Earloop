@@ -1,23 +1,98 @@
 package speech
 
 import (
-	"bytes"
 	"context"
 	"encoding/binary"
 	"errors"
+	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"unicode/utf8"
+
+	"earloop/internal/document"
 )
 
-func offlinePCM(samples []int16) []byte {
-	out := make([]byte, len(samples)*2)
-	for i, sample := range samples {
-		binary.LittleEndian.PutUint16(out[2*i:], uint16(sample))
+// narrateDoc is a document with one sentence per given text, in order.
+func narrateDoc(sentences ...string) document.Document {
+	d := document.Document{Title: "Narrated lesson", FileHash: "file-hash", BodyHash: "body-hash"}
+	for i, text := range sentences {
+		d.Sentences = append(d.Sentences, document.Sentence{ID: fmt.Sprintf("s%d", i+1), Text: text})
 	}
-	return out
+	return d
+}
+
+// parsedWAV is the header and PCM payload of a narration WAV file.
+type parsedWAV struct {
+	channels   int
+	sampleRate int
+	bits       int
+	blockAlign int
+	byteRate   uint32
+	pcm        []byte
+}
+
+// parseWAV reads a narration WAV file and checks its header against its
+// payload, so a malformed header fails the test that produced it.
+func parseWAV(t *testing.T, data []byte) parsedWAV {
+	t.Helper()
+	if len(data) < 44 {
+		t.Fatalf("WAV too short: %d", len(data))
+	}
+	if string(data[0:4]) != "RIFF" || string(data[8:12]) != "WAVE" || string(data[12:16]) != "fmt " || string(data[36:40]) != "data" {
+		t.Fatalf("unexpected WAV chunks: %q %q %q %q", data[0:4], data[8:12], data[12:16], data[36:40])
+	}
+	if got := binary.LittleEndian.Uint32(data[4:8]); int(got) != len(data)-8 {
+		t.Fatalf("RIFF size = %d, want %d", got, len(data)-8)
+	}
+	if got := binary.LittleEndian.Uint32(data[16:20]); got != 16 {
+		t.Fatalf("fmt size = %d", got)
+	}
+	if got := binary.LittleEndian.Uint16(data[20:22]); got != 1 {
+		t.Fatalf("audio format = %d, want PCM", got)
+	}
+	channels := int(binary.LittleEndian.Uint16(data[22:24]))
+	rate := int(binary.LittleEndian.Uint32(data[24:28]))
+	byteRate := binary.LittleEndian.Uint32(data[28:32])
+	blockAlign := int(binary.LittleEndian.Uint16(data[32:34]))
+	bits := int(binary.LittleEndian.Uint16(data[34:36]))
+	dataSize := int(binary.LittleEndian.Uint32(data[40:44]))
+	if dataSize != len(data)-44 {
+		t.Fatalf("data size = %d, want %d", dataSize, len(data)-44)
+	}
+	if channels != 2 || bits != 16 || blockAlign != 4 || byteRate != uint32(rate*4) {
+		t.Fatalf("WAV format = channels %d bits %d align %d byteRate %d rate %d", channels, bits, blockAlign, byteRate, rate)
+	}
+	return parsedWAV{channels: channels, sampleRate: rate, bits: bits, blockAlign: blockAlign, byteRate: byteRate, pcm: data[44:]}
+}
+
+// testNear fails unless got and want agree to within float rounding.
+func testNear(t *testing.T, name string, got, want float64) {
+	t.Helper()
+	if math.Abs(got-want) > 1e-12 {
+		t.Fatalf("%s = %v, want %v", name, got, want)
+	}
+}
+
+// testPartFiles lists the files in a narration parts cache, if it exists.
+func testPartFiles(t *testing.T, dir string) []string {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	var files []string
+	for _, e := range entries {
+		if !e.IsDir() {
+			files = append(files, filepath.Join(dir, e.Name()))
+		}
+	}
+	return files
 }
 
 func TestNarrateOfflineExactTimelineAndStereoWAV(t *testing.T) {
@@ -171,9 +246,6 @@ func TestNarrateOfflineSplitsLongSentences(t *testing.T) {
 func TestNarrateOfflineCacheIsolationAndRetry(t *testing.T) {
 	if narrationOfflineModel != "kokoro-multi-lang-v1_0" {
 		t.Fatalf("offline model = %q", narrationOfflineModel)
-	}
-	if OfflinePartKey("voice-a", "alpha") == narrationPartKey("alpha") {
-		t.Fatal("offline cache key collides with Edge cache key")
 	}
 	if OfflinePartKey("voice-a", "alpha") == OfflinePartKey("voice-b", "alpha") {
 		t.Fatal("offline cache key ignores the voice")
@@ -331,38 +403,41 @@ func TestNarrateOfflineRepairsCorruptCacheAndRejectsEmpty(t *testing.T) {
 	}
 }
 
-func TestNarrateOfflineDoesNotReuseEdgeCache(t *testing.T) {
+// TestNarrateOfflineDoesNotReuseLegacyCache plants a part written by the
+// retired online narration, under the offline key but with the old cache
+// magic, and checks that it is discarded instead of decoded as PCM. A
+// learner upgrading from that version keeps such parts on disk until the
+// next successful narration removes the cache.
+func TestNarrateOfflineDoesNotReuseLegacyCache(t *testing.T) {
 	dir := t.TempDir()
 	d := narrateDoc("alpha", "beta")
-	offlineCalls := map[string]int{}
-	edgeSynth := func(ctx context.Context, text string) ([]byte, error) {
-		if text == "beta" {
-			return nil, errors.New("edge stop")
-		}
-		return testMP3(1), nil
+	partsDir := filepath.Join(dir, "doc-offline-legacy.parts")
+	if err := os.MkdirAll(partsDir, 0o700); err != nil {
+		t.Fatal(err)
 	}
-	if _, err := Narrate(t.Context(), dir, "doc-offline-edge", d, edgeSynth, nil); err == nil {
-		t.Fatal("expected edge run to fail")
+	legacy := filepath.Join(partsDir, OfflinePartKey("voice-a", "alpha")+".part")
+	if err := writeNarrationPartWithMagic(legacy, "earloop-narrate-v1\n", []byte("legacy online audio")); err != nil {
+		t.Fatal(err)
 	}
-	offlineSynth := func(ctx context.Context, text string) ([]int16, error) {
-		offlineCalls[text]++
-		if text == "beta" {
-			return nil, errors.New("offline stop")
+	calls := map[string]int{}
+	synth := func(ctx context.Context, text string) ([]int16, error) {
+		if err := ctx.Err(); err != nil {
+			return nil, err
 		}
+		calls[text]++
 		return []int16{1, 2, 3}, nil
 	}
-	if _, err := NarrateOffline(t.Context(), dir, "doc-offline-edge", d, "voice-a", offlineSynth, nil); err == nil {
-		t.Fatal("expected offline run to fail")
-	}
-	if offlineCalls["alpha"] != 1 {
-		t.Fatalf("offline run reused edge cache: %v", offlineCalls)
-	}
-	// The Edge part is still intact and valid for online narration.
-	raw, err := os.ReadFile(filepath.Join(dir, "doc-offline-edge.parts", narrationPartKey("alpha")+".part"))
+	ep, err := NarrateOffline(t.Context(), dir, "doc-offline-legacy", d, "voice-a", synth, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, ok := readNarrationPart(raw); !ok || !bytes.Equal(got, testMP3(1)) {
-		t.Fatalf("edge cache part was damaged: %v", ok)
+	if calls["alpha"] != 1 || calls["beta"] != 1 {
+		t.Fatalf("offline run reused the legacy cache: %v", calls)
+	}
+	if len(ep.Segments) != 2 {
+		t.Fatalf("segments = %+v", ep.Segments)
+	}
+	if _, err := os.Stat(partsDir); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("legacy cache not cleaned after success: %v", err)
 	}
 }
