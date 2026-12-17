@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -98,6 +99,8 @@ func TestModelResumesFourPartsAfterRestart(t *testing.T) {
 	var interrupted atomic.Bool
 	interrupted.Store(true)
 	var active, maxActive, resumed atomic.Int32
+	arrived := make(chan struct{})
+	var arriveOnce sync.Once
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start, end := serveRange(w, r, body)
 		if r.Header.Get("Range") == probeRange {
@@ -111,7 +114,13 @@ func TestModelResumesFourPartsAfterRestart(t *testing.T) {
 		defer active.Add(-1)
 		for old := maxActive.Load(); n > old && !maxActive.CompareAndSwap(old, n); old = maxActive.Load() {
 		}
-		time.Sleep(20 * time.Millisecond)
+		if n == modelConnections {
+			arriveOnce.Do(func() { close(arrived) })
+		}
+		select {
+		case <-arrived:
+		case <-time.After(2 * time.Second):
+		}
 		if interrupted.Load() {
 			w.Write(body[start:min(start+64<<10, end+1)])
 			return // Advertised Content-Length makes this an unexpected EOF.

@@ -26,7 +26,7 @@ func audioSettle(tt *ui.Tester) {
 
 func audioWithCover(t *testing.T) *app {
 	t.Helper()
-	a := studyApp(t)
+	a := studyAppWithAudio(t, 120)
 	a.media = mediaUsable
 	ep := &a.items[0].Episode
 	ep.Title, ep.Source = "A Daily Briefing", "The Example Times"
@@ -53,6 +53,7 @@ func TestFoldedAudioWatchShowsCoverSentenceAndWaveform(t *testing.T) {
 		t.Run(fmt.Sprintf("%dx%d", size[0], size[1]), func(t *testing.T) {
 			a := audioWithCover(t)
 			tt := newTester(a, size[0], size[1])
+			tt.SetPreferences(ui.Preferences{ReduceMotion: false, TextScale: 1})
 			tt.SetTitleBar(macBar)
 			audioSettle(tt)
 
@@ -131,12 +132,14 @@ func TestFoldedAudioWatchShowsCoverSentenceAndWaveform(t *testing.T) {
 			}
 
 			// Previous and next start playing the sentence they move to.
+			a.seek(1, false)
 			before := a.segment().ID
 			studyClick(t, tt, "下一句")
 			if a.segment().ID == before || !a.player.Playing() {
 				t.Fatalf("next did not move and play: %s -> %s, playing %v", before, a.segment().ID, a.player.Playing())
 			}
 			a.player.Pause()
+			a.seek(2, false)
 			moved := a.segment().ID
 			studyClick(t, tt, "上一句")
 			if a.segment().ID == moved || !a.player.Playing() {
