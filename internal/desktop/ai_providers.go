@@ -35,10 +35,23 @@ type secretStore interface {
 	Delete(name string) error
 }
 
+// localKeyStore is a secret store whose keys can be listed and read locally
+// without a system keychain prompt, such as the development key file.
+type localKeyStore interface {
+	secretStore
+	keyAccounts() (map[string]bool, error)
+}
+
 // providerState is everything the AI settings page edits.
 type providerState struct {
 	settings providers.Settings
 	tab      int
+
+	// localKeys is true when the active store is the development key file;
+	// storedKeys is that file's accounts as of loadProviders or the last
+	// save/delete callback, so rendering never reads disk.
+	localKeys  bool
+	storedKeys map[string]bool
 
 	// Editor: the provider being added or changed and its unsaved key.
 	editing       string // provider id, "" when the list is shown
@@ -73,7 +86,50 @@ func (a *app) keychain() secretStore {
 	if a.secrets != nil {
 		return a.secrets
 	}
-	return credentials
+	return activeCredentials()
+}
+
+// hasStoredKey reports whether the provider has a key in the active store,
+// using the provider's keychain metadata or the loaded development key-file
+// account set. It never touches disk.
+func (a *app) hasStoredKey(p providers.Provider) bool {
+	if a.prov.localKeys {
+		return a.prov.storedKeys[providers.KeyAccount(p.ID)]
+	}
+	return p.HasKey
+}
+
+// loadStoredKeys reads the development key file once and records which
+// accounts exist. Other stores keep using the saved provider metadata.
+func (a *app) loadStoredKeys() {
+	if local, ok := a.keychain().(localKeyStore); ok {
+		accounts, err := local.keyAccounts()
+		a.prov.localKeys = true
+		a.prov.storedKeys = accounts
+		if err != nil {
+			a.prov.storedKeys = map[string]bool{}
+			a.reportError("无法读取开发版密钥文件：" + devSecretsNotice(err))
+		}
+		return
+	}
+	a.prov.localKeys = false
+	a.prov.storedKeys = nil
+}
+
+// markStoredKey updates the in-memory file account set after a successful
+// save or delete; keychain metadata stays in provider settings.
+func (a *app) markStoredKey(id string, present bool) {
+	if !a.prov.localKeys {
+		return
+	}
+	if present {
+		if a.prov.storedKeys == nil {
+			a.prov.storedKeys = map[string]bool{}
+		}
+		a.prov.storedKeys[providers.KeyAccount(id)] = true
+		return
+	}
+	delete(a.prov.storedKeys, providers.KeyAccount(id))
 }
 
 // providerKey reads a provider's key. It blocks on the keychain, so call it
@@ -128,6 +184,7 @@ func (k *keyCache) forget(id string) {
 // configuration from an earlier version into the first provider.
 func (a *app) loadProviders() {
 	a.prov.settings = providers.Settings{}
+	a.loadStoredKeys()
 	if saved, err := a.store.Get(providersKey); err == nil && saved != "" {
 		_ = json.Unmarshal([]byte(saved), &a.prov.settings)
 		return
@@ -140,8 +197,11 @@ func (a *app) loadProviders() {
 	if json.Unmarshal([]byte(old), &legacy) != nil || legacy.BaseURL == "" {
 		return
 	}
-	_, keyErr := a.keychain().Get(providers.KeyAccount(providers.LegacyID))
-	p := providers.Provider{ID: providers.LegacyID, Name: hostOf(legacy.BaseURL), BaseURL: legacy.BaseURL, HasKey: keyErr == nil}
+	p := providers.Provider{ID: providers.LegacyID, Name: hostOf(legacy.BaseURL), BaseURL: legacy.BaseURL}
+	if !a.prov.localKeys {
+		_, keyErr := a.keychain().Get(providers.KeyAccount(providers.LegacyID))
+		p.HasKey = keyErr == nil
+	}
 	if legacy.Model != "" {
 		p.Models = []string{legacy.Model}
 		a.prov.settings.Default = providers.Ref(p.ID, legacy.Model)
@@ -210,7 +270,11 @@ func (a *app) saveProvider() bool {
 	}
 	key := strings.TrimSpace(pv.key)
 	if key != "" {
-		d.HasKey = true
+		// File-mode keys are tracked in memory and on disk; only the system
+		// keychain updates the shared HasKey metadata.
+		if !a.prov.localKeys {
+			d.HasKey = true
+		}
 		a.storeKey(d.ID, key)
 	}
 	pv.draft, pv.key = d, ""
@@ -220,17 +284,25 @@ func (a *app) saveProvider() bool {
 	return true
 }
 
-// storeKey puts a key in the keychain without blocking the UI.
+// storeKey puts a key in the active store without blocking the UI.
 func (a *app) storeKey(id, key string) {
 	var err error
+	local := a.prov.localKeys
 	a.keys.forget(id)
 	a.background(func() {
-		if err = a.keychain().Set(providers.KeyAccount(id), []byte(key)); err == nil {
-			a.keys.set(id, key)
-		}
+		err = a.keychain().Set(providers.KeyAccount(id), []byte(key))
 	}, func() {
 		if err != nil {
-			a.reportError("密钥未能存入系统钥匙串：" + err.Error())
+			if local {
+				a.reportError("密钥未能保存：" + devSecretsNotice(err))
+			} else {
+				a.reportError("密钥未能保存：" + err.Error())
+			}
+			return
+		}
+		a.keys.set(id, key)
+		if local {
+			a.markStoredKey(id, true)
 		}
 	})
 }
@@ -240,7 +312,23 @@ func (a *app) deleteProvider(id string) {
 	a.prov.settings.Remove(id)
 	a.persistProviders()
 	a.keys.forget(id)
-	a.background(func() { _ = a.keychain().Delete(providers.KeyAccount(id)) }, func() {})
+	local := a.prov.localKeys
+	var err error
+	a.background(func() {
+		err = a.keychain().Delete(providers.KeyAccount(id))
+	}, func() {
+		if err != nil {
+			if local {
+				a.reportError("密钥未能删除：" + devSecretsNotice(err))
+			} else {
+				a.reportError("密钥未能删除：" + err.Error())
+			}
+			return
+		}
+		if local {
+			a.markStoredKey(id, false)
+		}
+	})
 	a.closeEditor()
 	a.notice = "已删除服务商。"
 }
@@ -441,7 +529,7 @@ func (a *app) importCandidate(i int) {
 	}
 	c := a.prov.imports[i]
 	preset := c.PresetID
-	p := providers.Provider{ID: a.prov.settings.NewID(preset), Name: c.Name, PresetID: preset, BaseURL: strings.TrimRight(c.BaseURL, "/"), HasKey: c.Key != ""}
+	p := providers.Provider{ID: a.prov.settings.NewID(preset), Name: c.Name, PresetID: preset, BaseURL: strings.TrimRight(c.BaseURL, "/"), HasKey: c.Key != "" && !a.prov.localKeys}
 	if c.Key != "" {
 		a.storeKey(p.ID, c.Key)
 	}

@@ -344,6 +344,8 @@ go test ./... -count=1
 
 开发模式默认不含离线翻译引擎，设置页不显示「离线翻译模型」。运行 `scripts/dev-translation.sh` 可把当前平台的 llama.cpp 运行时放入 `resources/<平台>/offline-translation`（已被 `.gitignore` 忽略），重启 `go tool mygo dev` 后生效。打包脚本会暂存并恢复该目录。
 
+开发版可在不使用系统钥匙串的情况下保存 AI 服务密钥。运行 `scripts/dev-local-keys.sh` 会设置 `EARLOOP_DEV_FILE_KEYS=1` 并启动 `go tool mygo dev`，其余参数原样转发。仅当 `mygo.IsDev()` 为真且该环境变量为 `1` 时启用，密钥以明文保存在 `os.UserConfigDir()` 下的 `Earloop Dev/secrets.json`（macOS 为 `~/Library/Application Support/Earloop Dev/secrets.json`），目录权限 0700，文件权限 0600，仅支持 macOS 及可强制执行 POSIX 权限的平台。该文件独立于学习数据，不会从系统钥匙串读取或迁移密钥，首次启用后需要在「设置 → AI 服务」中重新填写；存放明文密钥，请仅用于本地开发。不设置该环境变量或使用 `go tool mygo build` 的正式版始终使用系统钥匙串。
+
 推送 `main` 会运行 CI。发版前将 `mygo.json` 和 `internal/desktop/version.go` 改为相同的版本号，在 [CHANGELOG.md](CHANGELOG.md) 的 `## v版本号` 标题下填写本版中文更新说明，再推送对应的标签。Release 校验版本后，在打包的同时等待同一提交的 CI 结果。检查和打包均通过后才会发布。详见[使用与开发说明](docs/details.md#开发与发布)。
 
 ## Star 增长

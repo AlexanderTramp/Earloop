@@ -96,7 +96,7 @@ func (a *app) providerRow(c *ui.Context, p providers.Provider) {
 	pv := &a.prov
 	defaultID, _, _ := providers.SplitRef(pv.settings.Default)
 	meta := []string{hostOf(p.BaseURL), fmt.Sprintf("%d 个模型", len(p.Models))}
-	if p.HasKey {
+	if a.hasStoredKey(p) {
 		meta = append(meta, "已保存密钥")
 	} else if preset, ok := providers.PresetByID(p.PresetID); !ok || !preset.Local {
 		meta = append(meta, "未设置密钥")
@@ -175,7 +175,7 @@ func (a *app) providerEditor(c *ui.Context) {
 		})
 		placeholder := "粘贴 API Key"
 		switch {
-		case pv.draft.HasKey:
+		case a.hasStoredKey(pv.draft):
 			placeholder = "已保存，留空则保持不变"
 		case preset.Local:
 			placeholder = "本地服务可留空"

@@ -3,6 +3,8 @@ package desktop
 import (
 	"context"
 	"errors"
+	"os"
+	"runtime"
 
 	"earloop/internal/assistant"
 	"earloop/internal/providers"
@@ -35,6 +37,20 @@ const legacyKeychainService = "org.mygo.english-learning"
 // open them. Keys saved under the old service move over the first time they
 // are read.
 var credentials secretStore = movingSecrets{current: mygo.Secrets, legacy: mygo.Secrets.Service(legacyKeychainService)}
+
+// activeCredentials picks the development key file only in a development build
+// with EARLOOP_DEV_FILE_KEYS=1 on a platform where 0700/0600 POSIX permissions
+// are enforced; everything else keeps the system keychain.
+func activeCredentials() secretStore {
+	return credentialsForPlatform(runtime.GOOS, mygo.IsDev(), os.Getenv, os.UserConfigDir)
+}
+
+func credentialsForPlatform(goos string, isDev bool, getenv func(string) string, configDir func() (string, error)) secretStore {
+	if isDev && getenv(devFileKeysEnv) == "1" && devFileKeysSupported(goos) {
+		return newDevFileSecretsForPlatform(goos, configDir)
+	}
+	return credentials
+}
 
 // movingSecrets is a keychain that moves keys from an old service to the
 // current one as they are asked for.
