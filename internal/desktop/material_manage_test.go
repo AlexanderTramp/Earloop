@@ -29,16 +29,15 @@ func newMaterialManageTestApp(t *testing.T, names ...string) *app {
 	return a
 }
 
-// materialManageView is the dialog over a small page with its trigger, so the
-// tester covers opening, closing and returning the focus.
+// materialManageView is the inline group editor over a small page with its
+// trigger, so the tester covers opening, closing and returning the focus.
 func materialManageView(a *app) func(*ui.Context) {
 	return func(c *ui.Context) {
 		a.applySkin(c.Theme().Dark)
 		c.SetTheme(appTheme())
 		ui.Column(c).Fill().Background(canvas).TextColor(ink).Padding(space5).Gap(space4).Children(func() {
-			button(c, "open-group-manage", "打开分组管理", "", secondaryButton).OnClick(func() {
-				a.groupUI.manage = true
-			})
+			button(c, "open-group-manage", "打开分组管理", "", secondaryButton).
+				FocusBind(&a.groupUI.editor.focus, "manage-groups").OnClick(a.toggleGroupManage)
 			a.manageGroups(c)
 		})
 	}
@@ -186,12 +185,13 @@ func TestManageGroupsCreateRenameReorderDelete(t *testing.T) {
 		t.Fatalf("deleted group: texts %v, focus new input %v", tt.Texts(), tt.Focused("新分组名称"))
 	}
 
-	if err := tt.Click("关闭"); err != nil {
+	if err := tt.Click("打开分组管理"); err != nil {
 		t.Fatal(err)
 	}
 	materialManageFrames(tt)
-	if a.groupUI.manage || tt.HasText("管理分组") || a.groupUI.editor != (groupEditorState{}) {
-		t.Fatalf("closing dialog: open %v, texts %v, editor %+v", a.groupUI.manage, tt.Texts(), a.groupUI.editor)
+	if a.groupUI.manage || tt.HasText("新建分组") || tt.HasText("还没有分组") ||
+		a.groupUI.editor.newName != "" || a.groupUI.editor.rename != "" || a.groupUI.editor.confirm != "" {
+		t.Fatalf("closing editor: open %v, texts %v, editor %+v", a.groupUI.manage, tt.Texts(), a.groupUI.editor)
 	}
 }
 
@@ -204,12 +204,12 @@ func TestManageGroupsFocusAndClose(t *testing.T) {
 		t.Fatal(err)
 	}
 	materialManageFrames(tt)
-	if !a.groupUI.manage || !tt.HasText("管理分组") || !tt.HasText("还没有分组") || !tt.Focused("新分组名称") {
-		t.Fatalf("opened dialog: open %v, texts %v, focus %v", a.groupUI.manage, tt.Texts(), tt.Focused("新分组名称"))
+	if !a.groupUI.manage || !tt.HasText("新建分组") || !tt.HasText("还没有分组") || !tt.Focused("新分组名称") {
+		t.Fatalf("opened editor: open %v, texts %v, focus %v", a.groupUI.manage, tt.Texts(), tt.Focused("新分组名称"))
 	}
 	tt.Key(0, ui.KeyEscape)
 	materialManageFrames(tt)
-	if a.groupUI.manage || tt.HasText("管理分组") || !tt.Focused("打开分组管理") {
+	if a.groupUI.manage || tt.HasText("新建分组") || !tt.Focused("打开分组管理") {
 		t.Fatalf("Escape must close and return focus: open %v, texts %v, focus %v", a.groupUI.manage, tt.Texts(), tt.Focused("打开分组管理"))
 	}
 
@@ -217,12 +217,12 @@ func TestManageGroupsFocusAndClose(t *testing.T) {
 		t.Fatal(err)
 	}
 	materialManageFrames(tt)
-	if err := tt.Click("关闭"); err != nil {
+	if err := tt.Click("打开分组管理"); err != nil {
 		t.Fatal(err)
 	}
 	materialManageFrames(tt)
-	if a.groupUI.manage || tt.HasText("管理分组") || !tt.Focused("打开分组管理") {
-		t.Fatalf("Close must close and return focus: open %v, texts %v, focus %v", a.groupUI.manage, tt.Texts(), tt.Focused("打开分组管理"))
+	if a.groupUI.manage || tt.HasText("新建分组") || !tt.Focused("打开分组管理") {
+		t.Fatalf("toggling must close and return focus: open %v, texts %v, focus %v", a.groupUI.manage, tt.Texts(), tt.Focused("打开分组管理"))
 	}
 }
 
@@ -277,15 +277,18 @@ func TestManageGroupsOpensAndClosesInLibraryPage(t *testing.T) {
 		t.Fatal(err)
 	}
 	materialManageFrames(tt)
-	if !a.groupUI.manage || !tt.Focused("新分组名称") || !tt.HasText("关闭") {
-		t.Fatalf("library dialog did not open: manage %v, focus new input %v, texts %v", a.groupUI.manage, tt.Focused("新分组名称"), tt.Texts())
+	if !a.groupUI.manage || !tt.Focused("新分组名称") || !tt.HasText("新建分组") {
+		t.Fatalf("library editor did not open: manage %v, focus new input %v, texts %v", a.groupUI.manage, tt.Focused("新分组名称"), tt.Texts())
 	}
-	if err := tt.Click("关闭"); err != nil {
-		t.Fatal(err)
+	// The toolbar button toggles the inline editor closed and takes the focus back.
+	manage, ok := tt.AccessByRole(ui.RoleButton, "管理分组")
+	if !ok {
+		t.Fatal("missing manage-groups button")
 	}
+	tt.ClickAt(manage.Bounds.X+manage.Bounds.W/2, manage.Bounds.Y+manage.Bounds.H/2)
 	materialManageFrames(tt)
-	if a.groupUI.manage || tt.HasText("关闭") || !tt.Focused("管理分组") {
-		t.Fatalf("library dialog did not close cleanly: manage %v, focus trigger %v, texts %v", a.groupUI.manage, tt.Focused("管理分组"), tt.Texts())
+	if a.groupUI.manage || tt.HasText("新建分组") || !tt.Focused("管理分组") {
+		t.Fatalf("library editor did not close cleanly: manage %v, focus trigger %v, texts %v", a.groupUI.manage, tt.Focused("管理分组"), tt.Texts())
 	}
 
 	if err := tt.Click("管理分组"); err != nil {
@@ -293,12 +296,12 @@ func TestManageGroupsOpensAndClosesInLibraryPage(t *testing.T) {
 	}
 	materialManageFrames(tt)
 	if !a.groupUI.manage {
-		t.Fatal("library dialog did not reopen after closing")
+		t.Fatal("library editor did not reopen after closing")
 	}
 	tt.Key(0, ui.KeyEscape)
 	materialManageFrames(tt)
 	if a.groupUI.manage || !tt.Focused("管理分组") {
-		t.Fatalf("library dialog did not close on Escape: manage %v, focus trigger %v", a.groupUI.manage, tt.Focused("管理分组"))
+		t.Fatalf("library editor did not close on Escape: manage %v, focus trigger %v", a.groupUI.manage, tt.Focused("管理分组"))
 	}
 }
 
@@ -310,11 +313,20 @@ func TestManageGroupsScreenshotsAndAlignment(t *testing.T) {
 				name = "dark"
 			}
 			t.Run(fmt.Sprintf("%dx%d-%s", size[0], size[1], name), func(t *testing.T) {
-				a := newMaterialManageTestApp(t, "精读", "听力", "口语")
-				a.groupUI.manage = true
-				tt := ui.NewTester(materialManageView(a), size[0], size[1])
+				a, _, _ := materialLibraryApp(t)
+				for _, groupName := range []string{"听力", "口语"} {
+					if _, err := a.store.CreateGroup(groupName); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if err := a.reloadMaterials(); err != nil {
+					t.Fatal(err)
+				}
+				a.openGroupManage()
+				tt := newTester(a, size[0], size[1])
 				tt.SetDark(dark)
 				materialManageFrames(tt)
+				stableMaterial(tt)
 				saveScreenshot(t, tt, "manage-groups-"+name, size)
 
 				// Names share one left edge; repeated row actions share one
@@ -344,25 +356,25 @@ func TestManageGroupsScreenshotsAndAlignment(t *testing.T) {
 						t.Fatalf("%q at %v, want the same column as rename %v", label, box.Bounds, first.Bounds)
 					}
 				}
-				closeBox, ok := tt.AccessByRole(ui.RoleButton, "关闭")
-				if !ok || closeBox.Bounds.X < 0 || closeBox.Bounds.Y < 0 ||
-					closeBox.Bounds.X+closeBox.Bounds.W > float32(size[0]) ||
-					closeBox.Bounds.Y+closeBox.Bounds.H > float32(size[1]) {
-					t.Fatalf("close control is outside the window: %+v", closeBox.Bounds)
+				newSubmit, ok := tt.AccessByRole(ui.RoleButton, "新建")
+				if !ok || newSubmit.Bounds.X < 0 || newSubmit.Bounds.Y < 0 ||
+					newSubmit.Bounds.X+newSubmit.Bounds.W > float32(size[0]) ||
+					newSubmit.Bounds.Y+newSubmit.Bounds.H > float32(size[1]) {
+					t.Fatalf("new-group control is outside the window: %+v", newSubmit.Bounds)
 				}
 				if !tt.Focused("新分组名称") {
 					t.Fatal("the new-group field should keep the focus")
 				}
 
-				// Switching a row into rename and delete confirmation must not
-				// move the footer or change the row's height.
-				before := closeBox.Bounds.Y
+				// Switching a row into rename and delete confirmation must keep
+				// the new-group row and the panel in place.
+				before := newSubmit.Bounds.Y
 				if err := tt.Click("重命名 精读"); err != nil {
 					t.Fatal(err)
 				}
 				materialManageFrames(tt)
-				if after, ok := tt.AccessByRole(ui.RoleButton, "关闭"); !ok || after.Bounds.Y != before {
-					t.Fatalf("rename moved the footer: %v -> %v", before, after.Bounds)
+				if after, ok := tt.AccessByRole(ui.RoleButton, "新建"); !ok || after.Bounds.Y != before {
+					t.Fatalf("rename moved the new-group row: %v -> %v", before, after.Bounds)
 				}
 				if err := tt.Click("取消"); err != nil {
 					t.Fatal(err)
@@ -372,8 +384,8 @@ func TestManageGroupsScreenshotsAndAlignment(t *testing.T) {
 					t.Fatal(err)
 				}
 				materialManageFrames(tt)
-				if after, ok := tt.AccessByRole(ui.RoleButton, "关闭"); !ok || after.Bounds.Y != before {
-					t.Fatalf("delete confirmation moved the footer: %v -> %v", before, after.Bounds)
+				if after, ok := tt.AccessByRole(ui.RoleButton, "新建"); !ok || after.Bounds.Y != before {
+					t.Fatalf("delete confirmation moved the new-group row: %v -> %v", before, after.Bounds)
 				}
 				if !tt.Focused("取消") {
 					t.Fatal("delete confirmation must focus its safe action")

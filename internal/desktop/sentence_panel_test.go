@@ -1,7 +1,6 @@
 package desktop
 
 import (
-	"fmt"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -106,8 +105,8 @@ func TestSentencePanelSearch(t *testing.T) {
 			}
 			tt.Type(test.query)
 			tt.Frame()
-			if !tt.HasText(fmt.Sprintf("%d / 6", a.index()+1)) || !tt.HasText("匹配 1 句") {
-				t.Fatal("search must keep the transcript count and show its own")
+			if !tt.HasText("匹配 1 句") {
+				t.Fatal("search must show its own count")
 			}
 			var hidden []string
 			for _, id := range []string{"a", "b", "c", "d", "e", "f"} {
@@ -170,6 +169,78 @@ func TestSentencePanelSavedTabs(t *testing.T) {
 	}
 }
 
+// The panel offers its views as three real tabs on one row at 340 wide,
+// and keeps the marked and analysed filters in the subtitle menu.
+func TestSentencePanelTabsAndSubtitleFilters(t *testing.T) {
+	a := worksheetApp(t)
+	a.bookmarks = map[string]bool{"a": true, "f": true}
+	a.analysed = map[string]string{"b": "saved", "f": "saved"}
+	tt := ui.NewTester(a.sentencePanel, 340, 800)
+	tt.Frame()
+	var first ui.Rect
+	lastRight := float32(-1)
+	for i, name := range []string{"字幕", "总结", "练习"} {
+		info, ok := tt.AccessByRole(ui.RoleTab, name)
+		if !ok {
+			t.Fatalf("the %s tab is not a real tab", name)
+		}
+		tab := info.Bounds
+		if tab.X < 0 || tab.X+tab.W > 340 || tab.Y < 0 || tab.Y+tab.H > 800 {
+			t.Fatalf("the %s tab escapes the 340 column: %+v", name, tab)
+		}
+		if i == 0 {
+			first = tab
+		} else if tab.Y != first.Y {
+			t.Fatalf("the %s tab %+v is not on the row of 字幕 %+v", name, tab, first)
+		}
+		if tab.X <= lastRight {
+			t.Fatalf("the tabs overlap or run backwards: 字幕..%s right %.0f, %s at %.0f", name, lastRight, name, tab.X)
+		}
+		lastRight = tab.X + tab.W
+	}
+	more, ok := tt.AccessByRole(ui.RoleMenuButton, "更多字幕操作")
+	if !ok || more.Bounds.Y+more.Bounds.H/2 != first.Y+first.H/2 {
+		t.Fatalf("the subtitle menu %+v is not on the tab row %+v", more.Bounds, first)
+	}
+	if err := tt.Click("更多字幕操作"); err != nil {
+		t.Fatal(err)
+	}
+	items := tt.Menu()
+	has := func(want string) bool {
+		for _, item := range items {
+			if item == want {
+				return true
+			}
+		}
+		return false
+	}
+	for _, want := range []string{"全部字幕  7", "标记的句子  2", "语法分析过的句子  2", "纠正整集断句"} {
+		if !has(want) {
+			t.Fatalf("the subtitle menu lacks %q: %v", want, items)
+		}
+	}
+	if err := tt.ChooseMenuItem("标记的句子  2"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	assertPanelRows(t, tt, []string{"a", "f"}, []string{"b", "c", "d", "e"})
+	// The tabs keep their roles and switching back to 字幕 keeps the filter;
+	// choosing all subtitles in the menu clears it.
+	choosePanelView(t, tt, "内容总结")
+	tt.Frame()
+	if sel, ok := tt.AccessByRole(ui.RoleTab, "总结"); !ok || !sel.Selected {
+		t.Fatalf("总结 is not the chosen tab: %+v %v", sel, ok)
+	}
+	choosePanelView(t, tt, "字幕  7")
+	assertPanelRows(t, tt, []string{"a", "b", "c", "d", "e", "f", "g"}, nil)
+	choosePanelView(t, tt, "练习  0/9")
+	tt.Frame()
+	if sel, ok := tt.AccessByRole(ui.RoleTab, "练习"); !ok || !sel.Selected {
+		t.Fatalf("练习 is not the chosen tab: %+v %v", sel, ok)
+	}
+	saveScreenshot(t, tt, "sentence-panel-practice-340", [2]int{340, 800})
+}
+
 func TestSentencePanelDictationPrivacy(t *testing.T) {
 	a := panelApp(t)
 	a.item().Session.Mode = study.Dictation
@@ -204,7 +275,7 @@ func TestSentencePanelDictationPrivacy(t *testing.T) {
 func TestSentencePanelHeaderWrap(t *testing.T) {
 	a := panelApp(t)
 	tt := ui.NewTester(a.sentencePanel, 390, 800)
-	for _, label := range []string{fmt.Sprintf("%d / 6", a.index()+1), "面板视图", "字幕搜索"} {
+	for _, label := range []string{"字幕", "总结", "更多字幕操作", "字幕搜索"} {
 		r, ok := tt.Find(label)
 		if !ok || r.X < 0 || r.Y < 0 || r.X+r.W > 390 || r.Y+r.H > 800 {
 			t.Fatalf("header control %q overflows the compact column: %+v", label, r)
@@ -212,40 +283,57 @@ func TestSentencePanelHeaderWrap(t *testing.T) {
 	}
 }
 
-// choosePanelView picks an entry of the menu of the panel's views.
+// clickPanelTab chooses one of the panel's tabs by its accessible tab role.
+func clickPanelTab(t *testing.T, tt *ui.Tester, name string) {
+	t.Helper()
+	info, ok := tt.AccessByRole(ui.RoleTab, name)
+	if !ok {
+		t.Fatalf("the %s tab is missing", name)
+	}
+	tt.ClickAt(info.Bounds.X+info.Bounds.W/2, info.Bounds.Y+info.Bounds.H/2)
+	tt.Frame()
+}
+
+// choosePanelView picks a panel tab or an entry of the subtitle menu (a
+// filter or a correction).
 func choosePanelView(t *testing.T, tt *ui.Tester, item string) {
 	t.Helper()
-	if err := tt.Click("面板视图"); err != nil {
-		t.Fatal(err)
+	switch {
+	case strings.HasPrefix(item, "内容总结"):
+		clickPanelTab(t, tt, "总结")
+	case strings.HasPrefix(item, "练习"):
+		clickPanelTab(t, tt, "练习")
+	case strings.HasPrefix(item, "字幕"):
+		clickPanelTab(t, tt, "字幕")
+		want := "全部字幕" + strings.TrimPrefix(item, "字幕")
+		if err := tt.Click("更多字幕操作"); err != nil {
+			t.Fatal(err)
+		}
+		if err := tt.ChooseMenuItem(want); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+	case strings.HasPrefix(item, "标记的句子"), strings.HasPrefix(item, "语法分析过的句子"):
+		if _, ok := tt.AccessByRole(ui.RoleTab, "字幕"); ok {
+			clickPanelTab(t, tt, "字幕")
+		}
+		if err := tt.Click("更多字幕操作"); err != nil {
+			t.Fatal(err)
+		}
+		if err := tt.ChooseMenuItem(item); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+	default:
+		t.Fatalf("unknown panel view %q", item)
 	}
-	if err := tt.ChooseMenuItem(item); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
 }
 
-// panelViewItems lists the entries of the menu of the panel's views, and
-// closes the menu again.
-func panelViewItems(t *testing.T, tt *ui.Tester) []string {
-	t.Helper()
-	if err := tt.Click("面板视图"); err != nil {
-		t.Fatal(err)
-	}
-	items := tt.Menu()
-	tt.Key(0, ui.KeyEscape)
-	tt.Frame()
-	return items
-}
-
-// panelOffersPractice says that the panel's views include the practice tab.
+// panelOffersPractice says that the panel has a real practice tab.
 func panelOffersPractice(t *testing.T, tt *ui.Tester) bool {
 	t.Helper()
-	for _, item := range panelViewItems(t, tt) {
-		if strings.HasPrefix(item, "练习") {
-			return true
-		}
-	}
-	return false
+	_, ok := tt.AccessByRole(ui.RoleTab, "练习")
+	return ok
 }
 
 // chooseStudyMode picks one of the three study modes with one click on its tab.

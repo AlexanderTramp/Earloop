@@ -18,11 +18,15 @@ func TestLibraryConfirmDeletionKeepsPageAndPlayingEpisode(t *testing.T) {
 	a.page = pageLibrary
 	player := a.player
 	tt := newTester(a, 1340, 900)
-	for _, label := range []string{"删除 My own file", "确认删除"} {
-		if err := tt.Click(label); err != nil {
-			t.Fatal(err)
-		}
-		tt.Frame()
+	if err := tt.Click("更多 My own file"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.ChooseMenuItem("删除"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if err := tt.Click("确认删除"); err != nil {
+		t.Fatal(err)
 	}
 	tt.Frame()
 	if a.page != pageLibrary || a.item() == nil || a.item().Episode.ID != "mine" || a.player != player {

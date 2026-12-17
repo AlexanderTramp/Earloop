@@ -303,9 +303,6 @@ func (a *app) modelAssignment(c *ui.Context) {
 			a.assignRow(c, t.ID, t.Name, pv.settings.Tasks[t.ID], true)
 		}
 	})
-	if pv.pickTask != "" {
-		a.assignPicker(c)
-	}
 }
 
 func (a *app) assignRow(c *ui.Context, task, name, ref string, canInherit bool) {

@@ -217,7 +217,7 @@ func TestHomeReviewSeparatesWhatIsDueFromTheBatch(t *testing.T) {
 	}
 }
 
-func TestHomeReviewNotePairsEachCountWithItsAction(t *testing.T) {
+func TestHomeReviewRowsPairEachCountWithItsAction(t *testing.T) {
 	for _, size := range homeSizes {
 		a := studyApp(t)
 		dueCards(t, a, 1)
@@ -225,24 +225,23 @@ func TestHomeReviewNotePairsEachCountWithItsAction(t *testing.T) {
 		tt := ui.NewTester(a.view, size[0], size[1])
 		tt.SetTitleBar(macBar)
 		settle(tt)
-		center := func(r ui.Rect) float32 { return r.X + r.W/2 }
-		checkPair := func(count, action string) {
+		checkRow := func(count, action string) {
 			t.Helper()
 			label, ok := tt.Find(count)
 			b := homeAction(t, tt, action).Bounds
-			if !ok || bottom(label) >= b.Y || bottom(b) > float32(size[1]) {
-				t.Fatalf("%v: %q and %q must be visible in order: %v %v", size, count, action, label, b)
+			if !ok || label.Y < b.Y-1 || bottom(label) > bottom(b)+1 ||
+				label.X < b.X-1 || label.X+label.W > b.X+b.W+1 || bottom(b) > float32(size[1]) {
+				t.Fatalf("%v: %q and %q must share one review row: %v %v", size, count, action, label, b)
 			}
-			assertNear(t, action, center(b), center(label))
 		}
-		checkPair("1 句到期", "复习 1 句")
+		checkRow("1 句到期", "复习 1 句")
 		saveScreenshot(t, tt, "home-review-note", size)
 
 		a.words().Save(wordbook.Word{ID: "short", Word: "short", Meaning: "短的", Sentence: "One short passage."}, time.Now().AddDate(0, 0, -3))
 		a.saveWords()
 		settle(tt)
-		checkPair("1 句到期", "复习 1 句")
-		checkPair("1 个生词到期", "复习 1 个生词")
+		checkRow("1 句到期", "复习 1 句")
+		checkRow("1 个生词到期", "复习 1 个生词")
 		saveScreenshot(t, tt, "home-review-note-both", size)
 		for range len(tt.AccessAll()) {
 			if tt.Focused("复习 1 句") {
@@ -359,51 +358,38 @@ func recentFixture(t *testing.T, a *app, n int) {
 	}
 }
 
-// The recent episodes fill one line when they fit and make two lines of two
-// when they do not, never leaving one alone; the folded sidebar and the width
-// are counted.
-func TestHomeRecentCardsFillTheLineOrMakeTwoByTwo(t *testing.T) {
-	type layout struct {
-		n, rows int
-		size    [2]int
-		compact bool
-	}
-	for _, want := range []layout{
-		{0, 0, [2]int{1340, 900}, false},
-		{1, 1, [2]int{1340, 900}, false},
-		{3, 1, [2]int{1340, 900}, false},
-		{4, 1, [2]int{1340, 900}, false},
-		{4, 2, [2]int{1120, 760}, false},
-		{4, 1, [2]int{1120, 760}, true},
-		{3, 1, [2]int{1120, 760}, false},
-	} {
+// Recent learning is a compact list of the four latest other episodes,
+// inside the window, while subscription updates sit beside it in the merged
+// workbench.
+func TestHomeRecentRowsStayCompactInsideTheWindow(t *testing.T) {
+	for _, size := range homeSizes {
 		a := homeActionApp(t)
-		a.prefs.CompactSidebar = want.compact
-		recentFixture(t, a, want.n)
-		tt := ui.NewTester(a.view, want.size[0], want.size[1])
+		recentFixture(t, a, 5)
+		tt := ui.NewTester(a.view, size[0], size[1])
 		tt.Frame()
 		ys := map[int]int{}
 		var right float32
-		for i := 1; i <= want.n; i++ {
+		for i := 1; i <= 4; i++ {
 			card, ok := tt.AccessByRole(ui.RoleButton, fmt.Sprintf("打开 Another practised episode number %d", i))
 			if !ok {
-				t.Fatalf("%+v: card %d is missing", want, i)
+				t.Fatalf("%v: recent row %d is missing", size, i)
 			}
 			ys[int(card.Bounds.Y)]++
 			right = max(right, card.Bounds.X+card.Bounds.W)
 		}
-		if len(ys) != want.rows {
-			t.Fatalf("%+v: the cards lie on %d lines: %v", want, len(ys), ys)
+		if len(ys) != 4 {
+			t.Fatalf("%v: the four recent rows must be on their own lines: %v", size, ys)
 		}
-		for _, count := range ys {
-			if want.n == 4 && count != 4/want.rows || want.n == 3 && count != 3 {
-				t.Fatalf("%+v: uneven lines %v", want, ys)
-			}
+		if _, ok := tt.AccessByRole(ui.RoleButton, "打开 Another practised episode number 5"); ok {
+			t.Fatalf("%v: the recent list must stop at four", size)
 		}
-		if right > float32(want.size[0]) {
-			t.Fatalf("%+v: the cards run out of the window: %v", want, right)
+		if right > float32(size[0]) {
+			t.Fatalf("%v: the recent rows run out of the window: %v", size, right)
 		}
-		saveScreenshot(t, tt, fmt.Sprintf("home-recent-%d-%t", want.n, want.compact), want.size)
+		if !tt.HasText("订阅更新") || !tt.HasText("最近学习") {
+			t.Fatalf("%v: the two workbench columns are missing: %v", size, tt.Texts())
+		}
+		saveScreenshot(t, tt, "home-recent", size)
 	}
 }
 

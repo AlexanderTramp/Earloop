@@ -140,6 +140,8 @@ type discoverState struct {
 	loading map[string]bool
 	region  string // Session-only filter, independent of the initial subscriptions.
 	list    ui.ListState
+	// details is the open state of each show's information popover.
+	details map[string]*bool
 }
 
 // fetchLatest reads a show's newest episode; tests replace it.
@@ -173,14 +175,26 @@ func (a *app) discoverRegion() string {
 }
 
 func (a *app) offeredRecommendations() []recommendation {
-	region := a.discoverRegion()
 	var offered []recommendation
-	for _, r := range recommendationList() {
-		if (r.Region == "" || r.Region == region) && !a.subscribedTo(r) {
+	for _, r := range a.regionRecommendations() {
+		if !a.subscribedTo(r) {
 			offered = append(offered, r)
 		}
 	}
 	return offered
+}
+
+// regionRecommendations lists every recommendation of the learner's region,
+// subscribed or not, so the page can show what is already followed.
+func (a *app) regionRecommendations() []recommendation {
+	region := a.discoverRegion()
+	var list []recommendation
+	for _, r := range recommendationList() {
+		if r.Region == "" || r.Region == region {
+			list = append(list, r)
+		}
+	}
+	return list
 }
 
 // subscribedTo reports whether the learner already follows a recommendation,
@@ -216,12 +230,13 @@ func groupOf(show library.Show) string {
 // openDiscover shows the recommendations page and reads the newest episode of
 // every show on it that has not been read.
 func (a *app) openDiscover() {
+	a.closeDiscoverDetails()
 	a.page = pageDiscover
 	a.loadRecommendations()
 }
 
 func (a *app) loadRecommendations() {
-	offered := a.offeredRecommendations()
+	offered := a.regionRecommendations()
 	a.discover.mu.Lock()
 	if a.discover.latest == nil {
 		a.discover.latest = map[string]latestEpisode{}
@@ -291,74 +306,75 @@ func freshness(l latestEpisode, now time.Time) string {
 	return fmt.Sprintf("%d 天前更新", days)
 }
 
-// discoverCardMinWidth keeps a title, its description and a button readable.
 const (
-	discoverCardMinWidth float32 = 360
-	// discoverCoverSize is the picture of a show on its card.
-	discoverCoverSize float32 = 64
+	// discoverCoverSize is the square picture of a show row.
+	discoverCoverSize float32 = 96
+	// discoverColumns is the two-column grid of show rows in both window sizes.
+	discoverColumns = 2
 )
 
 func (a *app) discoverPage(c *ui.Context) {
-	ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(space3).Children(func() {
-		ui.Text(c, "推荐订阅").FontSize(fontHeading).Bold().Grow(1)
-		region := a.discoverRegion()
-		names, selected := make([]string, len(regionChoices)), -1
-		for i, choice := range regionChoices {
-			names[i] = choice.name
-			if choice.id == region {
-				selected = i
+	listPageColumn(c, "discover-page", func() {
+		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(space3).Margin(0, 0, space2, 0).Children(func() {
+			ui.Text(c, "推荐订阅").FontSize(fontHeading).LetterSpacing(trackingFor(fontHeading, "推荐订阅")).Bold().Grow(1).SingleLine()
+			region := a.discoverRegion()
+			names, selected := make([]string, len(regionChoices)), -1
+			for i, choice := range regionChoices {
+				names[i] = choice.name
+				if choice.id == region {
+					selected = i
+				}
 			}
-		}
-		if i := segmented(c, "discover-region", names, selected); i >= 0 && i != selected {
-			a.discover.region = regionChoices[i].id
-			a.discover.list = ui.ListState{}
-			a.loadRecommendations()
-		}
-	})
-	offered := a.offeredRecommendations()
-	if len(offered) == 0 {
-		note(c, "推荐的节目都已经订阅了。")
-		return
-	}
-	cols := a.cardColumns(c, discoverCardMinWidth, 3)
-	var rows []discoverRow
-	for _, g := range recommendGroups {
-		var group []recommendation
-		for _, r := range offered {
-			if r.Group == g.key {
-				group = append(group, r)
-			}
-		}
-		if len(group) == 0 {
-			continue
-		}
-		rows = append(rows, discoverRow{heading: g.name, count: len(group)})
-		for _, span := range cardRows(len(group), cols) {
-			rows = append(rows, discoverRow{cards: group[span[0]:span[1]]})
-		}
-	}
-	a.discover.list.Key = func(i int) any { return rows[i].key() }
-	ui.List(c.Key("discover-list-"+a.discoverRegion()), &a.discover.list, len(rows), func(i int) {
-		row := rows[i]
-		if row.heading != "" {
-			ui.Row(c.Key(row.key())).FillWidth().Gap(space2).AlignItems(ui.Center).Padding(space2, 0, space3, space1).Children(func() {
-				ui.Text(c, row.heading).FontSize(fontBody).Bold()
-				caption(c, fmt.Sprint(row.count))
-			})
-			return
-		}
-		cardGrid(c, row.key(), cols).Children(func() {
-			for _, r := range row.cards {
-				a.discoverCard(c, r)
+			if i := segmented(c, "discover-region", names, selected); i >= 0 && i != selected {
+				a.closeDiscoverDetails()
+				a.discover.region = regionChoices[i].id
+				a.discover.list = ui.ListState{}
+				a.loadRecommendations()
 			}
 		})
-	}).Grow(1).FillWidth()
+		offered := a.regionRecommendations()
+		if len(offered) == 0 {
+			note(c, "这个地区暂时没有推荐的节目。")
+			return
+		}
+		var rows []discoverRow
+		for _, g := range recommendGroups {
+			var group []recommendation
+			for _, r := range offered {
+				if r.Group == g.key {
+					group = append(group, r)
+				}
+			}
+			if len(group) == 0 {
+				continue
+			}
+			rows = append(rows, discoverRow{heading: g.name})
+			for _, span := range cardRows(len(group), discoverColumns) {
+				rows = append(rows, discoverRow{cards: group[span[0]:span[1]]})
+			}
+		}
+		a.discover.list.Key = func(i int) any { return rows[i].key() }
+		ui.List(c.Key("discover-list-"+a.discoverRegion()), &a.discover.list, len(rows), func(i int) {
+			row := rows[i]
+			if row.heading != "" {
+				ui.Row(c.Key(row.key())).FillWidth().AlignItems(ui.Center).Padding(space5, 0, space5, 0).Children(func() {
+					ui.Text(c, row.heading).FontSize(fontBody).Bold().SingleLine()
+				})
+				return
+			}
+			ui.Grid(c.Key(row.key())).Columns(discoverColumns).Gap(space5).
+				FillWidth().Margin(0, 0, space4, 0).Children(func() {
+				for _, r := range row.cards {
+					a.discoverRow(c, r)
+				}
+			})
+		}).Grow(1).FillWidth()
+	})
 }
 
-// discoverRow is a line of the page: a group's heading, or a line of cards.
+// discoverRow is a line of the page: a group's heading, or a line of show rows.
 type discoverRow struct {
 	heading string
-	count   int
 	cards   []recommendation
 }
 
@@ -369,33 +385,85 @@ func (r discoverRow) key() string {
 	return "discover-cards-" + r.cards[0].Link
 }
 
-// discoverCard is one recommended show: what it is, how fresh its newest
-// episode is, and the one action, subscribing.
-func (a *app) discoverCard(c *ui.Context, r recommendation) {
-	latest, read := a.discover.latest[r.Link]
-	if r.Cover != "" {
-		latest.cover = r.Cover
+// discoverDetails returns the stable open flag of a show's information
+// popover, creating it the first time it is asked for.
+func (a *app) discoverDetails(link string) *bool {
+	if a.discover.details == nil {
+		a.discover.details = map[string]*bool{}
 	}
-	// Cover, text and the action share one row; the button keeps its place at
-	// the end however long the text is.
-	listCard(c, "discover-card-"+r.Link).Gap(space2).Children(func() {
-		ui.Row(c).FillWidth().Gap(space3).AlignItems(ui.Center).Children(func() {
-			a.thumb(c, latest.cover, "rss", discoverCoverSize, discoverCoverSize)
-			ui.Column(c).Grow(1).MinWidth(0).Gap(space1).Children(func() {
-				ui.Text(c, r.Name).FontSize(fontTitle).Bold().FillWidth().SingleLine()
-				note(c, r.About).FillWidth().MaxLines(2)
-				switch {
-				case !read:
-					caption(c, "正在读取最新一集…").FillWidth().SingleLine()
-				default:
-					if latest.err == "" && latest.title != "" {
-						caption(c, "最新一集："+latest.title).FillWidth().SingleLine()
-					}
-					caption(c, freshness(latest, c.Now())).FillWidth().SingleLine()
-				}
-			})
-			button(c, "discover-subscribe-"+r.Link, "订阅", "plus", secondaryButton).Height(heightLarge).Shrink(0).Disabled(a.importing).OnClick(func() { a.subscribe(r.Link) })
+	open := a.discover.details[link]
+	if open == nil {
+		open = new(bool)
+		a.discover.details[link] = open
+	}
+	return open
+}
+
+func (a *app) closeDiscoverDetails() {
+	for _, open := range a.discover.details {
+		*open = false
+	}
+}
+
+// discoverRow is one recommended show without a card box: a large cover, its
+// name and source, the subscribe action, and its details on demand.
+func (a *app) discoverRow(c *ui.Context, r recommendation) {
+	latest, read := a.discover.latest[r.Link]
+	cover := r.Cover
+	if cover == "" {
+		cover = latest.cover
+	}
+	subscribed := a.subscribedTo(r)
+	ui.Row(c.Key("discover-row-" + r.Link)).FillWidth().Gap(space4).AlignItems(ui.Center).Children(func() {
+		a.thumb(c, cover, "rss", discoverCoverSize, discoverCoverSize)
+		ui.Column(c).Grow(1).MinWidth(0).Gap(space1).Children(func() {
+			ui.Text(c, r.Name).FontSize(fontTitle).Bold().LineHeight(lineHeight).MaxLines(2).TextAlign(ui.Start)
+			caption(c, recommendationSource(r)).SingleLine().TextAlign(ui.Start)
 		})
+		open := a.discoverDetails(r.Link)
+		info := iconAction(c, "discover-info-"+r.Link, "节目详情 "+r.Name, "info")
+		if info.Clicked() {
+			was := *open
+			a.closeDiscoverDetails()
+			*open = !was
+		}
+		ui.PopoverBase(c.Key("discover-details-"+r.Link), info, open, func(panel ui.Element) {
+			panel.Width(320).Padding(space4).Margin(space2, 0, 0, 0).
+				Background(canvas).Border(1, line).Radius(radiusCard).Shadow(0, 8, 24, 0, shadowOf(.12))
+			a.discoverInfo(c, r, latest, read)
+		})
+		if subscribed {
+			ui.Row(c.Key("discover-subscribed-" + r.Link)).Height(heightLarge).MinWidth(68).Shrink(0).
+				Gap(space1).AlignItems(ui.Center).Justify(ui.Center).Label("已订阅 " + r.Name).Children(func() {
+				ui.Icon(c, icons["check"]).Size(15, 15).TextColor(accentFg)
+				ui.Text(c, "已订阅").FontSize(fontSmall).Bold().SingleLine()
+			})
+			return
+		}
+		button(c, "discover-subscribe-"+r.Link, "订阅", "", secondaryButton).
+			Height(heightLarge).MinWidth(68).Shrink(0).Disabled(a.importing).OnClick(func() { a.subscribe(r.Link) })
+	})
+}
+
+// discoverInfo is the on-demand detail of a recommended show: its newest
+// episode, freshness, description and listening level.
+func (a *app) discoverInfo(c *ui.Context, r recommendation, latest latestEpisode, read bool) {
+	ui.Column(c).FillWidth().Gap(space2).Children(func() {
+		ui.Text(c, r.Name).FontSize(fontBody).Bold().SingleLine()
+		switch {
+		case !read:
+			caption(c, "正在读取最新一集…")
+		case latest.err != "":
+			caption(c, freshness(latest, c.Now()))
+		default:
+			if latest.title != "" {
+				note(c, "最新一集："+latest.title)
+			}
+			caption(c, freshness(latest, c.Now()))
+		}
+		if r.About != "" {
+			note(c, r.About)
+		}
 		listeningGuide(c, r)
 	})
 }

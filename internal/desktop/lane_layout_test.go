@@ -61,7 +61,7 @@ func readLane(t *testing.T, tt *ui.Tester, size [2]int) laneRows {
 	}
 	rows := laneRows{
 		back:  find("返回"),
-		modes: find("观看聆听", "影子跟读", "听写练习"),
+		modes: find("观看聆听", "口语跟读", "听写练习"),
 		stage: find("点击音频播放", "点击音频暂停"),
 	}
 	rows.seek = find("上一句", "播放", "暂停", "播放位置", "单句循环")
@@ -89,6 +89,14 @@ func checkLane(t *testing.T, name string, size [2]int, rows laneRows) {
 		name string
 		r    ui.Rect
 	}{{"title band", union(rows.back, rows.modes)}, {"stage", rows.stage}, {"seek row", rows.seek}, {"toolbar", rows.toolbar}, {"task", rows.task}}
+	beside := rows.stage.W > 0 && rows.seek.X >= right(rows.stage)+space2
+	if beside {
+		if rows.seek.Y >= bottom(rows.stage) || math.Abs(float64(rows.stage.X-rows.toolbar.X)) > 6 {
+			t.Fatalf("%s: misaligned player %+v", name, rows)
+		}
+		order[1].r = union(rows.stage, rows.seek)
+		order[2].r = ui.Rect{}
+	}
 	prev := "window top"
 	edge := float32(0)
 	for _, row := range order {
@@ -109,7 +117,7 @@ func checkLane(t *testing.T, name string, size [2]int, rows laneRows) {
 		t.Fatalf("%s %v: the toolbar sits %.1f under the seek row", name, size, gap)
 	}
 	if rows.stage.W > 0 {
-		if gap := rows.seek.Y - bottom(rows.stage); gap < space2 {
+		if gap := rows.seek.Y - bottom(rows.stage); !beside && gap < space2 {
 			t.Fatalf("%s %v: the record sits %.1f above the seek row (stage %+v, seek %+v)", name, size, gap, rows.stage, rows.seek)
 		}
 		if gap := rows.stage.Y - bottom(rows.modes); gap < 0 {
@@ -126,7 +134,7 @@ func checkLane(t *testing.T, name string, size [2]int, rows laneRows) {
 		}
 	}
 	// The seek row and the toolbar start on one edge: the lane's.
-	if math.Abs(float64(rows.seek.X-rows.toolbar.X)) > 6 {
+	if !beside && math.Abs(float64(rows.seek.X-rows.toolbar.X)) > 6 {
 		t.Fatalf("%s %v: the seek row starts at %.0f, the toolbar at %.0f", name, size, rows.seek.X, rows.toolbar.X)
 	}
 	// The task has the room its shortest form needs.
@@ -381,10 +389,8 @@ func TestNoticeClearsTheSentenceListAndTheToolbar(t *testing.T) {
 	}
 }
 
-// The title band of the study page and the round menu beside the list have
-// air above them: they start studyTopInset under the top edge of the window,
-// on one centre line, and the page that stands in for the study page does the
-// same.
+// The round menu stays in the top band. The study and opening pages
+// align their titles on the next row.
 func TestStudyTitleBandHasRoomAboveIt(t *testing.T) {
 	for _, size := range laneSizes {
 		a := laneApp(t, study.Watch, audioLaneVariants["plain"])
@@ -398,8 +404,9 @@ func TestStudyTitleBandHasRoomAboveIt(t *testing.T) {
 			t.Fatalf("%v: the band is incomplete: %v", size, tt.Texts())
 		}
 		centre := func(r ui.Rect) float32 { return r.Y + r.H/2 }
-		want := studyTopInset + topBarHeight/2
-		for name, r := range map[string]ui.Rect{"back button": back, "mode switch": modes, "round menu": round} {
+		want := topBarHeight + space2 + topBarHeight/2
+		assertNear(t, "round menu", centre(round), topBarHeight/2)
+		for name, r := range map[string]ui.Rect{"back button": back, "mode switch": modes} {
 			if math.Abs(float64(centre(r)-want)) > 2 {
 				t.Fatalf("%v: the %s is centred at %.1f, want %.1f", size, name, centre(r), want)
 			}

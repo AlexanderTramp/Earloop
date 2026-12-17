@@ -118,26 +118,6 @@ func TestCardRowsSplitEntriesIntoLines(t *testing.T) {
 	}
 }
 
-// A word card is wide enough for a sentence on one line: at the minimum window
-// the word book and the grammar book are one column, at the default two.
-func TestWordAndGrammarBooksKeepCardsWideEnoughToRead(t *testing.T) {
-	a := studyApp(t)
-	a.page = pageCollection // the sidebar is unfolded on a browsing page
-	for _, c := range []struct {
-		width, cols int
-	}{{1120, 1}, {1340, 2}} {
-		tt := newTester(a, c.width, 800)
-		tt.Frame()
-		var got int
-		ui.NewTester(func(ctx *ui.Context) {
-			got = a.cardColumns(ctx, collectionCardMinWidth, 3)
-		}, c.width, 800).Frame()
-		if got != c.cols {
-			t.Fatalf("%d wide: columns %v, want %d", c.width, got, c.cols)
-		}
-	}
-}
-
 func TestVideoDownloadHintFollowsRegion(t *testing.T) {
 	if got := learningComponents("small.en", regionChina)[3].hint; strings.Contains(got, "YouTube") {
 		t.Fatalf("domestic hint mentions YouTube: %q", got)

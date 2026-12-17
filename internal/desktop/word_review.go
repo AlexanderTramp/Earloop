@@ -202,84 +202,140 @@ func (a *app) nextWord(r *wordRound) {
 	a.preparePronunciation(r)
 }
 
-func (a *app) wordRoundView(c *ui.Context, r *wordRound) {
-	day := study.ReviewDay(time.Now())
+// wordPanel is a word round in the review page's two columns: the word's
+// episode card on the left and the meaning, cloze and answer on the right. A
+// finished round becomes its result and the way on.
+func (a *app) wordPanel(c *ui.Context, r *wordRound) {
 	if r.finished() {
-		completionStats(c, completionStat{"写对", r.right, "个"}, completionStat{"明天再问", r.forgotten, "个"})
+		stats := []completionStat{{"写对", r.right, "个"}, {"明天再问", r.forgotten, "个"}}
+		note := ""
 		if r.right+r.forgotten == 0 {
-			note(c, "这一轮没有记录答案。").FillWidth().TextAlign(ui.Center)
+			note = "这一轮没有记录答案。"
 		}
-		a.reviewCompletionActions(c, nil)
+		more := a.dailyReviewKeys(study.ReviewDay(time.Now()))
+		a.reviewCompletionScreen(c, "生词复习", len(r.ids), stats, "", note, more, a.reviewRemainingWords())
 		return
 	}
 	w, ok := a.words().Words[r.id()]
-	if !ok {
-		note(c, "这个词已从生词本移除。")
-		button(c, "word-review-skip-missing", "跳过", "", secondaryButton).OnClick(func() { a.nextWord(r) })
-		return
+	done := r.index
+	if r.revealed {
+		done++
 	}
-	ui.Column(c.Key("word-review-" + w.ID)).FillWidth().Gap(space4).Children(func() {
-		if !r.revealed {
-			note(c, "看释义和例句，写出缺的单词。").FontSize(fontTitle).FillWidth().TextAlign(ui.Center)
-			if meaning := wordMeaning(w); meaning != "" {
-				ui.Text(c, meaning).FillWidth().FontSize(fontHeading).Bold().TextAlign(ui.Center)
-			}
-			if w.Sentence != "" {
-				ui.Text(c, wordCloze(w)).FillWidth().FontSize(fontTitle).LineHeight(lineHeight).TextAlign(ui.Center)
-			}
-			slotBoxes{
-				key: "word-" + w.ID, text: w.ID, answer: r.answer, state: &r.slots, autoFocus: true,
-				change: func(i int) {
-					answer, sound, space := r.slots.edit(i)
-					if sound {
-						a.typingClick(space)
-					}
-					r.answer = answer
-				},
-				submit: func() {
-					if strings.TrimSpace(r.answer) != "" {
-						a.finishWordAnswer(r, false)
-					}
-				},
-			}.draw(c)
-		} else {
-			a.wordAnswerView(c, r, w, day)
-		}
-		a.wordRoundActions(c, r, w)
+	a.reviewShell(c, reviewHeaderSpec{
+		heading: "生词复习", position: r.position(), done: done, total: len(r.ids),
+		backLabel: "返回", onBack: a.closeReview,
+	}, func(width, height float32) {
+		a.wordMedia(c, r, w, ok, width, height)
+	}, func(width, height float32, compact bool) {
+		a.wordTask(c, r, w, ok)
 	})
 }
 
-// wordAnswerView is a word after its answer: how it went, the word with its
-// reading, what was written against it, the sentence it came from in full and
-// what the answer did to the word's schedule.
-func (a *app) wordAnswerView(c *ui.Context, r *wordRound, w wordbook.Word, day int) {
-	res := wordResultOf(w, r.answer, r.correct, r.gaveUp, wordOutcome(w, r.correct, day))
-	resultView(c, fmt.Sprintf("word-result-%s-%d", w.ID, r.serial), res, &r.resultAt, true)
-}
-
-func (a *app) wordReviewAudioButton(c *ui.Context, key, label, id string, sentence bool, play func()) {
-	loading, playing := a.wordAudioState(id, sentence)
-	icon := "play"
-	if playing {
-		label, icon = "停止", "stop"
+// wordMedia is the dark card of a word round: the word's episode cover, the
+// real source and time range, and the real word and sentence audio controls.
+func (a *app) wordMedia(c *ui.Context, r *wordRound, w wordbook.Word, ok bool, width, height float32) {
+	idx := -1
+	if ok {
+		idx = a.itemIndex(w.EpisodeID)
 	}
-	a.answerButton(c, key, label, icon, secondaryButton, "准备中", loading).
-		Size(96, heightLarge).Center().OnClick(play)
+	var ep *study.Episode
+	if idx >= 0 && idx < len(a.items) {
+		ep = &a.items[idx].Episode
+	}
+	spec := reviewMediaSpec{width: width, height: height, icon: "book", ep: ep}
+	spec.source = "生词本"
+	if ep != nil {
+		spec.source = reviewSource(*ep)
+		spec.title = ep.Title
+	} else if w.EpisodeTitle != "" {
+		spec.title = w.EpisodeTitle
+	}
+	if w.End > w.Start {
+		spec.span = clock(w.Start) + " – " + clock(w.End)
+	} else if w.Start > 0 {
+		spec.span = clock(w.Start)
+	}
+	if !r.revealed && reviewWordLeaks(spec.title, w.ID) {
+		spec.title, spec.source, spec.hidePicture = spec.source, "", true
+	}
+	if !ok {
+		return
+	}
+	spec.controls = func() {
+		if a.canSpeak() {
+			a.wordReviewAudioButton(c, "word-review-listen", "听单词", w.ID, false, "volume", func() { a.playReviewWord(r) })
+		}
+		if r.revealed && w.Sentence != "" && (idx >= 0 || a.canSpeak()) {
+			a.wordReviewAudioButton(c, "word-review-sentence", "听例句", w.ID, true, "volume", func() { a.playSavedSentenceOver(w, idx) })
+		}
+	}
+	a.reviewMediaCard(c, spec)
 }
 
-// wordRoundActions is the one row of a word's task: hearing it on the left,
-// what to do with it on the right.
-func (a *app) wordRoundActions(c *ui.Context, r *wordRound, w wordbook.Word) {
-	ui.Row(c.Key("word-review-actions")).FillWidth().Gap(space2).AlignItems(ui.Center).Wrap().Children(func() {
-		if a.canSpeak() {
-			a.wordReviewAudioButton(c, "word-review-listen", "听单词", w.ID, false, func() { a.playReviewWord(r) })
-		}
-		if r.revealed && w.Sentence != "" {
-			if index := a.itemIndex(w.EpisodeID); index >= 0 || a.canSpeak() {
-				a.wordReviewAudioButton(c, "word-review-sentence", "听例句", w.ID, true, func() { a.playSavedSentenceOver(w, index) })
+// wordReviewAudioButton is the dark media card's word or sentence audio
+// button; its box stays fixed across ready, loading and playing.
+func (a *app) wordReviewAudioButton(c *ui.Context, key, label, id string, sentence bool, iconName string, play func()) {
+	loading, playing := a.wordAudioState(id, sentence)
+	if playing {
+		label, iconName = "停止", "stop"
+	}
+	a.reviewMediaAnswerButton(c, key, label, iconName, "准备中", loading, play)
+}
+
+// wordTask is the right column of an open word round.
+func (a *app) wordTask(c *ui.Context, r *wordRound, w wordbook.Word, ok bool) {
+	sizes := reviewSizes(c)
+	if !ok {
+		reviewTaskBody(c, "word-review-missing", func() {
+			ui.Text(c, "这个词已从生词本移除。").FontSize(sizes.body).TextColor(muted)
+		})
+		reviewActions(c, func() {
+			button(c, "word-review-skip-missing", "跳过", "", secondaryButton).OnClick(func() { a.nextWord(r) })
+		})
+		return
+	}
+	day := study.ReviewDay(time.Now())
+	scrollKey := "word-review-" + w.ID + fmt.Sprint(r.revealed)
+	reviewTaskBody(c, scrollKey, func() {
+		if !r.revealed {
+			ui.Row(c.Key("word-review-instruction")).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
+				icon(c, "book", 15)
+				ui.Text(c, "看释义和例句，写出缺的单词。").FontSize(sizes.instruction).LineHeight(lineHeight).TextColor(muted)
+			})
+			if meaning := wordMeaning(w); meaning != "" {
+				ui.Text(c, meaning).FillWidth().FontSize(sizes.title).Bold().LineHeight(reviewDisplayLineHeight).Margin(space3, 0, 0, 0)
 			}
+			if w.Sentence != "" {
+				if wordMeaning(w) != "" {
+					divider(c)
+				}
+				ui.Text(c, wordCloze(w)).FillWidth().FontSize(sizes.example).Bold().LineHeight(reviewDisplayLineHeight).LetterSpacing(reviewTracking(sizes.example, w.Sentence)).Margin(space3, 0, 0, 0)
+			}
+			ui.Row(c.Key("word-spelling")).FillWidth().Gap(space3).AlignItems(ui.Center).Margin(space4, 0, 0, 0).Children(func() {
+				ui.Text(c, "拼写").FontSize(sizes.body).TextColor(muted).Shrink(0)
+				ui.Column(c).Width(110).MinWidth(0).Children(func() {
+					slotBoxes{
+						key: "word-" + w.ID, text: w.ID, answer: r.answer, state: &r.slots, autoFocus: true,
+						change: func(i int) {
+							answer, sound, space := r.slots.edit(i)
+							if sound {
+								a.typingClick(space)
+							}
+							r.answer = answer
+						},
+						submit: func() {
+							if strings.TrimSpace(r.answer) != "" {
+								a.finishWordAnswer(r, false)
+							}
+						},
+					}.draw(c)
+				})
+			})
+			return
 		}
-		ui.Box(c).Grow(1)
+		a.wordAnswerView(c, r, w, day)
+	})
+	reviewActions(c, func() {
 		if r.revealed {
 			button(c, "word-review-next", "继续", "next", primaryButton).Height(heightLarge).AutoFocus().OnClick(func() { a.nextWord(r) })
 			return
@@ -287,6 +343,55 @@ func (a *app) wordRoundActions(c *ui.Context, r *wordRound, w wordbook.Word) {
 		button(c, "word-review-submit", "检查答案", "check", primaryButton).Height(heightLarge).Disabled(strings.TrimSpace(r.answer) == "").OnClick(func() { a.finishWordAnswer(r, false) })
 		button(c, "word-review-reveal", "不记得", "", secondaryButton).Height(heightLarge).OnClick(func() { a.finishWordAnswer(r, true) })
 		button(c, "word-review-skip", "跳过", "", secondaryButton).Height(heightLarge).OnClick(func() { a.nextWord(r) })
+	})
+}
+
+// wordAnswerView is a word after its answer: the verdict, the word with its
+// reading huge on success, the sentence it came from, and what the answer
+// did to the word's schedule. A miss keeps the written answer against the
+// correct one, and the sentence with the word marked.
+func (a *app) wordAnswerView(c *ui.Context, r *wordRound, w wordbook.Word, day int) {
+	res := wordResultOf(w, r.answer, r.correct, r.gaveUp, wordOutcome(w, r.correct, day))
+	if r.resultAt.IsZero() {
+		r.resultAt = c.Now()
+	}
+	sizes := reviewSizes(c)
+	still := c.Preferences().ReduceMotion
+	spans, lit := resultSpans(res.tokens, c.Now().Sub(r.resultAt), still)
+	if !lit {
+		c.After(16 * time.Millisecond)
+	}
+	tone, wash := res.toneColors()
+	ui.Column(c.Key(fmt.Sprintf("word-result-%s-%d", w.ID, r.serial))).FillWidth().Gap(space3).Transition(practiceSwap).Children(func() {
+		ui.Row(c.Key("result-head")).FillWidth().Gap(space3).AlignItems(ui.Center).Children(func() {
+			ui.Box(c.Key("result-badge")).Size(40, 40).Shrink(0).Radius(20).Background(wash).Border(1, withAlpha(tone, .35)).Center().Transition(resultBadge).Children(func() {
+				ui.Icon(c, icons[res.badgeIcon()]).Size(20, 20).TextColor(tone)
+			})
+			line := ui.Text(c, res.title).FontSize(sizes.title).Bold().SingleLine().Shrink(0)
+			if res.kind != resultRevealed {
+				line.TextColor(tone)
+			}
+			if res.schedule != "" {
+				note(c, res.schedule).Grow(1)
+			}
+		})
+		if res.word != nil && res.kind.good() {
+			ui.Row(c.Key("word-answer")).FillWidth().Gap(space3).AlignItems(ui.Center).Wrap().Children(func() {
+				ui.Text(c, w.ID).FontSize(sizes.word).Bold().TextColor(good).LineHeight(reviewDisplayLineHeight).LetterSpacing(reviewTracking(sizes.word, w.ID)).Shrink(0)
+				if w.IPA != "" {
+					ui.Text(c, "/"+w.IPA+"/").FontSize(sizes.body).TextColor(muted)
+				}
+			})
+			if meaning := wordMeaning(w); meaning != "" {
+				ui.Text(c, meaning).FillWidth().FontSize(sizes.body).LineHeight(lineHeight).TextColor(muted)
+			}
+			if w.Sentence != "" {
+				divider(c)
+				ui.RichText(c, wordExampleSpans(w, true)...).FillWidth().FontSize(sizes.example).Bold().LineHeight(reviewDisplayLineHeight).LetterSpacing(reviewTracking(sizes.example, w.Sentence))
+			}
+			return
+		}
+		wordComparison(c, res, spans)
 	})
 }
 
@@ -342,6 +447,10 @@ func wordContext(c *ui.Context, w wordbook.Word, correct bool) {
 		ui.Text(c, meaning).FillWidth().FontSize(fontBody).LineHeight(lineHeight)
 	}
 	if w.Sentence != "" {
-		ui.RichText(c, wordExampleSpans(w, correct)...).FillWidth().FontSize(fontTitle).LineHeight(lineHeight)
+		ui.RichText(c, wordExampleSpans(w, correct)...).FillWidth().FontSize(sizesExampleForContext(c)).Bold().LineHeight(reviewDisplayLineHeight)
 	}
+}
+
+func sizesExampleForContext(c *ui.Context) float32 {
+	return reviewSizes(c).example
 }

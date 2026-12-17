@@ -518,6 +518,9 @@ func TestNarrationInvalidFailuresDoNotLog(t *testing.T) {
 
 	t.Run("closed", func(t *testing.T) {
 		a, id, doc := newNarrationApp(t, "Closed", []string{"First sentence."})
+		// The mock only sets the flag. Let the registered close run afterwards
+		// so the diagnostic writer finishes before TempDir removes its files.
+		defer func() { a.closed = false }()
 		a.narration.narrate = func(_ context.Context, _ string, _ string, _ document.Document, _ string, _ func(int, int)) (study.Episode, error) {
 			a.closed = true
 			return study.Episode{}, errors.New("application closed")

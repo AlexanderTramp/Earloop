@@ -49,32 +49,46 @@ func (e *groupEditorState) fail(scope string, err error) {
 	e.err, e.errScope = err.Error(), scope
 }
 
-// manageGroups shows the material-group dialog while a.groupUI.manage is true.
-// All persistence happens in action handlers; successful changes are reloaded
-// through reloadMaterials so the page behind the dialog sees them too.
+// openGroupManage enters the inline group editor and puts the cursor in the
+// new-group field. closeGroupManage leaves it and asks the trigger to take the
+// focus back once it is drawn again.
+func (a *app) openGroupManage() {
+	a.groupUI.manage = true
+	a.groupUI.editor = groupEditorState{focus: "group-new-input"}
+}
+
+func (a *app) closeGroupManage() {
+	a.groupUI.manage = false
+	a.groupUI.editor = groupEditorState{focus: "manage-groups"}
+}
+
+func (a *app) toggleGroupManage() {
+	if a.groupUI.manage {
+		a.closeGroupManage()
+		return
+	}
+	a.openGroupManage()
+}
+
+// manageGroups shows the library's inline group editor while a.groupUI.manage
+// is true. All persistence happens in action handlers; successful changes are
+// reloaded through reloadMaterials so the page behind it sees them too.
 func (a *app) manageGroups(c *ui.Context) {
 	if !a.groupUI.manage {
-		a.groupUI.editor = groupEditorState{}
+		if a.groupUI.editor.focus != "manage-groups" {
+			a.groupUI.editor = groupEditorState{}
+		}
 		return
 	}
 	ed := &a.groupUI.editor
-	ui.Modal(c.Key("group-manage-dialog"), &a.groupUI.manage, func() {
-		ui.Column(c).Width(groupManageWidth).Gap(space4).Children(func() {
-			ui.Text(c, "管理分组").FontSize(fontHeading).LetterSpacing(trackingFor(fontHeading, "管理分组")).Bold().SingleLine()
-			a.manageGroupCard(c, ed)
-			if ed.err != "" && !a.groupErrorInCard(ed) {
-				groupErrorLine(c, "group-error", ed.err)
-			}
-			ui.Row(c).FillWidth().Justify(ui.End).Children(func() {
-				button(c, "group-close", "关闭", "", secondaryButton).Height(heightLarge).OnClick(func() {
-					a.groupUI.manage = false
-				})
-			})
-		})
-	}).Label("管理分组")
-	if !a.groupUI.manage {
-		a.groupUI.editor = groupEditorState{}
-	}
+	ui.Column(c.Key("group-manage-panel")).FillWidth().Gap(space2).
+		OnShortcut(0, ui.KeyEscape, func() { a.closeGroupManage() }).Children(func() {
+		ui.Text(c, "管理分组").FontSize(fontSmall).TextColor(muted)
+		a.manageGroupCard(c, ed)
+		if ed.err != "" && !a.groupErrorInCard(ed) {
+			groupErrorLine(c, "group-error", ed.err)
+		}
+	})
 }
 
 // groupErrorInCard reports whether the current error is already shown beside
@@ -104,6 +118,8 @@ func groupErrorLine(c *ui.Context, key, message string) ui.Element {
 // not jump when the learner switches between them.
 func (a *app) manageGroupCard(c *ui.Context, ed *groupEditorState) {
 	softCard(ui.Column(c.Key("group-manage-card")).FillWidth().Radius(radiusCard).Clip()).Children(func() {
+		a.manageGroupNewRow(c, ed)
+		insetDivider(c)
 		if len(a.groups) == 0 {
 			ui.Column(c.Key("group-empty")).FillWidth().Padding(space3, space4).Children(func() {
 				note(c, "还没有分组")
@@ -126,14 +142,26 @@ func (a *app) manageGroupCard(c *ui.Context, ed *groupEditorState) {
 				}
 			})
 		}
-		insetDivider(c)
-		a.manageGroupNewRow(c, ed)
 	})
+}
+
+// groupMaterialCount is how many library materials belong to a group.
+func (a *app) groupMaterialCount(id string) int {
+	count := 0
+	for _, m := range a.materials() {
+		if a.memberships[m.id] == id {
+			count++
+		}
+	}
+	return count
 }
 
 func (a *app) manageGroupRow(c *ui.Context, ed *groupEditorState, index int, id, name string, total int) {
 	ui.Row(c.Key("group-row-"+id)).FillWidth().Padding(space3, space4).Gap(space1).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, name).FontSize(fontBody).Grow(1).SingleLine().Tooltip(name)
+		ui.Row(c).Grow(1).MinWidth(0).Gap(space2).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, name).FontSize(fontBody).SingleLine().Tooltip(name)
+			caption(c, fmt.Sprintf("%d 份素材", a.groupMaterialCount(id))).SingleLine()
+		})
 		up := iconAction(c, "group-up-"+id, "上移 "+name, "arrow").FocusBind(&ed.focus, "group-up-"+id)
 		if index == 0 {
 			up.Disabled(true)
@@ -210,6 +238,7 @@ func (a *app) manageGroupDeleteRow(c *ui.Context, ed *groupEditorState, id, name
 func (a *app) manageGroupNewRow(c *ui.Context, ed *groupEditorState) {
 	ui.Column(c.Key("group-new")).FillWidth().Padding(space3, space4).Gap(space2).Children(func() {
 		ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, "新建分组").FontSize(fontBody).SingleLine().Shrink(0)
 			input := ui.TextInput(c.Key(fmt.Sprintf("group-new-input-%d", ed.newSerial)), &ed.newName).
 				Label("新分组名称").Placeholder("新分组名称").Grow(1).Height(heightControl).FontSize(fontSmall)
 			input.FocusBind(&ed.focus, "group-new-input").AutoFocus()

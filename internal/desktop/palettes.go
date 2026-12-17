@@ -7,15 +7,15 @@ import (
 )
 
 // colorPalette is a classic colour scheme: the grounds, the text and the one
-// accent of each appearance, and the scheme's other colours, used in the
-// theme picker and for subtitle highlights. Every ground and the text
+// accent of each appearance, and the scheme's other colours, used for
+// subtitle highlights. Every ground and the text
 // come from one hand-tuned ramp, so a palette is coordinated by construction;
 // the rest of a skin (hover and press fills, hairlines, muted text, shadows) is
 // derived from them by mixing, never invented.
 type colorPalette struct {
 	id, name                     string
 	light, dark                  tones
-	others                       []string // the scheme's other colours in picker order
+	others                       []string // the scheme's supporting colours
 	wordSwatch, expressionSwatch int      // indices in others
 }
 
@@ -249,13 +249,4 @@ func oklab(c ui.Color) (l, a, b float64) {
 	m := math.Cbrt(.2119034982*r + .6806995451*g + .1073969566*bl)
 	s := math.Cbrt(.0883024619*r + .2817188376*g + .6299787005*bl)
 	return .2104542553*lm + .7936177850*m - .0040720468*s, 1.9779984951*lm - 2.4285922050*m + .4505937099*s, .0259040371*lm + .7827717662*m - .8086757660*s
-}
-
-// colors is the other colours of the scheme.
-func (p colorPalette) colors() []ui.Color {
-	out := make([]ui.Color, len(p.others))
-	for i, hex := range p.others {
-		out[i] = ui.Hex(hex)
-	}
-	return out
 }

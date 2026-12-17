@@ -195,7 +195,7 @@ func (a *app) showActions(c *ui.Context, show library.Show) {
 			a.fillBiliSpace(true)
 		}
 	}
-	newest := a.newestImported()
+	newest := a.latestEpisodeIndex(show)
 	if button(c, "play-newest", "学习最新一集", "play", secondaryButton).Disabled(newest < 0).Clicked() {
 		a.selectEpisode(newest)
 		a.showStudy()
@@ -223,15 +223,22 @@ func (a *app) showActions(c *ui.Context, show library.Show) {
 	}
 }
 
-// newestImported is the library index of the subscription's newest imported
-// episode, or -1.
-func (a *app) newestImported() int {
-	for _, item := range a.showItems {
-		if i := a.libraryIndexOf(item); i >= 0 {
-			return i
+// ShowItems keeps feeds newest first, including upload positions for
+// partially populated Bilibili channels. A collection alone is in publisher
+// order. Filters and view-count sorting apply only to the displayed rows.
+func (a *app) latestEpisodeIndex(show library.Show) int {
+	if len(a.showItems) == 0 {
+		return -1
+	}
+	newest := a.showItems[0]
+	if strings.Contains(source.BilibiliFeedURL(show.FeedURL), "/lists/") {
+		for _, item := range a.showItems[1:] {
+			if item.Published > newest.Published {
+				newest = item
+			}
 		}
 	}
-	return -1
+	return a.libraryIndexOf(newest)
 }
 
 // monthCalendar counts the year's episodes per month; a month can be picked

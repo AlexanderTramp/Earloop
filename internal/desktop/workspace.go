@@ -59,6 +59,7 @@ func (a *app) view(c *ui.Context) {
 // player bar. It is built a second time, in the old colours, while the
 // appearance ripple spreads (appearance_wave.go).
 func (a *app) windowBody(c *ui.Context) {
+	detail := a.review.open || a.collectionDetailActive()
 	ui.Row(c).Grow(1).FillWidth().Children(func() {
 		a.sidebar(c)
 		ui.Column(c).Grow(1).FillHeight().Children(func() {
@@ -85,7 +86,7 @@ func (a *app) windowBody(c *ui.Context) {
 			})
 		})
 	})
-	if a.review.open {
+	if detail {
 		return
 	}
 	a.playerBar(c)
@@ -172,52 +173,54 @@ const (
 func (a *app) libraryPage(c *ui.Context) {
 	materials := a.materials()
 	a.syncGroupFilter()
-	rows := materialRows(materials, a.libraryQuery, a.groupUI.filter, a.memberships, a.groups, a.groupUI.byGroup)
-	a.libraryToolbar(c, materialVisibleIDs(rows, materials), materials)
-	ui.TextInput(c.Key("library-search"), &a.libraryQuery).Placeholder("搜索标题").Label("搜索素材").FillWidth().Height(heightLarge)
-	a.manageGroups(c)
-	if len(rows) == 0 {
-		if len(materials) == 0 {
-			emptyState(c, "library", "暂无素材", nil)
-		} else {
-			emptyState(c, "search", "没有匹配的内容。", nil)
-		}
+	if len(materials) == 0 {
+		a.emptyLibrary(c)
 		return
 	}
-	if a.startingOut() {
-		note(c, startHint)
-	}
-	cols := a.libraryColumns(c)
-	grid := materialGridRows(rows, cols)
-	a.libraryList.Key = func(i int) any { return grid[i].key(materials) }
-	staggeredList(c, "library-list", &a.libraryList, len(grid), 0, func(row int, entry listEntry) {
-		if grid[row].heading.heading != "" {
-			entry.apply(ui.Column(c.Key("library-heading-entry")).FillWidth(), row, 0, 1).Children(func() {
-				materialHeading(c, grid[row].heading)
-			})
+	listPageColumn(c, "library-page", func() {
+		rows := materialRows(materials, a.libraryQuery, a.groupUI.filter, a.memberships, a.groups, a.groupUI.byGroup)
+		a.libraryToolbar(c, materialVisibleIDs(rows, materials), materials)
+		ui.TextInput(c.Key("library-search"), &a.libraryQuery).Placeholder("搜索标题").Label("搜索素材").FillWidth().Height(heightLarge)
+		a.manageGroups(c)
+		if len(rows) == 0 {
+			emptyState(c, "search", "没有匹配的内容。", nil)
 			return
 		}
-		indices := grid[row].cards
-		cardGrid(c, "library-cards-"+materials[indices[0]].id, cols).Children(func() {
-			for column, i := range indices {
-				m := materials[i]
-				el := entry.apply(ui.Box(c.Key("library-row-"+m.id)).FillWidth(), row, column, cols)
-				if m.doc {
-					a.documentCard(c, el, m)
-				} else {
-					a.libraryCard(c, el, m.media)
-				}
+		if a.startingOut() {
+			note(c, startHint)
+		}
+		cols := a.libraryColumns(c)
+		grid := materialGridRows(rows, cols)
+		a.libraryList.Key = func(i int) any { return grid[i].key(materials) }
+		staggeredList(c, "library-list", &a.libraryList, len(grid), 0, func(row int, entry listEntry) {
+			if grid[row].heading.heading != "" {
+				entry.apply(ui.Column(c.Key("library-heading-entry")).FillWidth(), row, 0, 1).Children(func() {
+					materialHeading(c, grid[row].heading)
+				})
+				return
 			}
-		})
-	}).Grow(1).FillWidth()
+			indices := grid[row].cards
+			cardGrid(c, "library-cards-"+materials[indices[0]].id, cols).Children(func() {
+				for column, i := range indices {
+					m := materials[i]
+					el := entry.apply(ui.Box(c.Key("library-row-"+m.id)).FillWidth(), row, column, cols)
+					if m.doc {
+						a.documentCard(c, el, m)
+					} else {
+						a.libraryCard(c, el, m.media)
+					}
+				}
+			})
+		}).Grow(1).FillWidth()
+	})
 }
 
-// The library is a grid of cards, where the history is a list of rows: cards
-// at least this wide, with the picture above the title.
+// The library is a grid of compact horizontal cards, where the history is a
+// list of rows: cards at least this wide, with the picture beside the title.
 const (
-	libraryCardMinWidth float32 = 232
-	libraryCardMaxCols          = 5
-	libraryGap                  = space3
+	libraryCardMinWidth float32 = 264
+	libraryCardMaxCols          = 3
+	libraryGap                  = space4
 )
 
 // libraryColumns is how many cards fit across the page's width.
@@ -229,7 +232,7 @@ func (a *app) libraryColumns(c *ui.Context) int {
 // the main area, at most `most`; a narrow window gets one column.
 func (a *app) cardColumns(c *ui.Context, minWidth float32, most int) int {
 	width, _ := c.Size()
-	room := width - a.sidebarSpan() - 2*space5 - space4 // the page's padding and the scroll bar
+	room := min(width-a.sidebarSpan()-2*space5, listPageWidth) - space4 // the page's padding and the scroll bar
 	cols := int((room + libraryGap) / (minWidth + libraryGap))
 	return min(max(cols, 1), most)
 }
@@ -274,9 +277,11 @@ func kindOf(ep study.Episode) string {
 	return kindOther
 }
 
-// libraryCard draws an episode of the library: its picture above its title,
-// source and stars. While episodes are being picked, a check box sits on the
-// picture, and a click picks the episode instead of opening it.
+// libraryCard draws an episode of the library: a compact horizontal card with
+// its picture on the left, its title and source beside it, and its difficulty,
+// progress and actions along the foot. While episodes are being picked, a check
+// box sits over the picture, and a click picks the episode instead of opening
+// it.
 func (a *app) libraryCard(c *ui.Context, el ui.Element, i int) {
 	item := a.items[i]
 	ep := item.Episode
@@ -286,27 +291,38 @@ func (a *app) libraryCard(c *ui.Context, el ui.Element, i int) {
 		selected = a.pick.ids[ep.ID]
 		click = func() { a.pick.set(ep.ID, !a.pick.ids[ep.ID]) }
 	}
+	done, total := progressOf(item)
+	var progress float32
+	if total > 0 {
+		progress = float32(done) / float32(total)
+	}
 	a.materialCard(c, el, ep.ID, ep.Title, selected, "删除这一集？", a.episodeDeleteHint(ep), click, materialCardBody{
 		coverable: kindOf(ep) == kindLocal,
 		cover: func() {
 			a.coverThumb(c, a.episodeThumb(ep), "headphones", durationText(episodeSeconds(ep)))
 		},
-		detail: fmt.Sprintf("%02d 句 / %s", len(ep.Segments), sourceLabel(ep)),
-		extra: func() {
+		subtitle: sourceLabel(ep),
+		subtitleSide: func() {
+			a.episodeStarRow(c, "stars-"+ep.ID, ep.ID, 14)
+		},
+		progress: progress,
+		meta: func() {
 			if v, ok := a.difficultyOf(ep); ok {
-				ui.Row(c).FillWidth().Gap(space1).AlignItems(ui.Center).Children(func() {
+				ui.Row(c).Gap(space1).AlignItems(ui.Center).Children(func() {
 					icon(c, iconName(v.level), 14)
 					caption(c, v.text()).SingleLine()
 				})
 			}
-			a.episodeStarRow(c, "stars-"+ep.ID, ep.ID, 14)
+			if total > 0 {
+				caption(c, fmt.Sprintf("第 %d 句", done)).SingleLine()
+			}
 		},
 	})
 }
 
-// documentCard draws a reading document of the library: its cover glyph above
-// its title and kind. A click opens it, or picks it while episodes and
-// documents are being picked.
+// documentCard draws a reading document of the library: a compact horizontal
+// card with its cover glyph on the left and its title and kind beside it. A
+// click opens it, or picks it while episodes and documents are being picked.
 func (a *app) documentCard(c *ui.Context, el ui.Element, m materialItem) {
 	d := a.documents[m.document]
 	selected := false
@@ -322,41 +338,97 @@ func (a *app) documentCard(c *ui.Context, el ui.Element, m materialItem) {
 	a.materialCard(c, el, d.ID, d.Title, selected, "删除这份文档？", documentDeleteHint, click, materialCardBody{
 		coverable: true,
 		cover:     func() { a.coverThumb(c, a.materialCoverAddress(d.ID), "book", "") },
-		detail:    detail,
+		subtitle:  detail,
+		progress:  a.documentProgress(d.ID),
 	})
 }
 
-// materialCardBody is what fills the shared cover, title and detail part of a
-// library card; extra draws the media-only lines under the detail.
+// documentProgress is how far a document's own playback has reached, or zero
+// when it has no real progress yet. Plain documents never get a fake line.
+func (a *app) documentProgress(id string) float32 {
+	for _, item := range a.items {
+		if item.Episode.ID != id {
+			continue
+		}
+		done, total := progressOf(item)
+		if total > 0 && done > 0 {
+			return float32(done) / float32(total)
+		}
+		return 0
+	}
+	return 0
+}
+
+// materialCardBody is what fills the shared cover, title and foot of a library
+// card: subtitle sits under the title, meta draws the media-only lines at the
+// left of the foot, and progress fills the thin line along its bottom when it
+// is positive.
 type materialCardBody struct {
-	coverable bool
-	cover     func()
-	detail    string
-	extra     func()
+	coverable    bool
+	cover        func()
+	subtitle     string
+	subtitleSide func()
+	meta         func()
+	progress     float32
 }
 
 // materialCard is the one card shell and body shared by episodes and documents:
-// its cover, title, detail and extra lines, the click that opens or picks it,
-// and the check box, delete control or confirmation veil laid over it.
+// its cover, title, subtitle and foot, the click that opens or picks it, and
+// the check box, delete control or confirmation veil laid over it.
 func (a *app) materialCard(c *ui.Context, el ui.Element, id, title string, selected bool, question, hint string, click func(), body materialCardBody) {
 	el.Children(func() {
-		card := ui.ButtonBase(c.Key("library-card-" + id)).Label(title).FillWidth().Padding(space2).Radius(radiusCard)
+		card := ui.ButtonBase(c.Key("library-card-" + id)).Label(title).FillWidth().Padding(space4).Radius(radiusCard)
 		softCard(card)
 		if selected {
-			card.Border(2, ink)
+			card.Border(2, accent)
 		} else if card.Hovered() {
 			card.Background(well)
 		}
 		card.Children(func() {
-			ui.Column(c).FillWidth().Gap(space2).Children(func() {
-				body.cover()
-				ui.Column(c).FillWidth().Gap(space1).Padding(0, space1, space1, space1).Children(func() {
-					ui.Text(c, title).FillWidth().FontSize(fontBody).Bold().LineHeight(lineHeight).MaxLines(2).MinHeight(fontBody * lineHeight * 2).TextAlign(ui.Start)
-					caption(c, body.detail).SingleLine()
-					if body.extra != nil {
-						body.extra()
-					}
+			ui.Column(c).FillWidth().Gap(space3).Children(func() {
+				ui.Row(c).FillWidth().Gap(space4).AlignItems(ui.Center).Children(func() {
+					ui.Box(c).Width(libraryThumbWidth).Shrink(0).Children(func() {
+						body.cover()
+					})
+					ui.Column(c).Grow(1).MinWidth(0).Gap(space1).Children(func() {
+						ui.Text(c, title).FillWidth().FontSize(fontBody).Bold().LineHeight(lineHeight).MaxLines(2).TextAlign(ui.Start)
+						if body.subtitle != "" || body.subtitleSide != nil {
+							ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
+								if body.subtitle != "" {
+									caption(c, body.subtitle).Grow(1).MinWidth(0).SingleLine()
+								}
+								if body.subtitleSide != nil {
+									body.subtitleSide()
+								}
+							})
+						}
+					})
 				})
+				ui.Row(c).FillWidth().MinHeight(28).Gap(space2).AlignItems(ui.Center).Children(func() {
+					ui.Row(c).Grow(1).MinWidth(0).Gap(space2).AlignItems(ui.Center).Children(func() {
+						if body.meta != nil {
+							body.meta()
+						}
+					})
+					if a.pick.active || a.confirmDelete == id {
+						return
+					}
+					more := iconAction(c, "material-more-"+id, "更多 "+title, "more").Size(28, 28)
+					more.PopoverMenuButton(func(m *ui.Menu) {
+						if body.coverable && m.Item("设置封面").Chosen() {
+							a.chooseMaterialCover(id, title)
+						}
+						if body.coverable {
+							m.Separator()
+						}
+						if m.Item("删除").Chosen() {
+							a.confirmDelete = id
+						}
+					})
+				})
+				if body.progress > 0 {
+					progressBar(c, body.progress)
+				}
 			})
 		}).OnClick(click)
 		if a.pick.active {
@@ -372,16 +444,6 @@ func (a *app) materialCard(c *ui.Context, el ui.Element, id, title string, selec
 			a.deleteVeilFor(c, id, title, question, hint)
 			return
 		}
-		ui.Box(c).Absolute().Right(space3).Top(space3).Background(surface).Radius(radiusControl).Children(func() {
-			ui.Row(c).Gap(space1).AlignItems(ui.Center).Children(func() {
-				if body.coverable {
-					if iconAction(c, "material-cover-"+id, "设置封面 "+title, "image").Size(28, 28).Clicked() {
-						a.chooseMaterialCover(id, title)
-					}
-				}
-				a.deleteControlFor(c, id, title)
-			})
-		})
 	})
 }
 

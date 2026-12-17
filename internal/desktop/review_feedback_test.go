@@ -611,9 +611,10 @@ func TestReviewRoundCelebratesOnlyRealResultsOnce(t *testing.T) {
 				t.Fatal("duplicate back action")
 			}
 			title, ok := tt.Find("本轮完成")
+			count, counted := tt.Find(fmt.Sprintf("%d / %d", 1, 1))
 			done, found := tt.Find("返回原页面")
-			if !ok || !found || math.Abs(float64(title.X+title.W/2-done.X-done.W/2)) > 1 || done.Y <= title.Y {
-				t.Fatalf("completion title and action must share a centre line: %+v %+v", title, done)
+			if !ok || !counted || !found || done.Y+done.H >= title.Y || done.X >= title.X {
+				t.Fatalf("completion ring and back action: title %+v count %+v back %+v", title, count, done)
 			}
 			if !tt.Focused("返回原页面") {
 				t.Fatal("primary completion action has no focus")

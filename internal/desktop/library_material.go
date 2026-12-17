@@ -1,7 +1,6 @@
 package desktop
 
 import (
-	"fmt"
 	"strings"
 
 	"earloop/internal/library"
@@ -252,12 +251,10 @@ func materialVisibleIDs(rows []materialRow, materials []materialItem) []string {
 	return ids
 }
 
-// materialHeading draws the heading of one section of the library, with how
-// many materials it holds.
+// materialHeading labels a group. The management view shows its count.
 func materialHeading(c *ui.Context, row materialRow) {
 	ui.Row(c.Key("library-group-"+row.section)).FillWidth().Gap(space2).AlignItems(ui.Center).Padding(space4, space1, space2, space1).Children(func() {
-		ui.Text(c, row.heading).FontSize(fontBody).Bold()
-		caption(c, fmt.Sprint(row.count))
+		ui.Text(c, row.heading).FontSize(fontTitle).Bold().SingleLine()
 	})
 }
 

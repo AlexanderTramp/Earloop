@@ -11,46 +11,57 @@ import (
 
 // settingsPage 渲染设置：顶部是二级页面的分类标签，其下是当前页面的表单。
 func (a *app) settingsPage(c *ui.Context) {
-	ui.Column(c).Grow(1).FillWidth().Gap(space4).Children(func() {
-		a.settingsNav(c)
-		formScroll(c, "settings-scroll", func() {
-			switch a.settingsTab {
-			case settingsLearn:
-				a.learnSettings(c)
-			case settingsAppearance:
-				settingsSection(c, "外观", func() {
-					a.appearanceSetting(c)
-					a.colorThemeSetting(c)
-					a.rainbowSetting(c)
-				})
-			case settingsTools:
-				a.toolSettings(c)
-			case settingsUpdate:
-				a.updateSettings(c)
-			case settingsData:
-				a.dataSettings(c)
-			case settingsShortcuts:
-				settingsSection(c, "快捷键", func() {
-					for _, action := range playbackActions {
-						a.shortcutSetting(c, action)
+	key := "settings-scroll-" + fmt.Sprint(a.settingsTab)
+	if a.settingsTab == settingsAI && a.prov.pickTask != "" {
+		key += "-picker"
+	}
+	ui.Row(c).FillWidth().Shrink(0).Justify(ui.Center).Children(func() {
+		ui.Column(c.Key("settings-header")).Width(formContentWidth).Gap(space5).Padding(space2, 0, space3, 0).Children(func() {
+			formTitle(c, "设置")
+			a.settingsNav(c)
+		})
+	})
+	formScroll(c, key, func() {
+		switch a.settingsTab {
+		case settingsLearn:
+			a.learnSettings(c)
+		case settingsAppearance:
+			settingsSection(c, "外观", func() {
+				a.appearanceSetting(c)
+				a.rainbowSetting(c)
+			})
+			a.colorThemeSetting(c)
+		case settingsTools:
+			a.toolSettings(c)
+		case settingsUpdate:
+			a.updateSettings(c)
+		case settingsData:
+			a.dataSettings(c)
+		case settingsShortcuts:
+			settingsSection(c, "快捷键", func() {
+				for _, action := range playbackActions {
+					a.shortcutSetting(c, action)
+				}
+				if shadowSupported {
+					shortcutRow(c, "口语跟读：开始 / 停止录音", "R", "mic")
+					shortcutRow(c, "口语跟读：回放录音", "S", "volume")
+				}
+				settingRow(c, "恢复默认", "", func() {
+					if button(c, "shortcut-reset", "恢复默认快捷键", "", secondaryButton).Disabled(len(a.prefs.Shortcuts) == 0).Clicked() {
+						a.resetShortcuts()
 					}
-					if shadowSupported {
-						shortcutRow(c, "影子跟读：开始 / 停止录音", "R", "mic")
-						shortcutRow(c, "影子跟读：回放录音", "S", "volume")
-					}
-					settingRow(c, "恢复默认", "", func() {
-						if button(c, "shortcut-reset", "恢复默认快捷键", "", secondaryButton).Disabled(len(a.prefs.Shortcuts) == 0).Clicked() {
-							a.resetShortcuts()
-						}
-					})
 				})
-			case settingsAbout:
-				a.aboutSettings(c)
-			default:
+			})
+		case settingsAbout:
+			a.aboutSettings(c)
+		default:
+			if a.prov.pickTask != "" && a.prov.tab == aiTabModels {
+				a.assignPicker(c)
+			} else {
 				a.aiSettings(c)
 				a.aiCacheSettings(c)
 			}
-		})
+		}
 	})
 }
 

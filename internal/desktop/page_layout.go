@@ -14,12 +14,20 @@ func centeredDetailPage(c *ui.Context, scrollKey string, body func()) {
 	})
 }
 
-// formScroll gives settings-style sections a consistent reading width.
-func formScroll(c *ui.Context, key string, sections func()) {
+// formScroll gives settings-style sections one centred reading column. The
+// page title and navigation sit in the same 720-wide column as the form.
+func formScroll(c *ui.Context, key string, content func()) {
 	ui.Scroll(c.Key(key)).Grow(1).FillWidth().Children(func() {
-		ui.Column(c).FillWidth().MaxWidth(formContentWidth).Gap(space5).
-			Padding(space2, space3, space5, 0).Children(sections)
+		ui.Row(c).FillWidth().Justify(ui.Center).Children(func() {
+			ui.Column(c).Width(formContentWidth).MaxWidth(formContentWidth).MinWidth(0).
+				Gap(space5).Padding(space2, 0, space5, 0).Children(content)
+		})
 	})
+}
+
+// formTitle is the plain title above a form page, aligned with its column.
+func formTitle(c *ui.Context, heading string) {
+	ui.Text(c, heading).FontSize(fontHeading).LetterSpacing(trackingFor(fontHeading, heading)).Bold().SingleLine()
 }
 
 func pageHeader(c *ui.Context, heading, subtitle string) {

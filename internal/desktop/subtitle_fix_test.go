@@ -45,15 +45,15 @@ func TestSubtitleCorrectionSharesTheViewMenuRow(t *testing.T) {
 		if !ok {
 			t.Fatalf("%v: the subtitle search is missing", size)
 		}
-		view, ok := tt.AccessByRole(ui.RoleMenuButton, "面板视图")
+		tab, ok := tt.AccessByRole(ui.RoleTab, "字幕")
 		if !ok {
-			t.Fatalf("%v: the view menu is missing", size)
+			t.Fatalf("%v: the subtitle tab is missing", size)
 		}
-		if fix.Bounds.Y+fix.Bounds.H/2 != view.Bounds.Y+view.Bounds.H/2 {
-			t.Fatalf("%v: correction %+v is not in the row of the view menu %+v", size, fix.Bounds, view.Bounds)
+		if fix.Bounds.Y+fix.Bounds.H/2 != tab.Bounds.Y+tab.Bounds.H/2 {
+			t.Fatalf("%v: correction %+v is not in the row of the tabs %+v", size, fix.Bounds, tab.Bounds)
 		}
-		if search.Bounds.Y < view.Bounds.Y+view.Bounds.H {
-			t.Fatalf("%v: the search %+v is not under the view menu %+v", size, search.Bounds, view.Bounds)
+		if search.Bounds.Y < tab.Bounds.Y+tab.Bounds.H {
+			t.Fatalf("%v: the search %+v is not under the tabs %+v", size, search.Bounds, tab.Bounds)
 		}
 		if search.Bounds.W < 120 {
 			t.Fatalf("%v: the search is squeezed to %v", size, search.Bounds.W)

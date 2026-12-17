@@ -224,3 +224,18 @@ func timecode(c *ui.Context, s string) ui.Element {
 func timecodeWidth(longest string) float32 {
 	return float32(len(longest))*fontCaption*0.62 + space1
 }
+
+// The collection detail pages (a saved grammar analysis and the original-audio
+// listen page) share one two-column stage: a dark media card on the left and
+// a reading column on the right, below a quiet header. The colours of the dark
+// card are fixed because media sits on them in every appearance; the rest of
+// the page uses the active theme.
+var (
+	detailMediaTile     = ui.Hex("#2B2B2F")
+	detailMediaBg       = ui.Hex("#232326")
+	detailMediaInk      = ui.Hex("#FFFFFF")
+	detailMediaMuted    = ui.Hex("#D5D5D7")
+	detailMediaBtnBg    = ui.Hex("#39393D")
+	detailMediaBtnHover = ui.Hex("#454549")
+	detailMediaBtnPress = ui.Hex("#4B4B50")
+)

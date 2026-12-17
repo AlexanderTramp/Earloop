@@ -2,38 +2,50 @@ package desktop
 
 import "github.com/egoist/mygo/ui"
 
-// 设置页由左侧的分类导航和右侧的表单组成：表单按小节分组，每个小节是一张卡片，
-// 卡片里的设置项之间用细线隔开；每一项左边是名称，右边是控件，开关用复选框，
-// 互斥选项用分段控件。
-
 // settingsCardRows 记录当前小节卡片里已经画了几项：第一项之后的每一项在顶部画
 // 一条分隔线。界面在一个线程上依次绘制，所以用包级变量即可；不在卡片里（-1）
 // 时，设置项保持原样，不加内边距和分隔线。
 var settingsCardRows = -1
 
-// settingsNav 渲染设置页顶部的分类标签：一行可换行的标签，选中项用品牌色底和描边，
-// 不再占用第二列左侧导航。
+// settingsNav 渲染设置页顶部的分类标签：纯文字、选中项加粗并用下划线标出，
+// 整行铺满表单列，在两档窗口都保持一行。
 func (a *app) settingsNav(c *ui.Context) {
-	ui.Row(c.Key("settings-tabs")).FillWidth().Wrap().Gap(space1).Children(func() {
-		for _, tab := range settingsTabs {
-			active := a.settingsTab == tab.value
-			b := ui.ButtonBase(c.Key("settings-"+tab.name)).Label(tab.name).Height(heightControl).Padding(0, space3).Gap(space2).Radius(radiusControl).Border(1, ui.Transparent).TextColor(muted)
-			if active {
-				selectedStyle(b).TextColor(ink)
-			} else if b.Hovered() {
-				b.Background(well).TextColor(ink)
+	root := ui.Column(c.Key("settings-tabs")).FillWidth()
+	idx := ui.Local(root, "selected", func() int { return int(a.settingsTab) })
+	tabs := ui.TabsBase(c, idx, len(settingsTabs))
+	if !tabs.List.Changed() && *idx != int(a.settingsTab) {
+		*idx = int(a.settingsTab)
+	}
+	root.Children(func() {
+		tabs.List.FillWidth().Justify(ui.SpaceBetween).Gap(0).Children(func() {
+			for i, item := range settingsTabs {
+				tab := tabs.Tab(i).Height(heightControl).Padding(0, 0).Radius(radiusControl).FocusRingOffset(2).TextColor(muted)
+				on := i == *idx
+				if on {
+					tab.TextColor(accentText())
+				} else if tab.Hovered() {
+					tab.TextColor(ink)
+				}
+				tab.DrawOver(func(p *ui.Painter, r ui.Rect) {
+					if !on {
+						return
+					}
+					lineColor := ink
+					if branded {
+						lineColor = accent
+					}
+					p.Fill(ui.Rect{X: r.X, Y: r.Y + r.H - 2, W: r.W, H: 2}, lineColor, 1)
+				})
+				tab.Children(func() {
+					label := ui.Text(c, item.name).FontSize(fontBody).SingleLine()
+					if on {
+						label.Bold()
+					}
+				})
 			}
-			hue := muted
-			if active {
-				hue = accent
-			}
-			b.Children(func() {
-				ui.Icon(c, icons[tab.icon]).Size(15, 15).TextColor(hue)
-				ui.Text(c, tab.name).FontSize(fontSmall).Bold().SingleLine()
-			})
-			if b.Clicked() {
-				a.openSettings(tab.value)
-			}
+		})
+		if tabs.List.Changed() && *idx >= 0 && *idx < len(settingsTabs) && settingsTabs[*idx].value != a.settingsTab {
+			a.openSettings(settingsTabs[*idx].value)
 		}
 	})
 }

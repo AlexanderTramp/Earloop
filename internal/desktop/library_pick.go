@@ -63,35 +63,40 @@ func (a *app) pickedHasDocument(ids []string) bool {
 	return false
 }
 
-// libraryToolbar is the head of the library page: how many materials there are,
-// the switch between source and group views, the group filter and the button
-// that starts picking; while picking, the check box that picks all of the shown
-// materials, the move to a group, and the deletion of the picked ones.
+// libraryToolbar is the head of the library page: the 素材库 heading with how
+// many materials there are, the switch between source and group views, the
+// group filter and the button that starts picking; while picking, the check
+// box that picks all of the shown materials, the move to a group, and the
+// deletion of the picked ones.
 func (a *app) libraryToolbar(c *ui.Context, visible []string, materials []materialItem) {
 	total := len(materials)
-	ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
-		caption(c, fmt.Sprintf("%02d 份本地内容", total))
+	ui.Row(c.Key("library-header")).FillWidth().Gap(space3).AlignItems(ui.Center).Children(func() {
+		ui.Column(c).Gap(space1).Children(func() {
+			ui.Text(c, "素材库").FontSize(fontHeading).LetterSpacing(trackingFor(fontHeading, "素材库")).Bold().SingleLine()
+			caption(c, fmt.Sprintf("%d 份素材", total))
+		})
 		ui.Box(c).Grow(1)
 		view := 0
 		if a.groupUI.byGroup {
 			view = 1
 		}
-		if clicked := segmented(c, "library-view", []string{"按来源", "按分组"}, view); clicked >= 0 {
+		if clicked := headerSegmented(c, "library-view", []string{"按来源", "按分组"}, view); clicked >= 0 {
 			a.groupUI.byGroup = clicked == 1
 		}
 		if len(a.groups) > 0 {
 			a.libraryGroupFilter(c)
 		}
-		if button(c, "manage-groups", "管理分组", "", secondaryButton).Height(28).Clicked() {
-			a.groupUI.manage = true
+		if button(c, "manage-groups", "管理分组", "", secondaryButton).Height(heightLarge).
+			FocusBind(&a.groupUI.editor.focus, "manage-groups").Clicked() {
+			a.toggleGroupManage()
 		}
 		switch {
 		case a.pick.active:
-			if button(c, "pick-done", "完成", "", secondaryButton).Height(28).Clicked() {
+			if button(c, "pick-done", "完成", "", secondaryButton).Height(heightLarge).Clicked() {
 				a.pick.end()
 			}
 		case total > 0:
-			if button(c, "pick-start", "选择", "", secondaryButton).Height(28).Clicked() {
+			if button(c, "pick-start", "选择", "", secondaryButton).Height(heightLarge).Clicked() {
 				a.pick.begin()
 				a.confirmDelete = ""
 			}
@@ -157,7 +162,7 @@ func (a *app) libraryGroupFilter(c *ui.Context) {
 	if filter != "" {
 		name = materialGroupName(a.groups, filter)
 	}
-	b := selectButton(c, "library-group-filter", name).Height(28).Label("筛选分组：" + name).Tooltip("筛选分组")
+	b := selectButton(c, "library-group-filter", name).Height(heightLarge).Label("筛选分组：" + name).Tooltip("筛选分组")
 	b.PopoverMenuButton(func(m *ui.Menu) {
 		if m.Item("全部分组").Radio(filter == "").Chosen() {
 			a.groupUI.filter = ""

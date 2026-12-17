@@ -1,0 +1,392 @@
+package desktop
+
+import (
+	"net/url"
+	"strings"
+
+	"earloop/internal/library"
+	"earloop/internal/study"
+	"github.com/egoist/mygo/ui"
+)
+
+// The merged workbench: a centred reading width, the practice card beside
+// today's review, then the recent episodes and subscription updates in two
+// columns.
+const (
+	workspaceContentWidth float32 = 964
+	workspaceTopPadding   float32 = space5*3 + space1
+	workspaceSectionGap   float32 = space5 * 2
+	workspaceReviewWidth  float32 = 264
+	workspaceCoverWide    float32 = 256
+	workspaceCoverNarrow  float32 = 200
+	workspaceSplitWidth   float32 = 760 // the two bottom columns stack below this
+)
+
+// homePage is layout 04 (and, with an empty library, 05).
+func (a *app) homePage(c *ui.Context) {
+	ui.Scroll(c.Key("home-scroll")).Grow(1).FillWidth().Children(func() {
+		ui.Row(c).FillWidth().Justify(ui.Center).Children(func() {
+			ui.Column(c.Key("home-content")).FillWidth().MaxWidth(workspaceContentWidth).MinWidth(0).
+				Gap(workspaceSectionGap).Padding(workspaceTopPadding, 0, space5, 0).Children(func() {
+				ui.Text(c, "Earloop").FontSize(fontHeading).Bold()
+				a.workspaceTop(c)
+				if len(a.items) == 0 {
+					if len(a.shows) > 0 || len(a.updates) > 0 {
+						divider(c)
+						a.workspaceUpdates(c)
+					}
+					divider(c)
+					a.homeRecommendedSection(c)
+					return
+				}
+				divider(c)
+				a.workspaceColumns(c)
+			})
+		})
+	})
+}
+
+// workspaceTop puts the practice beside today's review when the width holds
+// both, and under it otherwise.
+func (a *app) workspaceTop(c *ui.Context) {
+	s := a.suggestedPractice()
+	preparing := a.homePreparing()
+	var h homeReview
+	var known bool
+	if len(a.items) > 0 {
+		h, known = a.homeReviewState(c)
+	}
+	task := known && (h.sentences > 0 || h.words > 0)
+	if s.index >= 0 {
+		switch {
+		case task && a.homeWidth(c) >= homeSplitMinWidth:
+			ui.Row(c.Key("home-top")).FillWidth().Gap(workspaceSectionGap).AlignItems(ui.Start).Children(func() {
+				ui.Column(c).Grow(1).Basis(0).MinWidth(0).Children(func() { a.workspacePractice(c, s, preparing) })
+				ui.Column(c).Width(workspaceReviewWidth).Shrink(0).Children(func() { a.workspaceReview(c, h) })
+			})
+		default:
+			ui.Column(c.Key("home-top")).FillWidth().Gap(space4).Children(func() {
+				a.workspacePractice(c, s, preparing)
+				if task {
+					a.workspaceReview(c, h)
+				} else if known {
+					a.homeReviewIdle(c, h)
+				}
+			})
+		}
+		return
+	}
+	a.workspaceFallback(c, preparing)
+	if known {
+		if task {
+			a.workspaceReview(c, h)
+		} else {
+			a.homeReviewIdle(c, h)
+		}
+	}
+}
+
+// workspaceCoverSide is the cover side of the practice card.
+func workspaceCoverSide(room float32) float32 {
+	if room >= 900 {
+		return workspaceCoverWide
+	}
+	return workspaceCoverNarrow
+}
+
+// workspacePractice is the episode to go on with: cover, title, source, way of
+// practising, where the learner is, the bar and the actions.
+func (a *app) workspacePractice(c *ui.Context, s homePractice, preparing bool) {
+	item := a.items[s.index]
+	card := a.homeCardOf(s)
+	side := workspaceCoverSide(a.homeRoom(c))
+	ui.Row(c.Key("home-practice")).FillWidth().Gap(space5).AlignItems(ui.Center).Children(func() {
+		ui.Box(c.Key("home-practice-cover")).Size(side, side).Shrink(0).Label("练习素材封面").Children(func() {
+			a.thumb(c, a.episodeThumb(item.Episode), "headphones", side, side)
+		})
+		ui.Column(c).Grow(1).MinWidth(0).Gap(space3).Children(func() {
+			ui.Text(c, item.Episode.Title).FillWidth().FontSize(fontDisplay).LetterSpacing(trackingFor(fontDisplay, item.Episode.Title)).Bold().MaxLines(2).Tooltip(item.Episode.Title)
+			caption(c, card.source).FillWidth().MaxLines(2)
+			ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
+				ui.Icon(c, icons[modeIcons[item.Session.Mode]]).Size(14, 14).TextColor(muted)
+				ui.Text(c, a.workspaceModeLabel(item)).FontSize(fontSmall).TextColor(muted).SingleLine()
+				ui.Box(c).Grow(1)
+				ui.Text(c, card.progress).FontSize(fontSmall).TextColor(muted).TextAlign(ui.End).SingleLine().Tooltip(card.progress)
+			})
+			ui.Box(c.Key("home-progress")).FillWidth().MaxWidth(360).Children(func() { progressBar(c, card.fraction) })
+			ui.Row(c).Wrap().Gap(space2).Children(func() {
+				button(c, "home-practice-start", card.action, "play", primaryButton).OnClick(func() { a.startHomeRound(s) })
+				if card.free {
+					button(c, "home-practice-free", "自由练习", "headphones", secondaryButton).Height(heightLarge).OnClick(func() { a.openFreePractice(s) })
+				}
+				choose := func() { a.page = pageLibrary }
+				if card.free {
+					iconButton(c, "home-practice-choose", "换一份素材", "library", onCanvas(), false).Size(heightLarge, heightLarge).OnClick(choose)
+				} else {
+					button(c, "home-practice-choose", "换一份素材", "library", secondaryButton).Height(heightLarge).OnClick(choose)
+				}
+			})
+			if preparing {
+				caption(c, "新素材仍在准备，可以先练习这份。")
+			}
+		})
+	})
+}
+
+// workspaceModeLabel names the way the card continues.
+func (a *app) workspaceModeLabel(item library.Item) string {
+	if item.Session.Mode == study.Watch && item.Session.Drafts != nil && item.Session.Drafts[item.Session.SegmentID] != "" {
+		return a.methodNameOf(study.Dictation)
+	}
+	return modeName(item.Session.Mode)
+}
+
+// workspaceReview is the compact today's review column of the workbench: one
+// row for each kind that is due, carrying its count and starting its batch.
+func (a *app) workspaceReview(c *ui.Context, h homeReview) {
+	ui.Column(c.Key("home-reviews")).FillWidth().Gap(space3).Children(func() {
+		ui.Text(c, "今日复习").FontSize(fontTitle).Bold()
+		if h.sentences > 0 {
+			a.workspaceReviewRow(c, "sentences", "headphones", "句子",
+				reviewDueText(h.sentences, "句", h.workedSentences),
+				reviewAction("句", len(h.keys), h.sentences, h.resumeSentences),
+				func() { a.startReview(h.keys, true, false) })
+		}
+		if h.words > 0 {
+			a.workspaceReviewRow(c, "words", "book", "生词",
+				reviewDueText(h.words, "个生词", h.workedWords),
+				reviewAction("个生词", len(h.wordIDs), h.words, h.resumeWords),
+				func() { a.startWordReview(h.wordIDs) })
+		}
+	})
+}
+
+func (a *app) workspaceReviewRow(c *ui.Context, key, glyph, label, count, action string, start func()) {
+	b := softCard(ui.ButtonBase(c.Key("home-review-"+key)).Label(action).Tooltip(label+" · "+count).FillWidth().Padding(space3, space4).Radius(radiusCard).Justify(ui.Start))
+	if b.Hovered() {
+		b.Background(well)
+	}
+	b.Children(func() {
+		ui.Row(c).FillWidth().Gap(space3).AlignItems(ui.Center).Children(func() {
+			ui.Icon(c, icons[glyph]).Size(16, 16).TextColor(muted)
+			ui.Text(c, label).FontSize(fontBody).Bold().Shrink(0)
+			ui.Box(c).Grow(1)
+			ui.Text(c, count).FontSize(fontBody).Bold().SingleLine()
+			ui.Icon(c, icons["chevron"]).Size(13, 13).TextColor(muted)
+		})
+	})
+	if b.Clicked() {
+		start()
+	}
+}
+
+// workspaceFallback is the card of an empty or still preparing library: the
+// first lesson, the real preparation status, or the way to the library.
+func (a *app) workspaceFallback(c *ui.Context, preparing bool) {
+	switch {
+	case len(a.items) == 0 && (a.firstLessonJob() != nil || !preparing):
+		a.firstLessonCard(c)
+	case preparing:
+		ui.Column(c.Key("home-pending")).FillWidth().Gap(space3).Children(func() {
+			ui.Icon(c, icons["headphones"]).Size(28, 28)
+			ui.Text(c, "素材准备中").FontSize(fontHeading).Bold()
+			if a.importing && a.importStatus != "" {
+				caption(c, a.importStatus).MaxLines(2)
+			}
+			for _, job := range a.jobs {
+				if job.cancelling {
+					continue
+				}
+				caption(c, job.item.Title+" · "+job.status).MaxLines(2)
+			}
+			for _, item := range a.items {
+				if item.Episode.Pending != nil && len(item.Episode.Segments) == 0 {
+					caption(c, item.Episode.Title+" · 字幕准备中").MaxLines(2)
+				}
+			}
+			button(c, "home-pending-import", "添加其他素材", "plus", secondaryButton).OnClick(func() { a.page = pageImport })
+		})
+	default:
+		emptyState(c, "headphones", "还没有可练习的素材", func() {
+			ui.Row(c).Gap(space2).Wrap().Justify(ui.Center).Children(func() {
+				button(c, "home-check-library", "查看已下载", "library", secondaryButton).OnClick(func() { a.page = pageLibrary })
+				button(c, "home-other-import", "添加其他素材", "plus", primaryButton).OnClick(func() { a.page = pageImport })
+			})
+		})
+	}
+}
+
+// workspaceColumns puts recent learning beside subscription updates, stacking
+// them when the width is too narrow for two readable columns.
+func (a *app) workspaceColumns(c *ui.Context) {
+	recent := a.recentIndices()
+	sideBySide := len(recent) > 0 && a.homeRoom(c) >= workspaceSplitWidth
+	if !sideBySide {
+		if len(recent) > 0 {
+			a.workspaceRecent(c, recent)
+		}
+		a.workspaceUpdates(c)
+		return
+	}
+	ui.Row(c.Key("home-columns")).FillWidth().Gap(workspaceSectionGap + space2).AlignItems(ui.Start).Children(func() {
+		ui.Column(c.Key("home-recent-column")).Grow(1).Basis(0).MinWidth(0).Children(func() { a.workspaceRecent(c, recent) })
+		ui.Column(c.Key("home-updates-column")).Grow(1).Basis(0).MinWidth(0).Children(func() { a.workspaceUpdates(c) })
+	})
+}
+
+func (a *app) workspaceRecent(c *ui.Context, recent []int) {
+	ui.Column(c.Key("home-recent")).FillWidth().Gap(space2).Children(func() {
+		ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
+			ui.Text(c, "最近学习").FontSize(fontTitle).Bold()
+			ui.Box(c).Grow(1)
+			homeTextLink(c, "home-open-history", "播放记录", "播放记录", func() { a.page = pageHistory })
+		})
+		a.recentRows(c, recent)
+	})
+}
+
+func (a *app) workspaceUpdates(c *ui.Context) {
+	ui.Column(c.Key("home-updates")).FillWidth().Gap(space2).Children(func() {
+		ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
+			ui.Text(c, "订阅更新").FontSize(fontTitle).Bold()
+			ui.Box(c).Grow(1)
+			if len(a.shows) == 0 {
+				homeTextLink(c, "home-find-shows", "浏览推荐订阅", "浏览推荐订阅", a.openDiscover)
+			} else {
+				label := "检查全部更新"
+				if a.refreshing {
+					label = "正在检查…"
+				}
+				b := homeTextLink(c, "home-refresh", label, label, func() {
+					if !a.refreshing {
+						a.refreshAllShows(true)
+					}
+				})
+				b.Disabled(a.refreshing)
+			}
+		})
+		switch {
+		case len(a.shows) == 0:
+			note(c, "还没有订阅。")
+		case len(a.updates) == 0:
+			note(c, "订阅里没有待下载的新内容。")
+		default:
+			shown := min(len(a.updates), homeUpdateShown)
+			for i := 0; i < shown; i++ {
+				if i > 0 {
+					insetDivider(c)
+				}
+				a.homeUpdateRow(c, a.updates[i])
+			}
+		}
+	})
+}
+
+const homeUpdateShown = 4
+
+// homeUpdateRow is one subscription update as a compact row: who published it,
+// when and how long, with its own download action at the end.
+func (a *app) homeUpdateRow(c *ui.Context, u library.RecentItem) {
+	show := a.showByID(u.ShowID)
+	if show == nil {
+		return
+	}
+	meta := homeUpdateMeta(u.Item, a.itemSeconds(u.Item), c.Now())
+	ui.Column(c.Key("home-update-" + u.ShowID + u.Item.GUID)).FillWidth().Children(func() {
+		ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
+			body := ui.ButtonBase(c.Key("open-update-"+u.ShowID+u.Item.GUID)).Label("播放 "+u.Item.Title).Tooltip(u.Item.Title).
+				Grow(1).MinWidth(0).MinHeight(52).Padding(space2, 0).Radius(radiusControl).Justify(ui.Start)
+			if body.Hovered() {
+				body.Background(well)
+			}
+			body.Children(func() {
+				ui.Row(c).FillWidth().Gap(space3).AlignItems(ui.Center).Children(func() {
+					ui.Box(c).Size(48, 48).Shrink(0).Children(func() {
+						a.thumb(c, itemThumb(show, u.Item), "headphones", 48, 48)
+					})
+					ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+						ui.Text(c, u.Item.Title).FontSize(fontBody).Bold().MaxLines(1).Tooltip(u.Item.Title).TextAlign(ui.Start)
+						caption(c, meta).SingleLine()
+					})
+				})
+			})
+			if body.Clicked() {
+				a.studyNow(*show, u.Item)
+			}
+			if a.libraryIndexOf(u.Item) < 0 {
+				a.downloadControl(c, *show, u.Item)
+			}
+		})
+		a.downloadLine(c, *show, u.Item)
+	})
+}
+
+// homeRecommendedSection is the way into recommendations shown with the first
+// lesson (05): a few real offers from the embedded list, never samples.
+func (a *app) homeRecommendedSection(c *ui.Context) {
+	recs := a.offeredRecommendations()
+	if len(recs) > 3 {
+		recs = recs[:3]
+	}
+	ui.Column(c.Key("home-recommended")).FillWidth().Gap(space3).Children(func() {
+		ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
+			ui.Text(c, "推荐订阅").FontSize(fontTitle).Bold()
+			ui.Box(c).Grow(1)
+			homeTextLink(c, "home-browse-recommended", "浏览推荐订阅", "浏览推荐订阅", a.openDiscover)
+		})
+		if len(recs) == 0 {
+			note(c, "推荐的节目都已经订阅了。")
+			return
+		}
+		ui.Grid(c.Key("home-recommended-row")).Columns(len(recs)).Gap(space3).FillWidth().Children(func() {
+			for _, r := range recs {
+				a.homeRecommendedCard(c, r)
+			}
+		})
+	})
+}
+
+func (a *app) homeRecommendedCard(c *ui.Context, r recommendation) {
+	b := ui.ButtonBase(c.Key("home-recommend-" + r.Link)).Label("查看推荐 " + r.Name).Tooltip(r.Name).
+		FillWidth().Padding(space2).Radius(radiusControl).Justify(ui.Start)
+	if b.Hovered() {
+		b.Background(well)
+	}
+	b.Children(func() {
+		ui.Row(c).FillWidth().Gap(space3).AlignItems(ui.Center).Children(func() {
+			ui.Box(c).Size(72, 72).Shrink(0).Children(func() {
+				a.thumb(c, r.Cover, "rss", 72, 72)
+			})
+			ui.Column(c).Grow(1).MinWidth(0).Gap(space1).Children(func() {
+				ui.Text(c, r.Name).FontSize(fontBody).Bold().SingleLine().Tooltip(r.Name).TextAlign(ui.Start)
+				caption(c, recommendationSource(r)).SingleLine()
+			})
+		})
+	})
+	if b.Clicked() {
+		a.openDiscover()
+	}
+}
+
+// recommendationSource names the publisher of a recommended show from its
+// real feed address.
+func recommendationSource(r recommendation) string {
+	u, err := url.Parse(r.Link)
+	if err != nil {
+		return ""
+	}
+	host := strings.ToLower(u.Hostname())
+	switch {
+	case strings.Contains(host, "bbci"):
+		return channelBBC
+	case strings.Contains(host, "npr"):
+		return "NPR"
+	case strings.Contains(host, "youtube"):
+		return "YouTube"
+	case strings.Contains(host, "xiaoyuzhou"):
+		return "小宇宙"
+	case strings.Contains(host, "bilibili"):
+		return "哔哩哔哩"
+	}
+	return host
+}

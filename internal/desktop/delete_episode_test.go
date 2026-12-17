@@ -116,10 +116,13 @@ func TestLibraryRowsOfferDelete(t *testing.T) {
 	a, _, _ := deletionApp(t)
 	a.page = pageLibrary
 	tt := newTester(a, 1340, 900)
-	if err := tt.Click("删除 My own file"); err != nil {
+	if err := tt.Click("更多 My own file"); err != nil {
 		t.Fatal(err)
 	}
-	tt = newTester(a, 1340, 900)
+	if err := tt.ChooseMenuItem("删除"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
 	if err := tt.Click("确认删除"); err != nil {
 		t.Fatal(err)
 	}
@@ -155,7 +158,7 @@ func TestPlayerBarShowsThePictureAndTheProgress(t *testing.T) {
 	if !slices.Contains(asked, "https://x/talk.jpg") || len(asked) != 2 {
 		t.Fatalf("pictures asked for: %v", asked)
 	}
-	if !tt.HasText("已学 100% · 第 1 / 1 句") || !tt.HasText("Hello.") {
+	if !tt.HasText("·   已学 100%") || !tt.HasText("Talks") || !tt.HasText("00:00 / 00:01") {
 		t.Fatal("the bar must say how far the episode has been studied and where it stopped")
 	}
 }

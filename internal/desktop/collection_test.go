@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"earloop/internal/library"
+	"github.com/egoist/mygo/ui"
 )
 
 func TestCollectionPageGathersWordsGrammarExpressionsAndDifficulties(t *testing.T) {
@@ -29,15 +30,18 @@ func TestCollectionPageGathersWordsGrammarExpressionsAndDifficulties(t *testing.
 		t.Fatal(err)
 	}
 	tt.Frame()
-	for _, name := range []string{"生词  1", "语法  1", "表达  1", "难点  1"} {
+	for _, name := range collectionNames {
 		if !tt.HasText(name) {
 			t.Fatalf("the page must offer %q", name)
+		}
+		if tt.HasText(name+"  1") || tt.HasText(name+"  0") {
+			t.Fatalf("the category switch must not carry counts: %q", name)
 		}
 	}
 	if !tt.HasText("另一个") {
 		t.Fatal("missing word saved from the overview")
 	}
-	if err := tt.Click("语法  1"); err != nil {
+	if err := tt.Click("语法"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -48,10 +52,10 @@ func TestCollectionPageGathersWordsGrammarExpressionsAndDifficulties(t *testing.
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if !tt.HasText("语法  0") || tt.HasText("过去分词作定语") {
+	if !tt.HasText("还没有收藏的语法。") || tt.HasText("过去分词作定语") {
 		t.Fatal("removed grammar point still listed")
 	}
-	if err := tt.Click("表达  1"); err != nil {
+	if err := tt.Click("表达"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -63,7 +67,7 @@ func TestCollectionPageGathersWordsGrammarExpressionsAndDifficulties(t *testing.
 	}
 	tt.Advance(time.Second)
 	saveScreenshot(t, tt, "collection-expressions", [2]int{1340, 900})
-	if err := tt.Click("难点  1"); err != nil {
+	if err := tt.Click("难点"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -79,7 +83,7 @@ func TestCollectionPageGathersWordsGrammarExpressionsAndDifficulties(t *testing.
 	}
 	tt.Frame()
 	tt.Frame()
-	if !tt.HasText("难点  0") || !tt.HasText("还没有收藏的难点。") {
+	if !tt.HasText("还没有收藏的难点。") {
 		t.Fatal("a removed entry must leave the category")
 	}
 	if left, _ := a.store.AllPicks("difficulties"); len(left) != 0 {
@@ -99,15 +103,52 @@ func TestCollectionSwitchFitsBothWindowSizes(t *testing.T) {
 		if err := a.store.SetPick(library.Pick{EpisodeID: "e", Kind: "difficulties", Text: "Spoken line", Note: "语速快，连读较多", Type: "speech", SegmentID: "a"}, true); err != nil {
 			t.Fatal(err)
 		}
-		a.openCollection(collectDifficulties)
+		for _, word := range []string{"another", "example"} {
+			if err := a.store.SetPick(library.Pick{EpisodeID: "e", Kind: "words", Text: word, Note: "单词", SegmentID: "b"}, true); err != nil {
+				t.Fatal(err)
+			}
+		}
+		a.openCollection(collectWords)
 		tt := newTester(a, size[0], size[1])
 		tt.Frame()
 		tt.Advance(time.Second)
+		first, ok := tt.AccessByRole(ui.RoleButton, "取消收藏生词 another")
+		second, ok2 := tt.AccessByRole(ui.RoleButton, "取消收藏生词 example")
+		if !ok || !ok2 || first.Bounds.Y == second.Bounds.Y {
+			t.Fatalf("%v: expected separate saved word rows, got %v and %v", size, first, second)
+		}
+		assertNear(t, "word actions share a right edge", first.Bounds.X, second.Bounds.X)
+		saveScreenshot(t, tt, "collection-words", size)
+		a.openCollection(collectDifficulties)
+		tt.Frame()
+		tt.Advance(time.Second)
 		saveScreenshot(t, tt, "collection", size)
-		for _, name := range collectionNames {
+		title := textNode(t, tt, "收藏")
+		var last ui.Rect
+		for i, name := range collectionNames {
 			if !tt.HasText(name) {
 				t.Fatalf("%v: %q is not on the switch", size, name)
 			}
+			if tt.HasText(name+"  1") || tt.HasText(name+"  0") {
+				t.Fatalf("%v: %q carries a count on the switch", size, name)
+			}
+			tab, ok := tt.AccessByRole(ui.RoleButton, name)
+			if !ok {
+				t.Fatalf("%v: tab %q is not a button", size, name)
+			}
+			if i == 0 {
+				if delta := centerY(tab.Bounds) - centerY(title); delta < -2 || delta > 2 {
+					t.Fatalf("%v: category switch and title are not on one line: title %v tab %v", size, title, tab.Bounds)
+				}
+				if tab.Bounds.X < title.X+title.W {
+					t.Fatalf("%v: category switch must sit right of the title: title %v tab %v", size, title, tab.Bounds)
+				}
+			}
+			last = tab.Bounds
+		}
+		wantRight := title.X + min(listPageWidth, float32(size[0])-a.sidebarSpan()-2*space5) - space1
+		if delta := last.X + last.W - wantRight; delta < -3 || delta > 3 {
+			t.Fatalf("%v: category switch is not flush right: right %.1f want %.1f (%v)", size, last.X+last.W, wantRight, last)
 		}
 	}
 }

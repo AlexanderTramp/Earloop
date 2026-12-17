@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Losslessly compresses the real app captures in docs/screenshots/*.png.
+# Losslessly compresses the Figma PNG exports in docs/screenshots/*.png.
 # Requires ImageMagick (`brew install imagemagick`).
 set -euo pipefail
 

@@ -9,8 +9,8 @@ import (
 // importPage uses the same section and row layout as Settings.
 func (a *app) importPage(c *ui.Context) {
 	a.dropStaleSearch()
-	pageHeader(c, "添加素材", "")
 	formScroll(c, "import-scroll", func() {
+		formTitle(c, "添加素材")
 		settingsSection(c, "在线添加", func() {
 			a.importSearchField(c)
 			a.importSearchResults(c)

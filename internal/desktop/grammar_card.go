@@ -112,9 +112,15 @@ func (a *app) grammarPane(c *ui.Context) {
 		if analysable(s) {
 			a.requestGrammar(s, false)
 		}
-		ui.Scroll(c.Key("grammar-scroll")).FillWidth().Grow(1).Children(func() {
-			ui.Column(c).FillWidth().Padding(space1, space1, space2).Gap(space3).AlignItems(ui.Center).Children(func() { a.grammarBody(c, s) })
-		})
+		grammarScroll(c, "grammar-scroll", func() { a.grammarBody(c, s) })
+	})
+}
+
+// grammarScroll keeps sentence wrapping, spacing and controls consistent
+// between the playback panel and a saved analysis.
+func grammarScroll(c *ui.Context, key string, body func()) {
+	ui.Scroll(c.Key(key)).FillWidth().Grow(1).Children(func() {
+		ui.Column(c).FillWidth().Padding(space1, space1, space2).Gap(space3).AlignItems(ui.Center).Children(body)
 	})
 }
 

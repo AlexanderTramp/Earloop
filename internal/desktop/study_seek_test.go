@@ -54,13 +54,18 @@ func TestStudyControlsAndCaptionsFitTheWindow(t *testing.T) {
 			}
 			for _, sidebar := range []bool{true, false} {
 				translation, found := tt.Find(a.segment().Translation)
-				if !found || translation.Y < subtitles.Y+subtitles.H || translation.Y+translation.H >= float32(size[1]) || sidebar && translation.X >= search.X {
-					t.Fatalf("translation should fit below the controls: %+v, present %t, sidebar %t", translation, found, sidebar)
+				if !found || translation.Y+translation.H >= float32(size[1]) || sidebar && translation.X >= search.X {
+					t.Fatalf("translation should fit in the page: %+v, present %t, sidebar %t", translation, found, sidebar)
 				}
 				if sidebar {
+					if translation.Y < subtitles.Y+subtitles.H {
+						t.Fatalf("translation should fit below the controls with the list open: %+v, subtitles %+v", translation, subtitles)
+					}
 					saveScreenshot(t, tt, "study-captions", size)
 					studyClick(t, tt, "收起句子列表")
 					subtitles, _ = tt.Find("双语")
+				} else if translation.Y < bottom(subtitles) {
+					t.Fatalf("the folded audio stage should hold the translation below the controls: %+v", translation)
 				}
 			}
 			if err := tt.Click("双语"); err != nil || !tt.HasText("翻译中 · 140 / 395 句") || !tt.HasText("暂停翻译") {

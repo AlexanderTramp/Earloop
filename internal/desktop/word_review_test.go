@@ -297,8 +297,12 @@ func TestWordReviewSuccessAtSubmission(t *testing.T) {
 				wantTexts(t, tt, "写对了", w.ID, w.Sentence, "3 天后再问")
 				word, ok := tt.Find(w.ID)
 				status, found := tt.Find("写对了")
-				if !ok || !found || status.Y >= word.Y+word.H || word.Y >= status.Y+status.H {
-					t.Fatalf("word and verdict must share the first row immediately: %v %v", word, status)
+				schedule, scheduled := tt.Find("3 天后再问")
+				if !ok || !found || !scheduled || status.Y+status.H >= word.Y || word.H < 40 {
+					t.Fatalf("first screen: verdict %v, word %v, schedule %v", status, word, schedule)
+				}
+				if schedule.Y >= status.Y+status.H || status.Y >= schedule.Y+schedule.H {
+					t.Fatalf("schedule must share the verdict row: status %v schedule %v", status, schedule)
 				}
 				saveScreenshot(t, tt, fmt.Sprintf("word-first-%t", reduced), size)
 				tt.Advance(time.Second)

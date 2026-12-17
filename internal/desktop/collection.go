@@ -2,7 +2,6 @@ package desktop
 
 import (
 	"context"
-	"fmt"
 
 	"earloop/internal/library"
 	"earloop/internal/study"
@@ -72,19 +71,20 @@ func (a *app) collectionPage(c *ui.Context) {
 		a.grammarDetailPage(c, *detail)
 		return
 	}
+	listPageColumn(c, "collection-page", func() { a.collectionList(c) })
+}
+
+func (a *app) collectionList(c *ui.Context) {
 	a.loadCollection()
 	grammar := a.grammarCollection()
 	counts := [collectCount]int{collectWords: len(a.words().Words), collectGrammar: len(grammar)}
 	for tab, picks := range a.collection.picks {
 		counts[tab] += len(picks)
 	}
-	pageHeader(c, "收藏", "")
-	names := make([]string, collectCount)
-	for i, name := range collectionNames {
-		names[i] = fmt.Sprintf("%s  %d", name, counts[i])
-	}
-	ui.Row(c.Key("collection-tabs")).FillWidth().Children(func() {
-		if clicked := segmented(c, "collection-switch", names, a.collectTab); clicked >= 0 && clicked != a.collectTab {
+	ui.Row(c.Key("collection-tabs")).FillWidth().Gap(space3).AlignItems(ui.Center).Children(func() {
+		ui.Text(c, "收藏").FontSize(fontHeading).LetterSpacing(trackingFor(fontHeading, "收藏")).Bold().SingleLine()
+		ui.Box(c).Grow(1)
+		if clicked := headerSegmented(c, "collection-switch", collectionNames[:], a.collectTab); clicked >= 0 && clicked != a.collectTab {
 			a.openCollection(clicked)
 		}
 	})
@@ -111,29 +111,25 @@ func (a *app) collectionPage(c *ui.Context) {
 		}
 		return "grammar-book-" + grammar[i].episode.ID + ":" + grammar[i].segment.ID
 	}
-	cols := a.cardColumns(c, collectionCardMinWidth, 3)
-	rows := cardRows(counts[tab], cols)
 	list := &a.collection.list[tab]
-	list.Key = func(i int) any { return key(rows[i][0]) }
-	staggeredList(c, "collection-list-"+collectionPickKinds[tab], list, len(rows), 0, func(row int, entry listEntry) {
-		start, end := rows[row][0], rows[row][1]
-		cardGrid(c, "cards-"+key(start), cols).Children(func() {
-			for i := start; i < end; i++ {
-				el := entry.apply(listCard(c, key(i)), row, i-start, cols)
-				switch {
-				case i < len(picks):
-					a.pickRow(c, el, tab, picks[i])
-				case tab == collectWords:
-					a.wordRow(c, el, words[i-len(picks)])
-				default:
-					a.grammarBookRow(c, el, grammar[i-len(picks)])
-				}
+	list.Key = func(i int) any { return key(i) }
+	staggeredList(c, "collection-list-"+collectionPickKinds[tab], list, counts[tab], 0, func(i int, entry listEntry) {
+		entry.apply(ui.Column(c.Key(key(i))).FillWidth(), i, 0, 1).Children(func() {
+			el := ui.Column(c).FillWidth().Padding(space3, 0)
+			switch {
+			case i < len(picks):
+				a.pickRow(c, el, tab, picks[i])
+			case tab == collectWords:
+				a.wordRow(c, el, words[i-len(picks)])
+			default:
+				a.grammarBookRow(c, el, grammar[i-len(picks)])
+			}
+			if i+1 < counts[tab] {
+				divider(c)
 			}
 		})
 	}).Grow(1).FillWidth()
 }
-
-const collectionCardMinWidth float32 = 460
 
 // pickID identifies a collected entry.
 func pickID(p library.Pick) string { return p.Kind + ":" + p.EpisodeID + ":" + p.Text }
@@ -179,7 +175,7 @@ func (a *app) pickRow(c *ui.Context, el ui.Element, tab int, p library.Pick) {
 			button(c, "expression-links-"+pickID(p), "跨素材出处", "", secondaryButton).
 				Label("跨素材出处 " + p.Text).OnClick(func() { a.openExpressionLinks(p.Text, p.EpisodeID) })
 		}
-		ui.Row(c).Absolute().Right(space4).Top(space4).Children(func() {
+		ui.Row(c).Absolute().Right(0).Top(space3).Children(func() {
 			if iconAction(c, "pick-remove-"+pickID(p), "取消收藏"+collectionNames[tab]+" "+p.Text, "trash").Size(24, 24).Clicked() {
 				a.removePick(p)
 			}
@@ -190,7 +186,7 @@ func (a *app) pickRow(c *ui.Context, el ui.Element, tab int, p library.Pick) {
 // pickSource is the sentence a collected entry came from, with its
 // translation and the speaker that plays it over the page.
 func (a *app) pickSource(c *ui.Context, p library.Pick, episode study.Episode, seg study.Segment) {
-	ui.Column(c).FillWidth().Gap(2).Padding(space2, space3).Background(well).Radius(radiusControl).Children(func() {
+	ui.Column(c).FillWidth().Gap(2).Children(func() {
 		ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, seg.Text).Grow(1).FontSize(fontSmall).LineHeight(lineHeight)
 			id := "pick:" + pickID(p)

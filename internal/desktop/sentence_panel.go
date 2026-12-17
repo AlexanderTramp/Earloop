@@ -59,22 +59,31 @@ func (a *app) sentencePanel(c *ui.Context) {
 		}
 	}
 	// The panel is a light gray reading column running to the edges of the
-	// page: the round and the fold button head it, then the view of the
-	// subtitles with its menu, the search and the list.
+	// page: the round and the fold button head it, then the tabs of the panel
+	// with its menu, the search and the list.
+	views := panelViews{
+		all: len(segments), marked: marked, analysed: analysed,
+		analysis: isEnglish(a.item().Episode), overview: overviewTab, worksheet: worksheetTab,
+	}
 	ui.Column(c).FillWidth().Grow(1).MinHeight(sentenceListMinHeight).Padding(0, space3, 0, space3).Gap(space3).Background(sidebarBg).Children(func() {
-		a.studyPanelHead(c)
+		ui.Column(c.Key("panel-top")).FillWidth().Shrink(0).Padding(studyHeaderInset(c)-space3, 0, 0, 0).Children(func() { a.roundProgress(c) })
 		if !concealed {
-			// The view the panel shows, with the menu of corrections at the
-			// end of the row on the list of sentences, and under it the search.
-			ui.Row(c.Key("panel-head")).FillWidth().Shrink(0).Gap(space2).AlignItems(ui.Center).Children(func() {
-				a.panelViewMenu(c, panelViews{
-					all: len(segments), marked: marked, analysed: analysed,
-					analysis: isEnglish(a.item().Episode), overview: overviewTab, worksheet: worksheetTab,
+			// The three views of the panel stay side by side on one row, with
+			// the menu of the subtitle filters and corrections at its end, and
+			// the search under it.
+			ui.Column(c.Key("panel-head")).FillWidth().Shrink(0).Gap(space2).Children(func() {
+				ui.Row(c.Key("panel-head-row")).FillWidth().Shrink(0).Height(heightControl).Gap(space2).AlignItems(ui.Center).Children(func() {
+					a.panelTabs(c, views)
+					ui.Box(c).Grow(1)
+					if a.sidebarTab == tabSentences {
+						at, of, _ := a.practicePosition()
+						ui.Text(c, fmt.Sprintf("%d / %d", at, of)).FontSize(fontSmall).TextColor(muted).SingleLine()
+					}
+					if a.inTranscript() {
+						a.subtitleMenuEntry(c, views)
+					}
 				})
-				ui.Box(c).Grow(1)
-				if a.sidebarTab == tabSentences {
-					a.subtitleFixEntry(c)
-				}
+				divider(c)
 			})
 			if a.inTranscript() && !(a.sidebarTab == tabGrammar && a.grammar.open) {
 				ui.TextInput(c.Key("transcript-query"), &a.query).FillWidth().Height(heightControl).Background(surface).Placeholder("搜索字幕或译文").Label("字幕搜索").FontSize(fontSmall)
@@ -136,53 +145,91 @@ type panelViews struct {
 	analysis, overview, worksheet bool
 }
 
-// panelViewMenu is the one menu of the panel's head. It shows the chosen view
-// and lists them all: the sentences, the marked ones, the analysed ones, the
-// content summary and the practice.
-func (a *app) panelViewMenu(c *ui.Context, v panelViews) {
-	type entry struct {
-		tab         int
-		name, count string
+// panelTabs is the row of the panel's views: 字幕, and when the episode has
+// them, 总结 and 练习. They are real tabs of one tab list, so the arrows and
+// Home/End move between them and assistive technology sees the chosen view.
+func (a *app) panelTabs(c *ui.Context, v panelViews) {
+	type viewTab struct {
+		tab  int
+		name string
 	}
-	label := func(e entry) string { return strings.TrimSpace(e.name + "  " + e.count) }
-	list := []entry{{tabSentences, "字幕", fmt.Sprint(v.all)}, {tabBookmarks, "标记的句子", fmt.Sprint(v.marked)}}
-	if v.analysis {
-		list = append(list, entry{tabGrammar, "语法分析过的句子", fmt.Sprint(v.analysed)})
-	}
-	var others []entry
+	tabs := []viewTab{{tabSentences, "字幕"}}
 	if v.overview {
-		others = append(others, entry{tabOverview, "内容总结", ""})
+		tabs = append(tabs, viewTab{tabOverview, "总结"})
 	}
 	if v.worksheet {
-		others = append(others, entry{tabWorksheet, a.worksheetLabel(), ""})
+		tabs = append(tabs, viewTab{tabWorksheet, "练习"})
 	}
-	head, detail, tip := "", "", "切换字幕、总结和练习"
-	for _, e := range append(append([]entry{}, list...), others...) {
-		if e.tab == a.sidebarTab {
-			head, detail = e.name, e.count
+	selected := 0
+	for i, t := range tabs {
+		if t.tab != tabSentences && a.sidebarTab == t.tab {
+			selected = i
 		}
 	}
-	if a.sidebarTab == tabSentences {
-		// Where the learner is in the list stands in the button, which is
-		// the one place the sentences are counted.
-		at, of, _ := a.practicePosition()
-		detail = fmt.Sprintf("%d / %d", at, of)
-		tip = a.practicePositionLabel()
+	shown := selected
+	parts := ui.TabsBase(c.Key("panel-tabs"), &selected, len(tabs))
+	parts.List.Gap(space4).Height(heightControl).AlignItems(ui.Center).Children(func() {
+		for i, t := range tabs {
+			on := i == shown
+			tab := parts.Tab(i).Height(heightControl).Padding(0, 0).Radius(space1).TextColor(muted).Transition(colorTransition)
+			if on {
+				tab.TextColor(accentText())
+			} else if tab.Hovered() {
+				tab.TextColor(ink)
+			}
+			tab.DrawOver(func(p *ui.Painter, r ui.Rect) {
+				if on {
+					p.Fill(ui.Rect{X: r.X + space1, Y: r.Y + r.H - 2, W: r.W - 2*space1, H: 2}, accent, 1)
+				}
+			})
+			tab.Children(func() {
+				text := ui.Text(c, t.name).FontSize(fontBody).SingleLine()
+				if on {
+					text.Bold()
+				}
+			})
+		}
+	})
+	if selected != shown {
+		a.sidebarTab = tabs[selected].tab
+		c.Invalidate()
 	}
-	b := titleMenuButton(c, "panel-view", head, detail).Label("面板视图").Tooltip(tip)
-	b.PopoverMenuButton(func(m *ui.Menu) {
-		for _, e := range list {
-			if m.Item(label(e)).Radio(a.sidebarTab == e.tab).Chosen() {
-				a.sidebarTab = e.tab
+}
+
+// subtitleMenuEntry is the menu at the end of the panel's head: the filters
+// of the subtitle list (all sentences, the marked ones, the analysed ones),
+// then the corrections of the transcript.
+func (a *app) subtitleMenuEntry(c *ui.Context, v panelViews) {
+	menu := ui.ButtonBase(c.Key("subtitle-fix")).Label("更多字幕操作").Tooltip("更多").Size(heightControl, heightControl).Radius(radiusControl).TextColor(muted)
+	if menu.Hovered() {
+		menu.Background(pressed).TextColor(ink)
+	}
+	menu.Children(func() { icon(c, "more", 16) })
+	menu.PopoverMenuButton(func(m *ui.Menu) {
+		if m.Item(fmt.Sprintf("全部字幕  %d", v.all)).Radio(a.sidebarTab == tabSentences).Chosen() {
+			a.sidebarTab = tabSentences
+		}
+		if m.Item(fmt.Sprintf("标记的句子  %d", v.marked)).Radio(a.sidebarTab == tabBookmarks).Chosen() {
+			a.sidebarTab = tabBookmarks
+		}
+		if v.analysis {
+			if m.Item(fmt.Sprintf("语法分析过的句子  %d", v.analysed)).Radio(a.sidebarTab == tabGrammar).Chosen() {
+				a.sidebarTab = tabGrammar
 			}
 		}
-		if len(others) > 0 {
-			m.Separator()
+		m.Separator()
+		if m.Item("重新转写字幕").Chosen() {
+			a.retr.open = true
 		}
-		for _, e := range others {
-			if m.Item(label(e)).Radio(a.sidebarTab == e.tab).Chosen() {
-				a.sidebarTab = e.tab
-			}
+		if m.Item("纠正整集断句").Chosen() {
+			a.resetSegmentation()
+			a.subtitleFixOpen = true
+		}
+		if a.canRegroup() && m.Item("按整句重新分句").Chosen() {
+			a.regroupSentences()
+		}
+		if a.segmentation.undo != nil && m.Item("撤销上次纠正").Chosen() {
+			a.undoSegmentation()
 		}
 	})
 }

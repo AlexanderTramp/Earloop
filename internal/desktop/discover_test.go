@@ -126,10 +126,36 @@ func TestDiscoverPageListsShowsWithTheirNewestEpisode(t *testing.T) {
 		t.Fatalf("open: %v, page %d", err, a.page)
 	}
 	tt.Advance(400 * time.Millisecond)
-	for _, want := range []string{"推荐订阅", "实时新闻", "实时播客", "BBC Global News Podcast", "今天有新的一集", "最新一集：Hourly update", "暂时读不到最新一集", "最近没有更新"} {
+	for _, want := range []string{"推荐订阅", "实时新闻", "实时播客", "BBC Global News Podcast", "BBC Learning English", "NPR"} {
 		if !tt.HasText(want) {
 			t.Fatalf("missing %q: %v", want, tt.Texts())
 		}
+	}
+	if tt.HasText("最新一集：Hourly update") || tt.HasText("今天有新的一集") {
+		t.Fatalf("latest episode details should stay on demand: %v", tt.Texts())
+	}
+	for _, c := range []struct {
+		show string
+		want []string
+	}{
+		{"BBC Global News Podcast", []string{"最新一集：Hourly update", "今天有新的一集", "CEFR 听力参考 B2", "听多条国际报道，辨认事件发生地"}},
+		{"Up First", []string{"暂时读不到最新一集"}},
+		{"FT News Briefing", []string{"最新一集：Older", "最近没有更新"}},
+	} {
+		if err := tt.Click("节目详情 " + c.show); err != nil {
+			t.Fatalf("open details of %s: %v", c.show, err)
+		}
+		for _, want := range c.want {
+			if !tt.HasText(want) {
+				t.Fatalf("%s details missing %q: %v", c.show, want, tt.Texts())
+			}
+		}
+		if err := tt.Click("节目详情 " + c.show); err != nil {
+			t.Fatalf("close details of %s: %v", c.show, err)
+		}
+	}
+	if tt.HasText("最新一集：Older") {
+		t.Fatal("details should close when their button is pressed again")
 	}
 	tt.Frame()
 	// The picture of a show comes from the list, not from its feed, so the
@@ -143,6 +169,39 @@ func TestDiscoverPageListsShowsWithTheirNewestEpisode(t *testing.T) {
 	tt.Advance(400 * time.Millisecond)
 	if err := tt.Click("推荐订阅"); err != nil || !tt.HasText("BBC Global News Podcast") {
 		t.Fatalf("return: %v", err)
+	}
+}
+
+func TestDiscoverRowsUseTwoColumnsAndMarkSubscribedShows(t *testing.T) {
+	a, _ := newProviderApp(t)
+	a.prefs.Region = regionGlobal
+	a.thumbs.fetch = func(string) ([]byte, error) { return solidPNG(t, 120), nil }
+	show, items := newShow("https://feeds.npr.org/510318/podcast.xml", source.Feed{Title: "Up First from NPR"})
+	if _, err := a.store.SaveShow(show, items); err != nil {
+		t.Fatal(err)
+	}
+	a.reloadShows()
+	a.page = pageDiscover
+	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
+		tt := newTester(a, size[0], size[1])
+		settle(tt)
+		left, lok := tt.Find("FT News Briefing")
+		right, rok := tt.Find("CNN 10")
+		if !lok || !rok || right.X <= left.X || right.Y-left.Y > 2 || left.Y-right.Y > 2 {
+			t.Fatalf("%v: first group should be a two-column row: %+v / %+v", size, left, right)
+		}
+		if !tt.HasText("Up First") || !tt.HasText("已订阅") {
+			t.Fatalf("%v: subscribed show should stay listed with its state: %v", size, tt.Texts())
+		}
+		saveScreenshot(t, tt, "discover-subscribed", size)
+		if err := tt.Click("节目详情 CNN 10"); err != nil {
+			t.Fatalf("%v: open right-column details: %v", size, err)
+		}
+		tt.Frame()
+		saveScreenshot(t, tt, "discover-details", size)
+		if err := tt.Click("节目详情 CNN 10"); err != nil {
+			t.Fatalf("%v: close right-column details: %v", size, err)
+		}
 	}
 }
 
@@ -282,12 +341,20 @@ func TestDiscoverRegionFilter(t *testing.T) {
 		saveScreenshot(t, tt, "settings-update", size)
 		studyClick(t, tt, "推荐订阅")
 		settle(tt)
-		wantTexts(t, tt, "国内", "国外", "CGTN Headline News", "CEFR 听力参考 B1", "听新闻导语，找出人物和主要事件")
+		wantTexts(t, tt, "国内", "国外", "CGTN Headline News")
 		saveScreenshot(t, tt, "discover-china", size)
+		studyClick(t, tt, "节目详情 CGTN Headline News")
+		settle(tt)
+		wantTexts(t, tt, "CEFR 听力参考 B1", "听新闻导语，找出人物和主要事件")
+		studyClick(t, tt, "节目详情 CGTN Headline News")
+		settle(tt)
 		studyClick(t, tt, "国外")
 		settle(tt)
-		wantTexts(t, tt, "BBC Global News Podcast", "最新一集：Latest episode")
-		rejectTexts(t, tt, "CGTN Headline News")
+		wantTexts(t, tt, "BBC Global News Podcast")
+		rejectTexts(t, tt, "CGTN Headline News", "最新一集：Latest episode")
+		studyClick(t, tt, "节目详情 BBC Global News Podcast")
+		settle(tt)
+		wantTexts(t, tt, "最新一集：Latest episode", "CEFR 听力参考 B2", "听多条国际报道，辨认事件发生地")
 		if a.prefs.Region != regionChina || len(a.shows) != 0 {
 			t.Fatal("filter changed initial region or subscriptions")
 		}
@@ -295,7 +362,13 @@ func TestDiscoverRegionFilter(t *testing.T) {
 		settle(tt)
 		studyClick(t, tt, "推荐订阅")
 		settle(tt)
-		wantTexts(t, tt, "BBC Global News Podcast", "CEFR 听力参考 B2", "听多条国际报道，辨认事件发生地")
+		wantTexts(t, tt, "BBC Global News Podcast")
+		if tt.HasText("CEFR 听力参考 B2") {
+			t.Fatal("returning to the page should keep details closed")
+		}
+		studyClick(t, tt, "节目详情 BBC Global News Podcast")
+		settle(tt)
+		wantTexts(t, tt, "CEFR 听力参考 B2", "听多条国际报道，辨认事件发生地")
 		studyClick(t, tt, "国内")
 		settle(tt)
 		wantTexts(t, tt, "CGTN Headline News")

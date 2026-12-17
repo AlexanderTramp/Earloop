@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"earloop/internal/library"
 	"earloop/internal/study"
 )
 
@@ -37,6 +38,70 @@ func TestHistoryListsPlayedEpisodesAndResumes(t *testing.T) {
 	}
 	if a.items[0].Session.SegmentID != "a" || math.Abs(a.items[0].Session.Position-.5) > 0.01 {
 		t.Fatalf("record changed: %+v", a.items[0].Session)
+	}
+}
+
+func TestHistoryDayLabelUsesLocalTodayYesterdayAndDate(t *testing.T) {
+	now := time.Date(2026, 12, 18, 9, 30, 0, 0, time.Local)
+	for _, c := range []struct {
+		at   time.Time
+		want string
+	}{
+		{now, "今天"},
+		{now.AddDate(0, 0, -1), "昨天"},
+		{time.Date(2026, 12, 15, 23, 0, 0, 0, time.Local), "12月15日"},
+		{time.Date(2025, 12, 31, 23, 0, 0, 0, time.Local), "2025年12月31日"},
+	} {
+		if got := historyDayLabel(c.at, now); got != c.want {
+			t.Fatalf("historyDayLabel(%v) = %q, want %q", c.at, got, c.want)
+		}
+	}
+}
+
+func TestHistoryGroupsByDayAndShowsProgress(t *testing.T) {
+	a := lookupApp(t)
+	if a.player != nil {
+		a.player.Close()
+		a.player = nil
+	}
+	a.current = -1
+	now := time.Now()
+	makeItem := func(id, title, source string, at time.Time, pos float64) library.Item {
+		it := a.items[0]
+		it.Episode.ID, it.Episode.Title, it.Episode.Source = id, title, source
+		it.Session = study.Session{Mode: study.Watch, SegmentID: "a", Position: pos}
+		it.Updated = at.Unix()
+		return it
+	}
+	yesterday := now.AddDate(0, 0, -1)
+	older := now.AddDate(0, 0, -6)
+	a.items = []library.Item{
+		makeItem("today", "Today talk", "播客 · London Stories", now, 1.5),
+		makeItem("yesterday", "Yesterday talk", "播客 · TED", yesterday, 0),
+		makeItem("older-a", "Older talk", "播客 · NPR", older, 0),
+		makeItem("older-b", "Another older talk", "播客 · NPR", older, 1),
+	}
+	a.page = pageHistory
+	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
+		tt := newTester(a, size[0], size[1])
+		settle(tt)
+		saveScreenshot(t, tt, "history", size)
+	}
+	tt := newTester(a, 1340, 900)
+	settle(tt)
+	olderLabel := historyDayLabel(older, time.Now())
+	for _, want := range []string{"播放记录", "今天", "昨天", olderLabel, "Today talk", "Yesterday talk", "Older talk", "Another older talk", "London Stories", "00:01 / 00:02", now.Format("15:04")} {
+		if !tt.HasText(want) {
+			t.Fatalf("missing %q: %v", want, tt.Texts())
+		}
+	}
+	today, ok := tt.Find("今天")
+	if !ok {
+		t.Fatal("today heading missing")
+	}
+	y, ok := tt.Find("昨天")
+	if !ok || y.Y <= today.Y {
+		t.Fatalf("yesterday heading should follow today: %+v / %+v", today, y)
 	}
 }
 

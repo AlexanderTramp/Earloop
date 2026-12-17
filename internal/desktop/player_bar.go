@@ -15,8 +15,8 @@ import (
 
 const (
 	playerBarHeight  float32 = 72
-	playlistMax              = 10 // episodes in the playlist
-	barPreviewWidth  float32 = 88 // the preview the episode plays in, 16:9
+	playlistMax              = 10            // episodes in the playlist
+	barPreviewWidth  float32 = 50 * 16.0 / 9 // the preview the episode plays in, 16:9
 	barPreviewHeight float32 = 50
 	playlistWidth    float32 = 380
 	playlistHeight   float32 = 340
@@ -44,47 +44,86 @@ func (a *app) playerBar(c *ui.Context) {
 	}
 	item := a.items[i]
 	done, total := progressOf(item)
-	fraction := float32(done) / float32(max(total, 1))
 	var loaded *playback.Player
 	if a.current == i {
 		loaded = a.player
 	}
-	if loaded != nil && loaded.Duration() > 0 {
-		fraction = min(1, float32(loaded.Position().Seconds()/loaded.Duration().Seconds()))
-	}
-	ui.Column(c.Key("player-bar")).Transition(playerBarSwap).FillWidth().Background(surface).BorderWidth(1, 0, 0, 0).BorderColor(line).Shadow(0, -6, 20, 0, shadowOf(.12)).Children(func() {
-		progressBar(c, fraction)
-		ui.Row(c).FillWidth().Height(playerBarHeight).Padding(0, space4).Gap(space3).AlignItems(ui.Center).Children(func() {
-			a.barEpisode(c, i, item, loaded)
-			caption(c, barProgress(done, total, loaded)).SingleLine()
-			a.barPlayButton(c, i, loaded)
-			a.playlistToggle(c, len(recent))
+	width, _ := c.Size()
+	ui.Row(c.Key("player-bar")).Transition(playerBarSwap).FillWidth().Height(playerBarHeight).Shrink(0).Padding(0, space5).AlignItems(ui.Center).Background(surface).BorderWidth(1, 0, 0, 0).BorderColor(line).Children(func() {
+		// Reserve the same transport position for short and long titles.
+		ui.Box(c).Width(width/2-space5-14).Padding(0, space4, 0, 0).Children(func() {
+			a.barEpisode(c, i, item, loaded, percent(done, total))
 		})
+		a.barTransport(c, i, item, loaded, done-1)
+		ui.Box(c).Grow(1)
+		a.playlistToggle(c)
 	})
 	if a.playlistOpen {
 		ui.Box(c).Absolute().Right(space4).Bottom(playerBarHeight + space2).Children(func() { a.playlistPanel(c, recent) })
 	}
 }
 
-// barProgress is the text on the right of the bar: the time while the
-// episode is loaded, otherwise how far the study has got.
-func barProgress(done, total int, loaded *playback.Player) string {
-	if loaded != nil && loaded.Duration() > 0 {
-		return clock(loaded.Position().Seconds()) + " / " + clock(loaded.Duration().Seconds())
+// The transport follows whole practice sentences, including grouped subtitles.
+// It never opens a practice completion screen on a browsing page.
+func (a *app) barTransport(c *ui.Context, i int, item library.Item, loaded *playback.Player, index int) {
+	units := a.homeUnitsOf(item.Episode)
+	at := unitIndexAt(units, index)
+	step := func(delta int, key, label, glyph string) {
+		to := at + delta
+		enabled := at >= 0 && to >= 0 && to < len(units) && !units[min(at, to)].GapAfter
+		if barControl(c, key, label, glyph, enabled) {
+			if a.current != i || a.player == nil {
+				a.selectEpisode(i)
+			}
+			if a.current == i {
+				a.seek(units[to].First, true)
+				if a.player == nil && a.converting == item.Episode.ID {
+					a.playWhenReady = true
+				}
+			}
+		}
 	}
-	return fmt.Sprintf("已学 %d%% · 第 %d / %d 句", percent(done, total), done, total)
+	pos, duration := item.Session.Position, episodeSeconds(item.Episode)
+	if loaded != nil && loaded.Duration() > 0 {
+		pos, duration = loaded.Position().Seconds(), loaded.Duration().Seconds()
+	}
+	end := durationText(duration)
+	if end == "" {
+		end = "--:--"
+	}
+	ui.Row(c.Key("bar-transport")).Gap(space2).AlignItems(ui.Center).Children(func() {
+		step(-1, "bar-previous", "上一句", "previous")
+		label, glyph := "播放这一集", "play"
+		if loaded != nil && loaded.Playing() {
+			label, glyph = "暂停", "pause"
+		}
+		if barControl(c, "bar-play", label, glyph, true) {
+			a.playInBar(i)
+		}
+		step(1, "bar-next", "下一句", "next")
+		ui.Text(c, clock(pos)+" / "+end).Margin(0, 0, 0, 6).FontSize(fontBody).TextColor(muted).SingleLine()
+	})
 }
 
-// barEpisode is the left part of the bar: the preview, the title, and the
-// sentence the study stopped at. Playing happens in the preview; clicking it
-// opens the study page.
-func (a *app) barEpisode(c *ui.Context, i int, item library.Item, loaded *playback.Player) {
-	ui.ButtonBase(c.Key("recent-" + item.Episode.ID)).Label("继续学习 " + item.Episode.Title).Grow(1).Height(playerBarHeight - space3).Radius(radiusControl).Children(func() {
+func barControl(c *ui.Context, key, label, glyph string, enabled bool) bool {
+	b := ui.ButtonBase(c.Key(key)).Label(label).Tooltip(label).Size(34, 34).Radius(radiusControl).TextColor(muted).Disabled(!enabled).Transition(colorTransition)
+	if enabled && b.Hovered() {
+		b.Background(well).TextColor(ink)
+	}
+	return b.Children(func() { icon(c, glyph, 22) }).Clicked()
+}
+
+// Clicking the preview or its metadata opens the study page.
+func (a *app) barEpisode(c *ui.Context, i int, item library.Item, loaded *playback.Player, learned int) {
+	ui.ButtonBase(c.Key("recent-" + item.Episode.ID)).Label("继续学习 " + item.Episode.Title).FillWidth().Height(playerBarHeight - space3).Radius(radiusControl).Children(func() {
 		ui.Row(c).FillWidth().Gap(space3).AlignItems(ui.Center).Children(func() {
 			a.barPreview(c, item, loaded)
-			ui.Column(c).Grow(1).Gap(space1).Children(func() {
-				ui.Text(c, item.Episode.Title).FontSize(fontBody).Bold().SingleLine().TextAlign(ui.Start)
-				caption(c, currentSentence(item)).SingleLine()
+			ui.Column(c).Grow(1).MinWidth(0).Gap(space1).Children(func() {
+				ui.Text(c, item.Episode.Title).FillWidth().FontSize(14).Bold().SingleLine().TextAlign(ui.Start)
+				ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
+					ui.Text(c, a.detailSource(item.Episode)).MinWidth(0).Shrink(1).FontSize(fontSmall).TextColor(muted).SingleLine()
+					ui.Text(c, fmt.Sprintf("·   已学 %d%%", learned)).Shrink(0).FontSize(fontSmall).TextColor(muted).SingleLine()
+				})
 			})
 		})
 	}).OnClick(func() { a.continueStudying(i) })
@@ -124,22 +163,6 @@ func (a *app) barVideo(c *ui.Context, item library.Item, loaded *playback.Player
 	})
 }
 
-// barPlayButton plays or pauses the episode in the bar's own preview, without
-// leaving the page. An episode that is not open yet is opened first.
-func (a *app) barPlayButton(c *ui.Context, i int, loaded *playback.Player) {
-	label, name := "播放这一集", "play"
-	if loaded != nil && loaded.Playing() {
-		label, name = "暂停", "pause"
-	}
-	b := ui.ButtonBase(c.Key("bar-play")).Label(label).Size(40, 40).Radius(20).Background(well).TextColor(ink).Transition(colorTransition)
-	if b.Hovered() {
-		b.Background(pressed)
-	}
-	if b.Children(func() { icon(c, name, 16) }).Clicked() {
-		a.playInBar(i)
-	}
-}
-
 // playInBar starts or pauses an episode on the current page.
 func (a *app) playInBar(i int) {
 	a.stopWordAudio()
@@ -158,17 +181,6 @@ func (a *app) playInBar(i int) {
 	}
 }
 
-// currentSentence is the sentence a study stopped at, or where the episode
-// is from when it has none.
-func currentSentence(item library.Item) string {
-	for _, s := range item.Episode.Segments {
-		if s.ID == item.Session.SegmentID && s.Text != "" {
-			return s.Text
-		}
-	}
-	return sourceLabel(item.Episode)
-}
-
 func percent(done, total int) int {
 	return int(float32(done)/float32(max(total, 1))*100 + .5)
 }
@@ -184,21 +196,20 @@ func continueButton(c *ui.Context, key, label string, onClick func()) {
 	}
 }
 
-// playlistToggle is the button that opens and closes the playlist; a badge
-// counts the episodes in it.
-func (a *app) playlistToggle(c *ui.Context, count int) {
-	ui.Box(c).Size(40, 40).Children(func() {
-		b := toneIconAction(c, "playlist", "播放列表", "queue", onCanvas()).Size(40, 40).Radius(20)
-		if a.playlistOpen {
-			b.Background(well).TextColor(ink)
-		}
-		if b.Clicked() {
-			a.playlistOpen = !a.playlistOpen
-		}
-		ui.Box(c).Absolute().Top(0).Right(0).MinWidth(16).Height(16).Padding(0, 4).Radius(8).Background(accent).Center().Children(func() {
-			ui.Text(c, fmt.Sprint(count)).FontSize(fontCaption).TextColor(onAccent).SingleLine()
+func (a *app) playlistToggle(c *ui.Context) {
+	b := ui.ButtonBase(c.Key("playlist")).Label("播放列表").Height(heightLarge).Padding(0, space3).Radius(radiusControl).TextColor(ink).Transition(colorTransition)
+	if a.playlistOpen || b.Hovered() {
+		b.Background(well)
+	}
+	b.Children(func() {
+		ui.Row(c).Gap(space2).AlignItems(ui.Center).Children(func() {
+			icon(c, "history", 19)
+			ui.Text(c, "播放列表").FontSize(fontBody).SingleLine()
 		})
 	})
+	if b.Clicked() {
+		a.playlistOpen = !a.playlistOpen
+	}
 }
 
 // playlistPanel lists the episodes studied recently, newest first. Picking

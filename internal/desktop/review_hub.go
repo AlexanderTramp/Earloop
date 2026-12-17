@@ -96,6 +96,10 @@ func (a *app) reviewList(c *ui.Context) {
 	cards, summary := a.reviewDeck(day)
 	due := a.dailyReviewKeys(day)
 	words, dueWords := a.wordProgress(day)
+	if len(cards) == 0 && summary.Mastered == 0 && words.Due+words.Waiting+words.Mastered == 0 {
+		a.reviewEmptyList(c)
+		return
+	}
 	ui.Row(c).FillWidth().Gap(space3).AlignItems(ui.Center).Children(func() {
 		ui.Column(c).Grow(1).MinWidth(0).Gap(space1).Children(func() {
 			ui.Text(c, "复习清单").FontSize(fontHeading).Bold()
@@ -103,12 +107,6 @@ func (a *app) reviewList(c *ui.Context) {
 		button(c, "review-import", "从过去的听写找错句", "", secondaryButton).Height(heightLarge).
 			Tooltip("把以前听写出错、还没进复习的句子加进来").OnClick(a.importReviewMistakes)
 	})
-	if len(cards) == 0 && summary.Mastered == 0 && words.Due+words.Waiting+words.Mastered == 0 {
-		emptyState(c, "review", "还没有待复习的句子", func() {
-			button(c, "review-empty-practice", "去已下载选一集听写", "library", primaryButton).OnClick(func() { a.page = pageLibrary })
-		})
-		return
-	}
 	a.reviewTask(c, summary, due, words, dueWords, day)
 	reviewStats(c, summary)
 	ui.Collapsible(c.Key("review-rules"), "复习怎么安排", &a.review.rulesOpen, func() {

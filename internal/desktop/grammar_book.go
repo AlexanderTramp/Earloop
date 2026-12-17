@@ -107,35 +107,49 @@ func (a *app) openGrammarDetail(e grammarEntry) {
 }
 
 func (a *app) grammarDetailPage(c *ui.Context, e grammarEntry) {
-	centeredDetailPage(c, "grammar-detail-scroll", func() {
-		panel(c.Key("grammar-detail-card")).FillWidth().Children(func() {
-			ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
-				if backButton(c, "grammar-detail-back", "语法列表").Clicked() {
-					a.grammar.detail = nil
-				}
-				icon(c, "g-tree", 14)
-				ui.Text(c, "语法分析").FontSize(fontTitle).Bold()
-				ui.Text(c, clock(e.segment.Start)).Font("monospace").FontSize(fontCaption).TextColor(muted).Padding(1, space2).Background(pressed).Radius(space2)
-				ui.Box(c).Grow(1)
-				a.grammarSentenceButton(c, e)
-				if iconAction(c, "grammar-detail-delete", "删除语法分析 "+e.segment.ID, "trash").Clicked() {
-					a.deleteGrammar(e.episode, e.segment)
-				}
-			})
-			if a.grammar.detail == nil {
-				return
+	m := a.detailMetrics(c)
+	a.detailPage(c, m, detailPageSpec{
+		key: "grammar-detail",
+		header: func(c *ui.Context) {
+			if detailBack(c, "grammar-detail-back", "语法列表", "返回收藏").Clicked() {
+				a.grammar.detail = nil
 			}
-			caption(c, e.episode.Title).SingleLine()
-			divider(c)
-			a.grammarAnalysisBody(c, e.episode, e.segment, e.analysis, nil)
-		})
+			ui.Text(c, "语法分析").FontSize(fontHeading).Bold().LetterSpacing(trackingFor(fontHeading, "语法分析")).SingleLine()
+			ui.Box(c).Grow(1)
+			if iconAction(c, "grammar-detail-delete", "删除语法分析 "+e.segment.ID, "trash").Clicked() {
+				a.deleteGrammar(e.episode, e.segment)
+			}
+		},
+		card: func(c *ui.Context, width, height float32) {
+			a.detailMediaCard(c, m, detailMediaCardSpec{
+				key:         "grammar-detail-card",
+				title:       e.episode.Title,
+				source:      a.detailSource(e.episode),
+				timeRange:   detailClockRange(e.segment.Start, e.segment.End),
+				cover:       a.episodeThumb(e.episode),
+				neutralIcon: "headphones",
+				action:      func(c *ui.Context) { a.grammarSentenceButton(c, e) },
+				waveKey:     "grammar-detail-wave",
+				peaks:       a.mediaPeaks(e.episode, e.segment.Start, e.segment.End-e.segment.Start, 96),
+			})
+		},
+		right: func(c *ui.Context, width float32) {
+			grammarScroll(c, "grammar-detail-scroll", func() {
+				a.grammarAnalysisBody(c, e.episode, e.segment, e.analysis, nil)
+			})
+		},
 	})
 }
 
 func (a *app) grammarSentenceButton(c *ui.Context, e grammarEntry) {
-	if !button(c, "grammar-play-source", "播放原句", "play", secondaryButton).Height(28).Clicked() {
-		return
-	}
+	detailMediaButton(c, "grammar-play-source", "播放原句", "播放原句", "play", false, false, func() {
+		a.playGrammarSource(e)
+	})
+}
+
+// playGrammarSource opens the source caption in the study page and plays it
+// once, leaving the rest of the episode as it was.
+func (a *app) playGrammarSource(e grammarEntry) {
 	n := a.itemIndex(e.episode.ID)
 	if n >= 0 && a.items[n].Episode.TranscriptVersion == e.episode.TranscriptVersion {
 		for i, s := range a.items[n].Episode.Segments {

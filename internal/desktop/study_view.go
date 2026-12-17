@@ -182,54 +182,53 @@ func (a *app) studyHeader(c *ui.Context) {
 }
 
 // foldToggle is the button that folds the sentence list away and brings it
-// back.
+// back. It stays at the same anchor of the top band and reads 字幕 in both
+// states, beside the panel icon, so neither it nor the round menu beside it
+// moves when the list opens or closes.
 func (a *app) foldToggle(c *ui.Context) {
 	label := "收起句子列表"
 	if a.hideSidebar {
 		label = "展开句子列表"
 	}
-	if topBarAction(c, "toggle-sentences", label, "sidebar").Clicked() {
+	tone := onCanvas()
+	b := ui.ButtonBase(c.Key("toggle-sentences")).Label(label).Height(heightControl).Padding(0, space2).Gap(space1).Radius(radiusControl).TextColor(tone.rest).Transition(colorTransition)
+	if b.Hovered() {
+		b.Background(tone.hoverFill).TextColor(tone.hover)
+	}
+	b.Description(label)
+	ui.TooltipBase(c, b, func(tip ui.Element) {
+		tip.MaxWidth(320).Padding(space1+1, space2).Radius(space1 + 1).Background(ink).TextColor(onInk).FontSize(fontSmall)
+		tip.Shadow(0, 2, 8, 0, shadowOf(.2))
+		tip.Children(func() { ui.Text(c, label) })
+		tip.AttachTo(b, ui.AnchorBottom, ui.AnchorTop).Margin(space1+2, 0, 0, 0)
+	})
+	b.Children(func() {
+		icon(c, "sidebar", 16)
+		ui.Text(c, "字幕").FontSize(fontBody).SingleLine()
+	})
+	if b.Clicked() {
 		a.hideSidebar = !a.hideSidebar
 	}
 }
 
 // studyTopInset is the room between the top edge of the window and the title
-// band of the study page, and the round menu on the list's side: the band is
+// band of the study page. The band is
 // not on the centre line of the window controls, which only the sidebar's
 // actions share, so that the title has air above it.
 const studyTopInset = space4
 
 func studyHeaderInset(c *ui.Context) float32 {
 	bar := c.TitleBar()
-	if bar.Right > 0 {
-		return max(studyTopInset, max(bar.Height, bar.Bottom)+space2)
-	}
-	return studyTopInset
+	top := max(topBarHeight, max(bar.Height, bar.Bottom))
+	return max(studyTopInset, top+space2)
 }
 
-// studyPanelHead heads the sentence list: the round menu and the button that
-// folds the list on the band's centre line, and under them the round's
-// segments.
-func (a *app) studyPanelHead(c *ui.Context) {
-	ui.Column(c.Key("panel-top")).FillWidth().Shrink(0).Gap(space1).Padding(studyHeaderInset(c), 0, 0, 0).Children(func() {
-		ui.Row(c.Key("panel-tools")).FillWidth().Height(topBarHeight).Shrink(0).AlignItems(ui.Center).DragWindow().Children(func() {
-			a.roundMenu(c)
-			ui.Box(c).Grow(1)
-			a.foldToggle(c)
-		})
-		a.roundProgress(c)
-	})
-}
-
-// foldedToolsClearance is the width the practice column leaves at the right
-// of the page while the sentence list is folded, for the round menu and the
-// unfold button.
+// Keep one set of controls outside the split. Folding the list must not
+// move the hit targets, change their parent, or steal keyboard focus.
 const foldedToolsClearance float32 = 176
 
-// foldedPanelTools keeps the round menu and the unfold button at the top right
-// of the page while the sentence list is folded.
-func (a *app) foldedPanelTools(c *ui.Context) {
-	ui.Row(c.Key("folded-tools")).Absolute().Top(studyHeaderInset(c)).Right(space4).Height(topBarHeight).Gap(space2).AlignItems(ui.Center).Children(func() {
+func (a *app) studyPanelTools(c *ui.Context) {
+	ui.Row(c.Key("panel-tools")).Absolute().Top(0).Right(space4 + c.TitleBar().Right).Height(topBarHeight).Gap(space2).AlignItems(ui.Center).Children(func() {
 		a.roundMenu(c)
 		a.foldToggle(c)
 	})
@@ -336,12 +335,12 @@ func (a *app) studyCard(c *ui.Context) {
 	if mode != study.Watch {
 		taskMinHeight = studyTaskMinHeight
 	}
-	// The sentence list has its own edge, so the column keeps clear of it
-	// only when the list is folded away, and then of the round menu and the
-	// unfold button that stay at the top right.
+	// The sentence list has its own edge. With the list folded the column is
+	// centred in the room left of the rail, matching the opening page and
+	// keeping clear of the round menu and unfold button in the top band.
 	right := float32(0)
 	if a.hideSidebar {
-		right = foldedToolsClearance
+		right = space5
 	}
 	practiceColumn(c, a.studyLaneWidth(viewport, height), right, space4, func() {
 		a.studyLane(c, height, mode, taskMinHeight)
@@ -354,7 +353,7 @@ func (a *app) studyCard(c *ui.Context) {
 // the study page's does.
 func (a *app) listClearance(c *ui.Context) float32 {
 	if a.hideSidebar {
-		return foldedToolsClearance
+		return space5
 	}
 	viewport, _ := c.Size()
 	width := a.sidePanel.width
@@ -382,13 +381,17 @@ func practiceColumn(c *ui.Context, width, right, bottom float32, body func()) {
 // studyLane fills the practice column.
 func (a *app) studyLane(c *ui.Context, height float32, mode study.Mode, taskMinHeight float32) {
 	a.studyHeader(c)
-	if a.vinylStage() && mode == study.Watch {
+	window := height + studyHeaderInset(c) - studyTopInset
+	foldedAudio := a.audioFoldedPlayback()
+	if foldedAudio {
+		a.audioPlayerStage(c, window, mode == study.Watch)
+	} else if a.vinylStage() && mode == study.Watch {
 		// Share the extra height of tall windows between the record and the
 		// reading area. The compact layout keeps its original spacing.
-		extra := max(height-760, 0)
+		extra := max(window-760, 0)
 		ui.Box(c.Key("stage")).FillWidth().Shrink(0).
 			Padding(space2+extra/3, 0, space2+extra/6, 0).
-			Center().Children(func() { a.audioStage(c, vinylDiameter(height)) })
+			Center().Children(func() { a.audioStage(c, vinylDiameter(window)) })
 	} else if a.vinylStage() {
 		// The practice modes put the task in the middle: the record shrinks to a header.
 		ui.Box(c.Key("stage")).FillWidth().Shrink(0).Padding(space1, 0).Center().Children(func() { a.compactAudioHeader(c) })
@@ -396,7 +399,9 @@ func (a *app) studyLane(c *ui.Context, height float32, mode study.Mode, taskMinH
 		a.pictureStage(c, height)
 	}
 	ui.Column(c.Key("stage-bar")).FillWidth().Shrink(0).Gap(space2).Children(func() {
-		a.stageControls(c)
+		if !foldedAudio {
+			a.stageControls(c)
+		}
 		// One bar holds what plays and what is shown, the first at its start
 		// and the second at its end; when the width does not hold both, the
 		// second goes on a line of its own. A hairline under it parts it from
@@ -420,7 +425,9 @@ func (a *app) studyLane(c *ui.Context, height float32, mode study.Mode, taskMinH
 	// a long sentence does not start under the bar; the other tasks sit
 	// in the middle of the area.
 	justify, top, fit := ui.Center, float32(0), min(area, studyTaskStageMax)
-	if mode == study.Dictation && !a.practice.RoundEnd && !a.practiceFinished() {
+	if foldedAudio && mode == study.Watch && !a.practice.RoundEnd && !a.practiceFinished() {
+		justify, top, fit = ui.Start, space5*2, area
+	} else if mode == study.Dictation && !a.practice.RoundEnd && !a.practiceFinished() {
 		justify, top, fit = ui.Start, space3, area
 	}
 	ui.Scroll(c.Key("study-task")).Bind(&a.studyTask).Grow(1).MinHeight(taskMinHeight).FillWidth().Children(func() {
@@ -580,11 +587,27 @@ func (a *app) captionArea(c *ui.Context) {
 	original := a.subtitleView == 0 || a.subtitleView == 1 || shadow
 	showTranslation := a.subtitleView == 0 || a.subtitleView == 2 || shadow
 	translation := showTranslation && s.Translation != ""
+	align := ui.Center
+	if a.audioFoldedPlayback() {
+		align = ui.Start
+	}
 	ui.Column(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
 		if original {
 			a.englishLine(c, "caption", s, func(line ui.Element) {
 				size := captionSize(s.Text, shadow)
-				line.FillWidth().FontSize(size).LetterSpacing(trackingFor(size, s.Text)).LineHeight(lineHeight).FontWeight(500).TextAlign(ui.Center).Balance()
+				if a.audioFoldedPlayback() {
+					if !shadow {
+						_, h := c.Size()
+						size = min(30, max(26, 26+(h-760)/35))
+						if utf8.RuneCountInString(s.Text) > 100 {
+							size = 24
+						}
+					}
+					line.LineHeight(1.4)
+				} else {
+					line.LineHeight(lineHeight).Balance()
+				}
+				line.FillWidth().FontWeight(500).FontSize(size).LetterSpacing(trackingFor(size, s.Text)).TextAlign(align)
 			})
 		}
 		switch {
@@ -592,7 +615,7 @@ func (a *app) captionArea(c *ui.Context) {
 			// The Chinese fades in where its state line was, so that the layout
 			// holds when it arrives.
 			ui.Box(c.Key("translation-" + s.ID)).FillWidth().MinHeight(translationLineHeight).Transition(practiceSwap).Children(func() {
-				ui.Text(c, s.Translation).FillWidth().FontSize(fontTitle).LineHeight(lineHeight).TextColor(muted).TextAlign(ui.Center)
+				ui.Text(c, s.Translation).FillWidth().FontSize(fontTitle).LineHeight(lineHeight).TextColor(muted).TextAlign(align)
 			})
 		case showTranslation && needsTranslation(s) && !a.concealsPracticeAnswer():
 			a.translationStateLine(c, s)
@@ -626,13 +649,18 @@ const studyCardMinWidth float32 = 484
 // learner drags to give one or the other more room. The list is folded away
 // on request, and then the task has the page.
 func (a *app) studyBody(c *ui.Context) {
-	if a.hideSidebar {
-		ui.Row(c.Key("study-body")).Grow(1).FillWidth().Children(func() {
+	body := ui.Column(c.Key("study-body")).Grow(1).FillWidth()
+	body.Children(func() {
+		if a.hideSidebar {
 			a.studyCard(c)
-			a.foldedPanelTools(c)
-		})
-		return
-	}
+		} else {
+			a.studySplit(c, body)
+		}
+		a.studyPanelTools(c)
+	})
+}
+
+func (a *app) studySplit(c *ui.Context, body ui.Element) {
 	viewport, _ := c.Size()
 	s := &a.sidePanel
 	if s.width == 0 {
@@ -645,23 +673,20 @@ func (a *app) studyBody(c *ui.Context) {
 	// The grip is laid over the split, not inside a pane, which would cut it
 	// at its edge; it sits in the gap before the list, found from the list's
 	// bounds of the frame before.
-	body := ui.Column(c.Key("study-body")).Grow(1).FillWidth()
-	body.Children(func() {
-		var list ui.Element
-		split := ui.Split(c.Key("study-split"), &s.width, func() { a.studyCard(c) }, func() {
-			list = ui.Column(c).FillWidth().FillHeight()
-			list.Children(func() { a.sentencePanel(c) })
-		})
-		split.SplitSecond().SplitGap(studySplitGap).SplitReset(sentencePanelWidth).SplitLimits(ui.SplitLimits{
-			FirstMin: studyCardMinWidth, SecondMin: sentencePanelWidth, SecondMax: sidePanelMaxWidth,
-		}).Grow(1).FillWidth()
-		if split.Changed() {
-			s.moved(c.Now())
-		}
-		if listBounds := list.Bounds(); listBounds.W > 0 {
-			splitGrip(c, listBounds.X-body.Bounds().X-(studySplitGap+splitGripWidth)/2)
-		}
+	var list ui.Element
+	split := ui.Split(c.Key("study-split"), &s.width, func() { a.studyCard(c) }, func() {
+		list = ui.Column(c.Key("sentence-pane")).FillWidth().FillHeight().Transition(ui.ElementTransition{Duration: 160 * time.Millisecond, Enter: &ui.Motion{X: 12}, Exit: &ui.Motion{X: 12}})
+		list.Children(func() { a.sentencePanel(c) })
 	})
+	split.SplitSecond().SplitGap(studySplitGap).SplitReset(sentencePanelWidth).SplitLimits(ui.SplitLimits{
+		FirstMin: studyCardMinWidth, SecondMin: sentencePanelWidth, SecondMax: sidePanelMaxWidth,
+	}).Grow(1).FillWidth()
+	if split.Changed() {
+		s.moved(c.Now())
+	}
+	if listBounds := list.Bounds(); listBounds.W > 0 {
+		splitGrip(c, listBounds.X-body.Bounds().X-(studySplitGap+splitGripWidth)/2)
+	}
 }
 
 // studySplitGap is the room between the task and the sentence list, where the

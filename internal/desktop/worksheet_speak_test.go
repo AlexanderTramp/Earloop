@@ -75,7 +75,7 @@ func TestWorksheetTypedAnswerIsKept(t *testing.T) {
 	if got := a.worksheet.progress.Say[0]; got != "I bought a TV." {
 		t.Fatalf("typed answer is kept as %q", got)
 	}
-	if !tt.HasText("练习  1/9") {
+	if !tt.HasText("已完成 1 / 9 · 答对 0") {
 		t.Fatalf("an answer is not counted: %v", tt.Texts())
 	}
 	a.selectEpisode(0)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"time"
 
 	"earloop/internal/study"
 	"github.com/egoist/mygo/ui"
@@ -18,6 +19,10 @@ type expressionLinks struct {
 	used     map[string]bool
 	blind    *study.ExpressionLink
 	revealed bool
+	// playID and playStarted mark the clip playing on this page so its
+	// waveform can follow the real elapsed time of the sentence.
+	playID      string
+	playStarted time.Time
 }
 
 func expressionLinkID(link study.ExpressionLink) string {
@@ -71,8 +76,24 @@ func (a *app) playExpressionLink(link study.ExpressionLink) {
 		return
 	}
 	ep, seg := a.items[i].Episode, link.Segment
-	a.startAudio(expressionLinkID(link), true, true, func(ctx context.Context, started func()) error {
-		return a.playEpisodeClip(ctx, ep, seg.Start, seg.End, "", nil, started)
+	id := expressionLinkID(link)
+	state := a.collection.links
+	if state != nil {
+		state.playID, state.playStarted = "", time.Time{}
+	}
+	a.startAudio(id, true, true, func(ctx context.Context, started func()) error {
+		return a.playEpisodeClip(ctx, ep, seg.Start, seg.End, "", nil, func() {
+			if state != nil {
+				a.post(func() {
+					if a.collection.links == state {
+						state.playID, state.playStarted = id, time.Now()
+					}
+				})
+			}
+			if started != nil {
+				started()
+			}
+		})
 	})
 }
 
@@ -100,21 +121,11 @@ func (a *app) nextExpressionLink(state *expressionLinks) {
 // each row connects it to a source sentence. No custom canvas is needed.
 func (a *app) expressionLinksPage(c *ui.Context, state *expressionLinks) {
 	if link := state.blind; link != nil {
-		backButton(c, "links-show", "返回出处").AlignSelf(ui.Start).OnClick(func() {
-			a.stopWordAudio()
-			state.blind = nil
-		})
-		pageHeader(c, "原声复听", "")
-		if state.revealed {
-			a.expressionLinkRow(c, *link)
-		} else {
-			a.expressionLinkAudio(c, *link, "播放原声")
-			button(c, "links-reveal", "查看字幕", "", secondaryButton).AlignSelf(ui.Start).OnClick(func() { state.revealed = true })
-		}
-	} else {
-		backButton(c, "links-back", "返回").AlignSelf(ui.Start).OnClick(func() { a.closeExpressionLinks(state) })
-		pageHeader(c, state.text, "跨素材出处")
+		a.expressionBlindPage(c, state, *link)
+		return
 	}
+	backButton(c, "links-back", "返回").AlignSelf(ui.Start).OnClick(func() { a.closeExpressionLinks(state) })
+	pageHeader(c, state.text, "跨素材出处")
 	if state.loading {
 		note(c, "正在查找出处…")
 		return
@@ -123,11 +134,8 @@ func (a *app) expressionLinksPage(c *ui.Context, state *expressionLinks) {
 		emptyState(c, "link", "暂无其他出处", nil)
 		return
 	}
-	if len(state.used) < len(state.matches) && (state.blind == nil || state.revealed) {
+	if len(state.used) < len(state.matches) {
 		button(c, "links-next", "换一段原声", "", primaryButton).AlignSelf(ui.Start).OnClick(func() { a.nextExpressionLink(state) })
-	}
-	if state.blind != nil {
-		return
 	}
 	state.list.Key = func(i int) any { return expressionLinkID(state.matches[i]) }
 	ui.List(c.Key("expression-link-list-"+state.text), &state.list, len(state.matches), func(i int) {
@@ -151,13 +159,7 @@ func (a *app) expressionLinkRow(c *ui.Context, link study.ExpressionLink) {
 		ui.Row(c).Gap(space2).Children(func() {
 			a.expressionLinkAudio(c, link, "播放原声 "+ep.Title+" "+clock(seg.Start))
 			button(c, "links-open", "打开素材", "", secondaryButton).OnClick(func() {
-				if _, index, ok := a.expressionLinkTarget(link); ok {
-					a.stopWordAudio()
-					a.openEpisode(link.EpisodeID)
-					if item := a.item(); item != nil && item.Episode.ID == link.EpisodeID {
-						a.seek(index, false)
-					}
-				}
+				a.openExpressionLinkMaterial(link)
 			})
 		})
 	})
@@ -169,4 +171,16 @@ func (a *app) expressionLinkAudio(c *ui.Context, link study.ExpressionLink, labe
 		label = "停止原声"
 	}
 	audioIconButton(c, "links-audio", label, heightControl, loading, playing, func() { a.playExpressionLink(link) })
+}
+
+// openExpressionLinkMaterial opens the episode and stops on the sentence the
+// original clip came from, without starting playback.
+func (a *app) openExpressionLinkMaterial(link study.ExpressionLink) {
+	if _, index, ok := a.expressionLinkTarget(link); ok {
+		a.stopWordAudio()
+		a.openEpisode(link.EpisodeID)
+		if item := a.item(); item != nil && item.Episode.ID == link.EpisodeID {
+			a.seek(index, false)
+		}
+	}
 }

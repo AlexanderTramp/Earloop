@@ -2,6 +2,7 @@ package desktop
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -22,59 +23,127 @@ func (a *app) historyItems() []int {
 	return items
 }
 
+// historyDayLabel names the local day of a playback record: today, yesterday,
+// or the date itself for anything earlier.
+func historyDayLabel(at, now time.Time) string {
+	at, now = at.Local(), now.Local()
+	ay, am, ad := at.Date()
+	ny, nm, nd := now.Date()
+	yesterday := now.AddDate(0, 0, -1)
+	yy, ym, yd := yesterday.Date()
+	switch {
+	case ay == ny && am == nm && ad == nd:
+		return "今天"
+	case ay == yy && am == ym && ad == yd:
+		return "昨天"
+	case ay == ny:
+		return fmt.Sprintf("%d月%d日", int(am), ad)
+	default:
+		return fmt.Sprintf("%d年%d月%d日", ay, int(am), ad)
+	}
+}
+
+// historyRows flattens the records into day headings and the records under
+// them, in the order they were last played.
+type historyRow struct {
+	heading string
+	item    int // -1 for a day heading
+}
+
+func (a *app) historyRows(items []int, now time.Time) []historyRow {
+	var rows []historyRow
+	last := ""
+	for _, i := range items {
+		label := historyDayLabel(time.Unix(a.items[i].Updated, 0), now)
+		if label != last {
+			rows = append(rows, historyRow{heading: label, item: -1})
+			last = label
+		}
+		rows = append(rows, historyRow{item: i})
+	}
+	return rows
+}
+
 // historyPage is the playback record: every episode that has been played,
-// with where it stopped. Opening one continues from that place.
+// grouped by the local day it was last played, with where it stopped. Opening
+// one continues from that place.
 func (a *app) historyPage(c *ui.Context) {
 	items := a.historyItems()
-	meta := ""
-	if len(items) > 0 {
-		meta = fmt.Sprintf("%d 条记录", len(items))
+	listPageColumn(c, "history-page", func() {
+		ui.Column(c).FillWidth().Gap(space1).Children(func() {
+			ui.Text(c, "播放记录").FontSize(fontHeading).LetterSpacing(trackingFor(fontHeading, "播放记录")).Bold().SingleLine()
+			ui.Text(c, "最近打开的素材").FontSize(fontSmall).TextColor(muted).SingleLine()
+		})
+		if len(items) == 0 {
+			emptyState(c, "history", "还没有播放记录。", nil)
+			return
+		}
+		rows := a.historyRows(items, c.Now())
+		a.historyList.Key = func(i int) any {
+			if rows[i].item < 0 {
+				return "history-day-" + rows[i].heading
+			}
+			return a.items[rows[i].item].Episode.ID
+		}
+		staggeredRows(c, "history-list", &a.historyList, len(rows), 0, func(row int) {
+			if rows[row].item < 0 {
+				ui.Row(c.Key("history-heading-"+rows[row].heading)).FillWidth().
+					Padding(space5, 0, space2, 0).Children(func() {
+					ui.Text(c, rows[row].heading).FontSize(fontBody).Bold().SingleLine()
+				})
+				return
+			}
+			a.historyRow(c, rows[row].item)
+		}).Grow(1).FillWidth()
+	})
+}
+
+// historySource names where a played episode came from, without the kind
+// prefix the library stores in the source label.
+func historySource(source string) string {
+	if _, rest, ok := strings.Cut(source, " · "); ok && rest != "" {
+		return rest
 	}
-	pageHeader(c, "播放记录", meta)
-	if len(items) == 0 {
-		emptyState(c, "history", "还没有播放记录。", nil)
-		return
-	}
-	a.historyList.Key = func(i int) any { return a.items[items[i]].Episode.ID }
-	staggeredRows(c, "history-list", &a.historyList, len(items), 0, func(row int) {
-		a.historyRow(c, items[row])
-	}).Grow(1).FillWidth()
+	return source
 }
 
 func (a *app) historyRow(c *ui.Context, i int) {
 	item := a.items[i]
-	done, total := progressOf(item)
 	pos := item.Session.Position
 	if a.current == i && a.player != nil && a.player.Ready() {
 		pos = a.player.Position().Seconds()
 	}
-	row := ui.ButtonBase(c.Key("history-open-" + item.Episode.ID)).Label("继续播放 " + item.Episode.Title).FillWidth().Padding(space3).Radius(radiusControl)
+	at := time.Unix(item.Updated, 0).Local()
+	parts := []string{}
+	if source := historySource(item.Episode.Source); source != "" {
+		parts = append(parts, source)
+	}
+	position := clock(pos)
+	if length := durationText(episodeSeconds(item.Episode)); length != "" {
+		position += " / " + length
+	}
+	parts = append(parts, position)
+	meta := strings.Join(parts, " · ")
+	row := ui.ButtonBase(c.Key("history-open-"+item.Episode.ID)).Label("继续播放 "+item.Episode.Title).
+		Tooltip(meta).FillWidth().Padding(space3, 0).Radius(radiusControl).Transition(colorTransition)
 	if row.Hovered() {
 		row.Background(well)
 	}
-	ui.Box(c.Key("history-" + item.Episode.ID)).FillWidth().Children(func() {
-		if row.Children(func() {
+	ui.Column(c.Key("history-" + item.Episode.ID)).FillWidth().Children(func() {
+		row.Children(func() {
 			ui.Row(c).FillWidth().Gap(space3).AlignItems(ui.Center).Children(func() {
 				a.thumb(c, a.episodeThumb(item.Episode), "headphones", libraryThumbWidth, libraryThumbHeight)
-				ui.Column(c).Grow(1).Gap(space1).Children(func() {
+				ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
 					ui.Text(c, item.Episode.Title).FontSize(fontTitle).Bold().LineHeight(lineHeight).MaxLines(2).TextAlign(ui.Start)
-					caption(c, currentSentence(item)).SingleLine().TextAlign(ui.Start)
-					progressBar(c, float32(done)/float32(max(total, 1)))
-					ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
-						caption(c, barProgress(done, total, nil))
-						ui.Box(c).Grow(1)
-						position := clock(pos)
-						if length := durationText(episodeSeconds(item.Episode)); length != "" {
-							position += " / " + length
-						}
-						caption(c, position).Font("monospace")
-						if item.Updated > 0 {
-							caption(c, "· "+agoText(time.Unix(item.Updated, 0), time.Now()))
-						}
-					})
+					caption(c, meta).SingleLine().TextAlign(ui.Start)
 				})
+				if item.Updated > 0 {
+					timecode(c, at.Format("15:04")).Shrink(0)
+				}
+				ui.Icon(c, icons["play"]).Size(14, 14).TextColor(muted).Shrink(0)
 			})
-		}).Clicked() {
+		})
+		if row.Clicked() {
 			a.continueStudying(i)
 		}
 		divider(c)

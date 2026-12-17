@@ -87,8 +87,8 @@ func (a *app) firstLessonJob() *importJob {
 }
 
 // firstLessonCard is the home card of a learner with nothing yet: the lesson
-// they would hear, with its title, source and cover, and the way to bring it
-// in. While it is being downloaded the card stays and shows the progress; a
+// they would hear, with its source and cover, and the way to bring it in.
+// While it is being downloaded the card stays and shows the progress; a
 // failure offers a retry.
 func (a *app) firstLessonCard(c *ui.Context) {
 	show, lesson := firstLessonListing()
@@ -96,16 +96,18 @@ func (a *app) firstLessonCard(c *ui.Context) {
 		return
 	}
 	job := a.firstLessonJob()
+	side := workspaceCoverSide(a.homeRoom(c))
 	ui.Row(c.Key("first-lesson")).FillWidth().Gap(space5).AlignItems(ui.Center).Children(func() {
-		const coverSize float32 = 136
-		ui.Box(c.Key("first-lesson-cover")).Size(coverSize, coverSize).Shrink(0).Label("课程封面").Children(func() {
-			a.thumb(c, itemThumb(&show, lesson), "headphones", coverSize, coverSize)
+		ui.Box(c.Key("first-lesson-cover")).Size(side, side).Shrink(0).Label("课程封面").Children(func() {
+			a.thumb(c, itemThumb(&show, lesson), "headphones", side, side)
 		})
 		ui.Column(c).Grow(1).MinWidth(0).Gap(space3).Children(func() {
-			homeTag(c, "lesson-tag", "course", "第一课", accent, surface)
-			ui.Text(c, lesson.Title).FillWidth().FontSize(fontHeading).LetterSpacing(trackingFor(fontHeading, lesson.Title)).Bold().MaxLines(2).Tooltip(lesson.Title)
 			caption(c, show.Title+" · "+lesson.Description).FillWidth().MaxLines(2)
-			caption(c, fmt.Sprintf("先练前 %d 句", firstLessonSize))
+			ui.Text(c, lesson.Title).FillWidth().FontSize(fontDisplay).LetterSpacing(trackingFor(fontDisplay, lesson.Title)).Bold().MaxLines(2).Tooltip(lesson.Title)
+			ui.Row(c).Gap(space2).AlignItems(ui.Center).Children(func() {
+				ui.Icon(c, icons["headphones"]).Size(14, 14).TextColor(muted)
+				ui.Text(c, fmt.Sprintf("先练前 %d 句", firstLessonSize)).FontSize(fontBody)
+			})
 			switch {
 			case job != nil:
 				ui.Column(c.Key("first-lesson-progress")).FillWidth().MaxWidth(360).Gap(space2).Children(func() {

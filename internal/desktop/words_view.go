@@ -55,7 +55,7 @@ func (a *app) wordRow(c *ui.Context, el ui.Element, w wordbook.Word) {
 		if senses := dict.Senses(w.Meaning); len(senses) > 0 {
 			senseList(c, w.Meaning)
 		}
-		ui.Column(c).FillWidth().Gap(2).Padding(space2, space3).Background(well).Radius(radiusControl).Children(func() {
+		ui.Column(c).FillWidth().Gap(2).Children(func() {
 			ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
 				ui.RichText(c, wordExampleSpans(w, false)...).Grow(1).FontSize(fontSmall).LineHeight(lineHeight)
 				if strings.TrimSpace(w.Sentence) != "" && (sourceIndex >= 0 || a.canSpeak()) {

@@ -155,9 +155,7 @@ func TestLibraryCardSetsCoverForLocalFilesAndDocuments(t *testing.T) {
 	tt := newTester(a, 1340, 900)
 	stableMaterial(tt)
 
-	if err := tt.Click("设置封面 My own file"); err != nil {
-		t.Fatal(err)
-	}
+	clickMaterialMenu(t, tt, "My own file", "设置封面")
 	stableMaterial(tt)
 	if a.covers["own"] == "" {
 		t.Fatalf("local episode cover was not saved: %v", a.covers)
@@ -175,9 +173,7 @@ func TestLibraryCardSetsCoverForLocalFilesAndDocuments(t *testing.T) {
 		t.Fatal("the episode cover did not load")
 	}
 
-	if err := tt.Click("设置封面 Reading Lesson"); err != nil {
-		t.Fatal(err)
-	}
+	clickMaterialMenu(t, tt, "Reading Lesson", "设置封面")
 	stableMaterial(tt)
 	if a.covers[doc] == "" {
 		t.Fatalf("document cover was not saved: %v", a.covers)

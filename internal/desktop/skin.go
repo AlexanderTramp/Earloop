@@ -68,15 +68,14 @@ type themeChoice struct {
 	id, name string
 	light    skin
 	dark     skin
-	others   []ui.Color // the scheme's other colours, shown in the picker
 }
 
 // colorThemes lists the themes a learner may pick in settings, in order: the
 // grayscale, then every palette.
 var colorThemes = func() []themeChoice {
-	choices := []themeChoice{{id: themeClassic, name: "黑白灰", light: classicSkin, dark: classicDarkSkin}}
+	choices := []themeChoice{{id: themeClassic, name: "经典灰阶", light: classicSkin, dark: classicDarkSkin}}
 	for _, p := range colorPalettes {
-		choices = append(choices, themeChoice{p.id, p.name, p.skinOf(false), p.skinOf(true), p.colors()})
+		choices = append(choices, themeChoice{p.id, p.name, p.skinOf(false), p.skinOf(true)})
 	}
 	return choices
 }()
@@ -308,44 +307,50 @@ func (a *app) appearanceSetting(c *ui.Context) {
 	})
 }
 
-// colorThemeSetting is the settings row that picks the colour theme: a wrapped
-// grid of chips, each showing its accent, paper, sidebar and the other colours
-// of the scheme in the current appearance.
+// The picker leads with Earloop while the palette registry keeps classic
+// first. Each strip previews canvas, text and accent in the active appearance.
 func (a *app) colorThemeSetting(c *ui.Context) {
-	settingBlock(c, "配色", "", func() {
-		ui.Row(c.Key("color-themes")).FillWidth().Wrap().Gap(space2).Children(func() {
-			for _, theme := range colorThemes {
+	ui.Column(c.Key("color-themes")).FillWidth().Gap(space3).Children(func() {
+		ui.Text(c, "配色").FontSize(fontSmall).TextColor(muted)
+		ui.Row(c).FillWidth().Wrap().Gap(space3).Children(func() {
+			a.themeChip(c, colorThemes[1])
+			a.themeChip(c, colorThemes[0])
+			for _, theme := range colorThemes[2:] {
 				a.themeChip(c, theme)
 			}
 		})
 	})
 }
 
-// themeChip is one entry of the colour theme picker.
 func (a *app) themeChip(c *ui.Context, theme themeChoice) {
 	s := theme.light
 	if a.dark {
 		s = theme.dark
 	}
 	chosen := a.themeID() == theme.id
-	chip := ui.ButtonBase(c.Key("theme-" + theme.id)).Label(theme.name).Width(172).Padding(space3).Gap(space2).Radius(radiusControl).TextColor(ink).FontSize(fontSmall)
+	chip := ui.ButtonBase(c.Key("theme-" + theme.id)).Label(theme.name).Width((formContentWidth - 2*space3) / 3).Height(98).Radius(radiusCard).TextColor(ink).Transition(colorTransition)
 	softCard(chip)
 	if chosen {
-		chip.Border(2, ink).Background(well)
+		chip.Border(2, accent)
 	} else if chip.Hovered() {
 		chip.Background(well)
 	}
 	chip.Children(func() {
-		ui.Column(c).FillWidth().Gap(space2).AlignItems(ui.Start).Children(func() {
-			ui.Text(c, theme.name).Bold().SingleLine()
-			ui.Row(c).Gap(2).Children(func() {
-				for _, swatch := range append([]ui.Color{s.accent, s.canvas, s.sidebarBg}, theme.others...) {
-					ui.Box(c).Size(12, 12).Radius(6).Background(swatch).Border(1, s.line)
+		ui.Column(c).FillWidth().FillHeight().Center().Gap(10).Children(func() {
+			ui.Row(c).Width(186).Height(26).Radius(space1).Clip().Children(func() {
+				for _, color := range []ui.Color{s.canvas, s.ink, s.accent} {
+					ui.Box(c).Grow(1).FillHeight().Background(color)
+				}
+			})
+			ui.Row(c).AlignItems(ui.Center).Gap(space2).Children(func() {
+				ui.Text(c, theme.name).FontSize(fontBody).SingleLine()
+				if chosen {
+					ui.Icon(c, icons["check"]).Size(16, 16).TextColor(accentText())
 				}
 			})
 		})
 	})
-	if chip.Clicked() {
+	if chip.Clicked() && !chosen {
 		a.prefs.ColorTheme = theme.id
 		a.savePreferences()
 	}

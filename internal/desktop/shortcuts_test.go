@@ -151,6 +151,16 @@ func TestBackButtonAndShortcut(t *testing.T) {
 func TestSettingsCaptureShortcut(t *testing.T) {
 	a, _ := newProviderApp(t)
 	a.openSettings(settingsShortcuts)
+	for _, size := range homeSizes {
+		initial := newTester(a, size[0], size[1])
+		initial.Frame()
+		saveScreenshot(t, initial, "shortcuts-initial", size)
+		top := textNode(t, initial, "设置")
+		initial.Scroll(800, 450, 0, 1000)
+		initial.Frame()
+		assertNear(t, "settings header stays visible", textNode(t, initial, "设置").Y, top.Y)
+		saveScreenshot(t, initial, "shortcuts-learning", size)
+	}
 	tt := newTester(a, 1340, 900)
 	tt.Frame()
 	for _, name := range []string{"播放 / 暂停", "上一句", "字幕显示", "恢复默认快捷键"} {

@@ -33,9 +33,11 @@ func dragBand(c *ui.Context, key string, height float32) ui.Element {
 }
 
 // The study page pads its panes independently. Give the empty strip above
-// them the same native title-bar behavior as the other pages.
+// them the same native title-bar behavior as the other pages, leaving the
+// folded round menu and sentence-panel button at the right free to click.
 func studyDragBand(c *ui.Context) {
-	ui.Box(c.Key("study-drag-band")).Absolute().Top(0).Left(0).Right(c.TitleBar().Right).
+	right := c.TitleBar().Right + foldedToolsClearance
+	ui.Box(c.Key("study-drag-band")).Absolute().Top(0).Left(0).Right(right).
 		Height(studyHeaderInset(c)).DragWindow()
 }
 

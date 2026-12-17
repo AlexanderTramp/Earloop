@@ -293,5 +293,54 @@ func (res reviewResult) badgeIcon() string {
 // original with its words marked, one short line and what happens next. It
 // is keyed by the result, so every new result plays its own entrance once.
 func (a *app) reviewResultView(c *ui.Context, r *reviewRound, card study.SentenceReview) {
-	resultView(c, fmt.Sprintf("review-result-%d", r.serial), reviewResultOf(r, card), &r.resultAt, false)
+	res := reviewResultOf(r, card)
+	if r.resultAt.IsZero() {
+		r.resultAt = c.Now()
+	}
+	still := c.Preferences().ReduceMotion
+	spans, lit := resultSpans(res.tokens, c.Now().Sub(r.resultAt), still)
+	if !lit {
+		c.After(16 * time.Millisecond)
+	}
+	sizes := reviewSizes(c)
+	tone, wash := res.toneColors()
+	ui.Column(c.Key(fmt.Sprintf("review-result-%d", r.serial))).FillWidth().Gap(space3).Transition(practiceSwap).Children(func() {
+		ui.Row(c.Key("result-head")).FillWidth().Gap(space3).AlignItems(ui.Center).Children(func() {
+			ui.Box(c.Key("result-badge")).Size(40, 40).Shrink(0).Radius(20).Background(wash).Border(1, withAlpha(tone, .35)).Center().Transition(resultBadge).Children(func() {
+				ui.Icon(c, icons[res.badgeIcon()]).Size(20, 20).TextColor(tone)
+			})
+			line := ui.Text(c, res.title).FontSize(sizes.title).Bold().SingleLine().Shrink(0)
+			if res.kind != resultRevealed && len(res.recovered) == 0 || res.kind.good() {
+				line.TextColor(tone)
+			}
+			if res.schedule != "" {
+				note(c, res.schedule).Grow(1)
+			}
+		})
+		if len(res.yours) > 0 {
+			resultLine(c, "result-yours", "你的答案", spansOf(res.yours))
+			ui.Row(c.Key("result-original")).FillWidth().Gap(space3).AlignItems(ui.Start).Children(func() {
+				note(c, originalLabel(res)).Width(4*fontSmall).Shrink(0).Margin(space1, 0, 0, 0)
+				ui.RichText(c.Key("result-original-text"), spans...).Grow(1).FontSize(sizes.example).Bold().LineHeight(reviewDisplayLineHeight).LetterSpacing(reviewTracking(sizes.example, card.Prompt.Text))
+			})
+		} else {
+			ui.RichText(c.Key("result-sentence"), spans...).FillWidth().FontSize(sizes.example).Bold().LineHeight(reviewDisplayLineHeight).LetterSpacing(reviewTracking(sizes.example, card.Prompt.Text))
+		}
+		if translation := a.reviewTranslation(card); translation != "" {
+			ui.Text(c, translation).FillWidth().FontSize(sizes.body).LineHeight(lineHeight).TextColor(muted)
+		}
+		if res.detail != "" && (res.word == nil || res.schedule != "") {
+			ui.Row(c.Key("result-detail")).FillWidth().Gap(space2).AlignItems(ui.Start).Children(func() {
+				if res.kind.good() {
+					icon(c, "check", 15)
+				} else if res.kind == resultMissed {
+					icon(c, "close", 15)
+				}
+				text := ui.Text(c, res.detail).FontSize(sizes.body).LineHeight(lineHeight)
+				if res.kind.good() {
+					text.TextColor(good)
+				}
+			})
+		}
+	})
 }

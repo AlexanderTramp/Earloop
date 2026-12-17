@@ -94,8 +94,10 @@ func TestReviewRoundInstructsAndReportsOutcome(t *testing.T) {
 	a.page = pageHome
 	tt := ui.NewTester(a.view, 1120, 760)
 	studyClick(t, tt, "复习 1 句")
-	reviewText(t, tt, "听原声，写下听到的英文。独立写对，这句就毕业；没写对，明天再测一次。", true)
-	reviewText(t, tt, a.item().Episode.Title+" · "+clock(card.Prompt.Start), true)
+	reviewText(t, tt, "听原声，写下你听到的句子。", true)
+	reviewText(t, tt, "听写原句", true)
+	reviewText(t, tt, a.item().Episode.Title, true)
+	reviewText(t, tt, clock(card.Prompt.Start)+" – "+clock(card.Prompt.End), true)
 	studyClick(t, tt, "查看原句")
 	reviewText(t, tt, "还没独立写对，明天再测一次", true)
 	reviewText(t, tt, "已查看原句", true)

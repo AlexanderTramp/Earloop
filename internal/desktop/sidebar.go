@@ -48,7 +48,7 @@ const (
 var studyModes = []struct {
 	value study.Mode
 	name  string
-}{{study.Watch, "观看聆听"}, {study.Shadow, "影子跟读"}, {study.Dictation, "听写练习"}}
+}{{study.Watch, "观看聆听"}, {study.Shadow, "口语跟读"}, {study.Dictation, "听写练习"}}
 
 // shadowSupported says whether this system can record and replay the learner.
 var shadowSupported = runtime.GOOS == "darwin" || runtime.GOOS == "windows"
@@ -260,6 +260,9 @@ func (a *app) brand(c *ui.Context) {
 // that choice lasts only until the study page is left, when the browsing
 // preference is back.
 func (a *app) sidebarCompact() bool {
+	if a.review.open || a.collectionDetailActive() {
+		return !a.detailSidebarOpen
+	}
 	if a.page == pageStudy && !a.review.open {
 		return !a.studySidebarOpen
 	}
@@ -270,6 +273,10 @@ func (a *app) sidebarCompact() bool {
 // study page the choice is the page's own; elsewhere it is the browsing
 // preference and is remembered.
 func (a *app) setCompactSidebar(compact bool) {
+	if a.review.open || a.collectionDetailActive() {
+		a.detailSidebarOpen = !compact
+		return
+	}
 	if a.page == pageStudy && !a.review.open {
 		a.studySidebarOpen = !compact
 		return

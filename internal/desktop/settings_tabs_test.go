@@ -113,6 +113,11 @@ func TestToolSettingsRowSpacing(t *testing.T) {
 			{"提前准备全部组件", "媒体处理", "语音识别", "英语识别模型", "视频下载"},
 			{"没有字幕时自动转写", "快速"},
 		} {
+			// A lower row can sit below the 760-high window until scrolled in.
+			if last, ok := tt.Find(group[len(group)-1]); !ok || last.H <= 0 {
+				tt.Scroll(float32(size[0])/2, 400, 0, 150)
+				tt.Frame()
+			}
 			var prev float32
 			for i, label := range group {
 				box, ok := tt.Find(label)

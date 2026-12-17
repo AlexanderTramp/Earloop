@@ -100,7 +100,7 @@ func TestWorksheetPracticeIsAnsweredAndKept(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if !tt.HasText("react with anger") || !tt.HasText("练习  1/9") {
+	if !tt.HasText("react with anger") || !tt.HasText("已完成 1 / 9 · 答对 0") {
 		t.Fatal("asking for a meaning shows it and counts it")
 	}
 	if err := tt.Click("第 2 题选项 b ghosting"); err != nil {
@@ -215,7 +215,7 @@ func TestWorksheetTabGoesWhileAnswersAreHidden(t *testing.T) {
 	}
 	a.listening.Blind = blindHints
 	tt.Frame()
-	if _, menu := tt.Find("面板视图"); menu && panelOffersPractice(t, tt) || tt.HasText("词汇") {
+	if panelOffersPractice(t, tt) || tt.HasText("词汇") {
 		if a.concealsPracticeAnswer() {
 			t.Fatalf("vocabulary stays on screen during blind listening: %v", tt.Texts())
 		}
@@ -223,8 +223,8 @@ func TestWorksheetTabGoesWhileAnswersAreHidden(t *testing.T) {
 	}
 	a.listening.Blind = blindOff
 	tt.Frame()
-	if !tt.HasText("面板视图") {
-		t.Fatal("the menu does not come back")
+	if _, ok := tt.AccessByRole(ui.RoleTab, "字幕"); !ok {
+		t.Fatal("the tabs do not come back")
 	}
 	choosePanelView(t, tt, "练习  0/9")
 }

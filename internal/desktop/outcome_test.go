@@ -274,7 +274,7 @@ func TestOutcomePageShowsStarRewardsHistoryAndShareInStarMode(t *testing.T) {
 	}
 }
 
-func TestHomeOutcomeRowIsCompactOpensDetailAndKeepsFirstLesson(t *testing.T) {
+func TestEmptyHomeKeepsFirstLessonWithoutOutcomeRow(t *testing.T) {
 	a := homeActionApp(t)
 	a.items, a.closed = nil, true
 	a.store.Reset()
@@ -282,17 +282,20 @@ func TestHomeOutcomeRowIsCompactOpensDetailAndKeepsFirstLesson(t *testing.T) {
 	a.page = pageHome
 	tt := ui.NewTester(a.view, 1120, 760)
 	tt.Frame()
-	if !tt.HasText("学习成果") || !tt.HasText("暂无学习记录") {
-		t.Fatalf("empty home lacks outcome row: %v", tt.Texts())
+	if tt.HasText("暂无学习记录") {
+		t.Fatalf("empty home must leave outcomes to the navigation: %v", tt.Texts())
+	}
+	if _, ok := tt.AccessByRole(ui.RoleButton, "打开学习成果"); ok {
+		t.Fatal("empty home must not carry an outcome row")
 	}
 	if _, ok := tt.AccessByRole(ui.RoleButton, "下载并练习"); !ok {
 		t.Fatal("empty library must still offer the first lesson")
 	}
-	if err := tt.Click("打开学习成果"); err != nil {
+	if err := tt.Click("学习成果"); err != nil {
 		t.Fatal(err)
 	}
 	if a.page != pageProfile {
-		t.Fatalf("home row did not open outcomes: page %d", a.page)
+		t.Fatalf("the sidebar still opens outcomes: page %d", a.page)
 	}
 }
 

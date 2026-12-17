@@ -290,7 +290,7 @@ func TestColorThemeIsChosenInSettingsAndPersists(t *testing.T) {
 	if a.prefs.ColorTheme != "nord" || ink != want.ink || canvas != want.canvas {
 		t.Fatalf("Nord not applied: %q ink=%v", a.prefs.ColorTheme, ink)
 	}
-	if err := tt.Click("黑白灰"); err != nil {
+	if err := tt.Click("经典灰阶"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(300 * time.Millisecond)

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Earloop · 基于真实音视频的分级英语听说训练</title>
-  <meta name="description" content="Earloop 是 macOS 和 Windows 桌面应用。订阅节目、导入音视频和文档、生成字幕、逐句聆听、影子跟读、听写和定期复习集中在一个应用中，学习记录保存在本机。">
+  <meta name="description" content="Earloop 是 macOS 和 Windows 桌面应用。订阅节目、导入音视频和文档、生成字幕、逐句聆听、口语跟读、听写和定期复习集中在一个应用中，学习记录保存在本机。">
   <meta name="color-scheme" content="light dark">
   <script>
     try {
@@ -74,8 +74,8 @@
 
     <section id="practice" aria-label="Earloop 播放页">
       <figure class="wrap preview">
-        <img src="assets/playback.webp" width="3024" height="1898" fetchpriority="high"
-             alt="Earloop 播放页，左侧显示英语视频和当前句，右侧是带时间标记的双语字幕，顶部可切换观看聆听、口语跟读和听写练习">
+        <img src="assets/playback.webp" width="1340" height="900" fetchpriority="high"
+             alt="视频播放页，右侧为可定位的双语字幕（设计稿）">
       </figure>
     </section>
 
@@ -95,7 +95,7 @@
             <div><dt><span class="mark jade"></span>BBC 官方练习</dt><dd>6 Minute English 等节目的练习 PDF 自动读取，在字幕面板内完成。</dd></div>
           </dl>
           <figure class="shot">
-            <img src="assets/import.webp" width="1800" height="1255" loading="lazy" decoding="async" alt="添加素材页，提供节目搜索、链接解析、本地文件、文档和 OPML 导入入口，以及本地文件封面选择">
+            <img src="assets/import.webp" width="1340" height="900" loading="lazy" decoding="async" alt="添加素材页的在线链接、本地文件和文档导入入口（设计稿）">
           </figure>
         </div>
 
@@ -120,7 +120,7 @@
 
         <div class="split" style="margin-block-start:3rem">
           <figure class="shot">
-            <img src="assets/groups.webp" width="1800" height="1255" loading="lazy" decoding="async" alt="素材库按自定义分组展示文档和节目卡片与封面，侧边栏显示分组和数量">
+            <img src="assets/groups.webp" width="1340" height="900" loading="lazy" decoding="async" alt="素材库的分组管理与素材列表（设计稿）">
           </figure>
           <div class="prose" style="margin-block-start:0">
             <p><strong>自定义分组。</strong>素材库支持按来源或自定义分组查看，可新建、重命名、排序和删除分组；侧边栏「资料」下显示各分组和数量，点击分组直接筛选素材库。</p>
@@ -133,10 +133,10 @@
         </div>
         <div class="pair">
           <figure class="shot">
-            <img src="assets/reader.webp" width="1800" height="1255" loading="lazy" decoding="async" alt="文档阅读页，显示逐句正文并正在后台生成合成朗读">
+            <img src="assets/reader.webp" width="1340" height="900" loading="lazy" decoding="async" alt="文档阅读页中高亮的当前句和生成朗读入口（设计稿）">
           </figure>
           <figure class="shot">
-            <img src="assets/narration.webp" width="1800" height="1255" loading="lazy" decoding="async" alt="文档合成朗读的播放页，显示唱片封面、0.75 倍速和逐句中英字幕">
+            <img src="assets/narration.webp" width="1340" height="900" loading="lazy" decoding="async" alt="为文档生成朗读时确认音色（设计稿）">
           </figure>
         </div>
       </div>
@@ -159,6 +159,9 @@
               <li data-level="中等"><h3>关键词盲听</h3><p>只显示散布在句中的几个词，其余以空格代替。</p></li>
               <li data-level="困难"><h3>完全盲听</h3><p>隐藏字幕，保留视频画面，需要时点「查看原句」。</p></li>
             </ol>
+            <figure class="shot" style="max-width: 54rem; margin: 2rem auto 0">
+              <img src="assets/audio-listen.webp" width="1340" height="900" loading="lazy" decoding="async" alt="音频聆听的封面与播放控制位于上方，下方通栏显示双语字幕（设计稿）">
+            </figure>
           </div>
           <div role="tabpanel" aria-labelledby="lv-dictate" hidden>
             <ol class="ladder">
@@ -166,12 +169,15 @@
               <li data-level="中等"><h3>听音填空</h3><p>听原声，在空缺处输入听到的词。</p></li>
               <li data-level="困难"><h3>整句听写</h3><p>按单词逐格输入，检查后标出漏写和多写的词。</p></li>
             </ol>
+            <figure class="shot" style="max-width: 54rem; margin: 2rem auto 0">
+              <img src="assets/audio-dictate.webp" width="1340" height="900" loading="lazy" decoding="async" alt="音频听写的波形与播放控制位于上方，下方逐词输入答案（设计稿）">
+            </figure>
           </div>
         </div>
 
         <div class="split" style="margin-block-start:3rem">
           <figure class="shot">
-            <img src="assets/practice-methods.webp" width="1800" height="1130" loading="lazy" decoding="async" alt="聆听方式和听写方式菜单，从容易到困难分三档">
+            <img src="assets/practice-methods.webp" width="1340" height="900" loading="lazy" decoding="async" alt="聆听方式菜单中的带字幕听、关键词盲听和完全盲听（设计稿）">
           </figure>
           <div class="prose" style="margin-block-start:0">
             <p><strong>调整建议需要确认。</strong>连续 5 句听写达到通过标准时，建议提高难度，连续 3 句未达到时，建议降低。建议经确认后才生效，不会自动切换。</p>
@@ -207,7 +213,7 @@
         </dl>
 
         <figure class="shot" style="margin-block-start:2.5rem">
-          <img src="assets/home.webp" width="1800" height="1130" loading="lazy" decoding="async" alt="首页的练习入口，主卡片显示本轮进度，右侧是今日复习，下方是最近学习和订阅更新">
+          <img src="assets/home.webp" width="1340" height="900" loading="lazy" decoding="async" alt="工作台中的本轮进度、今日复习、最近学习和订阅更新（设计稿）">
         </figure>
       </div>
     </section>

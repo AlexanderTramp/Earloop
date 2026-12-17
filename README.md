@@ -4,7 +4,7 @@
   </p>
   <h1 align="center" style="text-align: center;">Earloop</h1>
   <p align="center" style="text-align: center;"><strong>基于真实音视频的分级英语听说训练。</strong></p>
-  <p align="center" style="text-align: center;">支持素材订阅、难度评估、逐句聆听、影子跟读、听写和定期复习。点击字幕即可跳转并播放对应句子。</p>
+  <p align="center" style="text-align: center;">支持素材订阅、难度评估、逐句聆听、口语跟读、听写和定期复习。点击字幕即可跳转并播放对应句子。</p>
   <p align="center" style="text-align: center;">
     <strong><a href="https://github.com/AlexanderTramp/Earloop/releases">下载 macOS / Windows 版</a></strong>
     &nbsp;·&nbsp; <a href="#快速开始">快速开始</a>
@@ -17,9 +17,11 @@
     <a href="https://github.com/AlexanderTramp/Earloop/releases/latest"><img src="https://img.shields.io/github/v/release/AlexanderTramp/Earloop?style=flat&label=%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC" alt="最新版本"></a>
   </p>
   <p align="center" style="text-align: center;">
-    <img src="docs/screenshots/playback.png" width="900" alt="Earloop 播放页，左侧是节目订阅，中间播放视频，右侧是可点击定位的双语字幕">
+    <img src="docs/screenshots/playback.png" width="900" alt="视频播放页，右侧为可定位的双语字幕">
   </p>
 </div>
+
+本文和官网的界面图均来自 Figma 设计稿，素材与学习进度为示例。
 
 ## 产品定位
 
@@ -32,13 +34,15 @@ Earloop 将素材准备、字幕处理和英语练习整合到一个桌面应用
 
 1. **安装。** 从 [GitHub Releases](https://github.com/AlexanderTramp/Earloop/releases) 下载对应平台的安装包，参见[安装与更新](#安装与更新)。
 2. **选择默认订阅。** 首次启动时，点击「选择国内」或「选择国外」。Earloop 会订阅所选地区的 10 个节目。单集由用户在节目页按需下载。
-3. **开始练习。** 从首页选择难度标为「简单」或「合适」的素材。点击右侧任意一句字幕，音视频将跳转至该句的起始位置并播放。在右上角选择观看聆听、影子跟读或听写练习。听写和盲听按完整句练习，整集练完后可重听一遍或复习错句。
+3. **开始练习。** 从首页选择难度标为「简单」或「合适」的素材。点击右侧任意一句字幕，音视频将跳转至该句的起始位置并播放。在右上角选择观看聆听、口语跟读或听写练习。听写和盲听按完整句练习，整集练完后可重听一遍或复习错句。
 
 使用自定义素材时，点击侧栏「＋」添加链接或本地文件。
 
 <p align="center">
-  <img src="docs/screenshots/home.png" width="900" alt="首页的练习入口，素材卡片带有简单、合适、难的难度标签">
+  <img src="docs/screenshots/home.png" width="900" alt="工作台中的本轮进度、今日复习、最近学习和订阅更新">
 </p>
+
+首页采用融合工作台。素材库为空时，首页提供新概念英语第一课。
 
 ### 默认订阅
 
@@ -142,11 +146,11 @@ Earloop 根据节目常见的语速、词汇难度、话题和信息密度，估
 首次启动时，应用根据所选地区订阅推荐节目，不自动下载单集。侧栏的「新概念英语」提供四册共 276 篇课文，可按册筛选。打开课文后下载美音朗读和中英对照字幕，无需转写。每课提供封面，学习页的插图随当前句子切换。
 
 <p align="center">
-  <img src="docs/screenshots/nce-list.png" width="900" alt="新概念英语课文列表，可按册筛选并显示课程封面">
+  <img src="docs/screenshots/nce-list.png" width="900" alt="新概念英语的分册与课文列表">
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/nce-study.png" width="900" alt="新概念英语学习页，课文插图随字幕切换，右侧是中英对照字幕">
+  <img src="docs/screenshots/nce-study.png" width="900" alt="新概念英语第一课的插图与双语字幕">
 </p>
 
 ### 素材难度评估与手动标记
@@ -154,10 +158,6 @@ Earloop 根据节目常见的语速、词汇难度、话题和信息密度，估
 英语素材根据语速、平均句长、生僻词占比和是否包含视频画面，评估为「简单 / 合适 / 难」。难度显示在「已下载」的素材卡片和整集页，悬停可查看评估依据。评估未考虑话题熟悉度等因素，仅供参考；可通过整集页的「难度」菜单手动设置，手动设置优先于自动评估。
 
 同一节目有多集被手动标记为同一难度时，应用会建议为整个节目设置该难度。连续多集的手动标记高于或低于自动评估时，应用会建议相应调整词汇水平设置。
-
-<p align="center">
-  <img src="docs/screenshots/difficulty.png" width="900" alt="整集页的难度菜单，可以把这集改标成难、合适或简单">
-</p>
 
 ### 分级聆听与听写
 
@@ -171,7 +171,7 @@ Earloop 根据节目常见的语速、词汇难度、话题和信息密度，估
 通过控制栏中的菜单切换练习方式。完全盲听隐藏字幕，但保留视频画面；点击「查看原句」可显示字幕。
 
 <p align="center">
-  <img src="docs/screenshots/practice-methods.png" width="900" alt="聆听方式和听写方式菜单，从容易到困难分三档">
+  <img src="docs/screenshots/practice-methods.png" width="900" alt="聆听方式菜单中的带字幕听、关键词盲听和完全盲听">
 </p>
 
 ### 根据练习表现提供调整建议
@@ -184,11 +184,9 @@ Earloop 根据练习表现，在页面右下角提供难度调整建议。建议
 
 可通过建议卡片中的「不再提示」或「设置 → 学习与生词 → 练习建议」关闭提示。
 
-<!-- 截图位置：练习中右下角出现的建议卡片。保存为 docs/screenshots/suggestion.png 后取消注释。
 <p align="center">
-  <img src="docs/screenshots/suggestion.png" width="900" alt="听写连续达到通过标准后显示提高难度的建议">
+  <img src="docs/screenshots/difficulty.png" width="900" alt="播放页右下角的练习难度调整建议">
 </p>
--->
 
 ## 降低学习成本
 
@@ -200,34 +198,34 @@ Earloop 根据练习表现，在页面右下角提供难度调整建议。建议
 
 本地音视频会自动匹配同名的 SRT 或 VTT 字幕文件。没有可用字幕时，Earloop 使用本机 Whisper 转写；首批字幕生成后即可开始练习。
 
+<p align="center">
+  <img src="docs/screenshots/import.png" width="900" alt="添加素材页的在线链接、本地文件和文档导入入口">
+</p>
+
 还可以导入 TXT、DOCX 和文字型 PDF 文档。正文相同的多份文件会列出对比，可选定主文本或分别保留；导入前可修改标题、课程序号、PDF 页码范围、分组和封面图片，确认后才创建素材。素材库支持按来源或自定义分组查看，可新建、重命名、排序和删除分组，搜索、筛选并批量移动、删除素材；侧边栏「资料」下显示各分组和数量，点击分组直接筛选素材库。本地音视频和文档可在导入时或素材库卡片上设置、更换封面图片。
 
-![添加素材页提供节目搜索、链接解析、本地文件、文档和 OPML 导入入口，以及本地文件封面选择](docs/screenshots/import_txt_pdf_docx.png)
+![导入文档时核对文件、标题、分组和封面](docs/screenshots/import_txt_pdf_docx.png)
 
 <p align="center">
-  <img src="docs/screenshots/group_all.png" width="900" alt="素材库按自定义分组展示文档和节目卡片与封面，侧边栏显示分组和数量">
+  <img src="docs/screenshots/group_all.png" width="900" alt="素材库的封面、来源和学习进度">
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/sort_by_group.png" width="900" alt="素材库筛选到自定义分组，侧边栏高亮当前分组，文档卡片显示封面和设置封面操作">
-</p>
-
-<p align="center">
-  <img src="docs/screenshots/group_add_cover.png" width="900" alt="为本地文件选择封面图片的系统文件选择窗口">
+  <img src="docs/screenshots/sort_by_group.png" width="900" alt="素材库的分组管理与素材列表">
 </p>
 
 ### 文档阅读与离线朗读
 
 TXT、DOCX 和文字型 PDF 导入后可在阅读页逐句阅读，阅读位置保存在本机。文档可生成合成朗读，按句生成并在播放页进行观看聆听、跟读和听写练习；取消后再次生成会复用已完成的句子。
 
+<p align="center">
+  <img src="docs/screenshots/reader.png" width="900" alt="文档阅读页中高亮的当前句和生成朗读入口">
+</p>
+
 应用初始化时自动下载约 334 MB 的离线朗读模型，支持断点续传。默认使用美式女声 Heart，可在「设置 → 转写与工具」更换为美式或英式男女声。合成朗读默认以 0.75 倍速播放，可在播放页调整。单词、短语、例句和文档共用 Kokoro 离线朗读音色。单词发音按音色缓存在本机，生词复习会提前准备当前单词的发音。
 
 <p align="center">
-  <img src="docs/screenshots/generate_audio.png" width="900" alt="文档阅读页，显示逐句正文并正在后台生成合成朗读">
-</p>
-
-<p align="center">
-  <img src="docs/screenshots/play_local_file.png" width="900" alt="文档合成朗读的播放页，显示唱片封面、0.75 倍速和逐句中英字幕">
+  <img src="docs/screenshots/generate_audio.png" width="900" alt="为文档生成朗读时确认音色">
 </p>
 
 ### BBC 官方练习，在应用里直接做
@@ -241,7 +239,7 @@ BBC Learning English 每期都附有一份练习 PDF。Earloop 打开 6 Minute E
 - 页签上显示完成进度，答案和进度保存在本机，关掉再打开还在；点「重做」可以从头来。随时可以「下载原 PDF」，PDF 读不出来时也会保留这个入口。
 - 完全盲听、听音填空这类需要藏答案的练习进行时，「练习」页签会先收起来，免得提前看到词汇。
 
-![字幕面板里的练习页签：本期问题、词汇释义和小测，底部显示完成进度和下载原 PDF](docs/screenshots/worksheet.png)
+![字幕面板中的练习题与词汇](docs/screenshots/worksheet.png)
 
 ### 点击字幕，播放对应句子
 
@@ -255,20 +253,30 @@ BBC Learning English 每期都附有一份练习 PDF。Earloop 打开 6 Minute E
 
 单词、表达、语法和难点可保存到左侧「收藏」页面。该页面也汇总生词本和已分析的句子。拖动播放区与字幕面板之间的分隔线可调整面板宽度，双击分隔线可恢复默认宽度。
 
-### 逐句聆听、影子跟读与听写
+### 逐句聆听、口语跟读与听写
 
-同一句音频可用于聆听、跟读和听写，字幕中的单词支持直接查询，无需切换应用。
+收起音频页的字幕列表后，播放控制和波形位于封面右侧。下方整栏显示双语字幕、跟读内容或听写输入区。点击英文单词可查词。
 
-- **影子跟读** 在 macOS 和 Windows 上，选择「连续跟读」可边听原声边录音，选择「逐句跟读」可先听后读。练习结束后可对比播放录音与原声，并查看准确度、流利度和完整度反馈。
+- **口语跟读** 在 macOS 和 Windows 上，选择「连续跟读」可边听原声边录音，选择「逐句跟读」可先听后读。练习结束后可对比播放录音与原声，并查看准确度、流利度和完整度反馈。
 - **听写** 检查答案时会标出漏写和多写的词，并识别 `we're` 和 `we are` 这类等价写法。
 
-![影子跟读界面（演示数据），显示原句、译文与跟读录音操作](docs/screenshots/shadow.png)
+<p align="center">
+  <img src="docs/screenshots/play_local_file.png" width="900" alt="音频聆听页上方展示封面、波形和播放控制，下方通栏显示英文原句与译文">
+</p>
 
-![整句听写示例，按单词逐格输入，检查后显示文本匹配率和原句](docs/screenshots/dictation.png)
+| 口语跟读 | 整句听写 |
+| --- | --- |
+| ![音频跟读的原句和录音波形](docs/screenshots/audio-shadow.png) | ![音频听写的逐词下划线和检查答案按钮](docs/screenshots/audio-dictation.png) |
+
+视频素材在[口语跟读](docs/screenshots/shadow.png)和[听写练习](docs/screenshots/dictation.png)时保留画面。
 
 ### 错句与生词复习
 
 侧边栏的「复习清单」汇总听写错句、生词和从语法分析加入的句子。清单显示当前到期任务、下一次复习时间，以及今日到期、等待复测、难句和已掌握的数量，并支持按状态筛选。
+
+<p align="center">
+  <img src="docs/screenshots/review.png" width="900" alt="今日复习的原声、逐词听写与检查答案操作">
+</p>
 
 **句子复习规则**
 
@@ -312,8 +320,8 @@ BBC Learning English 每期都附有一份练习 PDF。Earloop 打开 6 Minute E
     <th width="50%">语法分析</th>
   </tr>
   <tr>
-    <td><a href="docs/screenshots/vocabulary.png"><img src="docs/screenshots/vocabulary.png" width="100%" alt="生词本中的词义、双语原句和回听按钮"></a></td>
-    <td><a href="docs/screenshots/grammar.png"><img src="docs/screenshots/grammar.png" width="100%" alt="语法分析中的原句结构、词组解释和加入复习按钮"></a></td>
+    <td><a href="docs/screenshots/vocabulary.png"><img src="docs/screenshots/vocabulary.png" width="100%" alt="收藏中的生词、释义与例句"></a></td>
+    <td><a href="docs/screenshots/grammar.png"><img src="docs/screenshots/grammar.png" width="100%" alt="收藏语法分析中的原声、主谓宾标注与习惯用法"></a></td>
   </tr>
 </table>
 

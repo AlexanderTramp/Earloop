@@ -217,6 +217,9 @@ type app struct {
 	// studySidebarOpen says that the learner unfolded the sidebar on the study
 	// page, which otherwise shows the rail; opening the study page resets it.
 	studySidebarOpen bool
+	// Detail pages use a temporary rail without changing the browsing preference.
+	detailSidebarOpen bool
+	envelope          *mediaEnvelope
 	// pageSwapped is set once the learner has opened or left the study page,
 	// which is when the page change animates; the first page the app opens
 	// does not fade in.
@@ -286,6 +289,7 @@ func Run(dataDir, media, subtitle string) (runErr error) {
 		a.configBase = base
 		a.reportError(TakeMoveFailure(base))
 	}
+	a.hideSidebar = true
 	a.loadPreferences()
 	a.loadReviews()
 	a.enableNowPlaying()
@@ -436,6 +440,9 @@ func (a *app) close() {
 		}
 	}
 	a.closed = true
+	if a.envelope != nil {
+		a.envelope.cancel()
+	}
 	a.closeReview()
 	a.resetSegmentation()
 	if a.components.cancel != nil {

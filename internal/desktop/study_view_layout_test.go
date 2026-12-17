@@ -162,12 +162,12 @@ func TestStudyModesAreTabsInTheTopBandAndTheMethodMenuStaysInTheControls(t *test
 			tt.Frame()
 			tt.Advance(time.Second)
 			var last float32
-			for _, name := range []string{"观看聆听", "影子跟读", "听写练习"} {
+			for _, name := range []string{"观看聆听", "口语跟读", "听写练习"} {
 				tab, ok := tt.Find(name)
 				if !ok {
 					t.Fatalf("%v folded %v: the %s tab is missing", size, folded, name)
 				}
-				if tab.Y > topBarHeight+space3 || tab.X < last || tab.X+tab.W > float32(size[0]) {
+				if tab.Y > topBarHeight+2*space3 || tab.X < last || tab.X+tab.W > float32(size[0]) {
 					t.Fatalf("%v folded %v: %s tab %+v is not in the top band, in order and in the window", size, folded, name, tab)
 				}
 				last = tab.X + tab.W

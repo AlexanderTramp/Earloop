@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"earloop/internal/document"
+	"earloop/internal/library"
 	"earloop/internal/study"
 	"github.com/egoist/mygo/ui"
 )
@@ -44,6 +45,17 @@ func clickMaterial(t *testing.T, tt *ui.Tester, label string) {
 	t.Helper()
 	if err := tt.Click(label); err != nil {
 		t.Fatalf("click %q: %v", label, err)
+	}
+}
+
+// clickMaterialMenu opens a card's more menu and chooses one action.
+func clickMaterialMenu(t *testing.T, tt *ui.Tester, title, item string) {
+	t.Helper()
+	if err := tt.Click("更多 " + title); err != nil {
+		t.Fatalf("open more menu of %q: %v", title, err)
+	}
+	if err := tt.ChooseMenuItem(item); err != nil {
+		t.Fatalf("choose %q for %q: %v", item, title, err)
 	}
 }
 
@@ -341,7 +353,7 @@ func TestLibraryDocumentDeleteVeilUsesDocumentHint(t *testing.T) {
 	a, _, _ := materialLibraryApp(t)
 	tt := newTester(a, 1340, 900)
 	stableMaterial(tt)
-	clickMaterial(t, tt, "删除 Reading Lesson")
+	clickMaterialMenu(t, tt, "Reading Lesson", "删除")
 	tt.Frame()
 	if !tt.HasText("删除这份文档？") || !tt.HasText(documentDeleteHint) || tt.HasText(deleteHint) {
 		t.Fatal("the document delete veil must use the document hint")
@@ -410,11 +422,11 @@ func TestLibrarySyntheticDocumentKeepsDocumentCardAndHint(t *testing.T) {
 			}
 			tt := newTester(a, 1340, 900)
 			stableMaterial(tt)
-			if !tt.HasText("03 份本地内容") || !tt.HasText("文档 · 已合成") {
+			if !tt.HasText("3 份素材") || !tt.HasText("文档 · 已合成") {
 				t.Fatalf("the library must count and mark the original document only: %v", tt.Texts())
 			}
 			if !batch {
-				clickMaterial(t, tt, "删除 Reading Lesson")
+				clickMaterialMenu(t, tt, "Reading Lesson", "删除")
 				tt.Frame()
 				if !tt.HasText("删除这份文档？") || !tt.HasText(documentDeleteHint) || tt.HasText(deleteHint) {
 					t.Fatal("a narrated document must keep the document deletion question and hint")
@@ -473,5 +485,76 @@ func TestLibraryDocumentCardOpensDocument(t *testing.T) {
 	tt.Frame()
 	if a.page != pageDocument {
 		t.Fatalf("clicking a document card must open the document page, got %v", a.page)
+	}
+}
+
+func TestLibraryCardsUseMoreMenuAndKeyboardAccess(t *testing.T) {
+	a, _, doc := materialLibraryApp(t)
+	a.items = append(a.items, library.Item{Episode: study.Episode{ID: doc, Title: "Reading Lesson", TranscriptVersion: "v",
+		Segments: []study.Segment{{ID: "s1", Start: 0, End: 1, Text: "One."}, {ID: "s2", Start: 1, End: 2, Text: "Two."}}},
+		Session: study.Session{SegmentID: "s2"}})
+	tt := newTester(a, 1340, 900)
+	stableMaterial(tt)
+	for _, title := range []string{"My own file", "Reading Lesson"} {
+		focused := false
+		for range len(tt.AccessAll()) + 30 {
+			if tt.Focused("更多 " + title) {
+				focused = true
+				break
+			}
+			tt.Key(0, ui.KeyTab)
+			tt.Frame()
+		}
+		if !focused {
+			t.Fatalf("more menu for %q is unreachable by Tab", title)
+		}
+		if err := tt.Click("更多 " + title); err != nil {
+			t.Fatal(err)
+		}
+		menu := tt.Menu()
+		if len(menu) < 3 {
+			t.Fatalf("%s more menu = %v, want cover and delete", title, menu)
+		}
+		tt.CloseMenu()
+		tt.Frame()
+	}
+	if a.documentProgress(doc) == 0 {
+		t.Fatal("a document with real sentence progress must report it")
+	}
+	a.items = a.items[:2]
+	if got := a.documentProgress(doc); got != 0 {
+		t.Fatalf("a plain document must not have progress, got %v", got)
+	}
+}
+
+func TestLibraryContentColumnKeepsOuterMargins(t *testing.T) {
+	for _, c := range []struct {
+		width       int
+		left, right float32
+	}{
+		{1340, 296, 72},
+		{1120, 250, 20},
+	} {
+		a, _, _ := materialLibraryApp(t)
+		a.libraryQuery = ""
+		tt := newTester(a, c.width, 900)
+		stableMaterial(tt)
+		title, ok := tt.Find("3 份素材")
+		if !ok {
+			t.Fatalf("%d: missing library count", c.width)
+		}
+		if title.X < c.left {
+			t.Fatalf("%d: title starts at %.1f, want at least %.1f", c.width, title.X, c.left)
+		}
+		pick, ok := tt.AccessByRole(ui.RoleButton, "选择")
+		if !ok {
+			t.Fatalf("%d: missing pick button", c.width)
+		}
+		if margin := float32(c.width) - (pick.Bounds.X + pick.Bounds.W); margin < c.right {
+			t.Fatalf("%d: right margin %.1f is below %.1f", c.width, margin, c.right)
+		}
+		if pick.Bounds.X+pick.Bounds.W-title.X > listPageWidth+1 {
+			t.Fatalf("%d: library content is wider than the reading column: %.1f", c.width, pick.Bounds.X+pick.Bounds.W-title.X)
+		}
 	}
 }
