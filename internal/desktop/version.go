@@ -10,7 +10,7 @@ import (
 // their version from the bundle that `mygo build` stamps; source and test
 // builds use this constant instead. TestFallbackAppVersionMatchesManifest
 // keeps the two in sync.
-const fallbackAppVersion = "1.1.26"
+const fallbackAppVersion = "1.1.27"
 
 // appVersion returns the version of the running app, so the about page, update
 // check and logs agree with the installed bundle.
