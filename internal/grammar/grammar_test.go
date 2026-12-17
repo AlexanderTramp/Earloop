@@ -146,3 +146,94 @@ func TestParseAnalysisKeepsShortExpressions(t *testing.T) {
 		t.Fatalf("expressions: %+v", analysis.Expressions)
 	}
 }
+
+func TestParseResolvesClauseHeadAndPronounAntecedent(t *testing.T) {
+	const line = "The girl who lives next door bought a new car because she needed it."
+	doc := `{"translation":"住在隔壁的女孩买了一辆新车，因为她需要它。","annotations":[
+		{"text":"The girl who lives next door","type":"subject"},
+		{"text":"who lives next door","type":"attributive","form":"clause","head":"girl"},
+		{"text":"bought","type":"predicate"},
+		{"text":"a new car","type":"object"},
+		{"text":"because she needed it","type":"adverbial","form":"clause","sense":"cause","head":"bought"},
+		{"text":"she","type":"subject","antecedent":"girl"},
+		{"text":"it","type":"object","antecedent":"car"}
+	],"expressions":[]}`
+	analysis, err := ParseAnalysis(line, doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byText := map[string]Annotation{}
+	for _, a := range analysis.Annotations {
+		byText[a.Text] = a
+	}
+	checks := []struct {
+		text, target string
+		rel          Relation
+	}{
+		{"who lives next door", "girl", RelationHead},
+		{"because she needed it", "bought", RelationHead},
+		{"she", "girl", RelationAntecedent},
+		{"it", "car", RelationAntecedent},
+	}
+	for _, c := range checks {
+		a := byText[c.text]
+		if a.Relation != c.rel || !a.HasTarget() {
+			t.Fatalf("%q relation %v target %v", c.text, a.Relation, a.HasTarget())
+		}
+		runes := []rune(line)
+		if got := string(runes[a.TargetStart:a.TargetEnd]); got != c.target {
+			t.Fatalf("%q target %q, want %q", c.text, got, c.target)
+		}
+	}
+	if !byText["who lives next door"].HasTarget() || byText["who lives next door"].TargetText(line) != "girl" {
+		t.Fatal("clause target missing")
+	}
+}
+
+func TestParseDoesNotGuessAmbiguousTargets(t *testing.T) {
+	const line = "She saw the car and the car hit it."
+	doc := `{"translation":"","annotations":[
+		{"text":"She","type":"subject","antecedent":"car"},
+		{"text":"it","type":"object","antecedent":"car"}
+	],"expressions":[]}`
+	analysis, err := ParseAnalysis(line, doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range analysis.Annotations {
+		if a.HasTarget() || a.Relation != RelationNone {
+			t.Fatalf("%q guessed an ambiguous target: %+v", a.Text, a)
+		}
+	}
+	// With the occurrence given, the target is reliable.
+	doc2 := `{"translation":"","annotations":[
+		{"text":"it","type":"object","antecedent":"car","antecedent_occurrence":2}
+	],"expressions":[]}`
+	analysis, err = ParseAnalysis(line, doc2)
+	if err != nil || len(analysis.Annotations) != 1 || !analysis.Annotations[0].HasTarget() {
+		t.Fatalf("occurrence target: %+v %v", analysis, err)
+	}
+	a := analysis.Annotations[0]
+	if got := string([]rune(line)[a.TargetStart:a.TargetEnd]); got != "car" {
+		t.Fatalf("target %q at %d", got, a.TargetStart)
+	}
+}
+
+func TestParseKeepsOldHeadResultsWhenUnambiguous(t *testing.T) {
+	const line = "The book that I bought was cheap."
+	old := `{"translation":"我买的那本书很便宜。","annotations":[
+		{"text":"that I bought","type":"attributive","form":"clause","head":"book"}
+	],"expressions":[]}`
+	analysis, err := ParseAnalysis(line, old)
+	if err != nil || len(analysis.Annotations) != 1 {
+		t.Fatalf("old analysis: %+v %v", analysis, err)
+	}
+	a := analysis.Annotations[0]
+	if a.Relation != RelationHead || !a.HasTarget() || a.TargetText(line) != "book" {
+		t.Fatalf("old head not resolved: %+v", a)
+	}
+	legacy, err := Parse(line, `[{"text":"that I bought","type":"attributive","form":"clause","head":"book"}]`)
+	if err != nil || len(legacy) != 1 || !legacy[0].HasTarget() {
+		t.Fatalf("legacy array: %+v %v", legacy, err)
+	}
+}

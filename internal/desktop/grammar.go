@@ -36,6 +36,8 @@ type grammarState struct {
 	slashes bool
 	// details lists every mark under the sentence.
 	details bool
+	// ink is the hovered and pinned relation of the marked sentence.
+	ink grammarInkState
 }
 
 // grammarNote is the analysis of one sentence.
@@ -183,17 +185,36 @@ func grammarKey(c *ui.Context, marks []grammar.Annotation) {
 	}
 	ui.Row(c.Key("grammar-key")).Gap(space3).AlignItems(ui.Center).Children(func() {
 		if has["subject"] {
-			ui.Text(c, "主语").FontSize(fontBody).Bold().Underline().UnderlineOffset(4).DecorationThickness(1.4).DecorationColor(grammarSlate)
+			grammarLegend(c, "key-subject", "主语", grammarSubject, func(p *ui.Painter, r ui.Rect) {
+				y := r.Y + r.H - 4.2
+				drawRoughLine(p, roughPoint{r.X + 3, y}, roughPoint{r.X + r.W - 3, y}, 1.65, grammarSubject, roughSeed("legend-subject"), inkRoughStyle)
+			})
 		}
 		if has["predicate"] {
-			ui.Text(c, "谓语").FontSize(fontBody).Bold().TextColor(grammarBlue).WavyUnderline().UnderlineOffset(4).DecorationColor(grammarBlue)
+			grammarLegend(c, "key-predicate", "谓语", grammarPredicate, func(p *ui.Painter, r ui.Rect) {
+				seed := roughSeed("legend-predicate")
+				drawRoughLine(p, roughPoint{r.X + 3, r.Y + r.H - 7.2}, roughPoint{r.X + r.W - 3, r.Y + r.H - 7.2}, 1.45, grammarPredicate, seed, inkRoughStyle)
+				drawRoughLine(p, roughPoint{r.X + 3.6, r.Y + r.H - 3.1}, roughPoint{r.X + r.W - 3.4, r.Y + r.H - 3.1}, 1.2, grammarPredicate, roughPassSeed(seed, 7), inkRoughStyle)
+			})
 		}
 		if has["object"] {
-			ui.Text(c, "宾语").FontSize(fontBody).Bold().Underline().UnderlineOffset(4).DecorationThickness(2.6).DecorationColor(grammarSlate)
+			grammarLegend(c, "key-object", "宾语", grammarObject, func(p *ui.Painter, r ui.Rect) {
+				drawHighlighter(p, ui.Rect{X: r.X + 2.5, Y: r.Y + 2, W: r.W - 5, H: r.H - 4.5}, roughSeed("legend-object"))
+			})
 		}
 		if has["complement"] {
 			ui.Text(c, "补语").FontSize(fontBody).Bold().DottedUnderline().UnderlineOffset(4).DecorationColor(grammarSlate)
 		}
+	})
+}
+
+// grammarLegend gives one role's legend label the same hand-inked mark it has
+// in the sentence.
+func grammarLegend(c *ui.Context, key, label string, color ui.Color, draw func(p *ui.Painter, r ui.Rect)) {
+	box := ui.Box(c.Key(key)).Padding(1, 5, 8, 5)
+	box.Draw(func(p *ui.Painter, r ui.Rect) { draw(p, r) })
+	box.Children(func() {
+		ui.Text(c, label).FontSize(fontBody).Bold().TextColor(color)
 	})
 }
 
@@ -214,6 +235,9 @@ func (a *app) grammarRow(c *ui.Context, i int, m grammar.Annotation, flat bool) 
 		})
 		if m.Head != "" {
 			caption(c, "指 "+m.Head).Padding(0, 0, 0, space2)
+		}
+		if m.Antecedent != "" {
+			caption(c, "指代 "+m.Antecedent).Padding(0, 0, 0, space2)
 		}
 		if d := m.Difficulty(); d != "" {
 			grammarDetail(c, "g-hard", "难点 · "+d)

@@ -22,8 +22,15 @@ type Annotation struct {
 	Form string `json:"form,omitempty"`
 	// Sense is the meaning of an adverbial clause or phrase: time, cause, ...
 	Sense string `json:"sense,omitempty"`
-	// Head is the word an attributive or appositive modifies.
+	// Head is the word an attributive or appositive modifies, or the word a
+	// clause attaches to or completes.
 	Head string `json:"head,omitempty"`
+	// HeadOccurrence says which appearance of Head is meant, from 1.
+	HeadOccurrence int `json:"head_occurrence,omitempty"`
+	// Antecedent is the word a pronoun refers to.
+	Antecedent string `json:"antecedent,omitempty"`
+	// AntecedentOccurrence says which appearance of Antecedent is meant, from 1.
+	AntecedentOccurrence int `json:"antecedent_occurrence,omitempty"`
 	// Obstacle names what makes the span hard to read: inversion, ellipsis...
 	Obstacle string `json:"obstacle,omitempty"`
 	// Restore is the span in plain word order, with missing words put back.
@@ -35,8 +42,45 @@ type Annotation struct {
 
 	// Start and End are the span's place in the sentence, in runes.
 	Start, End int `json:"-"`
+	// TargetStart and TargetEnd are the place of the word this span modifies
+	// (Head) or refers to (Antecedent), in runes.
+	TargetStart, TargetEnd int `json:"-"`
+	// Relation says how TargetStart..TargetEnd is related to this span.
+	Relation Relation `json:"-"`
 	// Depth is how many other annotations contain this one.
 	Depth int `json:"-"`
+}
+
+// Relation is the link between a span and the word it points to.
+type Relation uint8
+
+const (
+	// RelationNone means the span has no verified target.
+	RelationNone Relation = iota
+	// RelationHead means a clause or phrase modifies or completes its Head.
+	RelationHead
+	// RelationAntecedent means a pronoun refers to its Antecedent.
+	RelationAntecedent
+)
+
+// HasTarget reports whether the span has a verified word target.
+func (a Annotation) HasTarget() bool {
+	return a.Relation != RelationNone && a.TargetEnd > a.TargetStart && a.TargetStart >= 0
+}
+
+// TargetRange returns the target's rune range.
+func (a Annotation) TargetRange() (start, end int, ok bool) {
+	return a.TargetStart, a.TargetEnd, a.HasTarget()
+}
+
+// TargetText returns the target as it appears in sentence, or "".
+func (a Annotation) TargetText(sentence string) string {
+	s, e, ok := a.TargetRange()
+	runes := []rune(sentence)
+	if !ok || s < 0 || e > len(runes) || s >= e {
+		return ""
+	}
+	return string(runes[s:e])
 }
 
 // Clause reports whether the span is a whole clause.
@@ -166,11 +210,36 @@ func checkedAnnotations(sentence string, raw []Annotation) []Annotation {
 		if !types[a.Type] || a.Text == "" {
 			continue
 		}
-		from, ok := locate(sentence, a.Text, max(a.Occurrence, 1))
+		pronoun := a.Antecedent != "" && !a.Clause()
+		var from int
+		var ok, pronounSure bool
+		if pronoun {
+			from, _, ok = locateWord(sentence, a.Text, a.Occurrence)
+			if ok {
+				pronounSure = true
+			} else if a.Occurrence <= 0 {
+				// A repeated pronoun without an occurrence cannot be tied to a
+				// specific word; keep its first whole-word span without a link.
+				from, _, ok = locateWord(sentence, a.Text, 1)
+			}
+		} else {
+			from, ok = locate(sentence, a.Text, max(a.Occurrence, 1))
+		}
 		if !ok {
 			continue
 		}
 		a.Start, a.End = from, from+utf8.RuneCountInString(a.Text)
+		a.TargetStart, a.TargetEnd, a.Relation = 0, 0, RelationNone
+		if pronoun && pronounSure {
+			if ts, te, ok := locateWord(sentence, strings.TrimSpace(a.Antecedent), a.AntecedentOccurrence); ok && !overlaps(ts, te, a.Start, a.End) {
+				a.TargetStart, a.TargetEnd, a.Relation = ts, te, RelationAntecedent
+			}
+		}
+		if a.Relation == RelationNone && a.Head != "" {
+			if ts, te, ok := locateWord(sentence, strings.TrimSpace(a.Head), a.HeadOccurrence); ok && !overlaps(ts, te, a.Start, a.End) {
+				a.TargetStart, a.TargetEnd, a.Relation = ts, te, RelationHead
+			}
+		}
 		found = append(found, a)
 	}
 	sort.SliceStable(found, func(i, j int) bool {
@@ -199,6 +268,61 @@ func checkedAnnotations(sentence string, raw []Annotation) []Annotation {
 		kept = append(kept, a)
 	}
 	return kept
+}
+
+// overlaps reports whether two rune ranges share a position.
+func overlaps(aStart, aEnd, bStart, bEnd int) bool {
+	return aStart < bEnd && aEnd > bStart
+}
+
+// locateWord finds the nth whole-word appearance of text in sentence, in runes.
+// Without an occurrence, it returns a target only when the word appears once.
+func locateWord(sentence, text string, nth int) (start, end int, ok bool) {
+	if text == "" {
+		return 0, 0, false
+	}
+	targetRunes := utf8.RuneCountInString(text)
+	var matches [][2]int
+	offset := 0
+	for offset <= len(sentence) {
+		i := strings.Index(sentence[offset:], text)
+		if i < 0 {
+			break
+		}
+		byteStart := offset + i
+		byteEnd := byteStart + len(text)
+		rStart := utf8.RuneCountInString(sentence[:byteStart])
+		rEnd := rStart + targetRunes
+		if wordBoundary(sentence, byteStart, byteEnd) {
+			matches = append(matches, [2]int{rStart, rEnd})
+		}
+		offset = byteEnd
+	}
+	if len(matches) == 0 {
+		return 0, 0, false
+	}
+	if nth > 0 {
+		if nth > len(matches) {
+			return 0, 0, false
+		}
+		m := matches[nth-1]
+		return m[0], m[1], true
+	}
+	if len(matches) != 1 {
+		return 0, 0, false
+	}
+	return matches[0][0], matches[0][1], true
+}
+
+// wordBoundary reports whether the bytes from..to in s are a whole word.
+func wordBoundary(s string, from, to int) bool {
+	before, _ := utf8.DecodeLastRuneInString(s[:from])
+	after, _ := utf8.DecodeRuneInString(s[to:])
+	return !wordRune(before) && !wordRune(after)
+}
+
+func wordRune(r rune) bool {
+	return unicode.IsLetter(r) || unicode.IsDigit(r) || r == '\'' || r == '’' || r == '-'
 }
 
 // locate finds the nth appearance of text in sentence and returns where it

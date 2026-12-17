@@ -31,6 +31,9 @@ func analysable(s study.Segment) bool { return s.Text != "" && !transcribe.HasHa
 // playback goes on, and the panel says so.
 func (a *app) analyseSentence(id string) {
 	a.grammar.episode = a.item().Episode.ID
+	if a.grammar.target != id {
+		a.clearGrammarInk()
+	}
 	a.grammar.target, a.grammar.open = id, true
 	a.sidebarTab, a.hideSidebar = tabGrammar, false
 	if !a.prefs.GrammarAI {
@@ -52,6 +55,7 @@ func (a *app) deleteGrammar(ep study.Episode, s study.Segment) {
 		delete(a.grammar.notes, s.Text)
 		if a.grammar.target == s.ID {
 			a.grammar.target, a.grammar.open = "", false
+			a.clearGrammarInk()
 		}
 	}
 	if d := a.grammar.detail; d != nil && d.episode.ID == ep.ID && d.segment.ID == s.ID {
@@ -65,8 +69,10 @@ func (a *app) deleteGrammar(ep study.Episode, s study.Segment) {
 // playing one when none was, or the one picked belongs to another episode.
 func (a *app) grammarTarget() study.Segment {
 	item := a.item()
+	previous := a.grammar.target
 	if a.grammar.episode != item.Episode.ID {
 		a.grammar.episode, a.grammar.target = item.Episode.ID, ""
+		a.clearGrammarInk()
 	}
 	if a.grammar.target == "" {
 		a.grammar.target = item.Session.SegmentID
@@ -74,12 +80,19 @@ func (a *app) grammarTarget() study.Segment {
 	if a.grammar.target != item.Session.SegmentID {
 		for _, s := range item.Episode.Segments {
 			if s.ID == a.grammar.target {
+				if a.grammar.target != previous {
+					a.clearGrammarInk()
+				}
 				return s
 			}
 		}
 		a.grammar.target = item.Session.SegmentID
 	}
-	return a.segment()
+	s := a.segment()
+	if a.grammar.target != previous {
+		a.clearGrammarInk()
+	}
+	return s
 }
 
 // grammarPane is the analysis of one sentence, filling the side column under

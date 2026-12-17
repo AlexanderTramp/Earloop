@@ -17,7 +17,7 @@ import (
 	"earloop/internal/study"
 )
 
-const PromptVersion = "2026-11-27.1"
+const PromptVersion = "2026-12-18.1"
 
 // TranslationContextPromptVersion identifies the experimental online
 // translation prompt that uses neighboring lines and episode terms.
@@ -310,10 +310,13 @@ Return only a JSON object with "translation", "expressions", and "annotations". 
 - "type": the span's role in its clause, exactly one of: subject, predicate, object, complement, attributive, adverbial, appositive, connector. Nothing else is a type: a clause or a phrase gets the type of the role it plays, and what kind of clause or phrase it is goes in "form".
 - "form": only for a clause or a non-finite phrase, exactly one of: clause, infinitive, gerund, present-participle, past-participle.
 - "sense": only for an adverbial clause, or an adverbial participle or infinitive phrase, exactly one of: time, place, cause, condition, concession, purpose, result, manner, comparison.
-- "head": only for an attributive, an appositive, or a clause that is an object or complement: the one word it modifies or completes, copied from the Selection.
+- "head": for an attributive or appositive, the one word it modifies; for an adverbial clause, the main-clause predicate or verb it modifies; for an object, complement or subject clause, the one word it completes or attaches to. Copy that one word from the Selection; leave it out when the attachment is uncertain. The word must sit outside this span.
+- "head_occurrence": only when that head word appears more than once in the Selection: 1 for the first appearance, 2 for the second, and so on.
+- "antecedent": only for a pronoun whose antecedent is clear in the Selection: the one word it refers to, copied from the Selection. Leave it out when the reference is ambiguous or the antecedent is not in the Selection.
+- "antecedent_occurrence": only when that antecedent word appears more than once in the Selection: 1 for the first appearance, 2 for the second, and so on.
 - "obstacle": only where a learner is likely to stumble, exactly one of: inversion, fronting, ellipsis, passive, subjunctive, parenthesis, dummy-it, postponed-subject, cleft, comparison, negation, split, idiom.
 - "restore": only with fronting, inversion or ellipsis: the clause in plain word order, with any missing words put back.
-- "note": a short Simplified Chinese explanation when it clarifies how to read the structure, such as what a pronoun refers to.
+- "note": a short Simplified Chinese explanation when it clarifies how to read the structure.
 - "occurrence": only when the same text appears more than once in the Selection: 1 for the first appearance, 2 for the second, and so on.
 Leave out every optional key that does not apply; never add a key of your own.
 
