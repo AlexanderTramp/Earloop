@@ -580,25 +580,27 @@ func (a *app) captionArea(c *ui.Context) {
 	original := a.subtitleView == 0 || a.subtitleView == 1 || shadow
 	showTranslation := a.subtitleView == 0 || a.subtitleView == 2 || shadow
 	translation := showTranslation && s.Translation != ""
-	if original {
-		a.englishLine(c, "caption", s, func(line ui.Element) {
-			size := captionSize(s.Text, shadow)
-			line.FillWidth().FontSize(size).LetterSpacing(trackingFor(size, s.Text)).LineHeight(1.4).Bold().TextAlign(ui.Center)
-		})
-	}
-	switch {
-	case translation:
-		// The Chinese fades in where its state line was, so that the layout
-		// holds when it arrives.
-		ui.Box(c.Key("translation-" + s.ID)).FillWidth().MinHeight(translationLineHeight).Transition(practiceSwap).Children(func() {
-			ui.Text(c, s.Translation).FillWidth().FontSize(fontTitle).LineHeight(lineHeight).TextColor(muted).TextAlign(ui.Center)
-		})
-	case showTranslation && needsTranslation(s) && !a.concealsPracticeAnswer():
-		a.translationStateLine(c, s)
-	}
-	if a.subtitleView == 3 && !shadow {
-		ui.Text(c, "字幕已隐藏，专注听原声。").FontSize(fontTitle).TextColor(muted)
-	}
+	ui.Column(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
+		if original {
+			a.englishLine(c, "caption", s, func(line ui.Element) {
+				size := captionSize(s.Text, shadow)
+				line.FillWidth().FontSize(size).LetterSpacing(trackingFor(size, s.Text)).LineHeight(lineHeight).FontWeight(500).TextAlign(ui.Center).Balance()
+			})
+		}
+		switch {
+		case translation:
+			// The Chinese fades in where its state line was, so that the layout
+			// holds when it arrives.
+			ui.Box(c.Key("translation-" + s.ID)).FillWidth().MinHeight(translationLineHeight).Transition(practiceSwap).Children(func() {
+				ui.Text(c, s.Translation).FillWidth().FontSize(fontTitle).LineHeight(lineHeight).TextColor(muted).TextAlign(ui.Center)
+			})
+		case showTranslation && needsTranslation(s) && !a.concealsPracticeAnswer():
+			a.translationStateLine(c, s)
+		}
+		if a.subtitleView == 3 && !shadow {
+			ui.Text(c, "字幕已隐藏，专注听原声。").FontSize(fontTitle).TextColor(muted)
+		}
+	})
 }
 
 // captionSize is the size of the English line under the picture: the line is
@@ -608,12 +610,12 @@ func (a *app) captionArea(c *ui.Context) {
 func captionSize(text string, shadow bool) float32 {
 	n := utf8.RuneCountInString(text)
 	switch {
-	case shadow || n > 110:
+	case shadow:
 		return fontHeading
 	case n > 60:
-		return fontHeading + 4
+		return 22
 	}
-	return fontDisplay
+	return 24
 }
 
 // studyCardMinWidth is the width the video, its controls and the task keep

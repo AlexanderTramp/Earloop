@@ -53,7 +53,7 @@ func TestCaptionSentenceIsTracked(t *testing.T) {
 		ref := ui.NewTester(func(c *ui.Context) {
 			ui.Row(c).Children(func() {
 				ui.Box(c).Label("ref").Children(func() {
-					ui.Text(c, "passage").FontSize(size).Bold().LetterSpacing(spacing).SingleLine()
+					ui.Text(c, "passage").FontSize(size).FontWeight(500).LetterSpacing(spacing).SingleLine()
 				})
 			})
 		}, 600, 200)

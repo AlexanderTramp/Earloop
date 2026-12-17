@@ -6,15 +6,11 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// Design tokens. The app has one visual language: a white, grayscale
-// interface in the manner of the Codex desktop app. Colour carries no
-// meaning here; hierarchy comes from weight, size, fills and borders.
-// The exceptions are few: the grammar analysis (grammar_sentence.go), whose
-// colours mark the roles of the words, and the semantic pair good and bad
-// below, which tell right from wrong in the feedback of a reviewed sentence.
-// Views use only these tokens, never literal sizes or colours.
+// Subtitle highlights pair text and a wash derived from the active palette.
+// The playing word keeps the theme's accent.
+type subtitleColor struct{ fg, bg ui.Color }
 
-// Colours: neutral grays only.
+// Theme colours.
 var (
 	// These are the classic skin; applySkin (skin.go) swaps them for the
 	// rainbow theme.
@@ -28,21 +24,23 @@ var (
 	// what is on: the main button, a switched-on or selected control, and
 	// progress. Its states are the next steps of its scale. Never use it for
 	// decoration or headings, so that colour always says "this is for you".
-	accent       = classicSkin.accent
-	accentHover  = classicSkin.accentHover
-	accentActive = classicSkin.accentActive
-	onAccent     = classicSkin.onAccent   // text on accent
-	accentSoft   = classicSkin.accentSoft // fill of the selected entry
-	accentFg     = classicSkin.accent     // the accent as text: tuned to 4.5:1 on the grounds and on accentSoft
-	branded      = classicSkin.branded    // the accent is a colour, not the ink
-	shade        = classicSkin.shade      // shadows, see shadowOf
-	line         = classicSkin.line       // hairlines and borders
-	canvas       = classicSkin.canvas     // main area
-	sidebarBg    = classicSkin.sidebarBg  // sidebar
-	surface      = classicSkin.surface    // cards, inputs and list rows
-	well         = classicSkin.well       // hover and selected fill
-	pressed      = classicSkin.press
-	veil         = ui.Hex("#FFFFFFF5") // covers a row while its episode is imported; setSkin sets it
+	accent         = classicSkin.accent
+	accentHover    = classicSkin.accentHover
+	accentActive   = classicSkin.accentActive
+	onAccent       = classicSkin.onAccent   // text on accent
+	accentSoft     = classicSkin.accentSoft // fill of the selected entry
+	accentFg       = classicSkin.accent     // the accent as text: tuned to 4.5:1 on the grounds and on accentSoft
+	branded        = classicSkin.branded    // the accent is a colour, not the ink
+	shade          = classicSkin.shade      // shadows, see shadowOf
+	line           = classicSkin.line       // hairlines and borders
+	canvas         = classicSkin.canvas     // main area
+	sidebarBg      = classicSkin.sidebarBg  // sidebar
+	surface        = classicSkin.surface    // cards, inputs and list rows
+	well           = classicSkin.well       // hover and selected fill
+	pressed        = classicSkin.press
+	wordMark       = subtitleColor{classicSkin.ink, classicSkin.press}
+	expressionMark = subtitleColor{classicSkin.ink, classicSkin.line}
+	veil           = ui.Hex("#FFFFFFF5") // covers a row while its episode is imported; setSkin sets it
 
 	onInkMuted = ui.Hex("#A6A6A6") // fine print on ink
 
@@ -63,6 +61,7 @@ const (
 	fontCaption float32 = 11 // timestamps, counters, fine print
 	fontSmall   float32 = 12 // descriptions, field labels, buttons
 	fontBody    float32 = 13 // default text, navigation, inputs
+	fontReading float32 = 14 // English in the subtitle list and its vocabulary entries
 	fontTitle   float32 = 15 // card and list titles
 	fontHeading float32 = 20 // page titles
 	fontDisplay float32 = 28 // the sentence being studied

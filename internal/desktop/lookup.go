@@ -4,11 +4,10 @@ import (
 	"fmt"
 	"strings"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
 	"earloop/internal/assistant"
 	"earloop/internal/dict"
+	"earloop/internal/grammar"
 	"earloop/internal/providers"
 	"earloop/internal/study"
 	"earloop/internal/wordbook"
@@ -31,6 +30,7 @@ type wordTarget struct {
 	key     string // key of the clicked element, which anchors the card
 	token   string // as written in the sentence
 	segment study.Segment
+	expr    *grammar.Expression // nil for a single-word lookup
 }
 
 // noteState is how far the model's note on a word in a sentence has come.
@@ -125,60 +125,84 @@ func (a *app) englishLine(c *ui.Context, scope string, seg study.Segment, style 
 	line := ui.RichText(c)
 	style(line)
 	line.Children(func() {
-		gap := func(text string, previous int) {
+		spans := study.SpokenWordSpans(seg.Text)
+		var marks map[int]subtitleHighlight
+		if lookup {
+			marks = a.subtitleMarks(seg, spans)
+		}
+		padding := space1
+		if scope == "list" {
+			padding = space1 / 2
+		}
+		gap := func(text string, previous int, nextKey string) {
 			if text == "" {
 				return
 			}
 			mark := ui.Text(c, text)
+			// The capsule padding already supplies most of the space.
+			// Keep the original break opportunity and selectable text.
+			if karaoke >= 0 && text == " " {
+				mark.LetterSpacing(-padding * .75)
+			}
+			if next := marks[previous+1]; next.kind == expressionContinuation && strings.TrimSpace(text) == "" {
+				if previous != karaoke && previous+1 != karaoke {
+					highlightSubtitle(mark, expressionContinuation)
+				}
+				// A click between words belongs to the phrase, not the
+				// sentence row underneath. Anchor to the following word.
+				if mark.Cursor(ui.CursorPointer).Clicked() {
+					span := spans[previous+1]
+					a.openWord(nextKey, seg.Text[span[0]:span[1]], seg, next.expr)
+				}
+			}
 			if karaoke >= 0 && previous > karaoke {
 				mark.TextColor(withAlpha(ink, karaokeUpcoming))
 			}
 		}
-		spans := study.SpokenWordSpans(seg.Text)
 		last := 0
 		for index, span := range spans {
 			start, end := span[0], span[1]
-			gap(seg.Text[last:start], index-1)
-			last = end
 			key := fmt.Sprintf("word-%s-%s-%d", scope, seg.ID, start)
+			gap(seg.Text[last:start], index-1, key)
+			last = end
 			word := ui.Text(c.Key(key), seg.Text[start:end])
-			karaokeWord(word, index, karaoke)
-			// Punctuation hugs the word before it, so a word it follows
-			// keeps only a sliver of right-hand room: its capsule still
-			// breathes, and the mark sits near the word instead of a
-			// full padding's width away.
-			if karaoke >= 0 && end < len(seg.Text) {
-				if r, _ := utf8.DecodeRuneInString(seg.Text[end:]); !unicode.IsSpace(r) && !unicode.IsLetter(r) && !unicode.IsDigit(r) {
-					word.Padding(0, karaokePunctuationRoom, 0, karaokeWordPadding)
-				}
-			}
+			karaokeWord(word, index, karaoke, padding)
 			if !lookup {
 				continue
 			}
 			part := dict.WordPart(d, seg.Text[start:end], seg.Text[:start], level)
-			if !part.Word {
+			mark := marks[index]
+			target := a.lookup.target
+			open := target != nil && target.key == key && target.segment.Text == seg.Text &&
+				(target.expr == nil || mark.expr != nil && *target.expr == *mark.expr)
+			_, saved := book.Words[part.Lemma]
+			_, known := book.Known[part.Lemma]
+			reading := index == karaoke
+			kind := mark.kind
+			if kind == 0 || kind == keyWord {
+				switch {
+				case saved:
+					kind = keyWord
+				case known || !a.prefs.MarkNew:
+					kind = 0
+				case part.New:
+					kind = keyWord
+				}
+			}
+			if open && target.expr == nil {
+				word.Background(accent).TextColor(onAccent).Radius(radiusControl)
+			} else if !reading && kind != 0 {
+				highlightSubtitle(word, kind)
+			}
+			if !part.Word && mark.expr == nil {
 				continue
 			}
 			word.Cursor(ui.CursorPointer)
-			open := a.lookup.target != nil && a.lookup.target.key == key
-			_, saved := book.Words[part.Lemma]
-			_, known := book.Known[part.Lemma]
-			// The word being read keeps its capsule: a saved or hovered word
-			// takes the same rounded shape, but neither covers the reading.
-			reading := index == karaoke
-			switch {
-			case open:
-				word.Background(accent).TextColor(onAccent).Radius(radiusControl)
-			case saved && !reading:
-				word.Background(pressed).Radius(radiusControl)
-			case part.New && a.prefs.MarkNew && !known:
-				word.DottedUnderline().DecorationColor(ink)
-			}
 			if !open && !reading && word.Hovered() {
 				word.Background(well).Radius(radiusControl)
 			}
 			if word.Clicked() {
-				a.openWord(key, part.Text, seg)
+				a.openWord(key, part.Text, seg, mark.expr)
 				open = true
 			}
 			if open {
@@ -186,7 +210,7 @@ func (a *app) englishLine(c *ui.Context, scope string, seg study.Segment, style 
 				a.lookup.anchored = true
 			}
 		}
-		gap(seg.Text[last:], len(spans)-1)
+		gap(seg.Text[last:], len(spans)-1, "")
 	})
 }
 
@@ -195,29 +219,17 @@ func (a *app) englishLine(c *ui.Context, scope string, seg study.Segment, style 
 // glance; this fades the word towards the page instead, in any palette.
 const karaokeUpcoming float32 = .4
 
-// karaokeWordPadding is the room reserved at both sides of every word of
-// the sentence being read. It is there whether or not the word is the one
-// being said, so the capsule never takes room when it appears and the line
-// does not shift as it moves; the padding is also the capsule's own
-// breathing room and the gap that keeps it clear of the words around it.
-const karaokeWordPadding float32 = 5
-
-// karaokePunctuationRoom is the smaller right-hand room of a word that
-// punctuation follows: enough for its capsule to breathe, little enough
-// that the mark still reads as part of the word.
-const karaokePunctuationRoom float32 = 4
-
 // karaokeWord colours a word by how far the sentence has been read: words
 // already said keep the text colour, those still to come are faded, and the
 // one being said sits in a rounded accent capsule with white text, so it
 // reads at a glance on the canvas and on the current sentence's tint alike.
 // The colour eases over a moment, so the voice seems to sweep across the
 // line.
-func karaokeWord(word ui.Element, index, current int) {
+func karaokeWord(word ui.Element, index, current int, padding float32) {
 	if current < 0 {
 		return
 	}
-	word.Transition(colorTransition).Padding(0, karaokeWordPadding)
+	word.Transition(colorTransition).Padding(0, padding)
 	switch {
 	case index == current:
 		word.Background(accent).TextColor(onAccent).Radius(radiusControl)
@@ -250,12 +262,14 @@ const karaokeStartSlack = .05
 
 // openWord shows the card of a clicked word. The video pauses, or the line
 // would change under the card.
-func (a *app) openWord(key, token string, seg study.Segment) {
+func (a *app) openWord(key, token string, seg study.Segment, expr *grammar.Expression) {
 	if a.player != nil {
 		a.player.Pause()
 	}
-	a.lookup.target = &wordTarget{key: key, token: token, segment: seg}
-	a.requestNote(token, seg)
+	a.lookup.target = &wordTarget{key: key, token: token, segment: seg, expr: expr}
+	if expr == nil {
+		a.requestNote(token, seg)
+	}
 }
 
 func noteKey(lemma string, seg study.Segment) string { return lemma + "\x00" + seg.Text }
@@ -343,11 +357,52 @@ func (a *app) wordCard(c *ui.Context) {
 	open := true
 	ui.PopoverBase(c.Key("word-card"), c.Resolve(a.lookup.anchor), &open, func(panel ui.Element) {
 		panel.Width(wordCardWidth).Padding(space4).Margin(space2, 0, 0, 0).Background(canvas).Border(1, line).Radius(radiusCard).Shadow(0, 8, 24, 0, shadowOf(.12))
-		a.wordCardBody(c, target)
+		if target.expr != nil {
+			a.expressionCardBody(c, target)
+		} else {
+			a.wordCardBody(c, target)
+		}
 	})
 	if !open {
 		a.lookup.target = nil
 	}
+}
+
+func (a *app) expressionCardBody(c *ui.Context, target *wordTarget) {
+	expr := *target.expr
+	if expr.Meaning == "" {
+		if d := a.dictionary(); d != nil {
+			entry, _ := d.Lookup(expr.Text)
+			expr.Meaning = entry.Meaning
+		}
+	}
+	ui.Column(c.Key("expression-card")).FillWidth().Gap(space3).Children(func() {
+		ui.Scroll(c.Key("expression-details")).FillWidth().MaxHeight(280).Children(func() {
+			ui.Column(c).FillWidth().Gap(space2).Children(func() {
+				ui.Text(c, expr.Text).FillWidth().FontSize(fontHeading).Bold().TextColor(expressionMark.fg)
+				if expr.Meaning == "" {
+					note(c, "暂无释义")
+				} else {
+					ui.Text(c, expr.Meaning).FillWidth().FontSize(fontBody).LineHeight(lineHeight)
+				}
+				if expr.Usage != "" {
+					note(c, expr.Usage).FillWidth()
+				}
+				if expr.Example != "" {
+					divider(c)
+					ui.Text(c, expr.Example).FillWidth().FontSize(fontBody).LineHeight(lineHeight)
+					if expr.ExampleZH != "" {
+						note(c, expr.ExampleZH).FillWidth()
+					}
+				}
+			})
+		})
+		if dict.WordPart(nil, target.token, "", a.level()).Word {
+			button(c, "lookup-single-word", "查单词 "+target.token, "", secondaryButton).OnClick(func() {
+				a.openWord(target.key, target.token, target.segment, nil)
+			})
+		}
+	})
 }
 
 func (a *app) wordCardBody(c *ui.Context, target *wordTarget) {

@@ -124,6 +124,7 @@ The playback page is the only practice page; change its practice UI through the 
 - UI coordination and screens live in `internal/desktop`; deterministic transcript and practice-range logic lives in `internal/study`.
 - Preserve player identity, subtitle IDs, drafts and learning records across view changes.
 - Give each UI interaction change a targeted `ui.NewTester` regression, including disappearance/return and focus or typing when relevant. Inspect rendered default and minimum-size layouts (1340×900 and 1120×760).
+- **真实窗口验证与截图。** 调整 UI 时，优先在用户电脑上正在运行的 Earloop 窗口中，使用当前真实学习素材复现问题、检查视觉效果并截图。确认运行版本包含本次修改后，再将窗口截图作为修改后的效果展示给用户。需要重新编译或启动时，避免打断学习，保留播放位置、练习状态和未保存的输入。自动化测试继续覆盖功能回归和两种窗口尺寸。若无法在真实窗口验证，说明原因，并明确标注所提供的截图来自无头测试。
 - After the last code edit, run the affected tests and direct callers' tests, not unrelated whole-repository suites. Use `go tool mygo vet ./internal/desktop` for native view changes; use scoped race or CGO-disabled checks when relevant.
 - Headless rendering does not verify GPU presentation, native dialogs, microphones or real listening quality; state those limits accurately.
 

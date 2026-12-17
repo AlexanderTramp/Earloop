@@ -514,7 +514,7 @@ func (a *app) sentenceEntry(c *ui.Context, i int) {
 	active := seg.ID == s.ID
 	inRange := a.inRange(i) || a.rng.state == rangeEnd && i == a.rng.start
 	mark := a.sentenceMark(i)
-	b := ui.ButtonBase(c.Key(seg.ID)).Label("定位句子 "+seg.ID).FillWidth().Padding(space3, space3).Margin(0, 0, space1, 0).Radius(radiusControl)
+	b := ui.ButtonBase(c.Key(seg.ID)).Label("定位句子 "+seg.ID).FillWidth().Padding(space2, space3).Margin(0, 0, space1, 0).Radius(radiusControl)
 	if active {
 		fill := accentSoft
 		if !branded {
@@ -536,7 +536,7 @@ func (a *app) sentenceEntry(c *ui.Context, i int) {
 		ui.Column(c).FillWidth().Gap(space2).AlignItems(ui.Start).Children(func() {
 			ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
 				marked := active || a.inRange(i) || (a.rng.state == rangeEnd && i == a.rng.start)
-				stamp := ui.Text(c, clock(seg.Start)).Font("monospace").FontSize(fontSmall).TextColor(muted)
+				stamp := ui.Text(c, clock(seg.Start)).Font("monospace").FontSize(fontCaption).TextColor(muted)
 				switch {
 				case marked && (a.picking() || inRange):
 					stamp.TextColor(onAccent).Padding(1, space2).Background(accent).Radius(space2)
@@ -572,9 +572,9 @@ func (a *app) sentenceEntry(c *ui.Context, i int) {
 			}
 			if a.subtitleView == 0 || a.subtitleView == 1 {
 				a.englishLine(c, "list", seg, func(line ui.Element) {
-					line.FillWidth().FontSize(fontBody).LineHeight(lineHeight).MaxLines(6).TextAlign(ui.Start)
+					line.FillWidth().FontSize(fontReading).LineHeight(lineHeight).Balance().MaxLines(6).TextAlign(ui.Start)
 					if active {
-						line.Bold()
+						line.FontWeight(500)
 					}
 				})
 			}

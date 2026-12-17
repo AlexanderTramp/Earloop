@@ -213,3 +213,30 @@ func TestAnOldPaletteIdFallsBackToTheDefault(t *testing.T) {
 		}
 	}
 }
+
+func TestSubtitleColorsFollowPalette(t *testing.T) {
+	defer captureSkin()()
+	check := func(name string, s skin, dark bool) {
+		t.Helper()
+		setSkin(s, dark)
+		if wordMark.bg == expressionMark.bg || wordMark.bg == accentSoft || expressionMark.bg == accentSoft {
+			t.Errorf("%s dark=%v: highlight fills must be distinct from each other and playback", name, dark)
+		}
+		for _, mark := range []subtitleColor{wordMark, expressionMark} {
+			for _, bg := range []ui.Color{mark.bg, well} {
+				if ratio := contrastRatio(mark.fg, bg); ratio < textContrast {
+					t.Errorf("%s dark=%v: highlight contrast %.2f", name, dark, ratio)
+				}
+			}
+			if name == themeClassic && (mark.bg.R != mark.bg.G || mark.bg.G != mark.bg.B) {
+				t.Errorf("grayscale highlight has a hue: %v", mark)
+			}
+		}
+	}
+	for _, theme := range colorThemes {
+		check(theme.id, theme.light, false)
+		check(theme.id, theme.dark, true)
+	}
+	check("rainbow", rainbowSubtitleSkins.light, false)
+	check("rainbow", rainbowSubtitleSkins.dark, true)
+}

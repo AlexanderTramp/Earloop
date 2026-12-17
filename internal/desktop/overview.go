@@ -336,7 +336,11 @@ func (a *app) overviewBody(c *ui.Context, o *overviewState) {
 				}
 			})
 			item.Panel(func() {
-				ui.Column(c.Key("overview-panel-"+key)).FillWidth().Gap(space2).Padding(space1, 0, space3).Children(build)
+				gap := space2
+				if key == "words" || key == "expressions" {
+					gap = space1
+				}
+				ui.Column(c.Key("overview-panel-"+key)).FillWidth().Gap(gap).Padding(space1, 0, space3).Children(build)
 			})
 		}
 		for i, kind := range overviewKinds {
@@ -462,6 +466,15 @@ func (a *app) jumpButton(c *ui.Context, key string, seg study.Segment, card over
 	}
 }
 
+func overviewEntryTitle(c *ui.Context, kind overviewKind, text string) {
+	title := ui.Text(c, text).Grow(1).FontSize(fontBody).LineHeight(lineHeight).TextAlign(ui.Start)
+	if kind.key == "words" || kind.key == "expressions" {
+		title.FontSize(fontReading).FontWeight(500)
+	} else {
+		title.Bold()
+	}
+}
+
 // foldedEntry is an entry that shows its text on one line and its
 // explanation once opened, in a card that is as wide as the unfolded ones. The
 // end of the line is left free for the buttons of the corner.
@@ -476,7 +489,7 @@ func (a *app) foldedEntry(c *ui.Context, key string, kind overviewKind, card ove
 		}
 		item.Trigger.Children(func() {
 			ui.Icon(c, icons["chevron"]).Size(foldedChevron, foldedChevron).TextColor(muted).Rotate(90 * item.Progress())
-			ui.Text(c, card.text).Grow(1).FontSize(fontBody).LineHeight(lineHeight).Bold().TextAlign(ui.Start)
+			overviewEntryTitle(c, kind, card.text)
 			if kind.key == "words" && card.typ != "" {
 				labelChip(c, card.typ)
 			}
@@ -610,7 +623,7 @@ func cardBody(c *ui.Context, kind overviewKind, card overviewCard, at string, co
 		if kind.icon != "" {
 			ui.Icon(c, icons[kind.icon]).Size(14, 14).Margin(3, 0, 0, 0)
 		}
-		ui.Text(c, card.text).Grow(1).FontSize(fontBody).LineHeight(lineHeight).Bold().TextAlign(ui.Start)
+		overviewEntryTitle(c, kind, card.text)
 		if kind.key == "words" && card.typ != "" {
 			labelChip(c, card.typ)
 		}

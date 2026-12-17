@@ -20,6 +20,7 @@ type skin struct {
 	accentSoft                                    ui.Color // the fill of what is selected: the accent washed into the canvas
 	shade                                         ui.Color // the colour of shadows, before their opacity
 	branded                                       bool     // the accent is a colour of its own, not the ink
+	wordMark, expressionMark                      subtitleColor
 }
 
 // Keep large surfaces white; reserve light gray for the sidebar and interaction
@@ -117,6 +118,11 @@ var rainbowColors = []ui.Color{
 	ui.Hex("#15AABF"), ui.Hex("#339AF0"), ui.Hex("#9C5DF0"),
 }
 
+var rainbowSubtitleSkins = themeChoice{
+	light: rainbowSkin.withSubtitleColors(rainbowColors[2], rainbowColors[3], false),
+	dark:  classicDarkSkin.withSubtitleColors(rainbowColors[2], rainbowColors[3], true),
+}
+
 // rainbowPastels are the same colours, light enough to sit behind text.
 var rainbowPastels = []ui.Color{
 	ui.Hex("#FFD3D3"), ui.Hex("#FFE0C2"), ui.Hex("#FFF0B3"), ui.Hex("#CDF2D3"),
@@ -168,9 +174,9 @@ func (a *app) applySkin(systemDark bool) {
 	rainbowOn = a.rainbowActive()
 	s := themeSkin(a.themeID(), dark)
 	if rainbowOn {
-		s = rainbowSkin
+		s = rainbowSubtitleSkins.light
 		if dark {
-			s = classicDarkSkin
+			s = rainbowSubtitleSkins.dark
 		}
 	}
 	setSkin(s, dark)
@@ -181,6 +187,11 @@ func (a *app) applySkin(systemDark bool) {
 // colours and the calendar fills).
 func setSkin(s skin, dark bool) {
 	appDark = dark
+	wordMark, expressionMark = s.wordMark, s.expressionMark
+	if wordMark.bg.A == 0 {
+		// The grayscale palette distinguishes the marks by depth.
+		wordMark, expressionMark = subtitleColor{s.ink, s.press}, subtitleColor{s.ink, s.line}
+	}
 	ink, inkHover, inkActive, onInk, muted = s.ink, s.inkHover, s.inkActive, s.onInk, s.muted
 	line, canvas, sidebarBg, surface, well, pressed = s.line, s.canvas, s.sidebarBg, s.surface, s.well, s.press
 	accent, accentHover, accentActive, onAccent, accentSoft, shade, branded = s.accent, s.accentHover, s.accentActive, s.onAccent, s.accentSoft, s.shade, s.branded

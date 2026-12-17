@@ -7,15 +7,16 @@ import (
 )
 
 // colorPalette is a classic colour scheme: the grounds, the text and the one
-// accent of each appearance, and the scheme's other colours, which only the
-// theme picker shows. Every ground and the text
+// accent of each appearance, and the scheme's other colours, used in the
+// theme picker and for subtitle highlights. Every ground and the text
 // come from one hand-tuned ramp, so a palette is coordinated by construction;
 // the rest of a skin (hover and press fills, hairlines, muted text, shadows) is
 // derived from them by mixing, never invented.
 type colorPalette struct {
-	id, name    string
-	light, dark tones
-	others      []string // the scheme's other colours, for the picker
+	id, name                     string
+	light, dark                  tones
+	others                       []string // the scheme's other colours in picker order
+	wordSwatch, expressionSwatch int      // indices in others
 }
 
 // tones are the colours a scheme fixes in one appearance (hex). An empty
@@ -35,36 +36,42 @@ const earloopAccent = "#CD406A"
 var colorPalettes = []colorPalette{
 	{
 		id: themeDefault, name: "Earloop",
+		wordSwatch: 2, expressionSwatch: 1,
 		light:  tones{canvas: "#FAFAFA", sidebar: "#F4F4F5", surface: "#FFFFFF", ink: "#27272A", accent: earloopAccent},
 		dark:   tones{canvas: "#131314", sidebar: "#1B1B1D", surface: "#232326", ink: "#F4F4F5", accent: earloopAccent},
 		others: []string{"#1C8CA8", "#269D69", "#CC7A0A", "#7058BE"},
 	},
 	{
 		id: "gruvbox", name: "Gruvbox",
+		wordSwatch: 1, expressionSwatch: 5,
 		light:  tones{canvas: "#FBF1C7", sidebar: "#EBDBB2", surface: "#F9F5D7", ink: "#3C3836", accent: "#79740E"},
 		dark:   tones{canvas: "#282828", sidebar: "#32302F", surface: "#3C3836", ink: "#EBDBB2", accent: "#79740E"},
 		others: []string{"#CC241D", "#D65D0E", "#D79921", "#98971A", "#689D6A", "#458588", "#B16286"},
 	},
 	{
 		id: "solarized", name: "Solarized",
+		wordSwatch: 0, expressionSwatch: 5,
 		light:  tones{canvas: "#FDF6E3", sidebar: "#EEE8D5", ink: "#073642", accent: "#268BD2"},
 		dark:   tones{canvas: "#002B36", sidebar: "#073642", ink: "#EEE8D5", accent: "#268BD2"},
 		others: []string{"#B58900", "#CB4B16", "#DC322F", "#D33682", "#6C71C4", "#2AA198", "#859900"},
 	},
 	{
 		id: "nord", name: "Nord",
+		wordSwatch: 4, expressionSwatch: 5,
 		light:  tones{canvas: "#ECEFF4", sidebar: "#E5E9F0", ink: "#2E3440", accent: "#5E81AC"},
 		dark:   tones{canvas: "#2E3440", sidebar: "#3B4252", ink: "#ECEFF4", accent: "#5E81AC"},
 		others: []string{"#8FBCBB", "#88C0D0", "#BF616A", "#D08770", "#EBCB8B", "#A3BE8C", "#B48EAD"},
 	},
 	{
 		id: "catppuccin", name: "Catppuccin",
+		wordSwatch: 2, expressionSwatch: 4,
 		light:  tones{canvas: "#EFF1F5", sidebar: "#E6E9EF", ink: "#4C4F69", accent: "#8839EF"},
 		dark:   tones{canvas: "#1E1E2E", sidebar: "#181825", surface: "#313244", ink: "#CDD6F4", accent: "#8839EF"},
 		others: []string{"#D20F39", "#FE640B", "#DF8E1D", "#40A02B", "#179299", "#1E66F5", "#EA76CB"},
 	},
 	{
 		id: "rose-pine", name: "Rosé Pine",
+		wordSwatch: 1, expressionSwatch: 4,
 		light:  tones{canvas: "#FAF4ED", sidebar: "#F2E9E1", surface: "#FFFAF3", ink: "#575279", accent: "#286983"},
 		dark:   tones{canvas: "#191724", sidebar: "#1F1D2E", surface: "#26233A", ink: "#E0DEF4", accent: "#31748F"},
 		others: []string{"#B4637A", "#EA9D34", "#D7827E", "#56949F", "#907AA9"},
@@ -160,6 +167,27 @@ const (
 
 // skinOf is the skin of a palette in one appearance.
 func (p colorPalette) skinOf(dark bool) skin {
+	s := p.baseSkin(dark)
+	return s.withSubtitleColors(ui.Hex(p.others[p.wordSwatch]), ui.Hex(p.others[p.expressionSwatch]), dark)
+}
+
+// Derive both washes from the current palette. Keep the swatch hue as
+// far as the text contrast allows, including when hover replaces the wash.
+func (s skin) withSubtitleColors(word, expression ui.Color, dark bool) skin {
+	amount := accentSoftLight
+	if dark {
+		amount = accentSoftDark
+	}
+	marker := func(swatch ui.Color) subtitleColor {
+		bg := mix(s.canvas, swatch, amount)
+		fg := tuned(toRGB(swatch), toRGB(s.ink), textContrast, bg, s.well)
+		return subtitleColor{fg, bg}
+	}
+	s.wordMark, s.expressionMark = marker(word), marker(expression)
+	return s
+}
+
+func (p colorPalette) baseSkin(dark bool) skin {
 	t := p.light
 	if dark {
 		t = p.dark

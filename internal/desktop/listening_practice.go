@@ -54,7 +54,7 @@ func (p *listeningPractice) hideRevealedAnswers() {
 
 func (a *app) practiceSentence(c *ui.Context) {
 	a.englishLine(c, "practice", a.segment(), func(line ui.Element) {
-		line.FillWidth().FontSize(fontHeading).LetterSpacing(trackingFor(fontHeading, a.segment().Text)).LineHeight(1.6).Bold().TextAlign(ui.Center)
+		line.FillWidth().FontSize(fontHeading).LetterSpacing(trackingFor(fontHeading, a.segment().Text)).LineHeight(1.6).FontWeight(500).TextAlign(ui.Center)
 	})
 }
 
