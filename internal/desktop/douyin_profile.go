@@ -212,7 +212,7 @@ func (a *app) douyinEpisodeCard(c *ui.Context, show library.Show, item library.S
 }
 
 func (a *app) douyinCover(c *ui.Context, show library.Show, item library.ShowItem, libraryIdx int, imported bool) {
-	frame := ui.Box(c.Key("douyin-cover-"+item.GUID)).FillWidth().AspectRatio(douyinCoverRatio).Radius(douyinCoverRadius).Background(well).Clip().Center()
+	frame := ui.Box(c.Key("douyin-cover-" + item.GUID)).FillWidth().AspectRatio(douyinCoverRatio).Radius(douyinCoverRadius).Background(well).Clip().Center()
 	if item.GUID == a.showFocus {
 		frame.Border(2, accent)
 	}

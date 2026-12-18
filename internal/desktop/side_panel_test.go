@@ -69,7 +69,7 @@ func TestSentenceListDividerIsDraggedLimitedAndRemembered(t *testing.T) {
 		tt.Release(x+600, y)
 		tt.Frame()
 		tt.Advance(time.Second)
-		if got := panel(); got < sentencePanelWidth-1 {
+		if got := panel(); got < 320-1 {
 			t.Fatalf("%v: the list shrank to %.0f", size, got)
 		}
 

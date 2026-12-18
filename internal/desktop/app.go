@@ -237,9 +237,9 @@ type app struct {
 	sidePanel              sidePanelState
 	wave                   appearanceWave
 	subscriptionsCollapsed bool
-	revealSubscriptions    bool // scroll expanded subscription list into view
+	revealSubscriptions    bool   // scroll expanded subscription list into view
 	revealSubGroup         uint16 // bit of a subscription group just expanded, cleared once visible
-	studyFrom              page // the page the study page was opened from
+	studyFrom              page   // the page the study page was opened from
 	sidebarTab             int
 	prov                   providerState
 	appUpdate              appUpdateState
