@@ -149,7 +149,7 @@ func (a *app) sidebar(c *ui.Context) {
 		a.brand(c)
 		a.addMaterialEntry(c)
 		ui.Scroll(c.Key("sidebar-content")).FillWidth().Grow(1).Children(func() {
-			ui.Column(c).FillWidth().Gap(space1).Children(func() {
+			ui.Column(c).FillWidth().Padding(0, 0, space2, 0).Gap(space1).Children(func() {
 				for _, section := range a.navSections() {
 					sectionLabel(c, section.name)
 					for _, entry := range section.entries {
@@ -533,7 +533,10 @@ func (a *app) subscriptionList(c *ui.Context) {
 		p = ui.CollapsibleBase(c.Key("subscriptions"), &open)
 		heading := p.Trigger.Label(fmt.Sprintf("订阅  %d", len(a.shows))).Tooltip("展开或收起订阅").
 			Grow(1).MinWidth(0).Height(heightControl).Padding(0, space2).Radius(radiusControl).TextColor(muted)
-		heading.OnClick(func() { a.subscriptionsCollapsed = !open }).Gap(space2).AlignItems(ui.Center)
+		heading.OnClick(func() {
+			a.subscriptionsCollapsed = !open
+			a.revealSubscriptions = open
+		}).Gap(space2).AlignItems(ui.Center)
 		if heading.Hovered() {
 			heading.TextColor(ink)
 		}
@@ -555,13 +558,30 @@ func (a *app) subscriptionList(c *ui.Context) {
 		if open {
 			entry = listOpening(c, rows, 0)
 		}
+		groups := groupByKind(a.shows)
+		var firstGroupTrigger ui.Element
+		hasFirst := false
 		rows.Children(func() {
 			row := 0
-			for _, group := range groupByKind(a.shows) {
-				a.subscriptionGroup(c, group, entry, row)
+			for i, group := range groups {
+				tr := a.subscriptionGroup(c, group, entry, row)
+				if i == 0 {
+					firstGroupTrigger = tr
+					hasFirst = true
+				}
 				row += len(group.shows)
 			}
 		})
+		if a.revealSubscriptions {
+			if !open || len(groups) == 0 {
+				a.revealSubscriptions = false
+			} else if hasFirst {
+				firstGroupTrigger.ScrollIntoView()
+				if p.Progress() >= 1 {
+					a.revealSubscriptions = false
+				}
+			}
+		}
 	}).FillWidth()
 }
 
@@ -578,20 +598,25 @@ func subscriptionMark(c *ui.Context, name string) {
 	sidebarIcon(c, name, muted)
 }
 
-func (a *app) subscriptionGroup(c *ui.Context, g kindGroup, entry listEntry, first int) {
+func (a *app) subscriptionGroup(c *ui.Context, g kindGroup, entry listEntry, first int) ui.Element {
 	open := a.prefs.CollapsedSubscriptions&g.bit == 0
 	label := fmt.Sprintf("%s  %d", g.name, len(g.shows))
+	var trigger ui.Element
 	ui.Column(c.Key("source-"+g.name)).FillWidth().Padding(space2, 0, 0, 0).Children(func() {
 		p := ui.CollapsibleBase(c.Key("toggle"), &open)
-		trigger := p.Trigger.Label(label).FillWidth().Height(heightControl).Gap(space2).Padding(0, space2).Radius(radiusControl).AlignItems(ui.Center)
+		trigger = p.Trigger.Label(label).FillWidth().Height(heightControl).Gap(space2).Padding(0, space2).Radius(radiusControl).AlignItems(ui.Center)
 		if trigger.Hovered() {
 			trigger.Background(pressed)
 		}
 		trigger.OnClick(func() {
 			if open {
 				a.prefs.CollapsedSubscriptions &^= g.bit
+				a.revealSubGroup = g.bit
 			} else {
 				a.prefs.CollapsedSubscriptions |= g.bit
+				if a.revealSubGroup == g.bit {
+					a.revealSubGroup = 0
+				}
 			}
 			a.savePreferences()
 		}).Children(func() {
@@ -599,15 +624,33 @@ func (a *app) subscriptionGroup(c *ui.Context, g kindGroup, entry listEntry, fir
 			caption(c, label).Bold().Grow(1).MinWidth(0).SingleLine()
 			ui.Icon(c, icons["chevron"]).Size(12, 12).TextColor(muted).Rotate(90 * p.Progress())
 		})
+		var revealEl ui.Element
+		hasReveal := false
+		revealIdx := min(len(g.shows)-1, 2)
 		p.Panel(func() {
 			for offset, i := range g.shows {
-				a.subscriptionRow(c, a.shows[i], entry, first+offset)
+				row := a.subscriptionRow(c, a.shows[i], entry, first+offset)
+				if offset == revealIdx {
+					revealEl = row
+					hasReveal = true
+				}
 			}
 		}).FillWidth().Gap(space1)
+		if a.revealSubGroup == g.bit {
+			if !open || len(g.shows) == 0 {
+				a.revealSubGroup = 0
+			} else if hasReveal {
+				revealEl.ScrollIntoView()
+				if p.Progress() >= 1 {
+					a.revealSubGroup = 0
+				}
+			}
+		}
 	})
+	return trigger
 }
 
-func (a *app) subscriptionRow(c *ui.Context, show library.Show, entry listEntry, row int) {
+func (a *app) subscriptionRow(c *ui.Context, show library.Show, entry listEntry, row int) ui.Element {
 	active := a.page == pageShows && a.showID == show.ID
 	b := ui.ButtonBase(c.Key("show-"+show.ID)).Label("打开订阅 "+show.Title).FillWidth().Height(heightControl).Padding(0, space2).Radius(radiusControl).Border(1, ui.Transparent)
 	entry.apply(b, row, 0, 1)
@@ -634,4 +677,5 @@ func (a *app) subscriptionRow(c *ui.Context, show library.Show, entry listEntry,
 	if b.Clicked() {
 		a.openShow(show.ID)
 	}
+	return b
 }

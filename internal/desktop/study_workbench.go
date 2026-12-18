@@ -1,0 +1,128 @@
+package desktop
+
+import (
+	"earloop/internal/study"
+
+	"github.com/egoist/mygo/ui"
+)
+
+// workbenchPracticeActive reports whether the study page's right workbench is
+// open on the 练习 tab, giving dictation, shadowing and round completion a
+// full-height column beside the media stage.
+func (a *app) workbenchPracticeActive() bool {
+	if a.hideSidebar || a.item() == nil || !isEnglish(a.item().Episode) {
+		return false
+	}
+	return a.sidebarTab == tabPractice
+}
+
+// practicePane is the right-hand 练习 workbench (expanded state): mode switch at the
+// top, then a spacious card holding the method menu, underline dictation /
+// shadowing / round completion, and a bottom action bar that never fights the
+// video for vertical height.
+func (a *app) practicePane(c *ui.Context) {
+	mode := a.item().Session.Mode
+	roundEnd := a.practice.RoundEnd
+	finished := a.practiceFinished()
+
+	ui.Column(c.Key("workbench-practice")).FillWidth().Grow(1).MinHeight(0).Gap(space3).Padding(0, 0, space3, 0).Children(func() {
+		if isEnglish(a.item().Episode) {
+			ui.Row(c.Key("workbench-modes")).FillWidth().Shrink(0).Justify(ui.Center).Children(func() {
+				a.modeSwitch(c)
+			})
+		}
+
+		card := softCard(ui.Column(c.Key("workbench-task-card")).FillWidth().Grow(1).MinHeight(0).Padding(space4).Gap(space3).Radius(radiusCard))
+		card.Children(func() {
+			if !roundEnd && !finished {
+				ui.Row(c.Key("workbench-task-head")).FillWidth().Shrink(0).Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(space2).Children(func() {
+					a.practiceMethodMenu(c, groupedButton, 28)
+					if mode != study.Watch {
+						if button(c, "workbench-replay", "重听本句", "replay", secondaryButton).Height(28).Padding(0, space2).Disabled(a.player == nil || a.item().Session.Loop).Clicked() {
+							a.seek(a.index(), true)
+						}
+					} else if a.blindListeningActive() {
+						label := "查看原句"
+						if a.listening.BlindReveal {
+							label = "重新隐藏原句"
+						}
+						if button(c, "workbench-reveal", label, "eye", secondaryButton).Height(28).Padding(0, space2).Clicked() {
+							a.toggleBlindReveal()
+						}
+					}
+				})
+			}
+
+			ui.Scroll(c.Key("workbench-task-scroll")).FillWidth().Grow(1).MinHeight(0).Children(func() {
+				ui.Column(c.Key("workbench-task-body")).FillWidth().Padding(space2, 0, space2, 0).Gap(space3).AlignItems(ui.Center).Children(func() {
+					key := "workbench-view-" + string(mode)
+					if mode == study.Shadow && a.listening.ShadowMethod == shadowRepeat {
+						key += "-repeat"
+					}
+					switch {
+					case roundEnd:
+						key = "workbench-round-end"
+					case finished:
+						key = "workbench-finished"
+					}
+					ui.Column(c.Key(key)).FillWidth().AlignItems(ui.Center).Gap(space3).Transition(practiceSwap).Children(func() {
+						if roundEnd {
+							a.roundCompletion(c)
+							return
+						}
+						if finished {
+							a.practiceCompletion(c)
+							return
+						}
+						switch mode {
+						case study.Dictation:
+							a.dictationPrompt(c)
+							a.dictationFeedback(c)
+						case study.Shadow:
+							a.captionArea(c)
+							a.shadowPanel(c)
+						default:
+							a.listeningPrompt(c, func() { a.captionArea(c) })
+						}
+					})
+				})
+			})
+
+			if !roundEnd && !finished && mode == study.Dictation {
+				ui.Row(c.Key("dictation-actions")).FillWidth().Shrink(0).Wrap().Justify(ui.Center).Gap(space2).AlignItems(ui.Center).Padding(space2, 0, 0, 0).Children(func() {
+					a.dictationPrimary(c)
+					a.dictationSecondary(c)
+					a.studyReviewAction(c)
+				})
+			}
+		})
+	})
+}
+
+var modeDockSwap = ui.ElementTransition{
+	Animation: &ui.Smooth,
+	Enter:     &ui.Motion{Y: 14, Scale: 0.96},
+	Exit:      &ui.Motion{Y: 14, Scale: 0.96},
+}
+
+// floatingModeDock is the bottom capsule dock shown when the right workbench
+// is folded (immersive state) or on non-practice tabs: switching to 口语跟读 or 听写练习
+// opens the right workbench directly on 练习.
+func (a *app) floatingModeDock(c *ui.Context) {
+	if a.item() == nil || !isEnglish(a.item().Episode) || a.workbenchPracticeActive() {
+		return
+	}
+	dock := ui.Row(c.Key("floating-mode-dock")).Shrink(0).AlignSelf(ui.Center).Padding(space1+1, space2).Gap(space1).AlignItems(ui.Center).Radius(99).Background(surface).Transition(modeDockSwap)
+	if appDark {
+		dock.Border(1, line)
+	} else {
+		dock.Border(1, line).Shadow(0, 6, 20, 0, shadowOf(.08))
+	}
+	dock.Children(func() {
+		a.modeSwitch(c)
+		if a.item().Session.Mode == study.Watch {
+			groupDivider(c, "dock-sep")
+			a.practiceMethodMenu(c, groupedButton, 28)
+		}
+	})
+}

@@ -95,10 +95,18 @@ func (a *app) rowHasFocus(row showRow) bool {
 func (a *app) showRow(c *ui.Context, show library.Show, row showRow, now time.Time, columns int, entry listEntry, index int) {
 	switch row.kind {
 	case rowHead:
-		a.showHead(c, show)
+		if source.IsDouyinSpace(show.FeedURL) {
+			a.douyinShowHead(c, show)
+		} else {
+			a.showHead(c, show)
+		}
 	case rowCalendar:
 		a.monthCalendar(c, now)
 	case rowFilters:
+		if source.IsDouyinSpace(show.FeedURL) {
+			a.douyinFiltersBar(c, show)
+			return
+		}
 		if source.IsBilibiliSpace(show.FeedURL) {
 			a.biliTabs(c, show)
 		}
@@ -353,7 +361,11 @@ func (a *app) episodeRow(c *ui.Context, show library.Show, items []int, now time
 	}
 	ui.Row(c).FillWidth().Gap(space4).AlignItems(ui.Start).Padding(space3, 0, space3, 0).Children(func() {
 		for column, i := range items {
-			a.episodeCard(c, show, a.showItems[i], now, entry, row, column, columns)
+			if source.IsDouyinSpace(show.FeedURL) {
+				a.douyinEpisodeCard(c, show, a.showItems[i], entry, row, column, columns)
+			} else {
+				a.episodeCard(c, show, a.showItems[i], now, entry, row, column, columns)
+			}
 		}
 		// Short rows keep their cells as wide as the others.
 		for range columns - len(items) {

@@ -140,3 +140,55 @@ func TestStudyTaskBelowMediaScrollsAndPreservesDraft(t *testing.T) {
 		}
 	}
 }
+
+func TestDictationBackspaceDeletesContinuouslyAcrossSlots(t *testing.T) {
+	a := studyApp(t)
+	a.setMode(study.Dictation)
+	tt := ui.NewTester(a.view, 1280, 800)
+	studyClick(t, tt, "第 1 个词")
+	tt.Type("We can go")
+	tt.Frame()
+	if a.answer != "We can go" {
+		t.Fatalf("typed answer = %q, want %q", a.answer, "We can go")
+	}
+	// Backspace continuously across "go" -> "can" -> "We" without stopping at slot boundaries.
+	for range 12 {
+		tt.Key(0, ui.KeyBackspace)
+		tt.Frame()
+	}
+	if a.answer != "" {
+		t.Fatalf("after continuous backspace, answer = %q, want empty", a.answer)
+	}
+}
+
+func TestStudyWorkbenchAndFoldedCinemaLayout(t *testing.T) {
+	a := studyApp(t)
+	a.hideSidebar = true
+	tt := ui.NewTester(a.view, 1340, 900)
+	tt.Frame()
+
+	// Folded Watch state: floating bottom mode dock is visible.
+	for _, want := range []string{"观看聆听", "口语跟读", "听写练习", "带字幕听"} {
+		if !tt.HasText(want) {
+			t.Fatalf("folded cinema state missing %q", want)
+		}
+	}
+
+	// Clicking 听写练习 opens the right workbench on 练习 tab.
+	studyClick(t, tt, "听写练习")
+	tt.Frame()
+	if a.hideSidebar || a.sidebarTab != tabPractice {
+		t.Fatalf("expected right workbench on 练习 tab, got hideSidebar=%v tab=%d", a.hideSidebar, a.sidebarTab)
+	}
+	seek, ok := tt.Find("播放位置")
+	if !ok {
+		t.Fatal("missing seek bar")
+	}
+	slot, ok := tt.Find("第 1 个词")
+	if !ok {
+		t.Fatal("missing underline dictation slot in right workbench")
+	}
+	if slot.X <= seek.X+seek.W {
+		t.Fatalf("dictation slot (%+v) must sit in the right workbench beside seek bar (%+v)", slot, seek)
+	}
+}

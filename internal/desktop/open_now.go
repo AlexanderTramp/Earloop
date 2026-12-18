@@ -106,14 +106,14 @@ func (a *app) openingPage(c *ui.Context) {
 	o := a.opening
 	viewport, height := c.Size()
 	height -= studyHeaderInset(c) - studyTopInset
-	practiceColumn(c, min(pictureLaneWidth(height, stageRatio), studyAudioLaneWidth(viewport)), a.listClearance(c), space4, func() {
-		ui.Row(c.Key("opening-header")).FillWidth().Height(topBarHeight).Shrink(0).Gap(space3).AlignItems(ui.Center).DragWindow().Children(func() {
-			if a.withShortcut(backButton(c, "back", "返回"), scBack, "返回").Clicked() {
+	practiceColumn(c, min(pictureLaneWidth(height, stageRatio), studyAudioLaneWidth(viewport)), 0, a.listClearance(c), space4, func() {
+		ui.Row(c.Key("opening-header")).FillWidth().Height(topBarHeight).Shrink(0).Gap(space2 + 2).AlignItems(ui.Center).DragWindow().Children(func() {
+			if a.withShortcut(quietBackButton(c, "back", "返回"), scBack, "返回").Clicked() {
 				a.leaveStudy()
 			}
-			ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-				ui.Text(c, o.item.Title).FontSize(fontTitle).Bold().SingleLine().Tooltip(o.item.Title)
-				caption(c, o.show.Title).SingleLine()
+			ui.Row(c).Grow(1).MinWidth(0).Gap(space2 + 2).AlignItems(ui.Center).Children(func() {
+				ui.Text(c, o.item.Title).FontSize(fontTitle).Bold().SingleLine().Shrink(1).MinWidth(0).Tooltip(o.item.Title)
+				caption(c, o.show.Title).FontSize(fontBody).SingleLine().Shrink(0).MaxWidth(240)
 			})
 		})
 		ui.Column(c.Key("opening-body")).FillWidth().Shrink(0).Gap(space4).Children(func() {

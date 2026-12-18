@@ -125,3 +125,52 @@ func TestSidebarShowsTheWholeTitleOfASubscriptionOnHover(t *testing.T) {
 		t.Fatalf("hovering must show the full title in a tip (%d before, %d after)", before, count())
 	}
 }
+
+func TestSidebarExpandingBottomSubscriptionGroupScrollsIntoView(t *testing.T) {
+	a, _ := newProviderApp(t)
+	feeds := []struct {
+		url, title string
+	}{
+		{"https://feeds.bbci.co.uk/learningenglish/english/features/6-minute-english/rss", "BBC 6 Minute English"},
+		{"https://www.youtube.com/feeds/videos.xml?channel_id=UC1234567890", "YouTube Channel"},
+		{"https://space.bilibili.com/70432276", "Bilibili Creator"},
+		{"https://www.douyin.com/user/MS4wLjABAAAA_sidebar_test", "Ben叔学习笔记"},
+	}
+	for _, f := range feeds {
+		show, items := newShow(f.url, source.Feed{Title: f.title})
+		if _, err := a.store.SaveShow(show, items); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a.reloadShows()
+	// Start with all subscription groups collapsed, matching a tight window
+	// where the last group sits right above 设置.
+	a.prefs.CollapsedSubscriptions = ^uint16(0)
+	a.page = pageHome
+	tt := newTester(a, 1280, 720)
+	tt.Frame()
+
+	settingsEl, ok := tt.AccessByRole(ui.RoleButton, "设置")
+	if !ok {
+		t.Fatal("missing 设置 button")
+	}
+
+	if err := tt.Click("抖音  1"); err != nil {
+		t.Fatalf("click Douyin group: %v", err)
+	}
+	for range 20 {
+		tt.Advance(30 * time.Millisecond)
+		tt.Frame()
+	}
+
+	if a.revealSubGroup != 0 {
+		t.Fatalf("expected revealSubGroup to clear after animation settles, got %d", a.revealSubGroup)
+	}
+	showEl, ok := tt.AccessByRole(ui.RoleButton, "打开订阅 Ben叔学习笔记")
+	if !ok {
+		t.Fatal("expanded Douyin show must be present")
+	}
+	if showEl.Bounds.Y+showEl.Bounds.H > settingsEl.Bounds.Y {
+		t.Fatalf("expanded show bottom %.1f must be scrolled above 设置 top %.1f", showEl.Bounds.Y+showEl.Bounds.H, settingsEl.Bounds.Y)
+	}
+}

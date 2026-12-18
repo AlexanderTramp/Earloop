@@ -311,14 +311,13 @@ body { background: var(--paper); font-family: var(--serif); }
 .kicker { margin-bottom: .65rem; }
 main > section:not(#practice) { border-top: 1px solid var(--line); }
 @media (max-width: 700px) {
-  .manual { display: none; }
-  .brand { font-size: 1.3rem; }
-  .nav { font-size: .875rem; gap: .8rem; }
+  .brand { font-size: 1.25rem; }
+  .nav { font-size: .84rem; gap: .65rem; }
   .hero h1 { font-size: 8vw; }
   .hero-actions .btn { padding-inline: 1rem; }
   #appearance { width: 28px; }
 }
-@media (max-width: 360px) { .nav a:first-child { display: none; } }
+@media (max-width: 380px) { .nav a:first-child { display: none; } }
 
 #practice { padding-block-start: 0; }
 .preview {
@@ -588,8 +587,316 @@ h3 {
   }
 }
 
+[role="tabpanel"] {
+  opacity: 1;
+  translate: 0 0;
+  transition:
+    opacity 0.18s var(--ease),
+    translate 0.18s var(--ease);
+}
+
+@starting-style {
+  [role="tabpanel"]:not([hidden]) {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
 [role="tabpanel"][hidden] {
   display: none;
+}
+
+/* 首页分级练习真实微交互试玩区 */
+.try-stage {
+  margin-block-start: 1.5rem;
+  padding: clamp(1.25rem, 3vw, 1.75rem);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--line);
+  font-family: var(--font);
+}
+
+.try-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  padding-block-end: 1rem;
+  border-block-end: 1px solid var(--line);
+}
+
+.try-left {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.try-play {
+  display: grid;
+  place-items: center;
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  cursor: pointer;
+  flex: none;
+  transition: background-color 0.16s var(--ease), scale 0.16s var(--ease);
+}
+
+.try-play:hover {
+  background: color-mix(in oklab, var(--accent) 88%, black);
+}
+
+.try-play:active {
+  scale: 0.94;
+}
+
+.try-meta {
+  font-size: var(--text-small);
+  color: var(--muted);
+}
+
+.try-modes {
+  display: inline-flex;
+  flex-wrap: wrap;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--bg-soft);
+}
+
+.try-modes button {
+  min-block-size: 2rem;
+  padding: 0 0.85rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--text-small);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.16s var(--ease), color 0.16s var(--ease);
+}
+
+.try-modes button:hover {
+  color: var(--ink);
+}
+
+.try-modes button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.try-sentence {
+  padding-block: 1.5rem 0.5rem;
+  text-align: center;
+}
+
+.try-en {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: 0.35rem 0.18rem;
+  font-size: clamp(1.2rem, 1rem + 0.9vw, 1.55rem);
+  font-weight: 600;
+  line-height: 1.55;
+  color: var(--ink);
+}
+
+.try-word {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: 0.08em 0.32em;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition:
+    background-color 0.16s var(--ease),
+    color 0.16s var(--ease),
+    opacity 0.16s var(--ease);
+}
+
+.try-word:hover {
+  background: var(--bg-soft);
+}
+
+.try-word.is-key::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0.32em;
+  inset-block-end: 0.06em;
+  block-size: 2px;
+  border-radius: 2px;
+  background: color-mix(in oklab, var(--accent) 45%, transparent);
+}
+
+.try-word.is-active {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.try-word.is-active::after {
+  opacity: 0;
+}
+
+.try-word.is-read {
+  color: var(--ink);
+}
+
+.try-word.is-upcoming {
+  opacity: 0.48;
+}
+
+.try-word.is-masked {
+  color: transparent;
+  background: var(--bg-soft);
+  user-select: none;
+}
+
+.try-word.is-masked::after {
+  opacity: 0;
+}
+
+.try-word.is-masked:hover {
+  background: color-mix(in oklab, var(--accent) 12%, var(--bg-soft));
+}
+
+.try-word.is-saved {
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent) 45%, transparent);
+}
+
+.try-zh {
+  min-block-size: 1.75em;
+  margin-block-start: 0.55rem;
+  color: var(--muted);
+  font-size: var(--text-small);
+  transition: opacity 0.18s var(--ease);
+}
+
+.try-zh.is-hidden {
+  opacity: 0;
+  user-select: none;
+}
+
+.try-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem 1rem;
+  margin-block-start: 1rem;
+}
+
+.try-reveal {
+  min-block-size: 2.15rem;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--bg-soft);
+  color: var(--ink);
+  font-size: var(--text-small);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.16s var(--ease);
+}
+
+.try-reveal:hover {
+  background: color-mix(in oklab, var(--accent) 14%, var(--bg-soft));
+}
+
+.try-reveal[hidden] {
+  display: none;
+}
+
+.try-hint {
+  font-size: var(--text-small);
+  color: var(--muted);
+}
+
+/* 点词即查离线词卡 */
+.try-card {
+  display: grid;
+  gap: 0.4rem;
+  max-inline-size: 28rem;
+  margin: 1rem auto 0;
+  padding: 0.95rem 1.1rem;
+  border-radius: var(--radius-inner);
+  background: var(--bg-soft);
+  box-shadow: 0 0 0 1px var(--line);
+  text-align: start;
+  opacity: 1;
+  translate: 0 0;
+  transition:
+    opacity 0.16s var(--ease),
+    translate 0.16s var(--ease);
+}
+
+@starting-style {
+  .try-card:not([hidden]) {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+.try-card[hidden] {
+  display: none;
+}
+
+.try-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.try-card-word {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.try-card-word strong {
+  font-size: 1.05rem;
+  color: var(--ink);
+}
+
+.try-card-word span {
+  font-size: var(--text-small);
+  color: var(--muted);
+}
+
+.try-card-def {
+  font-size: var(--text-small);
+  color: var(--ink);
+}
+
+.try-card-save {
+  min-block-size: 1.85rem;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--line);
+  color: var(--ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  flex: none;
+  transition: background-color 0.16s var(--ease), color 0.16s var(--ease);
+}
+
+.try-card-save[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: none;
 }
 
 .prose {

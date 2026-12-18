@@ -47,6 +47,22 @@ func backButton(c *ui.Context, key, destination string) ui.Element {
 	return b
 }
 
+// quietBackButton is the unobtrusive 28×28 back button for the study top bar:
+// transparent at rest with a subtle well fill on hover.
+func quietBackButton(c *ui.Context, key, destination string) ui.Element {
+	tone := onCanvas()
+	b := ui.ButtonBase(c.Key(key)).Label(destination).Size(28, 28).Radius(radiusControl).TextColor(tone.rest).Shrink(0).Transition(colorTransition)
+	if b.Hovered() {
+		b.Background(tone.hoverFill).TextColor(tone.hover)
+	}
+	if b.Pressed() {
+		b.Background(pressed).TextColor(ink)
+	}
+	b.Tooltip(destination)
+	b.Children(func() { icon(c, "back", 16) })
+	return b
+}
+
 // buttonAnswer is what a button says for a moment after its action: the label
 // it shows, and when that was first drawn.
 type buttonAnswer struct {

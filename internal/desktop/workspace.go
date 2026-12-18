@@ -73,16 +73,13 @@ func (a *app) windowBody(c *ui.Context) {
 				page.Padding(0, space5, space5, space5).Gap(space4)
 			}
 			if a.pageSwapped {
-				page.Transition(practiceSwap)
+				page.Transition(studyPageSwap)
 			}
 			page.Children(func() {
 				if !bleed {
 					mainTopBand(c, space4)
 				}
 				a.content(c)
-				if bleed {
-					studyDragBand(c)
-				}
 			})
 		})
 	})
@@ -90,6 +87,12 @@ func (a *app) windowBody(c *ui.Context) {
 		return
 	}
 	a.playerBar(c)
+}
+
+var studyPageSwap = ui.ElementTransition{
+	Animation: &ui.Smooth,
+	Enter:     &ui.Motion{Y: 16},
+	Exit:      &ui.Motion{Y: 10},
 }
 
 // pageSwapKey names the box the main area is built in: the study page has one
@@ -153,6 +156,15 @@ func (a *app) setMode(mode study.Mode) {
 	}
 	item.Session.Mode = mode
 	a.practice.Finished = false
+	if mode == study.Dictation || mode == study.Shadow {
+		if a.hideSidebar {
+			a.workbenchOpenSeq++
+		}
+		a.hideSidebar = false
+		a.sidebarTab = tabPractice
+	} else if mode == study.Watch && a.sidebarTab == tabPractice && !a.practice.RoundEnd {
+		a.sidebarTab = tabSentences
+	}
 	// The sentence the mode practises may be a different one, so is its draft.
 	a.loadDraft()
 	a.grade = nil

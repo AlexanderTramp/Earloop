@@ -21,6 +21,7 @@ const (
 	subtitleLocalFile  = "本地字幕文件"
 	subtitleEmbedded   = "视频内嵌字幕"
 	subtitleChosen     = "手动选择的字幕"
+	subtitleHardOCR    = "画面硬字幕"
 	subtitleTranscript = "自动转写"
 )
 
@@ -34,6 +35,12 @@ type subtitles struct {
 	// pending is set when data is only the start of a transcript that speech
 	// recognition goes on writing.
 	pending *study.Pending
+	// translations maps English subtitle text to pre-extracted Chinese lines
+	// (e.g. from bilingual burned-in subtitles).
+	translations map[string]string
+	// highlights maps English subtitle text to color-emphasized words/phrases
+	// detected from burned-in video subtitles.
+	highlights map[string][]string
 }
 
 // ensureTool returns the path of a helper program or model, downloading it
@@ -49,6 +56,10 @@ func (a *app) ensureToolMode(ctx context.Context, report func(string), name stri
 		label = "视频下载组件"
 	case tools.Bun:
 		label = "视频下载所需的脚本引擎"
+	case tools.RapidOCR:
+		label = "画面字幕识别组件"
+	case tools.RapidOCRDet, tools.RapidOCRRec, tools.RapidOCRCls, tools.RapidOCRKeys:
+		label = "画面字幕识别模型"
 	}
 	if id, ok := strings.CutPrefix(name, "model:"); ok {
 		label = "语音识别模型 " + id
@@ -354,12 +365,34 @@ func (a *app) fetchVideo(ctx context.Context, report func(string), video source.
 			return study.Episode{}, err
 		}
 		found = subtitles{data: data, origin: subtitleOfficial}
-	} else if found, err = a.findSubtitles(ctx, report, downloaded.MediaPath, downloaded.Title, transcribe.Auto, allowDialog); err != nil {
+	} else if video.IsDouyin() {
+		// Layer 2: extract burned-in subtitles via cross-platform RapidOCR.
+		if hard, ocrErr := a.extractHardSubtitles(ctx, report, downloaded.MediaPath); ocrErr == nil {
+			found = hard
+		} else if ctx.Err() != nil {
+			return study.Episode{}, ctx.Err()
+		} else {
+			// Layer 3: fall back to English Whisper transcription.
+			if found, err = a.findSubtitles(ctx, report, downloaded.MediaPath, downloaded.Title, videoTranscribeLanguage(video), allowDialog); err != nil {
+				return study.Episode{}, err
+			}
+		}
+	} else if found, err = a.findSubtitles(ctx, report, downloaded.MediaPath, downloaded.Title, videoTranscribeLanguage(video), allowDialog); err != nil {
 		return study.Episode{}, err
 	}
 	ep, err = a.episodeWith(downloaded.MediaPath, downloaded.Title, video.Origin, found)
 	ep.SourceURL = video.PageURL
 	return ep, err
+}
+
+// videoTranscribeLanguage picks the default Whisper language for a video
+// download. Douyin English clips commonly open with a short Chinese intro that
+// steers auto-detection into Chinese mode and drops the English dialogue.
+func videoTranscribeLanguage(video source.Video) string {
+	if video.IsDouyin() {
+		return "en"
+	}
+	return transcribe.Auto
 }
 
 // downloadVideo saves a video and its official subtitles with yt-dlp.
@@ -405,6 +438,15 @@ func (a *app) download(ctx context.Context, report func(string), video source.Vi
 		ctx, stop = a.bili.job(ctx)
 		defer stop()
 	}
+	if video.IsDouyin() {
+		if a.douyin == nil {
+			return result, source.ErrDouyinLogin
+		}
+		var stop func()
+		ctx, stop = a.douyin.job(ctx)
+		defer stop()
+		return a.douyinDownloadViaWebView(ctx, report, video)
+	}
 	if video.IsYouTube() {
 		finish, err := a.beginYouTubeRequest(ctx, report)
 		if err != nil {
@@ -437,6 +479,14 @@ func (a *app) download(ctx context.Context, report func(string), video source.Vi
 	if video.IsBilibili() {
 		var cleanup func()
 		login, cleanup, err = a.biliCredentials(ctx, report)
+		if err != nil {
+			return result, err
+		}
+		defer cleanup()
+	}
+	if video.IsDouyin() {
+		var cleanup func()
+		login, cleanup, err = a.douyinCredentials(ctx, report)
 		if err != nil {
 			return result, err
 		}
@@ -486,11 +536,21 @@ func (a *app) episodeWith(media, title, origin string, found subtitles) (study.E
 			return study.Episode{}, err
 		}
 	}
-	if !found.recognized {
+	if !found.recognized && found.origin != subtitleHardOCR {
 		group, versionKey := subtitleGrouping(origin, found.origin)
 		if grouped := group(ep.Segments); len(grouped) != len(ep.Segments) {
 			ep.Segments = grouped
 			ep.TranscriptVersion = study.Digest([]byte(versionKey + ep.TranscriptVersion))
+		}
+	}
+	if len(found.translations) > 0 || len(found.highlights) > 0 {
+		for i := range ep.Segments {
+			if zh := found.translations[ep.Segments[i].Text]; zh != "" {
+				ep.Segments[i].Translation = zh
+			}
+			if hl := found.highlights[ep.Segments[i].Text]; len(hl) > 0 {
+				ep.Segments[i].Highlights = hl
+			}
 		}
 	}
 	if title != "" {

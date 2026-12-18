@@ -76,22 +76,24 @@ func (a *app) toolSettings(c *ui.Context) {
 		a.toolRow(c, tools.FFmpeg, "ffmpeg")
 		a.toolRow(c, tools.CrispASR, "语音识别引擎")
 		a.toolRow(c, "model:"+a.prefs.Model, "识别模型")
+		if _, ok := a.toolbox().Assets[tools.RapidOCR]; ok {
+			a.toolRow(c, tools.RapidOCR, "画面字幕识别")
+		}
 	})
 	settingsSection(c, "YouTube 登录状态", func() {
 		signedIn := a.youtube != nil && a.youtube.signedIn
-		status, label := "尚未登录", "在应用内登录 YouTube"
+		status := "尚未登录"
 		if signedIn {
-			status, label = "已登录", "重新登录"
+			status = "已登录"
 		}
 		settingRow(c, status, "", func() {
-			ui.Row(c).Gap(space2).Children(func() {
-				if signedIn && button(c, "youtube-sign-out", "退出登录", "", secondaryButton).Clicked() {
+			if signedIn {
+				if button(c, "youtube-sign-out", "退出登录", "", secondaryButton).Clicked() {
 					a.signOutYouTube()
 				}
-				if button(c, "youtube-sign-in", label, "", primaryButton).Clicked() {
-					a.openYouTubeSignIn()
-				}
-			})
+			} else if button(c, "youtube-sign-in", "在应用内登录 YouTube", "", primaryButton).Clicked() {
+				a.openYouTubeSignIn()
+			}
 		})
 		settingRow(c, "请求暂停", "", func() {
 			if button(c, "youtube-retry-now", "提前解除暂停", "refresh", secondaryButton).Clicked() {
@@ -115,6 +117,7 @@ func (a *app) toolSettings(c *ui.Context) {
 		})
 	})
 	a.biliSettings(c)
+	a.douyinSettings(c)
 }
 
 // toolRow shows whether one tool is ready and offers to install or update it.

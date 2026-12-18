@@ -15,6 +15,7 @@ func (a *app) importPage(c *ui.Context) {
 			a.importSearchField(c)
 			a.importSearchResults(c)
 			a.importLinkField(c)
+			a.douyinImportPreview(c)
 		})
 		settingsSection(c, "从文件导入", func() {
 			settingRow(c, "本地文件、字幕和文档", "", func() {

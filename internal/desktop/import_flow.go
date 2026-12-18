@@ -83,6 +83,12 @@ type outcome struct {
 	// documentImport carries parsed documents and any prepared media from the
 	// same selection; they wait for confirmation in the preview.
 	documentImport *documentImportPayload
+	// douyinDraft holds a parsed single Douyin video waiting for confirmation
+	// on the Add Material page so the learner can opt into subscribing to its creator.
+	douyinDraft *douyinImportDraft
+	// studyAfter immediately opens and downloads a subscription item once its
+	// show has been saved (used when subscribing to a Douyin creator from a single video link).
+	studyAfter *studyAfterImport
 }
 
 // runImport runs work on a goroutine and applies its outcome on the UI thread.
@@ -141,7 +147,9 @@ func (a *app) refreshOpenShowItems(imported []importedEpisode) {
 		return
 	}
 	for _, ep := range imported {
-		if _, bili := source.BilibiliVideo(ep.episode.SourceURL); bili || ep.showID == a.showID {
+		_, bili := source.BilibiliVideo(ep.episode.SourceURL)
+		_, douyin := source.DouyinVideo(ep.episode.SourceURL)
+		if bili || douyin || ep.showID == a.showID {
 			a.reloadShowItems()
 			return
 		}
@@ -153,6 +161,10 @@ func (a *app) refreshOpenShowItems(imported []importedEpisode) {
 func (a *app) applyOutcome(out outcome) {
 	if out.documentImport != nil {
 		a.applyDocumentImportPayload(out.documentImport)
+		return
+	}
+	if out.douyinDraft != nil {
+		a.douyinDraft = out.douyinDraft
 		return
 	}
 	// The UI thread builds no frames while this runs, so its length is logged,
@@ -231,7 +243,9 @@ func (a *app) applyOutcome(out outcome) {
 				return
 			}
 		}
-		if _, ok := source.BilibiliVideo(imported.episode.SourceURL); ok {
+		_, isBili := source.BilibiliVideo(imported.episode.SourceURL)
+		_, isDouyin := source.DouyinVideo(imported.episode.SourceURL)
+		if isBili || isDouyin {
 			if err := a.store.MarkVideoImported(imported.episode.SourceURL, imported.episode.ID); err != nil {
 				a.reportError(err.Error())
 				return
@@ -312,7 +326,15 @@ func (a *app) applyOutcome(out outcome) {
 		}
 		mark("picture_queued")
 	}
-	if lastEpisode == "" && len(out.shows) > 0 && !out.stay {
+	if out.studyAfter != nil && !out.stay {
+		a.openShow(out.studyAfter.show.ID)
+		if idx := a.libraryIndexOf(out.studyAfter.item); idx >= 0 {
+			a.selectEpisode(idx)
+			a.showStudy()
+		} else {
+			a.studyNow(out.studyAfter.show, out.studyAfter.item)
+		}
+	} else if lastEpisode == "" && len(out.shows) > 0 && !out.stay {
 		a.page = pageShows
 		a.showID = ""
 		if len(out.shows) == 1 {
@@ -416,6 +438,7 @@ func (a *app) importLink() {
 		a.reportError("请先粘贴链接或 RSS 地址。")
 		return
 	}
+	a.douyinDraft = nil
 	a.runImport("正在识别链接…", func(ctx context.Context, report func(string)) (outcome, error) {
 		return a.workLink(ctx, report, input)
 	})
@@ -679,6 +702,8 @@ func (a *app) workLink(ctx context.Context, report func(string), input string) (
 			}
 		}
 		return a.workAudio(ctx, report, resolved)
+	case source.KindDouyin:
+		return outcome{douyinDraft: newDouyinImportDraft(input, resolved)}, nil
 	default:
 		video := resolved.Video()
 		ep, err := a.fetchVideo(ctx, report, video, true)
@@ -760,7 +785,7 @@ func (a *app) workShowItem(ctx context.Context, report func(string), show librar
 	if video, ok := source.VideoOf(item.AudioURL); ok {
 		ep, err = a.fetchVideo(ctx, report, video, false)
 		picture = pictureOwed(ep, video)
-		if err != nil && !video.IsYouTube() && !video.IsBilibili() && ctx.Err() == nil {
+		if err != nil && !video.IsYouTube() && !video.IsBilibili() && !video.IsDouyin() && ctx.Err() == nil {
 			// A page of a publisher's own site may have no video, only audio.
 			videoErr := err
 			ep, rest, err = a.fetchPodcastEpisode(ctx, report, show, item)

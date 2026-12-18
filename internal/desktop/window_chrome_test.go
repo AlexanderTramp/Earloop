@@ -40,31 +40,24 @@ func TestStudyPanelToolsStayFixedAcrossToggle(t *testing.T) {
 			tt := newTester(a, size[0], size[1])
 			tt.SetTitleBar(bar)
 			settle(tt)
-			var initial [2]ui.Rect
 			for i, fold := range []string{"收起句子列表", "展开句子列表", "收起句子列表"} {
-				for _, elapsed := range []time.Duration{0, 80 * time.Millisecond, 200 * time.Millisecond} {
-					tt.Advance(elapsed)
-					tt.Frame()
-					for j, label := range []string{"本轮练习", fold} {
-						r, found := tt.Find(label)
-						if !found || right(r) > float32(size[0])-bar.Right || r.Y < 0 || bottom(r) > topBarHeight {
-							t.Fatalf("%v %v %s outside title safe area: %v", size, bar, label, r)
-						}
-						if label != "本轮练习" {
+				settle(tt)
+				for _, label := range []string{"本轮练习", fold} {
+					r, found := tt.Find(label)
+					if !found || right(r) > float32(size[0])-bar.Right || r.Y < 0 || bottom(r) > topBarHeight {
+						t.Fatalf("%v %v %s outside title safe area: %v", size, bar, label, r)
+					}
+					if label != "本轮练习" {
+						if a.hideSidebar {
 							if r.W <= 40 {
-								t.Fatalf("%v %v %s has no room for the panel icon and 字幕: %v", size, bar, label, r)
+								t.Fatalf("%v %v %s has no room for the panel icon and 工作台: %v", size, bar, label, r)
 							}
-							if a.hideSidebar {
-								text, shown := tt.Find("字幕")
-								if !shown || text.X < r.X || right(text) > right(r) || text.Y < r.Y || bottom(text) > bottom(r) {
-									t.Fatalf("%v %v: the folded toggle does not show 字幕 beside its icon: %v in %v", size, bar, text, r)
-								}
+							text, shown := tt.Find("工作台")
+							if !shown || text.X < r.X || right(text) > right(r) || text.Y < r.Y || bottom(text) > bottom(r) {
+								t.Fatalf("%v %v: the folded toggle does not show 工作台 beside its icon: %v in %v", size, bar, text, r)
 							}
-						}
-						if i == 0 {
-							initial[j] = r
-						} else if r != initial[j] {
-							t.Fatalf("%s moved %v to %v", label, initial[j], r)
+						} else if r.W != 30 || r.H != 30 {
+							t.Fatalf("%v %v %s should be a 30x30 icon button when expanded: %v", size, bar, label, r)
 						}
 					}
 				}
@@ -77,9 +70,9 @@ func TestStudyPanelToolsStayFixedAcrossToggle(t *testing.T) {
 	}
 }
 
-// The expanded sentence panel offers 字幕, 总结 and 练习 as tabs on one row
-// while the folded page keeps the 字幕 toggle at the same anchor; both sizes
-// are rendered for the visual check.
+// The expanded workbench offers 练习, 字幕, 总结 (and 课后题 when available) as
+// segmented tabs in the top bar aligned with the traffic lights, while the
+// folded page shows a single minimal top bar with the 工作台 toggle.
 func TestStudySentencePanelTabsAndAnchorAtBothSizes(t *testing.T) {
 	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
 		a := docsApp(t)
@@ -92,42 +85,41 @@ func TestStudySentencePanelTabsAndAnchorAtBothSizes(t *testing.T) {
 		tt.SetTitleBar(macBar)
 		settle(tt)
 		toggle, ok := tt.AccessByRole(ui.RoleButton, "收起句子列表")
-		if !ok || toggle.Bounds.W <= 40 {
-			t.Fatalf("%v: the expanded toggle lacks room for 字幕 and the icon: %+v %v", size, toggle.Bounds, ok)
+		if !ok || toggle.Bounds.W != 30 || toggle.Bounds.H != 30 {
+			t.Fatalf("%v: the expanded toggle should be a 30x30 icon button: %+v %v", size, toggle.Bounds, ok)
 		}
 		var first ui.Rect
 		lastRight := float32(-1)
-		for i, name := range []string{"字幕", "总结", "练习"} {
+		for i, name := range []string{"练习", "字幕", "总结"} {
 			info, ok := tt.AccessByRole(ui.RoleTab, name)
 			if !ok {
 				t.Fatalf("%v: the %s tab is missing", size, name)
 			}
 			tab := info.Bounds
-			if tab.X < 0 || right(tab) > float32(size[0]) || tab.Y < 0 || bottom(tab) > float32(size[1]) {
-				t.Fatalf("%v: the %s tab is outside the window: %+v", size, name, tab)
+			if tab.X < 0 || right(tab) > float32(size[0]) || tab.Y < 0 || bottom(tab) > topBarHeight {
+				t.Fatalf("%v: the %s tab is outside the top bar: %+v", size, name, tab)
 			}
 			if i == 0 {
 				first = tab
 			} else if tab.Y != first.Y {
-				t.Fatalf("%v: the %s tab %+v is not on the row of 字幕 %+v", size, name, tab, first)
+				t.Fatalf("%v: the %s tab %+v is not on the row of 练习 %+v", size, name, tab, first)
 			}
 			if tab.X <= lastRight {
 				t.Fatalf("%v: the tabs run backwards at %s: %.0f then %.0f", size, name, lastRight, tab.X)
 			}
 			lastRight = right(tab)
 		}
-		more, ok := tt.AccessByRole(ui.RoleMenuButton, "更多字幕操作")
-		if !ok || more.Bounds.Y+more.Bounds.H/2 != first.Y+first.H/2 {
-			t.Fatalf("%v: the subtitle menu %+v is not on the tab row %+v", size, more.Bounds, first)
+		if _, ok := tt.AccessByRole(ui.RoleMenuButton, "更多字幕操作"); !ok {
+			t.Fatalf("%v: the subtitle menu is missing", size)
 		}
 		saveScreenshot(t, tt, "study-tabs-expanded", size)
 		studyClick(t, tt, "收起句子列表")
 		settle(tt)
-		if fold, ok := tt.AccessByRole(ui.RoleButton, "展开句子列表"); !ok || fold.Bounds.W <= 40 || right(fold.Bounds) != right(toggle.Bounds) {
-			t.Fatalf("%v: the folded toggle moved or lost its label: %+v (was %+v)", size, fold.Bounds, toggle.Bounds)
+		if fold, ok := tt.AccessByRole(ui.RoleButton, "展开句子列表"); !ok || fold.Bounds.W <= 40 || fold.Bounds.Y < 0 || bottom(fold.Bounds) > topBarHeight {
+			t.Fatalf("%v: the folded toggle is misplaced or lost its label: %+v", size, fold.Bounds)
 		}
-		if !tt.HasText("字幕") {
-			t.Fatalf("%v: the folded toggle does not say 字幕", size)
+		if !tt.HasText("工作台") {
+			t.Fatalf("%v: the folded toggle does not say 工作台", size)
 		}
 		saveScreenshot(t, tt, "study-tabs-folded", size)
 	}

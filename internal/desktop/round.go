@@ -339,10 +339,9 @@ func (a *app) roundRange() string {
 	return fmt.Sprintf("全篇第 %d 句 · 本轮第 %d–%d 句", span.cur+1, span.first+1, span.last+1)
 }
 
-// roundMenu is the menu at the head of the study page's sentence list: it starts a round of 5 or 10
-// sentences, and while one is on it keeps the learner's place in it in view,
-// says where that lies in the episode and ends the round. A finished round
-// has its own page, which offers what comes next, so the menu only says so.
+// roundMenu is the compact gray pill menu at the head of the right workbench
+// (or in the folded top bar for audio-only media): it starts a round of 5 or 10
+// sentences, keeps the learner's place in view, and ends the round.
 func (a *app) roundMenu(c *ui.Context) {
 	units := a.sentenceUnits()
 	if len(units) == 0 {
@@ -350,7 +349,21 @@ func (a *app) roundMenu(c *ui.Context) {
 	}
 	status := a.roundStatus()
 	chip := a.roundChip()
-	b := titleMenuButton(c, "round-menu", chip, "")
+	b := ui.ButtonBase(c.Key("round-menu")).Label(chip).Height(28).Padding(0, space2+2).Gap(space1 + 2).Radius(radiusControl).Background(well).TextColor(ink).Shrink(0).Transition(colorTransition)
+	if b.Hovered() {
+		b.Background(pressed)
+	}
+	if b.Pressed() {
+		b.Background(mix(pressed, ink, .08))
+	}
+	b.Children(func() {
+		ui.Text(c, chip).FontSize(fontSmall).SingleLine()
+		ui.Icon(c, icons["chevron-down"]).Size(13, 13).TextColor(muted)
+	})
+	a.attachRoundMenu(b, status)
+}
+
+func (a *app) attachRoundMenu(b ui.Element, status string) {
 	if status != "" {
 		b.Label(status).Tooltip(status)
 	}
@@ -409,21 +422,28 @@ func (a *app) roundNextOf(r *study.Round, span roundSpan) roundNext {
 
 // completionCard keeps the same finish state in practice and review.
 func completionCard(c *ui.Context, body func()) {
-	card := ui.Column(c.Key("round-complete")).FillWidth().MaxWidth(560).Padding(space5).Gap(space3).AlignItems(ui.Center).Radius(radiusCard).Background(canvas)
-	if branded {
-		card.Background(accentSoft).Border(1, withAlpha(accent, .3))
+	card := ui.Column(c.Key("round-complete")).FillWidth().MaxWidth(520).AlignSelf(ui.Center).Padding(space4, space5).Gap(space2).AlignItems(ui.Center).Radius(radiusCard)
+	switch {
+	case branded && appDark:
+		card.Background(accentSoft).Border(1, withAlpha(accent, .28))
+	case branded:
+		card.Background(accentSoft).Shadow(0, 1, 2, 0, shadowOf(.05)).Shadow(0, 8, 24, 0, shadowOf(.05))
+	default:
+		softCard(card)
 	}
 	card.Children(func() {
-		ui.Box(c.Key("round-badge")).Size(48, 48).Radius(24).Background(accent).Center().Children(func() {
-			ui.Icon(c, icons["check"]).Size(24, 24).TextColor(onAccent)
+		ui.Row(c.Key("round-complete-head")).Gap(space2).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
+			ui.Box(c.Key("round-badge")).Size(28, 28).Radius(14).Background(accent).Center().Children(func() {
+				ui.Icon(c, icons["check"]).Size(16, 16).TextColor(onAccent)
+			})
+			ui.Text(c, "本轮完成").FontSize(fontHeading).Bold().SingleLine()
 		})
-		ui.Text(c, "本轮完成").FillWidth().FontSize(fontDisplay).Bold().TextAlign(ui.Center)
 		body()
 	})
 }
 
 func completionActions(c *ui.Context, actions func()) {
-	ui.Row(c.Key("round-completion-actions")).FillWidth().Wrap().Gap(space3).Justify(ui.Center).AlignItems(ui.Center).Children(actions)
+	ui.Row(c.Key("round-completion-actions")).FillWidth().Margin(space1, 0, 0, 0).Wrap().Gap(space2).Justify(ui.Center).AlignItems(ui.Center).Children(actions)
 }
 
 // roundCompletion is the task area when a round is done: what it came to,
@@ -438,7 +458,7 @@ func (a *app) roundCompletion(c *ui.Context) {
 	}
 	_, span, ok := a.roundSpanOf(r)
 	completionCard(c, func() {
-		ui.Text(c, r.Summary().Text(r.Size)).FillWidth().FontSize(fontTitle).TextAlign(ui.Center)
+		ui.Text(c, r.Summary().Text(r.Size)).FillWidth().FontSize(fontBody).TextAlign(ui.Center)
 		if !ok {
 			return
 		}
@@ -447,15 +467,15 @@ func (a *app) roundCompletion(c *ui.Context) {
 		caption(c, fmt.Sprintf("本轮第 %d–%d 句 · %s", span.first+1, span.last+1, next.line)).FillWidth().TextAlign(ui.Center)
 		completionActions(c, func() {
 			if next.begin {
-				if button(c, "round-again", next.action, "play", primaryButton).MinWidth(128).Height(heightLarge).FontSize(fontTitle).Disabled(!a.mediaReady()).Clicked() {
+				if button(c, "round-again", next.action, "play", primaryButton).MinWidth(120).Height(heightLarge).FontSize(fontBody).Disabled(!a.mediaReady()).Clicked() {
 					a.beginRound(a.roundSize(), true)
 				}
-				if button(c, "round-finish", "自由练习", "", secondaryButton).MinWidth(128).Height(heightLarge).FontSize(fontTitle).Clicked() {
+				if button(c, "round-finish", "自由练习", "", secondaryButton).MinWidth(104).Height(heightLarge).FontSize(fontBody).Clicked() {
 					a.endRound()
 				}
 				return
 			}
-			if button(c, "round-finish", next.action, "play", primaryButton).MinWidth(128).Height(heightLarge).FontSize(fontTitle).Clicked() {
+			if button(c, "round-finish", next.action, "play", primaryButton).MinWidth(120).Height(heightLarge).FontSize(fontBody).Clicked() {
 				a.endRound()
 			}
 		})

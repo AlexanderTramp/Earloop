@@ -83,8 +83,8 @@ func TestDiagWhitelistDropsPrivateText(t *testing.T) {
 	now := time.Date(2026, 12, 16, 9, 42, 17, 0, time.Local)
 	a := diagTestApp(t, &now)
 
-	id := a.diagStart("play", "/Users/momo/private/title.mp4?token=secret")
-	a.diagStep(id, "读取 /Users/momo/private/a.srt", "failed", "bad code with spaces", "/etc/passwd", "../parent")
+	id := a.diagStart("play", "/Users/alice/private/title.mp4?token=secret")
+	a.diagStep(id, "读取 /Users/alice/private/a.srt", "failed", "bad code with spaces", "/etc/passwd", "../parent")
 	op := a.diagHistory()[0]
 	if op.Kind != "play" || op.Source != "其他" || op.Stage != "未知" || op.Dependency != "" || op.Code != "" || op.Parent != "" {
 		t.Fatalf("private text survived whitelist: %+v", op)

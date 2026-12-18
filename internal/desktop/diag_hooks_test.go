@@ -209,7 +209,7 @@ func TestDiagSharedComponentDependencyMapping(t *testing.T) {
 }
 
 func TestDiagErrorCodeDoesNotKeepRawError(t *testing.T) {
-	raw := errors.New("open /Users/momo/private/file.mp3: permission denied")
+	raw := errors.New("open /Users/alice/private/file.mp3: permission denied")
 	code, dep := diagHookErrorCode(raw)
 	if code != diagHookCodeDlDisk || dep != diagHookDepDisk {
 		t.Fatalf("code = %q dep = %q", code, dep)

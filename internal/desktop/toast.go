@@ -90,10 +90,18 @@ type toastAction struct {
 // names, or for a browser access guide the system pane.
 func (a *app) toastActions(c *ui.Context, text string) []toastAction {
 	if tab, name, ok := settingsLink(text); ok {
-		return []toastAction{{"toast-open-settings", "前往" + name, func() {
+		var acts []toastAction
+		if strings.Contains(text, "抖音登录状态") {
+			acts = append(acts, toastAction{"toast-douyin-sign-in", "在应用内登录抖音", func() {
+				a.err, a.notice, a.noticeShown = "", "", ""
+				a.openDouyinLogin()
+			}})
+		}
+		acts = append(acts, toastAction{"toast-open-settings", "前往" + name, func() {
 			a.err, a.notice, a.noticeShown = "", "", ""
 			a.openSettings(tab)
-		}}}
+		}})
+		return acts
 	}
 	if _, ok := source.BrowserAccessSettingsURL(text); ok {
 		// The steps stay on the card while the learner is in System Settings.

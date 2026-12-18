@@ -32,6 +32,7 @@ type app struct {
 	components      componentSetup
 	youtube         *youtubeLogin
 	bili            *biliLogin
+	douyin          *douyinLogin
 	youtubeRequests youtubeRequests
 	// media says whether the open episode's media file can be played.
 	media mediaState
@@ -160,6 +161,7 @@ type app struct {
 	practice          practiceState
 	segmentation      segmentationState
 	retr              retranscribeState
+	segEdit           sentenceEditState
 	settingsTab       settingsTab
 	dataDir           string
 	// configBase is the user's config directory, where the choice of the data
@@ -177,6 +179,7 @@ type app struct {
 	searchResults            []source.SearchResult
 	searching, searched      bool
 	importURL, importStatus  string
+	douyinDraft              *douyinImportDraft
 	importCancel             context.CancelFunc
 	shows                    []library.Show // the learner's subscriptions
 	course                   library.Show   // the built-in 新概念英语, empty until stored
@@ -214,6 +217,7 @@ type app struct {
 	followed           string // segment the sentence list last scrolled to
 	forceFollow        bool   // the next frame scrolls to the current sentence
 	hideSidebar        bool
+	workbenchOpenSeq   uint64
 	// studySidebarOpen says that the learner unfolded the sidebar on the study
 	// page, which otherwise shows the rail; opening the study page resets it.
 	studySidebarOpen bool
@@ -233,6 +237,8 @@ type app struct {
 	sidePanel              sidePanelState
 	wave                   appearanceWave
 	subscriptionsCollapsed bool
+	revealSubscriptions    bool // scroll expanded subscription list into view
+	revealSubGroup         uint16 // bit of a subscription group just expanded, cleared once visible
 	studyFrom              page // the page the study page was opened from
 	sidebarTab             int
 	prov                   providerState
@@ -285,6 +291,18 @@ func Run(dataDir, media, subtitle string) (runErr error) {
 	a.resolver.BiliCookie = a.bili.cookieHeader
 	a.resolver.BiliCache = a.cachedBiliFeed
 	a.resolver.BiliTool = func(ctx context.Context) (string, error) { return a.ensureTool(ctx, func(string) {}, tools.YtDlp) }
+	a.douyin = newDouyinLogin()
+	a.resolver.DouyinCookie = a.douyin.cookieHeader
+	a.resolver.DouyinTool = a.resolver.BiliTool
+	a.resolver.DouyinCookieFile = func(ctx context.Context) (string, func(), error) {
+		login, cleanup, err := a.douyinCredentials(ctx, nil)
+		if err != nil {
+			return "", func() {}, err
+		}
+		return login.CookieFile, cleanup, nil
+	}
+	a.resolver.DouyinFetchFeed = a.douyinFetchFeedViaWebView
+	a.resolver.DouyinFetchPreview = a.douyinFetchPreviewViaWebView
 	if base, err := os.UserConfigDir(); err == nil && ResolveDataDir(base) == dataDir {
 		a.configBase = base
 		a.reportError(TakeMoveFailure(base))
@@ -321,6 +339,7 @@ func Run(dataDir, media, subtitle string) (runErr error) {
 		})
 		a.refreshYouTubeLogin()
 		a.checkBiliLogin()
+		a.checkDouyinLogin()
 		a.components.after = func() {
 			if media != "" {
 				a.importPaths([]string{media, subtitle})

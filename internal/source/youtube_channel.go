@@ -86,6 +86,9 @@ func (r Resolver) FetchFeed(ctx context.Context, feedURL string) (Feed, error) {
 	if BilibiliFeedURL(feedURL) != "" {
 		return r.ListBilibili(ctx, feedURL, 1)
 	}
+	if DouyinFeedURL(feedURL) != "" {
+		return r.ListDouyin(ctx, feedURL)
+	}
 	feed, err := FetchFeed(ctx, r.HTTP, feedURL)
 	if err != nil {
 		return feed, err
@@ -108,6 +111,9 @@ func (r Resolver) FetchFeedUpdates(ctx context.Context, feedURL string, known fu
 	// Bilibili collections require the complete list to preserve membership and order.
 	if BilibiliFeedURL(feedURL) != "" {
 		return r.ListBilibili(ctx, feedURL, 1)
+	}
+	if DouyinFeedURL(feedURL) != "" {
+		return r.ListDouyin(ctx, feedURL)
 	}
 	return FetchFeedUpdates(ctx, r.HTTP, feedURL, known)
 }

@@ -26,6 +26,7 @@ type channelLayout struct {
 var channelLayouts = map[string]channelLayout{
 	channelYouTube:    {columns: 3},
 	source.Bilibili:   {columns: 3},
+	source.Douyin:     {columns: 5},
 	channelPodcast:    {columns: 1},
 	channelXiaoyuzhou: {columns: 1},
 }
@@ -43,6 +44,8 @@ func channelOf(show library.Show) string {
 	switch {
 	case source.BilibiliFeedURL(show.FeedURL) != "":
 		return source.Bilibili
+	case source.DouyinFeedURL(show.FeedURL) != "":
+		return source.Douyin
 	case host == "youtube.com" || strings.HasSuffix(host, ".youtube.com"):
 		return channelYouTube
 	case host == "xiaoyuzhoufm.com" || strings.HasSuffix(host, ".xiaoyuzhoufm.com"):
@@ -68,6 +71,7 @@ var subscriptionGroups = []subscriptionGroup{
 	{channelBBC, "bbc", 1 << 2},
 	{channelYouTube, "youtube", 1 << 3},
 	{source.Bilibili, "bilibili", 1 << 4},
+	{source.Douyin, "douyin", 1 << 7},
 	{channelXiaoyuzhou, "xiaoyuzhou", 1 << 5},
 	{otherKind, "", 1 << 6},
 }

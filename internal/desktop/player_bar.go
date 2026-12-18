@@ -2,7 +2,6 @@ package desktop
 
 import (
 	"fmt"
-	"time"
 
 	"earloop/internal/library"
 	"earloop/internal/playback"
@@ -23,11 +22,11 @@ const (
 )
 
 // playerBarSwap slides the bar in from the bottom edge and back out as the
-// study page opens and closes.
+// study page opens and closes, sharing the Smooth spring with the stage flight.
 var playerBarSwap = ui.ElementTransition{
-	Duration: 200 * time.Millisecond,
-	Enter:    &ui.Motion{Opacity: 1, YPercent: 100},
-	Exit:     &ui.Motion{Opacity: 1, YPercent: 100},
+	Animation: &ui.Smooth,
+	Enter:     &ui.Motion{Opacity: 1, YPercent: 100},
+	Exit:      &ui.Motion{Opacity: 1, YPercent: 100},
 }
 
 // playerBar draws the bar, and the playlist when it is open.
@@ -133,7 +132,7 @@ func (a *app) barEpisode(c *ui.Context, i int, item library.Item, loaded *playba
 // episode's cover. Pointing at it shows an expand icon, since clicking it opens
 // the study page.
 func (a *app) barPreview(c *ui.Context, item library.Item, loaded *playback.Player) {
-	preview := ui.Box(c.Key("bar-preview")).Size(barPreviewWidth, barPreviewHeight).Radius(radiusControl).Clip()
+	preview := ui.Box(c.Key("bar-preview")).Size(barPreviewWidth, barPreviewHeight).Radius(radiusControl).Clip().Transition(studyStageTransition(item.Episode.ID))
 	hovered := preview.Hovered()
 	preview.Children(func() {
 		if loaded != nil && loaded.Video() != nil {

@@ -4,7 +4,7 @@ Earloop uses Go and MyGo's native UI. Read `go.mod` for the pinned framework ver
 
 ## 所有 AI 必须遵守的产品设计规范
 
-本规范适用于整个仓库。所有参与 Earloop 设计、开发和审查的 AI 都必须遵守。开始工作前阅读本节，交付前逐项核对本次改动涉及的规则。委派任务时，要求子代理同样遵守。下文的具体界面约定与本节一并执行。
+本规范适用于整个仓库。所有参与 Earloop 设计、开发和审查的 AI 都必须遵守。开始工作前阅读本节以及统一设计系统文档 [docs/design-system.md](docs/design-system.md)（包含 Figma 迭代分层规范、基于 `Jaksenc/icon-design` 的 24×24 图标光学规范、色彩与按钮令牌及 v2.0 学习页工作台规范），交付前逐项核对本次改动涉及的规则。委派任务时，要求子代理同样遵守。下文的具体界面约定与本节一并执行。
 
 ### 一、视觉设计
 

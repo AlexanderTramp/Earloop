@@ -24,6 +24,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/bodgit/sevenzip"
 	"golang.org/x/sys/cpu"
 
 	"earloop/internal/netx"
@@ -38,6 +39,7 @@ const (
 	Zip
 	TarGz
 	TarBz2
+	SevenZip
 )
 
 // Asset describes one downloadable tool or model.
@@ -112,6 +114,13 @@ const (
 	// SherpaRuntime is the sherpa-onnx runtime used as a development fallback.
 	// Its release parameters are filled in separately.
 	SherpaRuntime = "runtime:sherpa-onnx"
+	// RapidOCR is the cross-platform ONNX OCR binary and PP-OCRv4 models for
+	// extracting burned-in subtitles from short videos (e.g. Douyin).
+	RapidOCR     = "rapidocr"
+	RapidOCRDet  = "ocr:det"
+	RapidOCRRec  = "ocr:rec"
+	RapidOCRCls  = "ocr:cls"
+	RapidOCRKeys = "ocr:keys"
 )
 
 // githubReleaseURLs returns a GitHub release asset followed by mirrors that
@@ -199,7 +208,65 @@ func defaultAssetsFor(goos, goarch string, avx2, fma bool) map[string]Asset {
 		}
 	}
 	addSherpaRuntime(assets, goos, goarch)
+	addRapidOCR(assets, goos, goarch)
 	return assets
+}
+
+func rapidOCRModelAsset(hfPath, file, sha string, size int64) Asset {
+	return Asset{
+		URLs: []string{
+			"https://huggingface.co/SWHL/RapidOCR/resolve/main/" + hfPath,
+			"https://hf-mirror.com/SWHL/RapidOCR/resolve/main/" + hfPath,
+		},
+		SHA256: sha,
+		Dir:    "rapidocr-models",
+		Entry:  file,
+		Size:   size,
+	}
+}
+
+func addRapidOCR(assets map[string]Asset, goos, goarch string) {
+	const version = "1.2.2"
+	switch {
+	case goos == "darwin":
+		assets[RapidOCR] = Asset{
+			URLs:       githubReleaseURLs("RapidAI", "RapidOcrOnnx", version, "macos-bin.7z"),
+			SHA256:     "c382c54e1b4dbcc8b2a5e5174691e37ce7881c6a214b1857efd8ea86541a5b97",
+			Archive:    SevenZip,
+			Dir:        "rapidocr-" + version,
+			Entry:      "macos-bin/Darwin-BIN-CPU/RapidOcrOnnx",
+			Check:      []string{"--version"},
+			Executable: true,
+			Size:       12632302,
+		}
+	case goos == "windows" && goarch == "amd64":
+		assets[RapidOCR] = Asset{
+			URLs:       githubReleaseURLs("RapidAI", "RapidOcrOnnx", version, "windows-bin.7z"),
+			SHA256:     "827c6415a6856b72f1989c882f0651a32610427987d73afc32be1dc0ade80045",
+			Archive:    SevenZip,
+			Dir:        "rapidocr-" + version,
+			Entry:      "windows-bin/win-BIN-CPU-x64/RapidOcrOnnx.exe",
+			Check:      []string{"--version"},
+			Executable: true,
+			Size:       9394334,
+		}
+	default:
+		return
+	}
+	assets[RapidOCRDet] = rapidOCRModelAsset("PP-OCRv4/ch_PP-OCRv4_det_infer.onnx", "ch_PP-OCRv4_det_infer.onnx", "d2a7720d45a54257208b1e13e36a8479894cb74155a5efe29462512d42f49da9", 4745517)
+	assets[RapidOCRRec] = rapidOCRModelAsset("PP-OCRv4/ch_PP-OCRv4_rec_infer.onnx", "ch_PP-OCRv4_rec_infer.onnx", "48fc40f24f6d2a207a2b1091d3437eb3cc3eb6b676dc3ef9c37384005483683b", 10857958)
+	assets[RapidOCRCls] = rapidOCRModelAsset("PP-OCRv3/ch_ppocr_mobile_v2.0_cls_train.onnx", "ch_ppocr_mobile_v2.0_cls_infer.onnx", "70581b300b83babd9e0dd1d7d74c5b006869e8796da277a70c2e405bf9d77c82", 581639)
+	assets[RapidOCRKeys] = Asset{
+		URLs: []string{
+			"https://raw.githubusercontent.com/RapidAI/RapidOcrOnnx/main/models/ppocr_keys_v1.txt",
+			"https://gh-proxy.com/https://raw.githubusercontent.com/RapidAI/RapidOcrOnnx/main/models/ppocr_keys_v1.txt",
+			"https://ghproxy.net/https://raw.githubusercontent.com/RapidAI/RapidOcrOnnx/main/models/ppocr_keys_v1.txt",
+		},
+		SHA256: "28b2362ad4ab2dc38769aa72feb535e3a9ddb3fd2a7585a05920e6393b1dc7f7",
+		Dir:    "rapidocr-models",
+		Entry:  "ppocr_keys_v1.txt",
+		Size:   26600,
+	}
 }
 
 // addSherpaRuntime adds the sherpa-onnx C API runtime for the platforms whose
@@ -486,6 +553,8 @@ func (m *Manager) install(ctx context.Context, a Asset, name string, progress Pr
 	switch a.Archive {
 	case Zip:
 		err = extractZip(tmp.Name(), dir, a.Entry, a.Whole)
+	case SevenZip:
+		err = extractSevenZip(tmp.Name(), dir, a.Entry, a.Whole)
 	case TarGz:
 		err = extractTarGz(tmp.Name(), dir)
 	default:
@@ -641,6 +710,48 @@ func extractZip(archive, dir, entry string, whole bool) error {
 			return err
 		}
 		found = found || f.Name == entry
+	}
+	if !found {
+		return fmt.Errorf("压缩包中没有 %s", entry)
+	}
+	return nil
+}
+
+func extractSevenZip(archive, dir, entry string, whole bool) error {
+	r, err := sevenzip.OpenReader(archive)
+	if err != nil {
+		return err
+	}
+	defer r.Close()
+	found := false
+	for _, f := range r.File {
+		name := strings.ReplaceAll(f.Name, "\\", "/")
+		if f.FileInfo().IsDir() || !whole && name != entry {
+			continue
+		}
+		dst, err := safeJoin(dir, name)
+		if err != nil {
+			return err
+		}
+		if err = os.MkdirAll(filepath.Dir(dst), 0o700); err != nil {
+			return err
+		}
+		rc, err := f.Open()
+		if err != nil {
+			return err
+		}
+		tmp := dst + ".src"
+		werr := writeFile(tmp, rc)
+		rc.Close()
+		if werr != nil {
+			_ = os.Remove(tmp)
+			return werr
+		}
+		if err = os.Rename(tmp, dst); err != nil {
+			_ = os.Remove(tmp)
+			return err
+		}
+		found = found || name == entry
 	}
 	if !found {
 		return fmt.Errorf("压缩包中没有 %s", entry)

@@ -105,11 +105,35 @@ func (b slotBoxes) draw(c *ui.Context) {
 				}
 				if b.state.focus == i {
 					input.Focus()
+					end := len(words[i])
+					input.SetTextSelection(end, end)
 					b.state.focus = -1
 				} else if i == 0 && b.autoFocus {
 					input.AutoFocus()
 				}
+				selStart, selEnd := input.TextSelection()
 				input.OnChange(func() { b.change(i) }).OnSubmit(b.submit)
+				input.HandleInput(func(ev ui.InputEvent) bool {
+					if ev.Kind != ui.InputKeyDown || ev.Key != ui.KeyBackspace || ev.Mods != 0 {
+						return false
+					}
+					if i == 0 || (words[i] != "" && (selStart != 0 || selEnd != 0)) {
+						return false
+					}
+					prev := i - 1
+					if words[i] == "" {
+						if rs := []rune(words[prev]); len(rs) > 0 {
+							words[prev] = string(rs[:len(rs)-1])
+						}
+					} else {
+						// Caret at start of a non-empty word: merge with previous word.
+						words[prev] += words[i]
+						words[i] = ""
+					}
+					b.state.focus = prev
+					b.change(prev)
+					return true
+				})
 				underline := withAlpha(muted, .55)
 				switch {
 				case states != nil && words[i] != "" && states[i] == study.WordMissed:

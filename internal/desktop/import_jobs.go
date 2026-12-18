@@ -58,7 +58,9 @@ func (a *app) enqueueImport(show library.Show, item library.ShowItem) {
 	if a.jobFor(show.ID, item.GUID) != nil {
 		return
 	}
-	if _, ok := source.BilibiliVideo(item.AudioURL); ok {
+	_, isBili := source.BilibiliVideo(item.AudioURL)
+	_, isDouyin := source.DouyinVideo(item.AudioURL)
+	if isBili || isDouyin {
 		for _, job := range a.jobs {
 			if !job.cancelling && job.item.AudioURL == item.AudioURL {
 				return

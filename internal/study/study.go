@@ -21,6 +21,7 @@ type Segment struct {
 	End         float64       `json:"end"`
 	Text        string        `json:"text"`
 	Translation string        `json:"translation,omitempty"`
+	Highlights  []string      `json:"highlights,omitempty"`
 	Speaker     string        `json:"speaker,omitempty"`
 	SourceCues  []SubtitleCue `json:"sourceCues,omitempty"`
 }

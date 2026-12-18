@@ -64,5 +64,8 @@ func VideoOf(raw string) (Video, bool) {
 	if v, ok := BilibiliVideo(raw); ok {
 		return v, true
 	}
+	if v, ok := DouyinVideo(raw); ok {
+		return v, true
+	}
 	return BBCVideo(raw)
 }

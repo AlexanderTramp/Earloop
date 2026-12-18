@@ -34,6 +34,7 @@ func (a *app) resetSegmentation() {
 	a.cancelSegmentation()
 	a.cancelRetranscription()
 	a.retr = retranscribeState{}
+	a.segEdit = sentenceEditState{}
 	a.segmentation = segmentationState{}
 }
 

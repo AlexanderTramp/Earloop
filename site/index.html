@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Earloop · 基于真实音视频的分级英语听说训练</title>
-  <meta name="description" content="Earloop 是 macOS 和 Windows 桌面应用。订阅节目、导入音视频和文档、生成字幕、逐句聆听、口语跟读、听写和定期复习集中在一个应用中，学习记录保存在本机。">
+  <title>Earloop · 用真实音视频练英语听说</title>
+  <meta name="description" content="Earloop 是免费的 macOS / Windows 英语听说训练应用。支持抖音、YouTube、B站、播客与文档，逐句聆听、跟读、听写与复习，数据保存在本机。">
   <meta name="color-scheme" content="light dark">
   <script>
     try {
@@ -15,11 +15,11 @@
   <meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#131314" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Earloop · 基于真实音视频的分级英语听说训练">
-  <meta property="og:description" content="订阅节目、导入文档、生成字幕、逐句练习和定期复习集中在一个桌面应用中。">
+  <meta property="og:title" content="Earloop · 用真实音视频练英语听说">
+  <meta property="og:description" content="订阅抖音、YouTube、B站、播客与文档，逐句聆听、跟读、听写与定期复习。">
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
-  <link rel="preload" as="image" href="assets/playback.webp">
+  <link rel="preload" as="image" href="assets/study-workbench.png">
   <script src="app.js" defer></script>
 </head>
 <body id="top">
@@ -45,7 +45,7 @@
         <a href="#practice" data-spy>界面</a>
         <a href="#download" data-spy>下载</a>
         <a href="#changelog" data-spy>更新日志</a>
-        <a class="manual" href="https://github.com/AlexanderTramp/Earloop/blob/main/docs/details.md">使用手册</a>
+        <a class="manual" href="manual.html">使用手册</a>
         <button id="appearance" type="button" aria-label="切换外观">
           <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/></svg>
         </button>
@@ -64,7 +64,7 @@
         </svg></em>，</span><span>逐句<em>写<svg class="write" aria-hidden="true" viewBox="0 0 60 18">
           <path pathLength="1" d="M2 10Q30 2 56 4C65 5 12 12 19 13Q30 11 45 12"/>
         </svg></em></span></h1>
-        <p class="hero-lead">用英语播客、视频和文档练习听力、跟读与听写。Earloop 在本机生成字幕，按句循环播放，将错句与生词排入复习计划。</p>
+        <p class="hero-lead">用抖音、YouTube、B站、播客与文档练英语听说。本机提取字幕，按句循环跟读听写，错句与生词自动排入复习。</p>
         <div class="hero-actions">
           <a class="btn" href="#download">下载 Earloop</a>
           <a class="btn btn-outline" href="#materials">了解功能</a>
@@ -72,71 +72,42 @@
       </div>
     </div>
 
-    <section id="practice" aria-label="Earloop 播放页">
+    <section id="practice" aria-label="Earloop 学习页">
       <figure class="wrap preview">
-        <img src="assets/playback.webp" width="1340" height="900" fetchpriority="high"
-             alt="视频播放页，右侧为可定位的双语字幕（设计稿）">
+        <img src="assets/study-workbench.png" width="1340" height="900" fetchpriority="high"
+             alt="学习页左右双栏工作台：左侧视频与重点词高亮字幕，右侧逐词下划线听写、字幕与总结（设计稿）">
       </figure>
     </section>
 
     <section id="materials">
       <div class="wrap">
         <p class="kicker">01　素材</p>
-        <h2>导入音视频与文档，生成字幕</h2>
-        <p class="lede">订阅节目、添加单集或导入本地音视频与文档。本地音视频优先使用官方字幕，没有时在本机用 Whisper 转写；TXT、DOCX 和文字型 PDF 在本机分段分句。素材可归入自定义分组，并设置封面图片。</p>
-        <div class="split">
-          <dl class="facts">
-            <div><dt><span class="mark sky"></span>订阅与单集</dt><dd>YouTube 频道、哔哩哔哩、BBC Learning English、小宇宙、Apple Podcasts、RSS 和音频直链。</dd></div>
-            <div><dt><span class="mark sky"></span>本地文件</dt><dd>导入本地音视频，自动匹配同名的 SRT 或 VTT 字幕；导入时可选择封面图片。</dd></div>
-            <div><dt><span class="mark sky"></span>文档</dt><dd>导入 TXT、DOCX 和文字型 PDF；正文相同的多份文件可对比并选定主文本，导入前可设置标题、课程序号、页码范围、分组和封面。</dd></div>
-            <div><dt><span class="mark sky"></span>素材分组</dt><dd>素材库按来源或自定义分组查看，可新建、重命名、排序和删除分组，搜索、筛选并批量移动素材；侧边栏显示分组及数量。</dd></div>
-            <div><dt><span class="mark sky"></span>OPML</dt><dd>已经订阅的节目可以一次导入。</dd></div>
-            <div><dt><span class="mark jade"></span>新概念英语</dt><dd>全四册 276 篇课文，美音朗读，逐句中英对照字幕。</dd></div>
-            <div><dt><span class="mark jade"></span>BBC 官方练习</dt><dd>6 Minute English 等节目的练习 PDF 自动读取，在字幕面板内完成。</dd></div>
-          </dl>
-          <figure class="shot">
-            <img src="assets/import.webp" width="1340" height="900" loading="lazy" decoding="async" alt="添加素材页的在线链接、本地文件和文档导入入口（设计稿）">
-          </figure>
-        </div>
+        <h2>把常刷的视频、播客和文档变成听力库</h2>
+        <p class="lede">订阅抖音、YouTube、B站与播客，或导入本地音视频与文档。按需下载，不预占硬盘。</p>
 
-        <div id="cefr" aria-labelledby="cefr-title" role="region">
-          <h3 id="cefr-title">CEFR 听力分级与选材说明</h3>
-          <p>欧洲委员会制定的《欧洲语言共同参考框架》（CEFR）用 A1 至 C2 六个等级描述语言能力。下表概括各级听力能力，并列出适合练习的素材。</p>
-          <table aria-labelledby="cefr-title">
-            <thead><tr><th scope="col">等级</th><th scope="col">听力能力概述</th><th scope="col">选材示例</th></tr></thead>
-            <tbody>
-              <tr><th scope="row">A1</th><td>能从缓慢、清晰的讲话中辨认熟悉的词和短语。</td><td>自我介绍、家庭成员称谓</td></tr>
-              <tr><th scope="row">A2</th><td>能听懂日常高频表达和简短通知的要点。</td><td>Real Easy English 的日常对话</td></tr>
-              <tr><th scope="row">B1</th><td>能听懂发音清晰、话题熟悉的谈话或广播的主旨。</td><td>6 Minute English 的双人讨论</td></tr>
-              <tr><th scope="row">B2</th><td>能听懂较长的讲话，跟上熟悉话题中的复杂论证。</td><td>TED Talks Daily 的主题演讲</td></tr>
-              <tr><th scope="row">C1</th><td>即使结构不明显，也能听懂长篇讲话并推断隐含的联系。</td><td>The Intelligence 的时政分析</td></tr>
-              <tr><th scope="row">C2</th><td>适应口音后，能轻松听懂几乎各类自然快速的口语。</td><td>多位嘉宾即兴交谈的圆桌讨论</td></tr>
-            </tbody>
-          </table>
-          <p>Earloop 根据节目常见的语速、词汇难度、话题和信息密度，估算不看字幕听懂主旨所需的听力水平。默认订阅和推荐订阅目前覆盖 A2 至 C1。等级由 Earloop 评估，仅供选材参考，单集难度可能不同。</p>
-          <p>在「推荐订阅」、订阅总览或节目详情页查看等级和选材建议。可先关闭字幕试听一段，尝试复述要点。如果只能听出零散词语，可换用低一级的素材。</p>
-          <p class="credit">© Council of Europe · <a href="https://www.coe.int/en/web/common-european-framework-reference-languages/level-descriptions">CEFR 官方分级图</a> · <a href="https://www.coe.int/en/web/common-european-framework-reference-languages/table-2-cefr-3.3-common-reference-levels-self-assessment-grid">语言能力自评表（听力栏）</a></p>
-        </div>
-
-        <div class="split" style="margin-block-start:3rem">
-          <figure class="shot">
-            <img src="assets/groups.webp" width="1340" height="900" loading="lazy" decoding="async" alt="素材库的分组管理与素材列表（设计稿）">
-          </figure>
-          <div class="prose" style="margin-block-start:0">
-            <p><strong>自定义分组。</strong>素材库支持按来源或自定义分组查看，可新建、重命名、排序和删除分组；侧边栏「资料」下显示各分组和数量，点击分组直接筛选素材库。</p>
-            <p><strong>封面图片。</strong>本地音视频和文档可在导入时选择封面，也可在素材库卡片上随时设置或更换。</p>
-          </div>
-        </div>
-
-        <div class="prose" style="margin-block-start:3rem">
-          <p><strong>文档阅读与离线合成朗读。</strong>TXT、DOCX 和文字型 PDF 导入后按句阅读，阅读位置保存在本机；正文相同的多份文件可对比后选定主文本。文档可生成合成朗读，在播放页逐句练习。使用本机 Kokoro 离线模型，约 334 MB，应用初始化时自动下载；合成朗读默认以 0.75 倍速播放，可在播放页调整。</p>
+        <div class="prose" style="margin-block-start:2rem">
+          <p><strong>抖音博主变成你的英语听力库。</strong>粘贴单条视频链接即可顺手勾选「同时订阅博主」，直接归入订阅并开始练习；博主主页采用 3∶4 作品网格，左下角直看学习进度，自动提取画面双语硬字幕与博主标亮的重点词。</p>
         </div>
         <div class="pair">
           <figure class="shot">
-            <img src="assets/reader.webp" width="1340" height="900" loading="lazy" decoding="async" alt="文档阅读页中高亮的当前句和生成朗读入口（设计稿）">
+            <img src="assets/douyin-import.png" width="1340" height="900" loading="lazy" decoding="async" alt="粘贴抖音单条视频链接并一键同时订阅博主（设计稿）">
           </figure>
           <figure class="shot">
-            <img src="assets/narration.webp" width="1340" height="900" loading="lazy" decoding="async" alt="为文档生成朗读时确认音色（设计稿）">
+            <img src="assets/douyin-profile.png" width="1340" height="900" loading="lazy" decoding="async" alt="抖音博主主页 3:4 作品网格与学习进度（设计稿）">
+          </figure>
+        </div>
+
+        <div class="split" style="margin-block-start:3rem">
+          <dl class="facts">
+            <div><dt><span class="mark sky"></span>多平台订阅</dt><dd>抖音、YouTube、哔哩哔哩、BBC Learning English、小宇宙、Apple Podcasts、RSS 与 OPML。</dd></div>
+            <div><dt><span class="mark sky"></span>本地音视频</dt><dd>自动匹配同名 SRT / VTT 字幕，无字幕时本机 Whisper 转写。</dd></div>
+            <div><dt><span class="mark sky"></span>文档与离线朗读</dt><dd>导入 TXT、DOCX、文字型 PDF，逐句阅读或生成离线合成朗读用于练习。</dd></div>
+            <div><dt><span class="mark sky"></span>分组与封面</dt><dd>支持自定义分组管理，以及自定义素材封面。</dd></div>
+            <div><dt><span class="mark jade"></span>新概念英语</dt><dd>内置全四册 276 篇课文，美音朗读、逐句双语字幕与随句插图。</dd></div>
+            <div><dt><span class="mark jade"></span>BBC 官方练习</dt><dd>自动读取 6 Minute English 等节目的官方练习 PDF，在侧栏直接作答。</dd></div>
+          </dl>
+          <figure class="shot">
+            <img src="assets/import.webp" width="1340" height="900" loading="lazy" decoding="async" alt="添加素材页的在线链接、本地文件和文档导入入口（设计稿）">
           </figure>
         </div>
       </div>
@@ -145,8 +116,8 @@
     <section id="levels">
       <div class="wrap">
         <p class="kicker">02　分级练习</p>
-        <h2>聆听和听写分三档，由易到难</h2>
-        <p class="lede">同一份素材可以换不同的练习方式。Earloop 按语速、平均句长、生僻词占比和是否有视频画面，把素材评估为简单、合适或难，评估结果可以手动修改。</p>
+        <h2>聆听、跟读、听写，由易到难</h2>
+        <p class="lede">同一份素材支持三档难度切换。每轮 5 句或 10 句，按练习表现给出升降难度建议。</p>
 
         <div class="tabs" data-tabs>
           <div class="tablist" role="tablist" aria-label="练习类型">
@@ -155,33 +126,57 @@
           </div>
           <div role="tabpanel" aria-labelledby="lv-listen">
             <ol class="ladder">
-              <li data-level="容易"><h3>带字幕听</h3><p>显示字幕，边看边听。</p></li>
-              <li data-level="中等"><h3>关键词盲听</h3><p>只显示散布在句中的几个词，其余以空格代替。</p></li>
-              <li data-level="困难"><h3>完全盲听</h3><p>隐藏字幕，保留视频画面，需要时点「查看原句」。</p></li>
+              <li data-level="容易"><h3>带字幕听</h3><p>显示双语字幕与重点词高亮，边看边听。</p></li>
+              <li data-level="中等"><h3>关键词盲听</h3><p>仅保留少量关键词，其余留空。</p></li>
+              <li data-level="困难"><h3>完全盲听</h3><p>隐藏字幕、保留视频画面，按需查看原句。</p></li>
             </ol>
+            <div class="try-stage" data-try-stage>
+              <div class="try-bar">
+                <div class="try-left">
+                  <button class="try-play" type="button" data-try-play aria-label="试看逐词高亮">
+                    <svg class="icon icon-solid" aria-hidden="true" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg>
+                  </button>
+                  <span class="try-meta">A Morning at the Bakery · 试一下点词与盲听</span>
+                </div>
+                <div class="try-modes" role="group" aria-label="试玩聆听方式">
+                  <button type="button" data-try-mode="sub" aria-pressed="true">带字幕听</button>
+                  <button type="button" data-try-mode="key" aria-pressed="false">关键词盲听</button>
+                  <button type="button" data-try-mode="blind" aria-pressed="false">完全盲听</button>
+                </div>
+              </div>
+              <div class="try-sentence">
+                <p class="try-en" data-try-en></p>
+                <p class="try-zh" data-try-zh>我们每天早上七点开门。</p>
+                <div class="try-foot">
+                  <button class="try-reveal" type="button" data-try-reveal hidden>查看原句</button>
+                  <span class="try-hint" data-try-hint>点击任意单词查释义，或点播放按钮看逐词高亮</span>
+                </div>
+                <div class="try-card" data-try-card hidden role="status" aria-live="polite">
+                  <div class="try-card-head">
+                    <div class="try-card-word">
+                      <strong data-card-word></strong>
+                      <span data-card-phonetic></span>
+                      <span data-card-cefr></span>
+                    </div>
+                    <button class="try-card-save" type="button" data-card-save aria-pressed="false">收藏生词</button>
+                  </div>
+                  <p class="try-card-def" data-card-def></p>
+                </div>
+              </div>
+            </div>
             <figure class="shot" style="max-width: 54rem; margin: 2rem auto 0">
-              <img src="assets/audio-listen.webp" width="1340" height="900" loading="lazy" decoding="async" alt="音频聆听的封面与播放控制位于上方，下方通栏显示双语字幕（设计稿）">
+              <img src="assets/study-cinema.png" width="1340" height="900" loading="lazy" decoding="async" alt="收起工作台后的沉浸聆听态与底部悬浮模式胶囊（设计稿）">
             </figure>
           </div>
           <div role="tabpanel" aria-labelledby="lv-dictate" hidden>
             <ol class="ladder">
-              <li data-level="容易"><h3>听音选词</h3><p>听原声，从候选词中选词填入空缺。</p></li>
+              <li data-level="容易"><h3>听音选词</h3><p>听原声，从候选词中选词填空。</p></li>
               <li data-level="中等"><h3>听音填空</h3><p>听原声，在空缺处输入听到的词。</p></li>
-              <li data-level="困难"><h3>整句听写</h3><p>按单词逐格输入，检查后标出漏写和多写的词。</p></li>
+              <li data-level="困难"><h3>整句听写</h3><p>逐词输入，提交后标出漏词与错词。</p></li>
             </ol>
             <figure class="shot" style="max-width: 54rem; margin: 2rem auto 0">
-              <img src="assets/audio-dictate.webp" width="1340" height="900" loading="lazy" decoding="async" alt="音频听写的波形与播放控制位于上方，下方逐词输入答案（设计稿）">
+              <img src="assets/study-workbench.png" width="1340" height="900" loading="lazy" decoding="async" alt="左右双栏工作台中的逐词下划线听写与检查答案（设计稿）">
             </figure>
-          </div>
-        </div>
-
-        <div class="split" style="margin-block-start:3rem">
-          <figure class="shot">
-            <img src="assets/practice-methods.webp" width="1340" height="900" loading="lazy" decoding="async" alt="聆听方式菜单中的带字幕听、关键词盲听和完全盲听（设计稿）">
-          </figure>
-          <div class="prose" style="margin-block-start:0">
-            <p><strong>调整建议需要确认。</strong>连续 5 句听写达到通过标准时，建议提高难度，连续 3 句未达到时，建议降低。建议经确认后才生效，不会自动切换。</p>
-            <p><strong>练习按轮进行。</strong>每轮 5 句或 10 句，在三种模式里都会计数。一轮结束后给出结果和下一步。</p>
           </div>
         </div>
       </div>
@@ -191,7 +186,7 @@
       <div class="wrap">
         <p class="kicker">03　复习</p>
         <h2>错句与生词按计划复习</h2>
-        <p class="lede">听写出错的句子自动进入复习清单，生词保存后次日开始复习。复习通过听写和填词检验记忆，而不是重读答案。</p>
+        <p class="lede">听写出错的句子自动入库，收藏的生词次日到期。用听写和填词检验记忆，每轮最多 5 句或 10 词。</p>
 
         <div class="spacing">
           <h3>生词复习间隔</h3>
@@ -202,15 +197,8 @@
             <li><b>14</b><span>天后</span></li>
             <li><b>30</b><span>天后</span></li>
           </ol>
-          <p class="spacing-note">生词正确作答后间隔依次延长，连续 5 次正确后标记为已掌握，作答错误或点「不记得」则重置进度，次日重来。间隔为固定的经验值，不根据个人表现动态计算。</p>
+          <p class="spacing-note">答对延长间隔，连续 5 次掌握；答错次日重来。多次未过的句子自动归入「难句」专项练习。</p>
         </div>
-
-        <dl class="rules">
-          <div><dt><span class="mark violet"></span>每轮数量</dt><dd>每轮最多 5 个句子或 10 个生词。</dd></div>
-          <div><dt><span class="mark violet"></span>独立作答才计入</dt><dd>句子收录后次日到期。当天首次、没有查看原句的作答计入进度，写对即标记为已掌握，错误或看过原句则次日复测。</dd></div>
-          <div><dt><span class="mark violet"></span>难句</dt><dd>同一句在 3 个不同复习日都没能独立写对，转入难句，用字幕和低速播放辅助。</dd></div>
-          <div><dt><span class="mark violet"></span>以前的错句</dt><dd>自动收录的句子超过 14 天未复习，移出每日任务，可随时重新加入。</dd></div>
-        </dl>
 
         <figure class="shot" style="margin-block-start:2.5rem">
           <img src="assets/home.webp" width="1340" height="900" loading="lazy" decoding="async" alt="工作台中的本轮进度、今日复习、最近学习和订阅更新（设计稿）">
@@ -220,36 +208,27 @@
 
     <section id="local" class="local">
       <div class="wrap">
-        <p class="kicker">04　本地数据</p>
-        <h2>学习记录保存在本机</h2>
-        <p class="lede">素材、字幕和学习记录存放在应用的数据目录里，更新应用后保留。</p>
+        <p class="kicker">04　本地优先</p>
+        <h2>离线可用，记录留在自己电脑</h2>
+        <p class="lede">素材、字幕、录音和学习记录均保存在本机，AI 服务完全可选。</p>
         <dl class="facts">
-          <div><dt>字幕转写</dt><dd>Whisper 在本机运行。长内容分批生成，已生成的部分可以先练。字幕面板顶部菜单可选择「重新转写字幕」，使用已下载的媒体在本机重新转写整集，支持自动识别、英语或中文；应用前保留原字幕，应用后可撤销。</dd></div>
-          <div><dt>跟读录音</dt><dd>录音保存在本机，Real Easy English 的口头回答在本机用 Whisper 转成文字，不会上传。</dd></div>
-          <div><dt>本地问题诊断</dt><dd>在「设置 → 数据与缓存」中选择「打开问题诊断」，可查看近期操作与 60 秒内的重试过程，生成便于拍照的反馈卡或复制摘要。诊断记录保存在本机，不会自动上传；手动执行「快速检测」时会访问公开站点。</dd></div>
-          <div><dt>字幕翻译</dt><dd>默认使用本机的离线模型。约 1.1 GB，首次需要时先询问，选择「下载」或「稍后」。</dd></div>
-          <div><dt>文档朗读</dt><dd>使用本机 Kokoro 离线模型，约 334 MB，应用初始化时自动下载。单词、短语、例句和文档均在本机合成。</dd></div>
-          <div><dt>AI 服务</dt><dd>可选。只有在设置中配置后才会发出请求，费用由所选服务商按请求计算。</dd></div>
+          <div><dt>字幕提取与转写</dt><dd>支持跨平台画面硬字幕 OCR 与本机 Whisper 语音转写，断句支持一键纠正。</dd></div>
+          <div><dt>离线翻译与朗读</dt><dd>内置离线词典，默认提供本机离线翻译与离线朗读模型，组件按需下载。</dd></div>
+          <div><dt>AI 增强（可选）</dt><dd>配置自己的 AI 服务后，可使用句子语法分析、整集内容总结与口语点评。</dd></div>
         </dl>
       </div>
     </section>
 
     <section id="details">
       <div class="wrap">
-        <p class="kicker">05　功能</p>
-        <h2>播放与学习工具</h2>
+        <p class="kicker">05　常用工具</p>
+        <h2>专注精听的顺手细节</h2>
         <dl class="details">
-          <div><dt>点击字幕跳转</dt><dd>点任意一句，音视频从该句开头播放，不用拖进度条。</dd></div>
-          <div><dt>单句循环与倍速</dt><dd>重复听一句，或调整播放速度。</dd></div>
-          <div><dt>AB 区间循环</dt><dd>选定一段范围反复播放。</dd></div>
-          <div><dt>查词</dt><dd>点字幕里的单词查看离线释义，保存单词和所在的句子。</dd></div>
-          <div><dt>语法分析与内容总结</dt><dd>配置 AI 服务后，分析长句，或按单词、表达、语法、难点生成整集总结。</dd></div>
-          <div><dt>收藏</dt><dd>生词、语法、表达和难点集中在「收藏」页面。</dd></div>
-          <div><dt>文档阅读与朗读</dt><dd>纯文本文档可逐句阅读并记住位置；可生成合成朗读在播放页练习，默认 0.75 倍速播放，可更换美式或英式本地音色。</dd></div>
-          <div><dt>素材封面</dt><dd>本地音视频和文档可在导入时或素材库卡片上设置、更换封面图片。</dd></div>
-          <div><dt>纠正断句</dt><dd>用本机 Whisper 的词级时间，合并或拆分不合理的字幕块，可预览和撤销。</dd></div>
-          <div><dt>后台任务</dt><dd>下载、字幕生成、翻译和组件下载集中在一处查看，可取消或重试。</dd></div>
-          <div><dt>应用内更新</dt><dd>在「设置 → 关于」检查更新，学习记录在更新后保留。</dd></div>
+          <div><dt>点击字幕跳转</dt><dd>点任意一句即从该句开头播放，不用拖进度条。</dd></div>
+          <div><dt>单句与 AB 循环</dt><dd>配合倍速播放，反复听清连读弱读。</dd></div>
+          <div><dt>点词即查</dt><dd>点击单词或视频重点标注表达，查看释义并一键收藏。</dd></div>
+          <div><dt>逐句与连续跟读</dt><dd>录音对比原声，实时查看准确度与流利度反馈。</dd></div>
+          <div><dt>后台任务与应用内更新</dt><dd>下载、转写、翻译集中查看；支持应用内检查更新并保留数据。</dd></div>
         </dl>
       </div>
     </section>
@@ -276,8 +255,7 @@
             <a class="btn btn-outline" data-installer="windows-x86_64-setup.exe" aria-label="下载 Windows 安装包" href="https://github.com/AlexanderTramp/Earloop/releases/download/v1.1.26/Earloop-1.1.26-windows-x86_64-setup.exe"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>下载</a>
           </article>
         </div>
-        <p class="fine">macOS 首次打开未签名安装包时会被系统拦截。进入「系统设置 → 隐私与安全性」，在页面下方点击「仍要打开」，输入本机密码后即可使用。项目暂未购买 Apple Developer 账号进行签名和公证，应用是开源的。</p>
-        <p class="fine">未配置 Developer ID 的 macOS 安装包为 ad hoc 签名，且未公证，Windows 构建未签名。具体说明见<a href="https://github.com/AlexanderTramp/Earloop/blob/main/docs/details.md">使用与开发说明</a>。</p>
+        <p class="fine">macOS 首次打开未签名安装包若被拦截，请到「系统设置 → 隐私与安全性」点击「仍要打开」。更多上手指引与快捷键见<a href="manual.html">使用手册</a>。</p>
       </div>
     </section>
     <section id="changelog" aria-labelledby="history">
@@ -416,7 +394,7 @@
         <li><a href="https://github.com/AlexanderTramp/Earloop">GitHub</a></li>
         <li><a href="#changelog">更新日志</a></li>
         <li><a href="https://github.com/AlexanderTramp/Earloop/issues">问题反馈</a></li>
-        <li><a href="https://github.com/AlexanderTramp/Earloop/blob/main/docs/details.md">使用与开发说明</a></li>
+        <li><a href="manual.html">使用手册</a></li>
       </ul>
     </div>
   </footer>

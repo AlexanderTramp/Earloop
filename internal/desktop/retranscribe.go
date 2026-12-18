@@ -8,6 +8,7 @@ import (
 	"os"
 	"strings"
 
+	"earloop/internal/source"
 	"earloop/internal/study"
 	"earloop/internal/transcribe"
 	"github.com/egoist/mygo/ui"
@@ -83,7 +84,7 @@ func (a *app) startRetranscription() {
 		return
 	}
 	if a.retr.language == "" {
-		a.retr.language = transcribe.Auto
+		a.retr.language = a.defaultRetranscribeLanguage()
 	}
 	basis, err := a.episodeSegmentationBasis()
 	if err != nil {
@@ -329,6 +330,15 @@ func (a *app) applyRetranscription() {
 	a.notice = message
 }
 
+func (a *app) defaultRetranscribeLanguage() string {
+	if item := a.item(); item != nil {
+		if _, ok := source.DouyinVideo(item.Episode.SourceURL); ok || item.Episode.Source == source.Douyin || strings.HasPrefix(item.Episode.Source, source.Douyin+" · ") {
+			return "en"
+		}
+	}
+	return transcribe.Auto
+}
+
 // retranscribeModal is the native dialog that starts, cancels and confirms a
 // retranscription of the open episode.
 func (a *app) retranscribeModal(c *ui.Context) {
@@ -336,7 +346,7 @@ func (a *app) retranscribeModal(c *ui.Context) {
 		return
 	}
 	if a.retr.language == "" {
-		a.retr.language = transcribe.Auto
+		a.retr.language = a.defaultRetranscribeLanguage()
 	}
 	ui.Modal(c.Key("retranscribe"), &a.retr.open, func() {
 		ui.Column(c).Width(560).Gap(space3).Children(func() {

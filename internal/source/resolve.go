@@ -24,6 +24,7 @@ const (
 	KindAudio
 	KindYouTube
 	KindBilibili
+	KindDouyin
 )
 
 // Resolved is the outcome of Resolve. Feed is filled when Kind is KindFeed;
@@ -40,12 +41,17 @@ type Resolved struct {
 	Origin  string
 	Show    string
 	Item    FeedItem
+	Douyin  *DouyinPreview
 }
 
 // Video returns the canonical video for a resolved video link.
 func (r Resolved) Video() Video {
-	if r.Kind == KindBilibili {
+	switch r.Kind {
+	case KindBilibili:
 		v, _ := BilibiliVideo(r.URL)
+		return v
+	case KindDouyin:
+		v, _ := DouyinVideo(r.URL)
 		return v
 	}
 	return YouTubeVideo(r.VideoID)
@@ -59,10 +65,21 @@ type Resolver struct {
 	// BiliCookie is the learner's own Bilibili cookie header, when signed in.
 	BiliCookie func() string
 	bili       *biliSession
+	// DouyinCookie returns the signed-in Douyin Cookie header, when signed in.
+	DouyinCookie func() string
+	// DouyinCookieFile exports signed-in Douyin cookies for yt-dlp commands.
+	DouyinCookieFile func(context.Context) (string, func(), error)
+	// DouyinTool resolves the yt-dlp binary for Douyin metadata and listing.
+	DouyinTool func(context.Context) (string, error)
+	// DouyinFetchFeed reads a Douyin creator's profile and posts using the signed-in WebView session.
+	DouyinFetchFeed func(ctx context.Context, feedURL string) (Feed, error)
+	// DouyinFetchPreview reads a single Douyin video's preview using the signed-in WebView session.
+	DouyinFetchPreview func(ctx context.Context, videoURL, knownCreatorURL string) (DouyinPreview, error)
 	// The endpoints below default to the real services; tests replace them.
 	AppleLookup string
 	AppleSearch string
 	YouTubeSite string
+	DouyinSite  string
 }
 
 func NewResolver() Resolver {
@@ -81,6 +98,8 @@ func isMediaPath(raw string) bool { return mediaExts[urlExt(raw)] }
 func (r Resolver) Resolve(ctx context.Context, input string) (Resolved, error) {
 	if short := biliShort.FindString(input); short != "" {
 		input = short
+	} else if short := douyinShort.FindString(input); short != "" {
+		input = short
 	}
 	u, err := linkURL(input)
 	if err != nil {
@@ -90,6 +109,8 @@ func (r Resolver) Resolve(ctx context.Context, input string) (Resolved, error) {
 	switch host {
 	case "b23.tv", "bilibili.com", "m.bilibili.com", "space.bilibili.com":
 		return r.resolveBili(ctx, u)
+	case "v.douyin.com", "douyin.com", "m.douyin.com", "iesdouyin.com":
+		return r.resolveDouyin(ctx, u)
 	case "youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be", "youtube-nocookie.com":
 		id := YouTubeID(u)
 		if id == "" {

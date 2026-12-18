@@ -10,20 +10,21 @@ import (
 )
 
 const (
-	sentencePanelWidth float32 = 340
+	sentencePanelWidth float32 = 400
 	// sentenceListMinHeight keeps the list usable under the practice panel.
 	sentenceListMinHeight float32 = 220
 )
 
-// Tabs of the sentence panel. tabSentences, tabBookmarks and tabGrammar are
-// the three views of the one 字幕 tab, chosen with its filter: every sentence,
-// the marked ones, the analysed ones.
+// Tabs of the study right workbench. tabPractice holds dictation, shadowing
+// and round completion; tabSentences, tabBookmarks and tabGrammar are the
+// three views of the 字幕 tab.
 const (
 	tabSentences = iota
 	tabBookmarks
 	tabGrammar
 	tabWorksheet
 	tabOverview
+	tabPractice
 )
 
 // inTranscript reports whether the panel shows the list of sentences, under
@@ -39,6 +40,10 @@ func (a *app) sentencePanel(c *ui.Context) {
 	}
 	segments := a.item().Episode.Segments
 	concealed := a.concealsPracticeAnswer()
+	practiceTab := isEnglish(a.item().Episode)
+	if a.sidebarTab == tabPractice && !practiceTab {
+		a.sidebarTab = tabSentences
+	}
 	// The practice tab shows vocabulary and answers: it goes away while an
 	// answer is being kept from the learner, and the list is shown instead.
 	worksheetTab := !concealed && a.worksheetOffered()
@@ -63,31 +68,42 @@ func (a *app) sentencePanel(c *ui.Context) {
 	// with its menu, the search and the list.
 	views := panelViews{
 		all: len(segments), marked: marked, analysed: analysed,
-		analysis: isEnglish(a.item().Episode), overview: overviewTab, worksheet: worksheetTab,
+		practice: practiceTab, analysis: isEnglish(a.item().Episode), overview: overviewTab, worksheet: worksheetTab,
 	}
-	ui.Column(c).FillWidth().Grow(1).MinHeight(sentenceListMinHeight).Padding(0, space3, 0, space3).Gap(space3).Background(sidebarBg).Children(func() {
-		ui.Column(c.Key("panel-top")).FillWidth().Shrink(0).Padding(studyHeaderInset(c)-space3, 0, 0, 0).Children(func() { a.roundProgress(c) })
-		if !concealed {
-			// The three views of the panel stay side by side on one row, with
-			// the menu of the subtitle filters and corrections at its end, and
-			// the search under it.
-			ui.Column(c.Key("panel-head")).FillWidth().Shrink(0).Gap(space2).Children(func() {
-				ui.Row(c.Key("panel-head-row")).FillWidth().Shrink(0).Height(heightControl).Gap(space2).AlignItems(ui.Center).Children(func() {
-					a.panelTabs(c, views)
-					ui.Box(c).Grow(1)
-					if a.sidebarTab == tabSentences {
-						at, of, _ := a.practicePosition()
-						ui.Text(c, fmt.Sprintf("%d / %d", at, of)).FontSize(fontSmall).TextColor(muted).SingleLine()
-					}
-					if a.inTranscript() {
-						a.subtitleMenuEntry(c, views)
-					}
-				})
-				divider(c)
-			})
-			if a.inTranscript() && !(a.sidebarTab == tabGrammar && a.grammar.open) {
-				ui.TextInput(c.Key("transcript-query"), &a.query).FillWidth().Height(heightControl).Background(surface).Placeholder("搜索字幕或译文").Label("字幕搜索").FontSize(fontSmall)
+	ui.Column(c).FillWidth().Grow(1).MinHeight(sentenceListMinHeight).Padding(0, space4, 0, space4).Gap(space3).Background(sidebarBg).Children(func() {
+		// On Windows the caption buttons occupy the trailing corner of the top
+		// band, so the segmented tabs drop to the row below to avoid colliding.
+		tabsInTop := c.TitleBar().Right == 0
+		ui.Row(c.Key("panel-top-bar")).FillWidth().Height(topBarHeight).Shrink(0).Padding(0, c.TitleBar().Right, 0, 0).Gap(space1).AlignItems(ui.Center).DragWindow().Children(func() {
+			if tabsInTop && (!concealed || practiceTab) {
+				a.panelTabs(c, views)
 			}
+			ui.Box(c).Grow(1)
+			ui.Row(c.Key("panel-tools")).Shrink(0).Gap(space1).AlignItems(ui.Center).Children(func() {
+				a.roundMenu(c)
+				a.foldToggle(c)
+				a.studyMoreMenu(c)
+			})
+		})
+		if !tabsInTop && (!concealed || practiceTab) {
+			ui.Row(c.Key("panel-tabs-row")).FillWidth().Shrink(0).AlignItems(ui.Center).Children(func() {
+				a.panelTabs(c, views)
+			})
+		}
+		a.roundProgress(c)
+		if !concealed && a.inTranscript() && !(a.sidebarTab == tabGrammar && a.grammar.open) {
+			ui.Row(c.Key("panel-head-row")).FillWidth().Shrink(0).Height(heightControl).Gap(space2).AlignItems(ui.Center).Children(func() {
+				ui.TextInput(c.Key("transcript-query"), &a.query).Grow(1).MinWidth(0).Height(heightControl).Background(surface).Placeholder("搜索字幕或译文").Label("字幕搜索").FontSize(fontSmall)
+				if a.sidebarTab == tabSentences {
+					at, of, _ := a.practicePosition()
+					ui.Text(c, fmt.Sprintf("%d / %d", at, of)).FontSize(fontSmall).TextColor(muted).SingleLine().Shrink(0)
+				}
+				a.subtitleMenuEntry(c, views)
+			})
+		}
+		if a.sidebarTab == tabPractice && practiceTab {
+			a.practicePane(c)
+			return
 		}
 		if !concealed && a.sidebarTab == tabGrammar && a.grammar.open {
 			a.grammarPane(c)
@@ -140,48 +156,55 @@ func (a *app) sentencePanel(c *ui.Context) {
 // how many sentences each filter of the list has.
 type panelViews struct {
 	all, marked, analysed int
-	// analysis, overview and worksheet say whether the analysed sentences,
-	// the 总结 view and the practice view are offered.
-	analysis, overview, worksheet bool
+	// practice, analysis, overview and worksheet say which workbench views are offered.
+	practice, analysis, overview, worksheet bool
 }
 
-// panelTabs is the row of the panel's views: 字幕, and when the episode has
-// them, 总结 and 练习. They are real tabs of one tab list, so the arrows and
-// Home/End move between them and assistive technology sees the chosen view.
+// panelTabs is the row of the workbench views: 练习, 字幕, and when the episode
+// has them, 总结 and 课后题. They are real tabs of one tab list, so the arrows
+// and Home/End move between them and assistive technology sees the chosen view.
 func (a *app) panelTabs(c *ui.Context, v panelViews) {
 	type viewTab struct {
 		tab  int
 		name string
 	}
-	tabs := []viewTab{{tabSentences, "字幕"}}
+	var tabs []viewTab
+	if v.practice {
+		tabs = append(tabs, viewTab{tabPractice, "练习"})
+	}
+	tabs = append(tabs, viewTab{tabSentences, "字幕"})
 	if v.overview {
 		tabs = append(tabs, viewTab{tabOverview, "总结"})
 	}
 	if v.worksheet {
-		tabs = append(tabs, viewTab{tabWorksheet, "练习"})
+		name := "练习"
+		if v.practice {
+			name = "课后题"
+		}
+		tabs = append(tabs, viewTab{tabWorksheet, name})
 	}
 	selected := 0
 	for i, t := range tabs {
-		if t.tab != tabSentences && a.sidebarTab == t.tab {
+		if t.tab == tabSentences && a.inTranscript() {
+			selected = i
+		} else if t.tab != tabSentences && a.sidebarTab == t.tab {
 			selected = i
 		}
 	}
 	shown := selected
 	parts := ui.TabsBase(c.Key("panel-tabs"), &selected, len(tabs))
-	parts.List.Gap(space4).Height(heightControl).AlignItems(ui.Center).Children(func() {
+	parts.List.Background(well).Radius(10).Padding(3).Gap(2).Height(32).Shrink(0).AlignItems(ui.Center).Children(func() {
 		for i, t := range tabs {
 			on := i == shown
-			tab := parts.Tab(i).Height(heightControl).Padding(0, 0).Radius(space1).TextColor(muted).Transition(colorTransition)
+			tab := parts.Tab(i).Height(26).Padding(0, space2+2).Radius(7).TextColor(muted).Transition(colorTransition)
 			if on {
-				tab.TextColor(accentText())
+				tab.Background(surface).TextColor(ink)
+				if !appDark {
+					tab.Shadow(0, 1, 2, 0, shadowOf(.06))
+				}
 			} else if tab.Hovered() {
 				tab.TextColor(ink)
 			}
-			tab.DrawOver(func(p *ui.Painter, r ui.Rect) {
-				if on {
-					p.Fill(ui.Rect{X: r.X + space1, Y: r.Y + r.H - 2, W: r.W - 2*space1, H: 2}, accent, 1)
-				}
-			})
 			tab.Children(func() {
 				text := ui.Text(c, t.name).FontSize(fontBody).SingleLine()
 				if on {
@@ -366,10 +389,18 @@ func (a *app) sentenceMoreMenu(c *ui.Context, i int, seg study.Segment, open *bo
 	}
 	b.Children(func() { icon(c, "more", 14) })
 	b.PopoverMenuButton(func(m *ui.Menu) {
+		if m.Item("编辑本句").Chosen() {
+			a.openSentenceEdit(i)
+		}
 		if m.Item("修正这句的断句").Chosen() {
 			a.openBoundaryFix(i)
 		}
 		item := a.item()
+		if item != nil && len(item.Episode.Segments) > 1 {
+			if m.Item("删除本句").Chosen() {
+				a.deleteSentence(i)
+			}
+		}
 		if item == nil || !a.listTextShown(i, seg.ID == a.segment().ID) {
 			return
 		}

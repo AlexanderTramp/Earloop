@@ -104,7 +104,7 @@ func (a *app) redownloadMedia(ep study.Episode) {
 func (a *app) downloadMedia(ctx context.Context, report func(string), url, title string) (string, error) {
 	if video, ok := source.VideoOf(url); ok {
 		downloaded, err := a.downloadVideo(ctx, report, video)
-		if err == nil || video.IsYouTube() || video.IsBilibili() || ctx.Err() != nil {
+		if err == nil || video.IsYouTube() || video.IsBilibili() || video.IsDouyin() || ctx.Err() != nil {
 			return downloaded.MediaPath, err
 		}
 		// A page of a publisher's own site may have no video, only audio.

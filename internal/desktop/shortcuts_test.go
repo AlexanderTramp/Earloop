@@ -126,7 +126,7 @@ func TestBackButtonAndShortcut(t *testing.T) {
 	tt := newTester(a, 1340, 900)
 	tt.Frame()
 	back, ok := tt.Find("返回")
-	if !ok || back.W != backButtonWidth || back.H != heightLarge {
+	if !ok || back.W != 28 || back.H != 28 {
 		t.Fatalf("the back button must be an icon square: %+v, %v", back, ok)
 	}
 	tt.Key(0, ui.KeyP)

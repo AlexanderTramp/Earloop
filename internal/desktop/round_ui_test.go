@@ -199,3 +199,58 @@ func TestRoundCompletionButtonsDoWhatTheySay(t *testing.T) {
 		t.Fatalf("free practice: end %v round %+v at %d", a.practice.RoundEnd, a.item().Session.Round, a.index())
 	}
 }
+
+func TestRoundCompletionCenteredVisibleAndScrollable(t *testing.T) {
+	a, _ := longRoundApp(t)
+	a.item().Episode.MediaPath = "demo.mp4"
+	a.hideSidebar = true
+	a.prefs.RoundSize = 5
+	a.seek(11, false)
+	a.startRound(5, false)
+	a.advanceSentence(false)
+
+	tt := ui.NewTester(a.view, 1280, 800)
+	tt.Advance(time.Second)
+	tt.Frame()
+	if !a.practice.RoundEnd {
+		t.Fatal("expected round completion state")
+	}
+
+	bar, ok := tt.Find("播放位置")
+	if !ok {
+		t.Fatal("missing seek bar")
+	}
+	title, ok := tt.Find("本轮完成")
+	if !ok {
+		t.Fatal("missing 本轮完成")
+	}
+	barCenter := bar.X + bar.W/2
+	titleCenter := title.X + title.W/2
+	if diff := barCenter - titleCenter; diff < -80 || diff > 80 {
+		t.Fatalf("本轮完成 must be centred in the practice lane: title center %.1f vs bar center %.1f", titleCenter, barCenter)
+	}
+	for _, label := range []string{"从头练 5 句", "自由练习"} {
+		btn, ok := tt.AccessByRole(ui.RoleButton, label)
+		if !ok {
+			t.Fatalf("missing button %q", label)
+		}
+		if btn.Bounds.Y+btn.Bounds.H > 800 {
+			t.Fatalf("button %q clipped below window: %+v", label, btn.Bounds)
+		}
+	}
+
+	// On a short window where the card overflows study-task, scrolling must move it.
+	short := ui.NewTester(a.view, 1120, 520)
+	short.Advance(time.Second)
+	short.Frame()
+	before, ok := short.Find("本轮完成")
+	if !ok {
+		t.Fatal("missing 本轮完成 on short window")
+	}
+	short.Scroll(before.X+before.W/2, before.Y+10, 0, 200)
+	short.Frame()
+	after, _ := short.Find("本轮完成")
+	if after.Y >= before.Y {
+		t.Fatalf("round completion card did not scroll on short window: before %.1f -> after %.1f", before.Y, after.Y)
+	}
+}

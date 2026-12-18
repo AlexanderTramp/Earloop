@@ -84,7 +84,7 @@ func (a *app) audioStageCover(c *ui.Context, side, radius float32) {
 	if playing {
 		label = "点击音频暂停"
 	}
-	ui.ButtonBase(c.Key("stage-audio-play")).Size(width, side).Radius(radius).Label(label).Disabled(!ready).Draw(face).Shrink(0).OnClick(a.togglePlay)
+	ui.ButtonBase(c.Key("stage-audio-play")).Size(width, side).Radius(radius).Label(label).Disabled(!ready).Draw(face).Shrink(0).Transition(studyStageTransition(a.item().Episode.ID)).OnClick(a.togglePlay)
 }
 
 // paintAudioCover paints r, which holds the cover and the exposed crescent of

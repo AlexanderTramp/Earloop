@@ -155,84 +155,104 @@ func (a *app) studyPage(c *ui.Context) {
 	a.studyBody(c)
 	a.subtitleFixModal(c)
 	a.retranscribeModal(c)
+	a.sentenceEditModal(c)
 	a.boundaryFixModal(c)
 }
 
-// studyHeader is the head of the practice column: the way back, the episode
-// title and source, and the mode switch, whose right edge is the right edge of
-// the picture under it.
+// studyHeader is the single-row top bar of the study page: back button,
+// single-line episode title + source side by side, and trailing actions.
+// When the workbench is folded it spans the full canvas width with the
+// workbench toggle; when expanded it aligns with the media stage column.
 func (a *app) studyHeader(c *ui.Context) {
 	ep := a.item().Episode
-	ui.Row(c.Key("study-header")).FillWidth().Height(topBarHeight).Shrink(0).Gap(space3).AlignItems(ui.Center).DragWindow().Children(func() {
-		if a.withShortcut(backButton(c, "back", "返回"), scBack, "返回").Clicked() {
+	ui.Row(c.Key("study-header")).FillWidth().Height(topBarHeight).Shrink(0).Gap(space2 + 2).AlignItems(ui.Center).DragWindow().Children(func() {
+		back := a.withShortcut(quietBackButton(c, "back", "返回"), scBack, "返回")
+		if back.Clicked() {
 			a.leaveStudy()
 		}
-		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			ui.Text(c, ep.Title).FontSize(fontTitle).Bold().SingleLine().Tooltip(ep.Title)
-			ui.Row(c).Gap(space3).AlignItems(ui.Center).Children(func() {
-				caption(c, sourceLabel(ep)).SingleLine()
-				a.episodeStarRow(c, "study-stars", ep.ID, 14)
-			})
+		ui.Row(c).Grow(1).MinWidth(0).Gap(space2 + 2).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, ep.Title).FontSize(fontTitle).Bold().SingleLine().Shrink(1).MinWidth(0).Tooltip(ep.Title)
+			caption(c, sourceLabel(ep)).FontSize(fontBody).SingleLine().Shrink(0).MaxWidth(240)
+			a.episodeStarRow(c, "study-stars", ep.ID, 14)
 		})
-		a.studyMoreMenu(c)
-		if isEnglish(ep) {
-			a.modeSwitch(c)
+		if a.hideSidebar {
+			ui.Row(c.Key("minimal-top-actions")).Shrink(0).Gap(space2).AlignItems(ui.Center).Children(func() {
+				a.roundMenu(c)
+				a.foldToggle(c)
+				a.studyMoreMenu(c)
+			})
 		}
 	})
 }
 
-// foldToggle is the button that folds the sentence list away and brings it
-// back. It stays at the same anchor of the top band and reads 字幕 in both
-// states, beside the panel icon, so neither it nor the round menu beside it
-// moves when the list opens or closes.
+// studyMinimalTopBar spans the full canvas top when the right workbench is
+// folded (immersive state), sharing the vertical centre line of the window controls.
+func (a *app) studyMinimalTopBar(c *ui.Context) {
+	ui.Row(c.Key("study-top-bar")).FillWidth().Height(topBarHeight).Shrink(0).
+		Padding(0, space5+c.TitleBar().Right, 0, space5).AlignItems(ui.Center).DragWindow().Children(func() {
+		a.studyHeader(c)
+	})
+}
+
+// foldToggle folds or expands the right study workbench. When folded it is a
+// gray-filled pill reading 工作台 in the minimal top bar; when expanded it is a
+// compact icon button at the trailing end of the workbench header.
 func (a *app) foldToggle(c *ui.Context) {
 	label := "收起句子列表"
+	tipText := "收起工作台"
 	if a.hideSidebar {
 		label = "展开句子列表"
+		tipText = "展开工作台"
 	}
-	tone := onCanvas()
-	b := ui.ButtonBase(c.Key("toggle-sentences")).Label(label).Height(heightControl).Padding(0, space2).Gap(space1).Radius(radiusControl).TextColor(tone.rest).Transition(colorTransition)
-	if b.Hovered() {
-		b.Background(tone.hoverFill).TextColor(tone.hover)
+	var b ui.Element
+	if a.hideSidebar {
+		b = ui.ButtonBase(c.Key("toggle-sentences")).Label(label).Height(30).Padding(0, space3).Gap(space1 + 2).Radius(radiusControl).Background(well).TextColor(ink).Shrink(0).Transition(colorTransition)
+		if b.Hovered() {
+			b.Background(pressed)
+		}
+		if b.Pressed() {
+			b.Background(mix(pressed, ink, .08))
+		}
+		b.Children(func() {
+			icon(c, "sidebar", 15)
+			ui.Text(c, "工作台").FontSize(fontSmall).SingleLine()
+		})
+	} else {
+		tone := onCanvas()
+		b = ui.ButtonBase(c.Key("toggle-sentences")).Label(label).Size(30, 30).Radius(radiusControl).TextColor(tone.rest).Shrink(0).Transition(colorTransition)
+		if b.Hovered() {
+			b.Background(tone.hoverFill).TextColor(tone.hover)
+		}
+		b.Children(func() {
+			icon(c, "sidebar", 16)
+		})
 	}
-	b.Description(label)
+	b.Description(tipText)
 	ui.TooltipBase(c, b, func(tip ui.Element) {
 		tip.MaxWidth(320).Padding(space1+1, space2).Radius(space1 + 1).Background(ink).TextColor(onInk).FontSize(fontSmall)
 		tip.Shadow(0, 2, 8, 0, shadowOf(.2))
-		tip.Children(func() { ui.Text(c, label) })
+		tip.Children(func() { ui.Text(c, tipText) })
 		tip.AttachTo(b, ui.AnchorBottom, ui.AnchorTop).Margin(space1+2, 0, 0, 0)
 	})
-	b.Children(func() {
-		icon(c, "sidebar", 16)
-		ui.Text(c, "字幕").FontSize(fontBody).SingleLine()
-	})
 	if b.Clicked() {
+		if a.hideSidebar {
+			a.workbenchOpenSeq++
+		}
 		a.hideSidebar = !a.hideSidebar
 	}
 }
 
-// studyTopInset is the room between the top edge of the window and the title
-// band of the study page. The band is
-// not on the centre line of the window controls, which only the sidebar's
-// actions share, so that the title has air above it.
-const studyTopInset = space4
+// studyTopInset is the top padding of the study pane. The study top bar sits
+// directly on the window's top band (aligned with the traffic lights).
+const studyTopInset float32 = 0
 
 func studyHeaderInset(c *ui.Context) float32 {
-	bar := c.TitleBar()
-	top := max(topBarHeight, max(bar.Height, bar.Bottom))
-	return max(studyTopInset, top+space2)
+	return studyTopInset
 }
 
-// Keep one set of controls outside the split. Folding the list must not
-// move the hit targets, change their parent, or steal keyboard focus.
+// foldedToolsClearance is the right-edge width reserved when checking title-bar
+// drag bands.
 const foldedToolsClearance float32 = 176
-
-func (a *app) studyPanelTools(c *ui.Context) {
-	ui.Row(c.Key("panel-tools")).Absolute().Top(0).Right(space4 + c.TitleBar().Right).Height(topBarHeight).Gap(space2).AlignItems(ui.Center).Children(func() {
-		a.roundMenu(c)
-		a.foldToggle(c)
-	})
-}
 
 // roundSegments is the round as one segment per sentence, those the learner
 // has reached filled with the accent, the rest on a quiet track.
@@ -338,11 +358,11 @@ func (a *app) studyCard(c *ui.Context) {
 	// The sentence list has its own edge. With the list folded the column is
 	// centred in the room left of the rail, matching the opening page and
 	// keeping clear of the round menu and unfold button in the top band.
-	right := float32(0)
+	top, right := float32(0), float32(0)
 	if a.hideSidebar {
-		right = space5
+		top, right = space3, space5
 	}
-	practiceColumn(c, a.studyLaneWidth(viewport, height), right, space4, func() {
+	practiceColumn(c, a.studyLaneWidth(viewport, height), top, right, space4, func() {
 		a.studyLane(c, height, mode, taskMinHeight)
 	})
 }
@@ -372,15 +392,17 @@ func (a *app) listClearance(c *ui.Context) float32 {
 // title band, the stage and what follows share one left and right edge and one
 // top margin (studyTopInset). right and bottom are the room the page keeps
 // clear.
-func practiceColumn(c *ui.Context, width, right, bottom float32, body func()) {
-	ui.Column(c.Key("study-card")).Grow(1).MinWidth(0).FillHeight().Padding(studyHeaderInset(c), right, bottom, space5).Children(func() {
-		ui.Column(c.Key("practice-lane")).Grow(1).FillWidth().MinWidth(0).MaxWidth(width).AlignSelf(ui.Center).Gap(space3).Children(body)
+func practiceColumn(c *ui.Context, width, top, right, bottom float32, body func()) {
+	ui.Column(c.Key("study-card")).Grow(1).MinWidth(0).MinHeight(0).FillHeight().Padding(studyHeaderInset(c)+top, right, bottom, space5).Children(func() {
+		ui.Column(c.Key("practice-lane")).Grow(1).FillWidth().MinWidth(0).MinHeight(0).MaxWidth(width).AlignSelf(ui.Center).Gap(space3).Children(body)
 	})
 }
 
 // studyLane fills the practice column.
 func (a *app) studyLane(c *ui.Context, height float32, mode study.Mode, taskMinHeight float32) {
-	a.studyHeader(c)
+	if !a.hideSidebar {
+		a.studyHeader(c)
+	}
 	window := height + studyHeaderInset(c) - studyTopInset
 	foldedAudio := a.audioFoldedPlayback()
 	if foldedAudio {
@@ -398,40 +420,44 @@ func (a *app) studyLane(c *ui.Context, height float32, mode study.Mode, taskMinH
 	} else {
 		a.pictureStage(c, height)
 	}
-	ui.Column(c.Key("stage-bar")).FillWidth().Shrink(0).Gap(space2).Children(func() {
+	ui.Column(c.Key("stage-bar")).FillWidth().Shrink(0).Gap(space2).Transition(studyBarGlide).Children(func() {
 		if !foldedAudio {
 			a.stageControls(c)
 		}
-		// One bar holds what plays and what is shown, the first at its start
-		// and the second at its end; when the width does not hold both, the
-		// second goes on a line of its own. A hairline under it parts it from
-		// the task.
-		ui.Row(c.Key("study-controls")).FillWidth().Shrink(0).Wrap().Justify(ui.SpaceBetween).Padding(0, space1).Gap(space1).AlignItems(ui.Center).Children(func() {
-			a.playbackButtons(c)
-			a.optionPills(c)
-		})
-		divider(c)
+		a.studyAuxControls(c)
 	})
 	// The task fills the area under the controls, so a task that fits sits
-	// in the middle of it; a taller one scrolls as before. The area's
-	// height is the committed one, a frame behind the layout.
+	// cleanly anchored below the bar; a taller one scrolls as before.
 	area := a.studyTask.Bounds(c).H
 	if area != a.studyTaskUsed || area == 0 {
 		a.studyTaskUsed = area
 		c.Invalidate()
 	}
-	// A dictation hangs from a fixed distance under the controls, so
-	// that the feedback growing under the prompt does not move it, and
-	// a long sentence does not start under the bar; the other tasks sit
-	// in the middle of the area.
+	workbench := a.workbenchPracticeActive()
 	justify, top, fit := ui.Center, float32(0), min(area, studyTaskStageMax)
-	if foldedAudio && mode == study.Watch && !a.practice.RoundEnd && !a.practiceFinished() {
-		justify, top, fit = ui.Start, space5*2, area
+	if workbench {
+		justify, top, fit = ui.Start, space3, area
+	} else if mode == study.Watch && !a.practice.RoundEnd && !a.practiceFinished() {
+		// Anchor the current sentence comfortably below the controls instead
+		// of floating in the middle of empty bottom space.
+		if foldedAudio {
+			justify, top, fit = ui.Start, space5*2, area
+		} else {
+			justify, top, fit = ui.Start, space4, area
+		}
 	} else if mode == study.Dictation && !a.practice.RoundEnd && !a.practiceFinished() {
 		justify, top, fit = ui.Start, space3, area
 	}
-	ui.Scroll(c.Key("study-task")).Bind(&a.studyTask).Grow(1).MinHeight(taskMinHeight).FillWidth().Children(func() {
-		ui.Column(c).FillWidth().MinHeight(max(taskMinHeight, fit)).Padding(top, space2, space3, space2).Gap(space3).AlignItems(ui.Center).Justify(justify).Children(func() {
+	ui.Scroll(c.Key("study-task")).Bind(&a.studyTask).Grow(1).MinHeight(0).FillWidth().Children(func() {
+		ui.Column(c).FillWidth().MinHeight(fit).Padding(top, space2, space3, space2).Gap(space3).AlignItems(ui.Center).Justify(justify).Children(func() {
+			if workbench {
+				if !a.concealsPracticeAnswer() {
+					ui.Column(c.Key("reading-zone")).FillWidth().Padding(space4, space5).Gap(space2).AlignItems(ui.Center).Radius(radiusCard).Background(sidebarBg).Children(func() {
+						a.captionArea(c)
+					})
+				}
+				return
+			}
 			key, finished := "study-task-view-"+string(mode), a.practiceFinished()
 			if mode == study.Shadow && a.listening.ShadowMethod == shadowRepeat {
 				key += "-repeat"
@@ -443,7 +469,7 @@ func (a *app) studyLane(c *ui.Context, height float32, mode study.Mode, taskMinH
 			case finished:
 				key = "study-task-finished"
 			}
-			view := ui.Box(c.Key(key)).FillWidth().Gap(space3).Transition(practiceSwap)
+			view := ui.Column(c.Key(key)).FillWidth().AlignItems(ui.Center).Gap(space3).Transition(practiceSwap)
 			view.Children(func() {
 				if roundEnd {
 					a.roundCompletion(c)
@@ -473,12 +499,36 @@ func (a *app) studyLane(c *ui.Context, height float32, mode study.Mode, taskMinH
 			})
 		})
 	})
+	a.floatingModeDock(c)
 }
+
+type studyStageMatch struct{ id string }
+
+func studyStageTransition(episodeID string) ui.ElementTransition {
+	return ui.ElementTransition{
+		Animation:    &ui.Smooth,
+		Match:        studyStageMatch{id: episodeID},
+		Fly:          true,
+		ScaleContent: true,
+	}
+}
+
+var (
+	studyBarGlide   = ui.ElementTransition{Animation: &ui.Smooth, Position: true, Size: true}
+	workbenchSlideX = []ui.Keyframe{
+		{Value: 28},
+		{At: 240 * time.Millisecond, Value: 0, Ease: ui.EaseOut},
+	}
+	workbenchSlideOpacity = []ui.Keyframe{
+		{Value: 0},
+		{At: 200 * time.Millisecond, Value: 1, Ease: ui.EaseOut},
+	}
+)
 
 // pictureStage is the box of a video, or of the stage that stands in for one
 // while it loads or cannot play, with the corner button that leaves the page.
 func (a *app) pictureStage(c *ui.Context, height float32) {
-	stage := ui.Box(c.Key("stage")).Radius(radiusCard).Clip()
+	stage := ui.Box(c.Key("stage")).Radius(radiusCard).Clip().Transition(studyStageTransition(a.item().Episode.ID))
 	ratio, ok := a.pictureRatio()
 	fill := canvas
 	if !ok {
@@ -652,11 +702,11 @@ func (a *app) studyBody(c *ui.Context) {
 	body := ui.Column(c.Key("study-body")).Grow(1).FillWidth()
 	body.Children(func() {
 		if a.hideSidebar {
+			a.studyMinimalTopBar(c)
 			a.studyCard(c)
 		} else {
 			a.studySplit(c, body)
 		}
-		a.studyPanelTools(c)
 	})
 }
 
@@ -675,7 +725,12 @@ func (a *app) studySplit(c *ui.Context, body ui.Element) {
 	// bounds of the frame before.
 	var list ui.Element
 	split := ui.Split(c.Key("study-split"), &s.width, func() { a.studyCard(c) }, func() {
-		list = ui.Column(c.Key("sentence-pane")).FillWidth().FillHeight().Transition(ui.ElementTransition{Duration: 160 * time.Millisecond, Enter: &ui.Motion{X: 12}, Exit: &ui.Motion{X: 12}})
+		list = ui.Column(c.Key("sentence-pane")).FillWidth().FillHeight()
+		if a.workbenchOpenSeq > 0 {
+			dx := list.Keyframes("workbench-slide-x", workbenchSlideX, ui.KeyframeOptions{Run: a.workbenchOpenSeq})
+			op := list.Keyframes("workbench-slide-op", workbenchSlideOpacity, ui.KeyframeOptions{Run: a.workbenchOpenSeq})
+			list.Translate(dx, 0).Opacity(op)
+		}
 		list.Children(func() { a.sentencePanel(c) })
 	})
 	split.SplitSecond().SplitGap(studySplitGap).SplitReset(sentencePanelWidth).SplitLimits(ui.SplitLimits{
@@ -709,35 +764,28 @@ func splitGrip(c *ui.Context, x float32) {
 	})
 }
 
-// stageControls is the bar under the video: previous, play and next, the time,
-// the seek bar, the time left and the loop of the sentence.
+// stageControls is the single-row control bar cleanly placed below the video
+// (never covering the picture or burned-in subtitles): previous, 36px accent
+// play disc, next, current time, seek bar, duration, loop, optional AB range,
+// speed menu and bilingual display menu.
 func (a *app) stageControls(c *ui.Context) {
 	item, p := a.item(), a.player
 	if item == nil {
 		return
 	}
 	ready := p != nil && p.Ready() && a.media == mediaUsable
-	pos, dur := item.Session.Position, 0.
-	if p != nil {
-		if a.pendingSeek == nil && time.Now().After(a.seekSettles) {
-			pos = p.Position().Seconds()
-		}
-		dur = p.Duration().Seconds()
-	}
-	if drag := a.audioSeek; drag.player != nil && drag.player == p {
-		pos = drag.position
-	}
+	pos, dur := a.playbackClock()
 	end := "—"
 	if dur > 0 {
 		end = clock(dur)
 	}
 	width := timecodeWidth(clock(max(dur, pos)))
-	ui.Row(c.Key("seek-row")).FillWidth().Padding(0, space1).Gap(space3).AlignItems(ui.Center).Children(func() {
+	ui.Row(c.Key("seek-row")).FillWidth().Padding(0, space1).Gap(space2 + 2).AlignItems(ui.Center).Children(func() {
 		a.stepButton(c, false)
 		a.stagePlayAction(c, ready)
 		a.stepButton(c, true)
 		timecode(c, clock(max(0, pos))).Width(width)
-		ui.Box(c.Key("seek-box")).Grow(1).MinWidth(0).Children(func() {
+		ui.Box(c.Key("seek-box")).Grow(1).MinWidth(80).Children(func() {
 			slider := ui.Slider(c.Key("seek"), &pos, 0, max(dur, .001)).FillWidth().Label("播放位置").Disabled(!ready)
 			changed := slider.Changed()
 			if ready && p.Video() == nil {
@@ -749,6 +797,79 @@ func (a *app) stageControls(c *ui.Context) {
 		})
 		timecode(c, end).Width(width)
 		a.loopButton(c)
+		if !a.audioFoldedPlayback() {
+			if item.Session.Mode == study.Watch && !a.blindListeningActive() {
+				a.rangeButton(c)
+			}
+			a.difficultyButton(c, item.Episode)
+			a.speedMenuButton(c)
+			if !a.concealsPracticeAnswer() {
+				a.subtitleDisplayMenu(c)
+			}
+		}
+	})
+}
+
+func (a *app) playbackClock() (pos, dur float64) {
+	item, p := a.item(), a.player
+	pos = item.Session.Position
+	if p != nil {
+		if a.pendingSeek == nil && time.Now().After(a.seekSettles) {
+			pos = p.Position().Seconds()
+		}
+		dur = p.Duration().Seconds()
+	}
+	if drag := a.audioSeek; drag.player != nil && drag.player == p {
+		pos = drag.position
+	}
+	return pos, dur
+}
+
+// studyAuxControls renders secondary controls only when needed (blind reveal,
+// pending transcription, non-workbench replay, or folded audio menus) so
+// normal playback stays a clean single row.
+func (a *app) studyAuxControls(c *ui.Context) {
+	item := a.item()
+	recLabel := recognitionLabel(item.Episode, a.recognizing(item.Episode.ID))
+	needBlind := a.blindListeningActive() && !a.workbenchPracticeActive()
+	needReplay := item.Session.Mode != study.Watch && !a.workbenchPracticeActive()
+	needAudioMenus := a.audioFoldedPlayback()
+	if recLabel == "" && !needBlind && !needReplay && !needAudioMenus {
+		return
+	}
+	ui.Row(c.Key("study-controls")).FillWidth().Shrink(0).Wrap().Justify(ui.SpaceBetween).Padding(0, space1).Gap(space1).AlignItems(ui.Center).Children(func() {
+		ui.Row(c.Key("playback-buttons")).Shrink(0).MinHeight(28).Gap(space1).AlignItems(ui.Center).Children(func() {
+			if needReplay && a.withShortcut(iconAction(c, "replay", "重听本句", "replay"), scReplay, "重听本句").Size(28, 28).Radius(14).Disabled(a.player == nil || item.Session.Loop).Clicked() {
+				a.seek(a.index(), true)
+			}
+			if needBlind {
+				label := "查看原句"
+				if a.listening.BlindReveal {
+					label = "重新隐藏原句"
+				}
+				if a.withShortcut(iconAction(c, "blind-reveal", label, "eye"), scReveal, label).Size(28, 28).Radius(14).Clicked() {
+					a.toggleBlindReveal()
+				}
+			}
+			if needAudioMenus {
+				a.rangeButton(c)
+			}
+		})
+		ui.Row(c.Key("option-buttons")).Shrink(0).MinHeight(28).Gap(space1).AlignItems(ui.Center).Children(func() {
+			if recLabel != "" {
+				busy := a.recognizing(item.Episode.ID)
+				if a.withShortcut(button(c, "recognize-rest", recognitionShortLabel(busy), "", groupedButton).Height(28).Padding(0, space2).Label(recLabel).Tooltip(recLabel).Disabled(busy), scRecognize, recLabel).Clicked() {
+					a.queueRecognition(item.Episode.ID)
+				}
+			}
+			if needAudioMenus {
+				a.difficultyButton(c, item.Episode)
+				a.speedMenuButton(c)
+				if !a.concealsPracticeAnswer() {
+					a.subtitleDisplayMenu(c)
+				}
+			}
+		})
 	})
 }
 
@@ -833,35 +954,6 @@ func (a *app) finishAudioSeek(commit bool) {
 	}
 }
 
-// playbackButtons are the left group of the control bar: the sentence
-// controls that are not in the seek bar (replay, reveal, the range pill), a
-// hairline, and the two menus that say how the learner studies.
-func (a *app) playbackButtons(c *ui.Context) {
-	item, p := a.item(), a.player
-	ui.Row(c.Key("playback-buttons")).Shrink(0).MinHeight(28).Gap(space1).AlignItems(ui.Center).Children(func() {
-		// Watching has the loop, the range and the sentence list for hearing a
-		// line again; replay is only for the practice modes, and is no use
-		// while the loop already repeats the sentence.
-		if item.Session.Mode != study.Watch && a.withShortcut(iconAction(c, "replay", "重听本句", "replay"), scReplay, "重听本句").Size(28, 28).Radius(14).Disabled(p == nil || item.Session.Loop).Clicked() {
-			a.seek(a.index(), true)
-		}
-		if a.blindListeningActive() {
-			label := "查看原句"
-			if a.listening.BlindReveal {
-				label = "重新隐藏原句"
-			}
-			if a.withShortcut(iconAction(c, "blind-reveal", label, "eye"), scReveal, label).Size(28, 28).Radius(14).Clicked() {
-				a.toggleBlindReveal()
-			}
-		}
-		if item.Session.Mode == study.Watch && !a.blindListeningActive() {
-			a.rangeButton(c)
-		}
-		groupDivider(c, "playback-divider")
-		a.practiceMethodMenu(c, groupedButton, 28)
-	})
-}
-
 // toggleLoop turns the single-sentence loop on or off: the blind-listening
 // loop while the sentence is hidden, the session's loop otherwise.
 func (a *app) toggleLoop() {
@@ -936,24 +1028,10 @@ func (a *app) togglePlay() {
 	}
 }
 
-// optionPills is the right group of the control bar: the menus of difficulty,
-// speed and subtitle display, which all end with a chevron. The grammar
-// analysis is not here: it starts from a sentence of the subtitle list.
-func (a *app) optionPills(c *ui.Context) {
-	item := a.item()
-	ui.Row(c.Key("option-buttons")).Shrink(0).MinHeight(28).Gap(space1).AlignItems(ui.Center).Children(func() {
-		if label := recognitionLabel(item.Episode, a.recognizing(item.Episode.ID)); label != "" {
-			busy := a.recognizing(item.Episode.ID)
-			if a.withShortcut(button(c, "recognize-rest", recognitionShortLabel(busy), "", groupedButton).Height(28).Padding(0, space2).Label(label).Tooltip(label).Disabled(busy), scRecognize, label).Clicked() {
-				a.queueRecognition(item.Episode.ID)
-			}
-		}
-		a.difficultyButton(c, item.Episode)
-		a.withShortcut(selectButtonIn(c, "speed", fmt.Sprintf("%g×", item.Session.Rate), groupedButton).Height(28).Padding(0, space2).Disabled(a.player == nil), scRate, "").PopoverMenuButton(a.rateMenu, ui.PopoverMenuButtonOptions{Open: a.menuOpen("rate")})
-		if !a.concealsPracticeAnswer() {
-			a.subtitleDisplayMenu(c)
-		}
-	})
+func (a *app) speedMenuButton(c *ui.Context) {
+	label := fmt.Sprintf("%g×", a.item().Session.Rate)
+	b := selectButtonIn(c, "speed", label, groupedButton).Height(28).Padding(0, space2).Disabled(a.player == nil)
+	a.withShortcut(b, scRate, "").PopoverMenuButton(a.rateMenu, ui.PopoverMenuButtonOptions{Open: a.menuOpen("rate")})
 }
 
 // subtitleViews are the ways the subtitles are shown, in the order of

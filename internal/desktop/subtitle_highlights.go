@@ -1,6 +1,8 @@
 package desktop
 
 import (
+	"strings"
+
 	"earloop/internal/grammar"
 	"earloop/internal/study"
 	"github.com/egoist/mygo/ui"
@@ -47,6 +49,17 @@ func (a *app) subtitleMarks(seg study.Segment, spans [][]int) map[int]subtitleHi
 		for i := range note.analysis.Expressions {
 			expr := &note.analysis.Expressions[i]
 			add(expr.Text, expr)
+		}
+	}
+	for _, h := range seg.Highlights {
+		h = strings.TrimSpace(h)
+		if h == "" {
+			continue
+		}
+		if strings.Contains(h, " ") {
+			add(h, &grammar.Expression{Text: h})
+		} else {
+			add(h, nil)
 		}
 	}
 	o, item := &a.overview, a.item()

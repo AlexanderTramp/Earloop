@@ -8,6 +8,19 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+// Shared-element identities for mode-switch motion: modeSwitchMatch flies the
+// segmented control between the floating bottom dock and the right workbench,
+// while modePillMatch slides the active accent capsule smoothly across segments.
+type (
+	modeSwitchMatch struct{}
+	modePillMatch   struct{}
+)
+
+var (
+	modeSwitchFly = ui.ElementTransition{Animation: &ui.Smooth, Match: modeSwitchMatch{}, Fly: true}
+	modePillSlide = ui.ElementTransition{Animation: &ui.Snappy, Match: modePillMatch{}}
+)
+
 // modeIcons are the drawings of the three study modes.
 var modeIcons = map[study.Mode]string{study.Watch: "headphones", study.Shadow: "mic", study.Dictation: "pen"}
 
@@ -31,21 +44,29 @@ func (a *app) modeSwitch(c *ui.Context) {
 	}
 	shown := selected
 	parts := ui.SegmentedBase(c.Key("study-mode"), &selected, len(modes))
-	parts.Track.Label("学习方式").Padding(space1).Gap(space1).Radius(radiusControl + space1).Background(well).Shrink(0).Children(func() {
+	parts.Track.Label("学习方式").Padding(space1).Gap(space1).Radius(radiusControl + space1).Background(well).Shrink(0).Transition(modeSwitchFly).Children(func() {
 		for i, mode := range modes {
 			locked := !a.modeUnlocked(mode.value)
 			seg := parts.Segment(i).Label(mode.name).Height(heightControl-space1).Padding(0, space2).Gap(space1).Radius(radiusControl).TextColor(muted).Transition(colorTransition)
 			switch {
 			case i == shown:
-				seg.Background(accent).TextColor(onAccent)
+				seg.TextColor(onAccent)
 			case seg.Hovered():
 				seg.TextColor(ink).Background(pressed)
 			}
 			seg.Children(func() {
-				if locked {
-					ui.Icon(c, icons["lock"]).Size(12, 12).TextColor(muted)
+				if i == shown {
+					ui.Box(c.Key("mode-pill")).Absolute().Fill().ZIndex(-1).Radius(radiusControl).Background(accent).IgnoreInput(true).Transition(modePillSlide)
 				}
-				ui.Text(c, mode.name).FontSize(fontSmall).Bold().SingleLine()
+				ui.Row(c).ZIndex(1).Gap(space1).AlignItems(ui.Center).Children(func() {
+					if locked {
+						ui.Icon(c, icons["lock"]).Size(12, 12).TextColor(muted)
+					}
+					text := ui.Text(c, mode.name).FontSize(fontSmall).Bold().SingleLine()
+					if i == shown {
+						text.TextColor(onAccent)
+					}
+				})
 			})
 		}
 	})

@@ -18,6 +18,7 @@ const (
 	filterUnfinished
 	filterWatched
 	filterSubtitled
+	filterDownloaded
 )
 
 var filterNames = []string{"全部", "未看完", "已看", "有字幕"}
@@ -108,6 +109,10 @@ func (a *app) matches(item library.ShowItem, f showFilter) bool {
 		}
 	case filterSubtitled:
 		if !a.hasSubtitles(item) {
+			return false
+		}
+	case filterDownloaded:
+		if a.libraryIndexOf(item) < 0 {
 			return false
 		}
 	}

@@ -389,8 +389,8 @@ func TestNoticeClearsTheSentenceListAndTheToolbar(t *testing.T) {
 	}
 }
 
-// The round menu stays in the top band. The study and opening pages
-// align their titles on the next row.
+// The study top bar, round menu and opening header all share the top band's
+// vertical centre line with the macOS window controls.
 func TestStudyTitleBandHasRoomAboveIt(t *testing.T) {
 	for _, size := range laneSizes {
 		a := laneApp(t, study.Watch, audioLaneVariants["plain"])
@@ -398,21 +398,15 @@ func TestStudyTitleBandHasRoomAboveIt(t *testing.T) {
 		tt.SetTitleBar(macBar)
 		settle(tt)
 		back, ok := tt.Find("返回")
-		modes, modesOK := tt.Find("学习方式")
 		round, roundOK := tt.Find("本轮练习")
-		if !ok || !modesOK || !roundOK {
+		if !ok || !roundOK {
 			t.Fatalf("%v: the band is incomplete: %v", size, tt.Texts())
 		}
 		centre := func(r ui.Rect) float32 { return r.Y + r.H/2 }
-		want := topBarHeight + space2 + topBarHeight/2
-		assertNear(t, "round menu", centre(round), topBarHeight/2)
-		for name, r := range map[string]ui.Rect{"back button": back, "mode switch": modes} {
-			if math.Abs(float64(centre(r)-want)) > 2 {
-				t.Fatalf("%v: the %s is centred at %.1f, want %.1f", size, name, centre(r), want)
-			}
-		}
-		if modes.Y < studyTopInset {
-			t.Fatalf("%v: the mode switch starts at %.1f, inside the top room", size, modes.Y)
+		want := topBarHeight / 2
+		assertNear(t, "round menu", centre(round), want)
+		if math.Abs(float64(centre(back)-want)) > 2 {
+			t.Fatalf("%v: the back button is centred at %.1f, want %.1f", size, centre(back), want)
 		}
 
 		a, show, item := episodeApp(t)
@@ -422,7 +416,7 @@ func TestStudyTitleBandHasRoomAboveIt(t *testing.T) {
 		ot.SetTitleBar(macBar)
 		settle(ot)
 		openBack, openOK := ot.Find("返回")
-		if !openOK || back.W != backButtonWidth || back.H != heightLarge || openBack.W != back.W || openBack.H != back.H {
+		if !openOK || back.W != 28 || back.H != 28 || openBack.W != back.W || openBack.H != back.H {
 			t.Fatalf("%v: playback and opening must share the same back button size: %+v / %+v", size, back, openBack)
 		}
 		if math.Abs(float64(centre(openBack)-want)) > 2 {

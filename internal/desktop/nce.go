@@ -134,5 +134,8 @@ func (a *app) columnsFor(c *ui.Context, show library.Show) int {
 	if isNCE(show) {
 		return a.cardColumns(c, nceCardMinWidth, nceCardMaxCols)
 	}
+	if source.IsDouyinSpace(show.FeedURL) {
+		return a.cardColumns(c, douyinCardMinWidth, douyinCardMaxCols)
+	}
 	return columnsOf(show)
 }

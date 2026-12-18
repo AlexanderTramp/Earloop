@@ -292,3 +292,162 @@ function followPage() {
 }
 followPage();
 introduce();
+
+// 首页「分级练习」真实微交互试玩：三档聆听模式、逐词胶囊高亮与点词查词卡。
+function initTryStage() {
+  const stage = document.querySelector("[data-try-stage]");
+  if (!stage) return;
+
+  const words = [
+    { text: "We", key: false, phonetic: "/wiː/", cefr: "A1", def: "pron. 我们" },
+    { text: "open", key: true, phonetic: "/ˈoʊpən/", cefr: "A1", def: "v. 开门，营业；打开" },
+    { text: "the", key: false, phonetic: "/ðə/", cefr: "A1", def: "art. 这，那" },
+    { text: "doors", key: true, phonetic: "/dɔːrz/", cefr: "A1", def: "n. 门；店门（open the doors 表示开始营业）" },
+    { text: "at", key: false, phonetic: "/æt/", cefr: "A1", def: "prep. 在（某时刻）" },
+    { text: "seven", key: true, phonetic: "/ˈsevən/", cefr: "A1", def: "num. 七；七点钟" },
+    { text: "every", key: false, phonetic: "/ˈevri/", cefr: "A1", def: "det. 每一个（every morning 每天早上）" },
+    { text: "morning.", key: true, phonetic: "/ˈmɔːrnɪŋ/", cefr: "A1", def: "n. 早晨，上午" }
+  ];
+
+  const enEl = stage.querySelector("[data-try-en]");
+  const zhEl = stage.querySelector("[data-try-zh]");
+  const hintEl = stage.querySelector("[data-try-hint]");
+  const revealBtn = stage.querySelector("[data-try-reveal]");
+  const playBtn = stage.querySelector("[data-try-play]");
+  const modeBtns = [...stage.querySelectorAll("[data-try-mode]")];
+  const card = stage.querySelector("[data-try-card]");
+  const cardWord = stage.querySelector("[data-card-word]");
+  const cardPhonetic = stage.querySelector("[data-card-phonetic]");
+  const cardCefr = stage.querySelector("[data-card-cefr]");
+  const cardDef = stage.querySelector("[data-card-def]");
+  const cardSave = stage.querySelector("[data-card-save]");
+
+  let mode = "sub";
+  let revealed = false;
+  let playingIndex = -1;
+  let timer = 0;
+  let selectedIndex = -1;
+  const saved = new Set();
+
+  const wordBtns = words.map((w, i) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "try-word" + (w.key ? " is-key" : "");
+    btn.textContent = w.text;
+    btn.addEventListener("click", () => {
+      if (btn.classList.contains("is-masked")) {
+        revealed = true;
+        render();
+        return;
+      }
+      selectedIndex = i;
+      openCard(i);
+    });
+    enEl.append(btn);
+    return btn;
+  });
+
+  function openCard(i) {
+    const w = words[i];
+    cardWord.textContent = w.text.replace(/[.,!?]+$/, "");
+    cardPhonetic.textContent = w.phonetic;
+    cardCefr.textContent = w.cefr;
+    cardDef.textContent = w.def;
+    const isSaved = saved.has(i);
+    cardSave.setAttribute("aria-pressed", String(isSaved));
+    cardSave.textContent = isSaved ? "已收藏" : "收藏生词";
+    card.hidden = false;
+  }
+
+  function closeCard() {
+    card.hidden = true;
+    selectedIndex = -1;
+  }
+
+  function stopPlay() {
+    clearInterval(timer);
+    timer = 0;
+    playingIndex = -1;
+    playBtn.setAttribute("aria-label", "试看逐词高亮");
+    playBtn.querySelector("path").setAttribute("d", "M8 5.5v13l11-6.5z");
+    render();
+  }
+
+  function startPlay() {
+    if (timer) {
+      stopPlay();
+      return;
+    }
+    playingIndex = 0;
+    playBtn.setAttribute("aria-label", "暂停逐词高亮");
+    playBtn.querySelector("path").setAttribute("d", "M7 5.5h3.5v13H7zm6.5 0H17v13h-3.5z");
+    render();
+    timer = setInterval(() => {
+      playingIndex += 1;
+      if (playingIndex >= words.length) {
+        stopPlay();
+      } else {
+        render();
+      }
+    }, 340);
+  }
+
+  function render() {
+    const isBlind = mode !== "sub";
+    revealBtn.hidden = !isBlind;
+    revealBtn.textContent = revealed ? "隐藏原句" : "查看原句";
+    zhEl.classList.toggle("is-hidden", isBlind && !revealed);
+
+    if (mode === "sub") {
+      hintEl.textContent = "点击任意单词查释义，或点播放按钮看逐词高亮";
+    } else if (mode === "key") {
+      hintEl.textContent = revealed ? "已显示原句，可点击任意单词查释义" : "仅保留关键词，点击空位或「查看原句」核对";
+    } else {
+      hintEl.textContent = revealed ? "已显示原句，可再次隐藏继续盲听" : "完全盲听隐藏字幕与译文，不剧透答案";
+    }
+
+    wordBtns.forEach((btn, i) => {
+      const masked =
+        !revealed &&
+        ((mode === "key" && !words[i].key) || mode === "blind");
+      btn.classList.toggle("is-masked", masked);
+      btn.classList.toggle("is-saved", saved.has(i));
+      btn.classList.toggle("is-active", playingIndex === i && !masked);
+      btn.classList.toggle("is-read", playingIndex > i && !masked);
+      btn.classList.toggle("is-upcoming", playingIndex >= 0 && playingIndex < i && !masked);
+    });
+  }
+
+  modeBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      mode = btn.dataset.tryMode;
+      revealed = false;
+      closeCard();
+      modeBtns.forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+      render();
+    });
+  });
+
+  revealBtn.addEventListener("click", () => {
+    revealed = !revealed;
+    if (!revealed) closeCard();
+    render();
+  });
+
+  playBtn.addEventListener("click", startPlay);
+
+  cardSave.addEventListener("click", () => {
+    if (selectedIndex < 0) return;
+    if (saved.has(selectedIndex)) saved.delete(selectedIndex);
+    else saved.add(selectedIndex);
+    openCard(selectedIndex);
+    render();
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !card.hidden) closeCard();
+  });
+
+  render();
+}
+initTryStage();
