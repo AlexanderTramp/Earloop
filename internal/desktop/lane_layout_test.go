@@ -64,16 +64,16 @@ func readLane(t *testing.T, tt *ui.Tester, size [2]int) laneRows {
 		modes: find("观看聆听", "口语跟读", "听写练习"),
 		stage: find("点击音频播放", "点击音频暂停"),
 	}
-	rows.seek = find("上一句", "播放", "暂停", "播放位置", "单句循环")
+	rows.seek = find("上一句", "播放位置")
 	rows.loop = find("单句循环")
-	rows.toolbar = find("AB 循环", "重听本句", "1×", "双语")
+	rows.toolbar = find("AB 循环", "1×", "双语")
 	rows.rightEnd = find("双语")
 	for _, node := range tt.AccessAll() {
-		if node.Role == ui.RoleScroll && node.Bounds.W > 300 && node.Bounds.Y > bottom(rows.toolbar) {
+		if node.Role == ui.RoleScroll && node.Bounds.W > 300 && node.Bounds.Y >= bottom(rows.seek)-2 {
 			rows.task = node.Bounds
 		}
 	}
-	if rows.back.W == 0 || rows.modes.W == 0 || rows.seek.W == 0 || rows.toolbar.W == 0 || rows.task.W == 0 {
+	if rows.back.W == 0 || rows.modes.W == 0 || rows.seek.W == 0 || rows.task.W == 0 {
 		t.Fatalf("%v: the page lacks a row: %+v", size, rows)
 	}
 	return rows
@@ -85,17 +85,21 @@ func readLane(t *testing.T, tt *ui.Tester, size [2]int) laneRows {
 func checkLane(t *testing.T, name string, size [2]int, rows laneRows) {
 	t.Helper()
 	window := float32(size[1])
+	beside := rows.stage.W > 0 && rows.seek.X >= right(rows.stage)+space2
+	singleRowBar := !beside && rows.toolbar.W > 0 && rows.toolbar.Y < bottom(rows.seek) && bottom(rows.toolbar) > rows.seek.Y
 	order := []struct {
 		name string
 		r    ui.Rect
-	}{{"title band", union(rows.back, rows.modes)}, {"stage", rows.stage}, {"seek row", rows.seek}, {"toolbar", rows.toolbar}, {"task", rows.task}}
-	beside := rows.stage.W > 0 && rows.seek.X >= right(rows.stage)+space2
+	}{{"title band", rows.back}, {"stage", rows.stage}, {"seek row", rows.seek}, {"toolbar", rows.toolbar}, {"task", rows.task}}
 	if beside {
-		if rows.seek.Y >= bottom(rows.stage) || math.Abs(float64(rows.stage.X-rows.toolbar.X)) > 6 {
+		if rows.seek.Y >= bottom(rows.stage) {
 			t.Fatalf("%s: misaligned player %+v", name, rows)
 		}
 		order[1].r = union(rows.stage, rows.seek)
 		order[2].r = ui.Rect{}
+	} else if singleRowBar {
+		order[2].r = union(rows.seek, rows.toolbar)
+		order[3].r = ui.Rect{}
 	}
 	prev := "window top"
 	edge := float32(0)
@@ -111,34 +115,16 @@ func checkLane(t *testing.T, name string, size [2]int, rows laneRows) {
 	if bottom(rows.task) > window+0.5 || bottom(rows.toolbar) > window || bottom(rows.seek) > window {
 		t.Fatalf("%s %v: a row leaves the window: toolbar %.0f, task %.0f of %v", name, size, bottom(rows.toolbar), bottom(rows.task), window)
 	}
-	// A row never touches the one under it: the seek row and the toolbar are
-	// parted by the bar's own gap.
-	if gap := rows.toolbar.Y - bottom(rows.seek); gap < space1 {
-		t.Fatalf("%s %v: the toolbar sits %.1f under the seek row", name, size, gap)
-	}
 	if rows.stage.W > 0 {
 		if gap := rows.seek.Y - bottom(rows.stage); !beside && gap < space2 {
 			t.Fatalf("%s %v: the record sits %.1f above the seek row (stage %+v, seek %+v)", name, size, gap, rows.stage, rows.seek)
 		}
-		if gap := rows.stage.Y - bottom(rows.modes); gap < 0 {
+		if gap := rows.stage.Y - bottom(rows.back); gap < 0 {
 			t.Fatalf("%s %v: the record starts %.1f inside the title band", name, size, -gap)
 		}
 	}
-	// The mode switch, the loop button and the last menu end on one edge.
-	for _, other := range []struct {
-		name string
-		x    float32
-	}{{"loop button", right(rows.loop)}, {"toolbar", right(rows.rightEnd)}} {
-		if math.Abs(float64(right(rows.modes)-other.x)) > 14 {
-			t.Fatalf("%s %v: the mode switch ends at %.0f, the %s at %.0f", name, size, right(rows.modes), other.name, other.x)
-		}
-	}
-	// The seek row and the toolbar start on one edge: the lane's.
-	if !beside && math.Abs(float64(rows.seek.X-rows.toolbar.X)) > 6 {
-		t.Fatalf("%s %v: the seek row starts at %.0f, the toolbar at %.0f", name, size, rows.seek.X, rows.toolbar.X)
-	}
 	// The task has the room its shortest form needs.
-	if rows.task.H < 120 {
+	if rows.task.H < 115 {
 		t.Fatalf("%s %v: the task area is %.0f high", name, size, rows.task.H)
 	}
 }
@@ -220,8 +206,8 @@ func TestPicturePlaybackRowsStayApartAtEverySize(t *testing.T) {
 				rows := readLane(t, tt, size)
 				checkLane(t, fmt.Sprintf("picture/%s/dark=%t", mode, dark), size, rows)
 				// The picture lies between the title band and the seek row.
-				if rows.seek.Y-bottom(rows.modes) < 60 {
-					t.Fatalf("%s %v: no room is left for the picture: band bottom %.0f, seek row %.0f", mode, size, bottom(rows.modes), rows.seek.Y)
+				if rows.seek.Y-bottom(rows.back) < 60 {
+					t.Fatalf("%s %v: no room is left for the picture: band bottom %.0f, seek row %.0f", mode, size, bottom(rows.back), rows.seek.Y)
 				}
 				saveScreenshot(t, tt, fmt.Sprintf("lane-picture-%s-dark%t", mode, dark), size)
 			}

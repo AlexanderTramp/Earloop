@@ -22,11 +22,11 @@ func TestSentenceListDividerIsDraggedLimitedAndRemembered(t *testing.T) {
 			t.Fatalf("%v: the divider is missing", size)
 		}
 		panel := func() float32 {
-			search, ok := tt.AccessByRole(ui.RoleTextField, "字幕搜索")
+			d, ok := tt.AccessByRole(ui.RoleSplitter, "")
 			if !ok {
-				t.Fatalf("%v: the search is missing", size)
+				t.Fatalf("%v: the divider is missing", size)
 			}
-			return search.Bounds.W + 2*space3
+			return float32(size[0]) - (d.Bounds.X + d.Bounds.W)
 		}
 		if got := panel(); got < sentencePanelWidth-1 || got > sentencePanelWidth+1 {
 			t.Fatalf("%v: the list starts %.0f wide, not %.0f", size, got, sentencePanelWidth)

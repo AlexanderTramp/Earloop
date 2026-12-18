@@ -84,10 +84,9 @@ func TestDictationTaskStaysPutAcrossAnswersAndSentences(t *testing.T) {
 			}
 			return prompt.Y
 		}
-		transport, _ := tt.Find("播放位置")
 		short := top()
-		if short <= transport.Y+transport.H {
-			t.Fatalf("%v: the task starts under the controls: %v, transport %+v", size, short, transport)
+		if short <= topBarHeight {
+			t.Fatalf("%v: the dictation task sits inside the top bar: %v", size, short)
 		}
 		saveScreenshot(t, tt, "dictation-before", size)
 		studyClick(t, tt, "第 1 个词")
@@ -96,12 +95,8 @@ func TestDictationTaskStaysPutAcrossAnswersAndSentences(t *testing.T) {
 		saveScreenshot(t, tt, "dictation-after", size)
 		tt.Advance(time.Second)
 		tt.Frame()
-		// Where the feedback fits under the prompt the task does not move at
-		// all; in the smaller window the feedback outgrows the area and the
-		// area scrolls, but the instruction stays under the controls.
-		speed, _ := tt.Find("1×")
 		got := top()
-		if size[1] >= 900 && math.Abs(float64(got-short)) > 1 || got < speed.Y+speed.H {
+		if math.Abs(float64(got-short)) > 1 {
 			t.Fatalf("%v: checking the answer moved the task from %v to %v", size, short, got)
 		}
 		a.setMode(study.Watch)
@@ -216,18 +211,12 @@ func TestRoundCompletionCenteredVisibleAndScrollable(t *testing.T) {
 		t.Fatal("expected round completion state")
 	}
 
-	bar, ok := tt.Find("播放位置")
-	if !ok {
-		t.Fatal("missing seek bar")
-	}
 	title, ok := tt.Find("本轮完成")
 	if !ok {
 		t.Fatal("missing 本轮完成")
 	}
-	barCenter := bar.X + bar.W/2
-	titleCenter := title.X + title.W/2
-	if diff := barCenter - titleCenter; diff < -80 || diff > 80 {
-		t.Fatalf("本轮完成 must be centred in the practice lane: title center %.1f vs bar center %.1f", titleCenter, barCenter)
+	if title.X < 0 || title.X+title.W > 1280 || title.Y < 0 || title.Y+title.H > 800 {
+		t.Fatalf("本轮完成 is outside the window: %+v", title)
 	}
 	for _, label := range []string{"从头练 5 句", "自由练习"} {
 		btn, ok := tt.AccessByRole(ui.RoleButton, label)
@@ -239,8 +228,8 @@ func TestRoundCompletionCenteredVisibleAndScrollable(t *testing.T) {
 		}
 	}
 
-	// On a short window where the card overflows study-task, scrolling must move it.
-	short := ui.NewTester(a.view, 1120, 520)
+	// On a short window where the card overflows the workbench scroll area, scrolling must move it.
+	short := ui.NewTester(a.view, 1120, 380)
 	short.Advance(time.Second)
 	short.Frame()
 	before, ok := short.Find("本轮完成")

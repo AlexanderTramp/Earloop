@@ -179,28 +179,27 @@ func TestSentencePanelTabsAndSubtitleFilters(t *testing.T) {
 	tt.Frame()
 	var first ui.Rect
 	lastRight := float32(-1)
-	for i, name := range []string{"字幕", "总结", "练习"} {
+	for i, name := range []string{"练习", "字幕", "总结", "课后题"} {
 		info, ok := tt.AccessByRole(ui.RoleTab, name)
 		if !ok {
 			t.Fatalf("the %s tab is not a real tab", name)
 		}
 		tab := info.Bounds
-		if tab.X < 0 || tab.X+tab.W > 340 || tab.Y < 0 || tab.Y+tab.H > 800 {
-			t.Fatalf("the %s tab escapes the 340 column: %+v", name, tab)
+		if tab.X < 0 || tab.X+tab.W > 400 || tab.Y < 0 || tab.Y+tab.H > 800 {
+			t.Fatalf("the %s tab escapes the column: %+v", name, tab)
 		}
 		if i == 0 {
 			first = tab
 		} else if tab.Y != first.Y {
-			t.Fatalf("the %s tab %+v is not on the row of 字幕 %+v", name, tab, first)
+			t.Fatalf("the %s tab %+v is not on the row of 练习 %+v", name, tab, first)
 		}
 		if tab.X <= lastRight {
-			t.Fatalf("the tabs overlap or run backwards: 字幕..%s right %.0f, %s at %.0f", name, lastRight, name, tab.X)
+			t.Fatalf("the tabs overlap or run backwards: 练习..%s right %.0f, %s at %.0f", name, lastRight, name, tab.X)
 		}
 		lastRight = tab.X + tab.W
 	}
-	more, ok := tt.AccessByRole(ui.RoleMenuButton, "更多字幕操作")
-	if !ok || more.Bounds.Y+more.Bounds.H/2 != first.Y+first.H/2 {
-		t.Fatalf("the subtitle menu %+v is not on the tab row %+v", more.Bounds, first)
+	if _, ok := tt.AccessByRole(ui.RoleMenuButton, "更多字幕操作"); !ok {
+		t.Fatalf("the subtitle menu is missing")
 	}
 	if err := tt.Click("更多字幕操作"); err != nil {
 		t.Fatal(err)
@@ -235,8 +234,8 @@ func TestSentencePanelTabsAndSubtitleFilters(t *testing.T) {
 	assertPanelRows(t, tt, []string{"a", "b", "c", "d", "e", "f", "g"}, nil)
 	choosePanelView(t, tt, "练习  0/9")
 	tt.Frame()
-	if sel, ok := tt.AccessByRole(ui.RoleTab, "练习"); !ok || !sel.Selected {
-		t.Fatalf("练习 is not the chosen tab: %+v %v", sel, ok)
+	if sel, ok := tt.AccessByRole(ui.RoleTab, "课后题"); !ok || !sel.Selected {
+		t.Fatalf("课后题 is not the chosen tab: %+v %v", sel, ok)
 	}
 	saveScreenshot(t, tt, "sentence-panel-practice-340", [2]int{340, 800})
 }
@@ -302,7 +301,11 @@ func choosePanelView(t *testing.T, tt *ui.Tester, item string) {
 	case strings.HasPrefix(item, "内容总结"):
 		clickPanelTab(t, tt, "总结")
 	case strings.HasPrefix(item, "练习"):
-		clickPanelTab(t, tt, "练习")
+		if _, ok := tt.AccessByRole(ui.RoleTab, "课后题"); ok {
+			clickPanelTab(t, tt, "课后题")
+		} else {
+			clickPanelTab(t, tt, "练习")
+		}
 	case strings.HasPrefix(item, "字幕"):
 		clickPanelTab(t, tt, "字幕")
 		want := "全部字幕" + strings.TrimPrefix(item, "字幕")
@@ -329,10 +332,10 @@ func choosePanelView(t *testing.T, tt *ui.Tester, item string) {
 	}
 }
 
-// panelOffersPractice says that the panel has a real practice tab.
+// panelOffersPractice says that the panel has a real BBC worksheet tab.
 func panelOffersPractice(t *testing.T, tt *ui.Tester) bool {
 	t.Helper()
-	_, ok := tt.AccessByRole(ui.RoleTab, "练习")
+	_, ok := tt.AccessByRole(ui.RoleTab, "课后题")
 	return ok
 }
 
@@ -342,5 +345,5 @@ func chooseStudyMode(t *testing.T, tt *ui.Tester, name string) {
 	if err := tt.Click(name); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	settle(tt)
 }

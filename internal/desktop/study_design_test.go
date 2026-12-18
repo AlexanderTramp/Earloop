@@ -92,18 +92,14 @@ func TestPlaybackPageFollowsTheDesign(t *testing.T) {
 			}
 		}
 
-		// The mode switch ends where the seek row does: both are the
-		// practice column's right edge.
+		// The mode switch sits inside the right workbench in dictation mode,
+		// while the loop button stays in the media stage control row.
 		last, ok := tt.AccessByRole(ui.RoleRadio, "听写练习")
-		if !ok {
-			t.Fatalf("%v: the mode tabs are missing", size)
+		if !ok || last.Bounds.X+last.Bounds.W > float32(size[0]) {
+			t.Fatalf("%v: the mode tabs are missing or clipped: %+v", size, last.Bounds)
 		}
-		loop, ok := tt.AccessByRole(ui.RoleButton, "单句循环")
-		if !ok {
+		if _, ok := tt.AccessByRole(ui.RoleButton, "单句循环"); !ok {
 			t.Fatalf("%v: the loop button is missing", size)
-		}
-		if edge, want := last.Bounds.X+last.Bounds.W, loop.Bounds.X+loop.Bounds.W; edge < want-14 || edge > want+14 {
-			t.Fatalf("%v: the mode switch ends at %v, the seek row at %v", size, edge, want)
 		}
 
 		// The sentences done on their own are ticked from the round, and
@@ -124,7 +120,7 @@ func TestPlaybackPageFollowsTheDesign(t *testing.T) {
 		if !tt.HasText("本轮练习") && !tt.HasText("本轮 4 / 10") {
 			t.Fatalf("%v: the round does not head the list", size)
 		}
-		if _, ok := tt.AccessByRole(ui.RoleMenuButton, "更多字幕操作"); !ok {
+		if _, ok := tt.AccessByRole(ui.RoleMenuButton, "更多"); !ok {
 			t.Fatalf("%v: the more menu is missing", size)
 		}
 

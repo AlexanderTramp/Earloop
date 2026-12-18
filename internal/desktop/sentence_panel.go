@@ -74,26 +74,37 @@ func (a *app) sentencePanel(c *ui.Context) {
 		// On Windows the caption buttons occupy the trailing corner of the top
 		// band, so the segmented tabs drop to the row below to avoid colliding.
 		tabsInTop := c.TitleBar().Right == 0
-		ui.Row(c.Key("panel-top-bar")).FillWidth().Height(topBarHeight).Shrink(0).Padding(0, c.TitleBar().Right, 0, 0).Gap(space1).AlignItems(ui.Center).DragWindow().Children(func() {
+		ui.Row(c.Key("panel-top-bar")).FillWidth().Height(topBarHeight).Shrink(0).Gap(space1).AlignItems(ui.Center).DragWindow().Children(func() {
 			if tabsInTop && (!concealed || practiceTab) {
 				a.panelTabs(c, views)
+				ui.Box(c).Grow(1)
 			}
-			ui.Box(c).Grow(1)
 			ui.Row(c.Key("panel-tools")).Shrink(0).Gap(space1).AlignItems(ui.Center).Children(func() {
 				a.roundMenu(c)
 				a.foldToggle(c)
-				a.studyMoreMenu(c)
+				if tabsInTop {
+					a.studyMoreMenu(c)
+				}
 			})
+			if !tabsInTop {
+				ui.Box(c).Grow(1)
+			}
 		})
 		if !tabsInTop && (!concealed || practiceTab) {
 			ui.Row(c.Key("panel-tabs-row")).FillWidth().Shrink(0).AlignItems(ui.Center).Children(func() {
 				a.panelTabs(c, views)
+				ui.Box(c).Grow(1)
+				a.studyMoreMenu(c)
 			})
 		}
 		a.roundProgress(c)
-		if !concealed && a.inTranscript() && !(a.sidebarTab == tabGrammar && a.grammar.open) {
+		if !concealed && a.inTranscript() {
 			ui.Row(c.Key("panel-head-row")).FillWidth().Shrink(0).Height(heightControl).Gap(space2).AlignItems(ui.Center).Children(func() {
-				ui.TextInput(c.Key("transcript-query"), &a.query).Grow(1).MinWidth(0).Height(heightControl).Background(surface).Placeholder("搜索字幕或译文").Label("字幕搜索").FontSize(fontSmall)
+				if !(a.sidebarTab == tabGrammar && a.grammar.open) {
+					ui.TextInput(c.Key("transcript-query"), &a.query).Grow(1).MinWidth(0).Height(heightControl).Background(surface).Placeholder("搜索字幕或译文").Label("字幕搜索").FontSize(fontSmall)
+				} else {
+					ui.Box(c).Grow(1)
+				}
 				if a.sidebarTab == tabSentences {
 					at, of, _ := a.practicePosition()
 					ui.Text(c, fmt.Sprintf("%d / %d", at, of)).FontSize(fontSmall).TextColor(muted).SingleLine().Shrink(0)

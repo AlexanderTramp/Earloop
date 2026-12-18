@@ -57,6 +57,7 @@ func TestSharedSentenceAndDictationPrivacy(t *testing.T) {
 	if a.answer != "fill in" {
 		t.Fatal("dictation draft was cleared")
 	}
+	clickPanelTab(t, tt, "字幕")
 	if err = tt.Click("标记句子 a"); err != nil {
 		t.Fatal(err)
 	}
@@ -113,6 +114,7 @@ func TestSidebarNavigationAndSettingsSubpages(t *testing.T) {
 	if err = tt.Click("设置"); err != nil {
 		t.Fatal(err)
 	}
+	settle(tt)
 	for _, step := range []struct {
 		click string
 		tab   settingsTab

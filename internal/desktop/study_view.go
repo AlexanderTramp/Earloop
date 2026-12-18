@@ -416,11 +416,11 @@ func (a *app) studyLane(c *ui.Context, height float32, mode study.Mode, taskMinH
 			Center().Children(func() { a.audioStage(c, vinylDiameter(window)) })
 	} else if a.vinylStage() {
 		// The practice modes put the task in the middle: the record shrinks to a header.
-		ui.Box(c.Key("stage")).FillWidth().Shrink(0).Padding(space1, 0).Center().Children(func() { a.compactAudioHeader(c) })
+		ui.Row(c.Key("stage")).FillWidth().Height(compactDiscBox+space3).Shrink(0).Padding(space1, 0, space2, 0).Justify(ui.Center).AlignItems(ui.Center).Children(func() { a.compactAudioHeader(c) })
 	} else {
 		a.pictureStage(c, height)
 	}
-	ui.Column(c.Key("stage-bar")).FillWidth().Shrink(0).Gap(space2).Transition(studyBarGlide).Children(func() {
+	ui.Column(c.Key("stage-bar")).FillWidth().Shrink(0).Gap(space2).Children(func() {
 		if !foldedAudio {
 			a.stageControls(c)
 		}
@@ -734,7 +734,7 @@ func (a *app) studySplit(c *ui.Context, body ui.Element) {
 		list.Children(func() { a.sentencePanel(c) })
 	})
 	split.SplitSecond().SplitGap(studySplitGap).SplitReset(sentencePanelWidth).SplitLimits(ui.SplitLimits{
-		FirstMin: studyCardMinWidth, SecondMin: sentencePanelWidth, SecondMax: sidePanelMaxWidth,
+		FirstMin: studyCardMinWidth, SecondMin: 320, SecondMax: sidePanelMaxWidth,
 	}).Grow(1).FillWidth()
 	if split.Changed() {
 		s.moved(c.Now())

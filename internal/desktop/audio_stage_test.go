@@ -89,27 +89,16 @@ func TestFoldedAudioWatchShowsCoverSentenceAndWaveform(t *testing.T) {
 			}
 
 			// The practice lane is centred in the room left of the icon rail.
-			back, backOK := tt.AccessByRole(ui.RoleButton, "返回")
-			if !backOK {
-				t.Fatal("missing back button")
-			}
 			rail := max(railWidth, macBar.Left+space2)
 			wantCentre := (rail + float32(size[0])) / 2
-			gotCentre := back.Bounds.X + studyAudioLaneWidth(float32(size[0]))/2
+			gotCentre := cover.Bounds.X + studyAudioLaneWidth(float32(size[0]))/2
 			if math.Abs(float64(gotCentre-wantCentre)) > 1.5 {
-				t.Fatalf("lane centre %.1f, want %.1f (back %.1f)", gotCentre, wantCentre, back.Bounds.X)
+				t.Fatalf("lane centre %.1f, want %.1f (cover %.1f)", gotCentre, wantCentre, cover.Bounds.X)
 			}
-			// The folded tools stay clear of the mode switch and the lane.
-			lastMode, lastOK := tt.AccessByRole(ui.RoleRadio, "听写练习")
+			// The folded tools sit in the top bar while the mode switch sits in the bottom dock.
 			fold, foldOK := tt.AccessByRole(ui.RoleButton, "展开句子列表")
-			if !lastOK || !foldOK {
-				t.Fatalf("missing folded tools: mode=%v fold=%v", lastOK, foldOK)
-			}
-			if fold.Bounds.X <= lastMode.Bounds.X+lastMode.Bounds.W+space1 {
-				t.Fatalf("folded tools touch the mode switch: mode %v, fold %v", lastMode.Bounds, fold.Bounds)
-			}
-			if round, ok := tt.AccessByRole(ui.RoleButton, "本轮练习"); ok && round.Bounds.X <= lastMode.Bounds.X+lastMode.Bounds.W+space1 {
-				t.Fatalf("the round menu touches the mode switch: mode %v, round %v", lastMode.Bounds, round.Bounds)
+			if !foldOK || fold.Bounds.Y+fold.Bounds.H > topBarHeight {
+				t.Fatalf("missing or misplaced folded toggle: %v %v", foldOK, fold.Bounds)
 			}
 
 			// Clicking the cover still plays and turns the record; pausing keeps
@@ -118,7 +107,7 @@ func TestFoldedAudioWatchShowsCoverSentenceAndWaveform(t *testing.T) {
 				t.Fatalf("cover click did not play: %v, playing %v", err, a.player.Playing())
 			}
 			tt.Frame()
-			tt.Advance(time.Second)
+			tt.Advance(200 * time.Millisecond)
 			if !a.vinyl.spinning || !tt.FramePending() {
 				t.Fatalf("the record must turn and request frames while playing: spinning=%v pending=%v", a.vinyl.spinning, tt.FramePending())
 			}
@@ -161,6 +150,7 @@ func TestFoldedAudioCompactStageForDictationAndShadow(t *testing.T) {
 			t.Run(fmt.Sprintf("%s/%dx%d", mode, size[0], size[1]), func(t *testing.T) {
 				a := audioWithCover(t)
 				a.setMode(mode)
+				a.hideSidebar = true
 				tt := newTester(a, size[0], size[1])
 				tt.SetTitleBar(macBar)
 				audioSettle(tt)

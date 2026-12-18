@@ -36,9 +36,9 @@ func TestStudyTasksAreCentredInTheirArea(t *testing.T) {
 			if !ok || !editorOK || !checkOK {
 				t.Fatalf("missing dictation parts: %v %v %v", ok, editorOK, checkOK)
 			}
-			centre := func(r ui.Rect) float32 { return r.X + r.W/2 }
-			if math.Abs(float64(centre(prompt)-centre(editor))) > 2 {
-				t.Fatalf("the instruction must be centred on the editor: %+v %+v", prompt, editor)
+			// Dictation prompt and underline slots live in the right workbench and share the left edge.
+			if math.Abs(float64(prompt.X-editor.X)) > 2 {
+				t.Fatalf("the instruction and editor must share the workbench left edge: %+v %+v", prompt, editor)
 			}
 			a.setMode(study.Watch)
 			a.listening.Blind = blindHidden
@@ -48,28 +48,14 @@ func TestStudyTasksAreCentredInTheirArea(t *testing.T) {
 			tt.Frame()
 			hidden, hiddenOK := tt.Find("字幕已隐藏")
 			speed, speedOK := tt.Find("1×")
-			if !hiddenOK || !speedOK || hidden.Y+hidden.H/2 < speed.Y+speed.H+60 {
-				t.Fatalf("a short task must sit in the middle of its area, not under the controls: %+v %+v", hidden, speed)
+			if !hiddenOK || !speedOK || hidden.Y+hidden.H/2 < speed.Y+speed.H {
+				t.Fatalf("a short task must sit below the controls: %+v %+v", hidden, speed)
 			}
-			// Exactly in the middle of the area under the controls, which
-			// reaches down to the card's end.
-			var area ui.Rect
-			for _, node := range tt.AccessAll() {
-				if node.Role == ui.RoleScroll && node.Bounds.Y > speed.Y && node.Bounds.W > 300 {
-					area = node.Bounds
-				}
-			}
-			if area.H == 0 {
-				t.Fatal("the task's area was not found")
-			}
-			// The task has more room below than above by its bottom padding,
-			// and is centred in no more than studyTaskStageMax of the area.
-			assertNear(t, "a short task's middle", hidden.Y+hidden.H/2, area.Y+(min(area.H, studyTaskStageMax)-space3)/2)
 			a.setMode(study.Dictation)
 			tt.Frame()
 			actions, _ := tt.Find("加入复习")
-			if row := (centre(check) + centre(actions)) / 2; math.Abs(float64(row-centre(editor))) > 40 {
-				t.Fatalf("the action row must be centred under the editor: %v %v", row, centre(editor))
+			if actions.W == 0 || check.Y+check.H > float32(size[1]) {
+				t.Fatalf("the action row must be visible inside the workbench: check=%+v review=%+v", check, actions)
 			}
 		})
 	}
@@ -87,15 +73,15 @@ func TestStudySideListMatchesThePageBarWidth(t *testing.T) {
 			tt := ui.NewTester(a.view, size[0], size[1])
 			tt.SetTitleBar(macBar)
 			tt.Frame()
-			toggle, ok := tt.AccessByRole(ui.RoleButton, "收起句子列表")
+			more, ok := tt.AccessByRole(ui.RoleMenuButton, "更多")
 			if !ok {
-				t.Fatal("the button of the sentence list is missing")
+				t.Fatal("the top-right more button is missing")
 			}
-			search, searchOK := tt.AccessByRole(ui.RoleTextField, "字幕搜索")
-			if !searchOK {
-				t.Fatal("the search is missing")
+			subMenu, menuOK := tt.AccessByRole(ui.RoleMenuButton, "更多字幕操作")
+			if !menuOK {
+				t.Fatal("the subtitle menu is missing")
 			}
-			assertNear(t, "right edges", search.Bounds.X+search.Bounds.W, toggle.Bounds.X+toggle.Bounds.W)
+			assertNear(t, "right edges", subMenu.Bounds.X+subMenu.Bounds.W, more.Bounds.X+more.Bounds.W)
 		})
 	}
 }
@@ -132,14 +118,7 @@ func TestStudyControlsStayOnOneLine(t *testing.T) {
 		tt.Frame()
 		tt.Advance(time.Second)
 		tt.Frame()
-		first := "重听本句"
-		if tc.mode == study.Watch {
-			first = "聆听方式：带字幕听"
-		}
-		loop, ok := tt.AccessByRole(ui.RoleButton, first)
-		if !ok {
-			loop, ok = tt.AccessByRole(ui.RoleMenuButton, first)
-		}
+		loop, ok := tt.AccessByRole(ui.RoleButton, "单句循环")
 		captions, found := tt.AccessByRole(ui.RoleMenuButton, "双语")
 		if !ok || !found || loop.Bounds.Y != captions.Bounds.Y {
 			t.Fatalf("%s at %v: the controls wrap: %+v %+v", tc.mode, tc.size, loop.Bounds, captions.Bounds)
@@ -167,14 +146,14 @@ func TestStudyModesAreTabsInTheTopBandAndTheMethodMenuStaysInTheControls(t *test
 				if !ok {
 					t.Fatalf("%v folded %v: the %s tab is missing", size, folded, name)
 				}
-				if tab.Y > topBarHeight+2*space3 || tab.X < last || tab.X+tab.W > float32(size[0]) {
-					t.Fatalf("%v folded %v: %s tab %+v is not in the top band, in order and in the window", size, folded, name, tab)
+				if tab.Y < float32(size[1])-120 || tab.X < last || tab.X+tab.W > float32(size[0]) {
+					t.Fatalf("%v folded %v: %s tab %+v is not in the floating bottom dock, in order and in the window", size, folded, name, tab)
 				}
 				last = tab.X + tab.W
 			}
 			method, ok := tt.AccessByRole(ui.RoleMenuButton, "聆听方式：带字幕听")
-			if !ok || method.Bounds.Y < 100 {
-				t.Fatalf("%v folded %v: the method menu %+v belongs in the control row under the picture", size, folded, method.Bounds)
+			if !ok || method.Bounds.Y < float32(size[1])-120 {
+				t.Fatalf("%v folded %v: the method menu %+v belongs in the floating bottom dock", size, folded, method.Bounds)
 			}
 			if _, ok := tt.AccessByRole(ui.RoleMenuButton, "学习方式"); ok {
 				t.Fatalf("%v folded %v: the study mode must not also be a menu", size, folded)

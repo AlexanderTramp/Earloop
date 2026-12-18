@@ -238,6 +238,9 @@ func TestSeekingAfterARoundRestoresPractice(t *testing.T) {
 				t.Fatalf("%s %s: no summary", mode, how)
 			}
 			if how == "字幕" {
+				if _, ok := tt.AccessByRole(ui.RoleTab, "字幕"); ok {
+					clickPanelTab(t, tt, "字幕")
+				}
 				studyClick(t, tt, "定位句子 3")
 			} else {
 				a.seekToPosition(10)

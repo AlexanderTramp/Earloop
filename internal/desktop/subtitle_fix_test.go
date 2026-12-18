@@ -49,8 +49,8 @@ func TestSubtitleCorrectionSharesTheViewMenuRow(t *testing.T) {
 		if !ok {
 			t.Fatalf("%v: the subtitle tab is missing", size)
 		}
-		if fix.Bounds.Y+fix.Bounds.H/2 != tab.Bounds.Y+tab.Bounds.H/2 {
-			t.Fatalf("%v: correction %+v is not in the row of the tabs %+v", size, fix.Bounds, tab.Bounds)
+		if fix.Bounds.Y+fix.Bounds.H/2 != search.Bounds.Y+search.Bounds.H/2 {
+			t.Fatalf("%v: correction %+v is not in the row of the search %+v", size, fix.Bounds, search.Bounds)
 		}
 		if search.Bounds.Y < tab.Bounds.Y+tab.Bounds.H {
 			t.Fatalf("%v: the search %+v is not under the tabs %+v", size, search.Bounds, tab.Bounds)

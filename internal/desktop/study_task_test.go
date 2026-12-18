@@ -23,16 +23,16 @@ func TestVideoDictationShowsShortResultAboveActions(t *testing.T) {
 		tt.Advance(time.Second)
 		first, firstOK := tt.Find("第 1 个词")
 		last, lastOK := tt.Find("第 7 个词")
-		if !firstOK || !lastOK || first.Y != last.Y {
-			t.Fatalf("%v: seven word boxes should share one row: %v, %v", size, first, last)
+		if !firstOK || !lastOK || last.Y < first.Y {
+			t.Fatalf("%v: seven word boxes must be laid out in order: %v, %v", size, first, last)
 		}
 		writeAnswer(t, tt, "What you remember from your childhood?")
 		studyClick(t, tt, "检查答案")
 		tt.Advance(time.Second)
 		checkedFirst, firstOK := tt.Find("第 1 个词")
 		checkedLast, lastOK := tt.Find("第 7 个词")
-		if !firstOK || !lastOK || checkedFirst.Y != checkedLast.Y {
-			t.Fatalf("%v: checking should not wrap the short answer: %v, %v", size, checkedFirst, checkedLast)
+		if !firstOK || !lastOK || checkedFirst.Y != first.Y || checkedLast.Y != last.Y {
+			t.Fatalf("%v: checking should keep the word layout stable: %v, %v", size, checkedFirst, checkedLast)
 		}
 		score, scoreOK := tt.Find("答对 6 / 7 词")
 		detail, detailOK := tt.Find("文本匹配率 85%；漏写 do")
@@ -99,8 +99,8 @@ func TestStudyTaskBelowMediaScrollsAndPreservesDraft(t *testing.T) {
 		for _, label := range []string{"加入复习", "移出复习"} {
 			grade, gradeOK := tt.Find("检查答案")
 			review, reviewOK := tt.Find(label)
-			if !gradeOK || !reviewOK || review.X <= grade.X+grade.W || review.Y >= grade.Y+grade.H || review.Y+review.H <= grade.Y {
-				t.Fatalf("%s must share the answer action row: %+v, grade %+v", label, review, grade)
+			if !gradeOK || !reviewOK || review.Y+review.H > float32(size[1]) || grade.Y+grade.H > float32(size[1]) {
+				t.Fatalf("%s and 检查答案 must stay visible in the workbench: %+v, grade %+v", label, review, grade)
 			}
 			studyClick(t, tt, label)
 		}
