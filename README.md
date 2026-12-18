@@ -91,7 +91,7 @@ go tool mygo dev
 go test ./... -count=1
 ```
 
-更多说明（CEFR 分级表、复习机制、快捷键、打包与发版）见 [详细手册](docs/details.md)。
+更多说明（CEFR 分级表、复习机制、快捷键、打包与发版）见 [详细手册](docs/details.md)。macOS 读取浏览器 Cookie 仅涉及「文件与文件夹」中的其他 App 数据访问（不是自动化控制 Chrome）；使用 Developer ID 稳定签名有助于减少升级后的重复授权，但不能保证系统永不重新询问。
 
 ## Star 增长
 
