@@ -120,8 +120,24 @@ func TestWordReviewMediaCardAndCompletion(t *testing.T) {
 			if !ok || !tt.Focused("返回原页面") {
 				t.Fatalf("completion back action %v, focused %v", back, tt.Focused("返回原页面"))
 			}
+			reviewScreenshot(t, tt, fmt.Sprintf("word-completion-%dx%d", size[0], size[1]))
 		})
 	}
+}
+
+// The completion ring paints radial ticks around the circle with StrokePath
+// rather than axis-aligned Painter.Line rectangles.
+func TestReviewRingCardRendersRadialTicks(t *testing.T) {
+	tt := ui.NewTester(func(c *ui.Context) {
+		ui.Box(c).Fill().Center().Background(surface).Children(func() {
+			reviewRingCard(c, 360, 460, 8, 8)
+		})
+	}, 440, 540)
+	tt.Frame()
+	if tt.Image() == nil {
+		t.Fatal("review ring card produced no image")
+	}
+	reviewScreenshot(t, tt, "word-completion-ring-8")
 }
 
 // The empty review list shows the illustration, the two real ways in and the

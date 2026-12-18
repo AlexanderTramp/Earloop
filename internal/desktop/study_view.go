@@ -1112,11 +1112,18 @@ func (a *app) seekToPosition(pos float64) {
 		a.seek(i, false)
 		return
 	}
-	a.saveDraft()
-	item.Session.SegmentID = item.Episode.Segments[i].ID
-	a.loadDraft()
-	a.grade = nil
-	a.revealed = false
+	before := a.segment().ID
+	seg := item.Episode.Segments[i]
+	if before != seg.ID {
+		a.saveDraft()
+		a.listening.hideRevealedAnswers()
+		item.Session.SegmentID = seg.ID
+		a.loadDraft()
+		a.grade = nil
+		a.revealed = false
+	} else {
+		item.Session.SegmentID = seg.ID
+	}
 	a.practice.RoundEnd = false
 	a.player.Seek(seconds(pos))
 	item.Session.Position = pos

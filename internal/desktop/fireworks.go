@@ -98,7 +98,9 @@ func drawBurst(p *ui.Painter, r ui.Rect, burst int, age time.Duration, fx, fy fl
 			tx := float64(cx) + vx*trail
 			ty := float64(cy) + vy*trail + 0.5*float64(unit)*0.35*trail*trail
 			p.Fill(ui.Rect{X: float32(x) - 6, Y: float32(y) - 6, W: 12, H: 12}, withAlpha(tint, .18*fade), 6)
-			p.Line(float32(tx), float32(ty), float32(x), float32(y), 3, withAlpha(tint, .95*fade))
+			var trailPath ui.Path
+			trailPath.MoveTo(float32(tx), float32(ty)).LineTo(float32(x), float32(y))
+			p.StrokePath(&trailPath, 3, withAlpha(tint, .95*fade))
 			p.Fill(ui.Rect{X: float32(x) - 3.5, Y: float32(y) - 3.5, W: 7, H: 7}, withAlpha(tint, fade), 3.5)
 		}
 	}

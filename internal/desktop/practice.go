@@ -71,6 +71,9 @@ func (a *app) replayPractice() {
 		return
 	}
 	a.resetShadow()
+	a.grade = nil
+	a.revealed = false
+	a.listening.hideRevealedAnswers()
 	a.practice.Finished = false
 	a.item().Session.Loop = false
 	a.seek(0, true)

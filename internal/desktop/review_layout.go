@@ -412,6 +412,10 @@ func paintReviewRing(p *ui.Painter, r ui.Rect, th reviewTheme, done, total int) 
 	}
 	span := 360/float32(groups) - gap
 	track := withAlpha(th.muted, .22)
+	var filledPath, trackPath ui.Path
+	filledPath.Cap(ui.RoundCap)
+	trackPath.Cap(ui.RoundCap)
+	hasFilled, hasTrack := false, false
 	idx := 0
 	for g := 0; g < groups; g++ {
 		start := -90 + float32(g)*(360/float32(groups)) + gap/2
@@ -419,13 +423,21 @@ func paintReviewRing(p *ui.Painter, r ui.Rect, th reviewTheme, done, total int) 
 			angle := (start + span*float32(k)/float32(max(ticksPerGroup-1, 1))) * math.Pi / 180
 			x1, y1 := cx+inner*float32(math.Cos(float64(angle))), cy+inner*float32(math.Sin(float64(angle)))
 			x2, y2 := cx+outer*float32(math.Cos(float64(angle))), cy+outer*float32(math.Sin(float64(angle)))
-			col := track
 			if float64(idx)+.5 <= filled {
-				col = th.accentOnMedia
+				filledPath.MoveTo(x1, y1).LineTo(x2, y2)
+				hasFilled = true
+			} else {
+				trackPath.MoveTo(x1, y1).LineTo(x2, y2)
+				hasTrack = true
 			}
-			p.Line(x1, y1, x2, y2, 3.5, col)
 			idx++
 		}
+	}
+	if hasTrack {
+		p.StrokePath(&trackPath, 3.5, track)
+	}
+	if hasFilled {
+		p.StrokePath(&filledPath, 3.5, th.accentOnMedia)
 	}
 }
 

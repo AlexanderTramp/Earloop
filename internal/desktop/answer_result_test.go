@@ -409,3 +409,57 @@ func TestResultScreensInDarkFoldedAndWide(t *testing.T) {
 		}
 	}
 }
+
+// Replaying or looping the current sentence after checking an answer or
+// revealing the original must keep the checked result in place; only moving
+// to another sentence or explicitly retrying clears it.
+func TestDictationResultSurvivesSameSentenceReplay(t *testing.T) {
+	a, tt, _ := resultApp(t, [2]int{1340, 900})
+	a.item().Session.Loop = true
+	writeAnswer(t, tt, textTwo)
+	studyClick(t, tt, "检查答案")
+	tt.Advance(time.Second)
+	wantTexts(t, tt, "独立写对", "通过了，听下一句")
+	rejectTexts(t, tt, "检查答案")
+
+	// Looping back to the start of the same sentence keeps the checked result.
+	a.seek(a.index(), true)
+	tt.Frame()
+	if a.grade == nil || !a.revealed {
+		t.Fatalf("same-sentence seek cleared result: grade=%v revealed=%v", a.grade, a.revealed)
+	}
+	wantTexts(t, tt, "独立写对", "通过了，听下一句")
+	rejectTexts(t, tt, "检查答案")
+
+	// Seeking to a position within the same sentence also keeps the result.
+	seg := a.segment()
+	a.seekToPosition((seg.Start + seg.End) / 2)
+	tt.Frame()
+	if a.grade == nil || !a.revealed {
+		t.Fatalf("same-sentence seekToPosition cleared result: grade=%v revealed=%v", a.grade, a.revealed)
+	}
+	wantTexts(t, tt, "独立写对", "通过了，听下一句")
+
+	// Explicitly retrying still clears the result.
+	a.retryDictation()
+	tt.Frame()
+	if a.grade != nil || a.revealed || a.answer != "" {
+		t.Fatalf("retryDictation must clear state: grade=%v revealed=%v answer=%q", a.grade, a.revealed, a.answer)
+	}
+
+	// Revealing the original also survives a same-sentence replay.
+	a.revealStudyAnswer()
+	tt.Frame()
+	a.seek(a.index(), true)
+	tt.Frame()
+	if !a.revealed {
+		t.Fatal("same-sentence seek cleared revealed original")
+	}
+
+	// Moving to a different sentence clears the revealed state.
+	a.seek(a.index()+1, false)
+	tt.Frame()
+	if a.grade != nil || a.revealed {
+		t.Fatalf("moving to another sentence must clear state: grade=%v revealed=%v", a.grade, a.revealed)
+	}
+}

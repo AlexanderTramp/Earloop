@@ -562,20 +562,24 @@ func (a *app) seek(i int, play bool) {
 	if play {
 		a.stopWordAudio()
 	}
+	before := a.segment().ID
 	a.saveDraft()
 	a.forceFollow = true
 	s := item.Episode.Segments[i]
 	if unit, ok := a.practiceUnitAt(i); ok {
 		s = item.Episode.Segments[unit.First]
 	}
-	if item.Session.SegmentID != s.ID {
+	changing := before != s.ID
+	if changing {
 		a.listening.hideRevealedAnswers()
 	}
 	item.Session.SegmentID = s.ID
 	item.Session.Position = s.Start
-	a.loadDraft()
-	a.grade = nil
-	a.revealed = false
+	if changing {
+		a.loadDraft()
+		a.grade = nil
+		a.revealed = false
+	}
 	if !play {
 		a.playWhenReady = false
 	}
