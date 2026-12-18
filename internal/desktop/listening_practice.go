@@ -137,7 +137,7 @@ func (a *app) dictationPrimary(c *ui.Context) {
 	case a.fillActive():
 		a.fillAction(c)
 	case a.dictationHasNextAction():
-		button(c, "dictation-next", a.nextLabel("通过了，听下一句"), "next", primaryButton).MinWidth(96).FontSize(fontBody).AutoFocus().OnClick(a.dictationEnter)
+		button(c, "dictation-next", a.nextLabel("通过了，听下一句"), a.nextIcon(), primaryButton).MinWidth(96).FontSize(fontBody).AutoFocus().OnClick(a.dictationEnter)
 	case a.grade != nil:
 		button(c, "dictation-redo", "重新听写", "replay", primaryButton).MinWidth(96).FontSize(fontBody).AutoFocus().OnClick(a.dictationEnter)
 	default:
@@ -209,7 +209,7 @@ func (a *app) dictationSecondary(c *ui.Context) {
 		// A missed answer is written again with the primary button; the
 		// sentence can also be left for the next.
 		if a.canAdvanceSentence() {
-			secondary("dictation-skip", a.nextLabel("下一句"), "next", func() { a.advanceSentence(true) })
+			secondary("dictation-skip", a.nextLabel("下一句"), a.nextIcon(), func() { a.advanceSentence(true) })
 		}
 	}
 }
@@ -537,7 +537,7 @@ func (a *app) fillAction(c *ui.Context) {
 	seg := a.segment()
 	attempt := a.fillAttempt(seg)
 	if attempt.Submitted {
-		button(c, "fill-next", a.nextLabel("听下一句"), "next", primaryButton).FontSize(fontBody).Disabled(!a.canAdvanceSentence()).AutoFocus().OnClick(func() { a.advanceSentence(true) })
+		button(c, "fill-next", a.nextLabel("听下一句"), a.nextIcon(), primaryButton).FontSize(fontBody).Disabled(!a.canAdvanceSentence()).AutoFocus().OnClick(func() { a.advanceSentence(true) })
 		return
 	}
 	count := len(study.FillBlanks(seg.Text))

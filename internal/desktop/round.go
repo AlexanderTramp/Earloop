@@ -494,6 +494,15 @@ func (a *app) nextLabel(label string) string {
 	return label
 }
 
+// nextIcon pairs with nextLabel: a check mark when finishing a round or
+// episode, and the next transport glyph when advancing to another sentence.
+func (a *app) nextIcon() string {
+	if a.atRoundEnd() || a.atEpisodeEnd() {
+		return "check"
+	}
+	return "next"
+}
+
 // atEpisodeEnd says that the learner is on the last sentence of the episode,
 // where going on ends it.
 func (a *app) atEpisodeEnd() bool {

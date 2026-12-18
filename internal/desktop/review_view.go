@@ -457,7 +457,12 @@ func (a *app) moreDueKeys(r *reviewRound) []study.ReviewKey {
 // button goes on, and a sentence that has not graduated can still be taken
 // out of the review. The filled button takes the focus, so Enter goes on.
 func (a *app) reviewResultActions(c *ui.Context, r *reviewRound, card study.SentenceReview) {
-	button(c, fmt.Sprintf("review-next-%d", r.serial), a.reviewNextLabel(r), "next", primaryButton).Height(heightLarge).AutoFocus().OnClick(a.nextReview)
+	label := a.reviewNextLabel(r)
+	glyph := "next"
+	if r.index >= len(r.keys)-1 {
+		glyph = "check"
+	}
+	button(c, fmt.Sprintf("review-next-%d", r.serial), label, glyph, primaryButton).Height(heightLarge).AutoFocus().OnClick(a.nextReview)
 	if card.Status != study.ReviewDone {
 		button(c, "review-remove", "移出复习", "", secondaryButton).Height(heightLarge).OnClick(func() {
 			card.Status = study.ReviewRemoved

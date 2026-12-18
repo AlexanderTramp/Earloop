@@ -199,7 +199,7 @@ func (a *app) shadowNext(c *ui.Context, sh *shadow, style buttonStyle) {
 	if sh.passage != nil {
 		label = "下一段"
 	}
-	button(c, "shadow-next", a.nextLabel(label), "next", style).AlignSelf(ui.Center).
+	button(c, "shadow-next", a.nextLabel(label), a.nextIcon(), style).AlignSelf(ui.Center).
 		Disabled(!a.canAdvanceSentence()).OnClick(func() {
 		if continuous := sh.passage != nil; a.advanceSentence(false) && !continuous {
 			a.startShadow()
