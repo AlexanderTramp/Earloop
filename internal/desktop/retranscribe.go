@@ -202,6 +202,7 @@ func (a *app) retranscribeMedia(ctx context.Context, report func(string), basis 
 	origin = subtitleTranscript + "（Whisper " + model + "）"
 	total := transcribe.Duration(ctx, engine.FFmpeg, media)
 	var raw []byte
+	var timed []study.Segment
 	for from := 0.; ; {
 		window := pieceSeconds(from)
 		position := from
@@ -213,10 +214,11 @@ func (a *app) retranscribeMedia(ctx context.Context, report func(string), basis 
 			overall := int(math.Min(position+window*float64(percent)/100, total) / total * 100)
 			report(fmt.Sprintf("%s %d%%（整集）", stage, overall))
 		}
-		srt, next, done, err := recognizeSentences(ctx, engine, media, from, window, progress)
+		srt, chunkTimed, next, done, err := recognizeSentenceSegments(ctx, engine, media, from, window, progress)
 		if err != nil {
 			return nil, nil, "", err
 		}
+		timed = append(timed, chunkTimed...)
 		if len(srt) > 0 {
 			if len(raw) > 0 && !strings.HasSuffix(string(raw), "\n\n") {
 				raw = append(raw, '\n')
@@ -241,6 +243,7 @@ func (a *app) retranscribeMedia(ctx context.Context, report func(string), basis 
 		parsed[i].SourceCues = nil
 		parsed[i].Speaker = ""
 	}
+	study.AttachWords(parsed, timed)
 	segments = study.MergeChunk(nil, parsed)
 	if len(segments) == 0 {
 		return nil, nil, "", errors.New("没有识别出语音内容")

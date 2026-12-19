@@ -57,6 +57,8 @@ type wordToken struct {
 // ends at sentence-final punctuation or a long pause, so blocks that were cut
 // mid-sentence are merged and blocks that hold several sentences are split.
 //
+// ResegmentByWords builds sentences from source using recognised word times.
+//
 // A sentence made of whole source blocks keeps their identity, times and
 // translation. A sentence that cuts into a block gets times from the words and
 // no translation. oldToNew maps every source ID to the sentence its first word
@@ -73,6 +75,34 @@ func ResegmentByWords(source []Segment, heard []TimedWord) (segments []Segment, 
 	interpolateTimes(tokens, source)
 	chunks := boundChunks(tokens, sentenceChunks(tokens))
 	return buildSentences(source, tokens, chunks)
+}
+
+// AlignWordsOntoSegments populates Segment.Words on segments that do not have
+// word-level timestamps yet, preserving every segment's text, ID, boundaries,
+// translation and metadata unchanged. It returns the number of segments filled.
+func AlignWordsOntoSegments(segments []Segment, heard []TimedWord) (filled int, err error) {
+	tokens := tokenizeSegments(segments)
+	if len(tokens) == 0 {
+		return 0, ErrWordAlignment
+	}
+	heard = sortedWords(heard)
+	if alignTokens(tokens, segments, heard) < int(float64(len(tokens))*minAlignedShare) {
+		return 0, ErrWordAlignment
+	}
+	interpolateTimes(tokens, segments)
+	grouped := make([][]TimedWord, len(segments))
+	for _, tok := range tokens {
+		start := max(segments[tok.seg].Start, min(segments[tok.seg].End, tok.start))
+		end := max(start, min(segments[tok.seg].End, tok.end))
+		grouped[tok.seg] = append(grouped[tok.seg], TimedWord{Text: tok.text, Start: start, End: end})
+	}
+	for i := range segments {
+		if len(segments[i].Words) == 0 && len(grouped[i]) > 0 {
+			segments[i].Words = grouped[i]
+			filled++
+		}
+	}
+	return filled, nil
 }
 
 func tokenizeSegments(source []Segment) []wordToken {
@@ -324,8 +354,14 @@ func buildSentences(source []Segment, tokens []wordToken, chunks [][2]int) ([]Se
 				chunkOf[tokens[i].seg] = ci
 			}
 		}
+		segWords := make([]TimedWord, 0, chunk[1]-chunk[0]+1)
+		for i := chunk[0]; i <= chunk[1]; i++ {
+			segWords = append(segWords, TimedWord{Text: tokens[i].text, Start: tokens[i].start, End: max(tokens[i].end, tokens[i].start)})
+		}
 		if a.firstOfSeg && b.lastOfSeg {
-			segments = append(segments, MergeSegmentRange(source, a.seg, b.seg))
+			merged := MergeSegmentRange(source, a.seg, b.seg)
+			merged.Words = segWords
+			segments = append(segments, merged)
 			exact = append(exact, true)
 			continue
 		}
@@ -341,6 +377,7 @@ func buildSentences(source []Segment, tokens []wordToken, chunks [][2]int) ([]Se
 		segments = append(segments, Segment{
 			ID: id, Start: a.start, End: max(b.end, a.start+minSentenceSeconds),
 			Text: strings.Join(words, " "), Speaker: source[a.seg].Speaker,
+			Words: segWords,
 		})
 		exact = append(exact, false)
 	}
@@ -391,11 +428,16 @@ func SentencesFromWords(heard []TimedWord, final bool) (sentences []Segment, res
 	}
 	for _, chunk := range chunks {
 		texts := make([]string, 0, chunk[1]-chunk[0]+1)
+		segWords := make([]TimedWord, 0, chunk[1]-chunk[0]+1)
 		for i := chunk[0]; i <= chunk[1]; i++ {
 			texts = append(texts, tokens[i].text)
+			segWords = append(segWords, TimedWord{Text: tokens[i].text, Start: tokens[i].start, End: tokens[i].end})
 		}
 		a, b := tokens[chunk[0]], tokens[chunk[1]]
-		sentences = append(sentences, Segment{Start: a.start, End: max(b.end, a.start+minSentenceSeconds), Text: joinTokens(texts)})
+		sentences = append(sentences, Segment{
+			Start: a.start, End: max(b.end, a.start+minSentenceSeconds),
+			Text: joinTokens(texts), Words: segWords,
+		})
 	}
 	return sentences, restart, held
 }

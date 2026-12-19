@@ -134,7 +134,11 @@ func (a *app) posterNotice(c *ui.Context) {
 // its controls laid over it and the caption below, and a sentence list.
 func (a *app) studyPage(c *ui.Context) {
 	if a.shortcutPressed(c, scBack) && !a.anyMenuOpen() {
-		a.leaveStudy()
+		if a.phrase.active {
+			a.clearPhraseLoop()
+		} else {
+			a.leaveStudy()
+		}
 	}
 	if a.opening != nil {
 		a.openingPage(c)
@@ -150,6 +154,7 @@ func (a *app) studyPage(c *ui.Context) {
 	}
 	a.handlePlaybackShortcuts(c)
 	a.watchCoverage()
+	a.watchWordAlignment()
 	a.watchTranslation()
 	a.watchTranslationNeed()
 	a.studyBody(c)
@@ -308,6 +313,7 @@ func (a *app) showStudy() {
 // leaveStudy goes back to the page the study page was opened from. The episode
 // goes on playing in the player bar.
 func (a *app) leaveStudy() {
+	a.clearTemporaryPlayback()
 	a.pageSwapped = true
 	a.practice.Finished, a.practice.RoundEnd = false, false
 	a.page = a.studyFrom
@@ -673,6 +679,7 @@ func (a *app) captionArea(c *ui.Context) {
 		if a.subtitleView == 3 && !shadow {
 			ui.Text(c, "字幕已隐藏，专注听原声。").FontSize(fontTitle).TextColor(muted)
 		}
+		a.phraseLoopBar(c, s)
 	})
 }
 
@@ -1029,8 +1036,11 @@ func (a *app) togglePlay() {
 }
 
 func (a *app) speedMenuButton(c *ui.Context) {
-	label := fmt.Sprintf("%g×", a.item().Session.Rate)
+	label := fmt.Sprintf("%g×", a.effectiveRate())
 	b := selectButtonIn(c, "speed", label, groupedButton).Height(28).Padding(0, space2).Disabled(a.player == nil)
+	if a.isTempSlowActive() {
+		b.Background(accentSoft).TextColor(accent)
+	}
 	a.withShortcut(b, scRate, "").PopoverMenuButton(a.rateMenu, ui.PopoverMenuButtonOptions{Open: a.menuOpen("rate")})
 }
 
@@ -1093,6 +1103,8 @@ func (a *app) rateMenu(m *ui.Menu) {
 
 // setRate changes the playback speed of the episode.
 func (a *app) setRate(rate float64) {
+	a.slowReplay = slowReplayState{}
+	a.phrase.slow = false
 	a.item().Session.Rate = rate
 	if a.player != nil {
 		a.player.SetRate(rate)
@@ -1106,6 +1118,7 @@ func (a *app) seekToPosition(pos float64) {
 	if item == nil || len(item.Episode.Segments) == 0 || a.player == nil {
 		return
 	}
+	a.clearTemporaryPlayback()
 	a.diagHookResetPlaySample()
 	i := study.SegmentAt(item.Episode.Segments, pos)
 	if a.blindListeningActive() || item.Session.Mode != study.Watch || item.Session.Loop {

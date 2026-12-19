@@ -11,6 +11,7 @@ import (
 	"earloop/internal/providers"
 	"earloop/internal/study"
 	"earloop/internal/wordbook"
+	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -116,20 +117,148 @@ func (a *app) saveWords() {
 func (a *app) englishLine(c *ui.Context, scope string, seg study.Segment, style func(ui.Element)) {
 	karaoke := a.karaokeWordIndex(seg)
 	lookup := a.lookupOn()
-	if !lookup && karaoke < 0 {
+	captionDrag := scope == "caption" && a.player != nil && a.media == mediaUsable && seg.ID != ""
+	if !lookup && karaoke < 0 && !captionDrag {
 		style(ui.Text(c, seg.Text))
 		return
 	}
 	d, level := a.dictionary(), a.level()
 	book := a.words()
+	spans := study.SpokenWordSpans(seg.Text)
+	var marks map[int]subtitleHighlight
+	if lookup {
+		marks = a.subtitleMarks(seg, spans)
+	}
 	line := ui.RichText(c)
 	style(line)
-	line.Children(func() {
-		spans := study.SpokenWordSpans(seg.Text)
-		var marks map[int]subtitleHighlight
-		if lookup {
-			marks = a.subtitleMarks(seg, spans)
+	var handles *phraseHandles
+	if captionDrag {
+		handles = ui.Local(line, "phrase-handles", func() phraseHandles { return phraseHandles{} })
+		if len(handles.words) < len(spans) {
+			handles.words = make([]ui.Handle, len(spans))
 		}
+		boxRect := handles.box.Bounds(c)
+		rects := make([]ui.Rect, len(spans))
+		for i := range spans {
+			r := handles.words[i].Bounds(c)
+			if r.W > 0 && r.H > 0 {
+				rects[i] = ui.Rect{X: r.X - boxRect.X, Y: r.Y - boxRect.Y, W: r.W, H: r.H}
+			}
+		}
+		line.Bind(&handles.box)
+		segCopy := seg
+		spansCopy := spans
+		marksCopy := marks
+		lookupOn := lookup
+		line.HandleInput(func(ev ui.InputEvent) bool {
+			switch ev.Kind {
+			case ui.InputPointerDown:
+				if ev.Button != 0 {
+					return false
+				}
+				idx := hitWordRects(rects, ev.X, ev.Y, false)
+				if idx < 0 {
+					return false
+				}
+				a.phrase.dragging = true
+				a.phrase.dragSegID = segCopy.ID
+				a.phrase.dragAnchor = idx
+				a.phrase.dragCurrent = idx
+				a.phrase.dragMods = ev.Mods
+				return true
+			case ui.InputPointerMove:
+				if !a.phrase.dragging || a.phrase.dragSegID != segCopy.ID {
+					return false
+				}
+				if idx := hitWordRects(rects, ev.X, ev.Y, true); idx >= 0 && idx != a.phrase.dragCurrent {
+					a.phrase.dragCurrent = idx
+					mygo.Haptics.Selection()
+					return true
+				}
+				return true
+			case ui.InputPointerUp:
+				if !a.phrase.dragging || a.phrase.dragSegID != segCopy.ID {
+					return false
+				}
+				anchor := a.phrase.dragAnchor
+				mods := a.phrase.dragMods | ev.Mods
+				a.phrase.dragging = false
+				a.phrase.dragSegID = ""
+				a.phrase.dragMods = 0
+				if ev.Canceled || ev.Button != 0 {
+					return true
+				}
+				endIdx := hitWordRects(rects, ev.X, ev.Y, true)
+				if endIdx >= 0 && endIdx != anchor {
+					a.startPhraseLoop(segCopy, anchor, endIdx)
+					return true
+				}
+				if mods&ui.Alt != 0 {
+					a.seekToWord(segCopy, anchor)
+					return true
+				}
+				if lookupOn && anchor >= 0 && anchor < len(spansCopy) {
+					sp := spansCopy[anchor]
+					part := dict.WordPart(d, segCopy.Text[sp[0]:sp[1]], segCopy.Text[:sp[0]], level)
+					mark := marksCopy[anchor]
+					if part.Word || mark.expr != nil {
+						key := fmt.Sprintf("word-%s-%s-%d", scope, segCopy.ID, sp[0])
+						a.openWord(key, part.Text, segCopy, mark.expr)
+					}
+				}
+				return true
+			}
+			return false
+		})
+	}
+	phraseBg, phraseFg := phraseSelectionColors()
+	draggingHere := captionDrag && a.phrase.dragging && a.phrase.dragSegID == seg.ID
+	if captionDrag {
+		selLo, selHi := -1, -1
+		if draggingHere && a.phrase.dragCurrent != a.phrase.dragAnchor {
+			selLo = min(a.phrase.dragAnchor, a.phrase.dragCurrent)
+			selHi = max(a.phrase.dragAnchor, a.phrase.dragCurrent)
+		} else if a.phraseLoopActiveFor(seg.ID) {
+			selLo, selHi = a.phrase.fromWord, a.phrase.toWord
+		}
+		if selLo >= 0 && selHi >= selLo && selHi < len(spans) {
+			boxRect := handles.box.Bounds(c)
+			var band []ui.Rect
+			for i := selLo; i <= selHi; i++ {
+				r := handles.words[i].Bounds(c)
+				if r.W <= 0 || r.H <= 0 {
+					continue
+				}
+				lr := ui.Rect{X: r.X - boxRect.X, Y: r.Y - boxRect.Y, W: r.W, H: r.H}
+				if len(band) > 0 {
+					last := &band[len(band)-1]
+					dy := (last.Y + last.H/2) - (lr.Y + lr.H/2)
+					if dy < 0 {
+						dy = -dy
+					}
+					// Merge words on the same wrapped line into one seamless band.
+					if dy < last.H*0.5 {
+						right := max(last.X+last.W, lr.X+lr.W)
+						top := min(last.Y, lr.Y)
+						bottom := max(last.Y+last.H, lr.Y+lr.H)
+						last.X = min(last.X, lr.X)
+						last.Y = top
+						last.W = right - last.X
+						last.H = bottom - top
+						continue
+					}
+				}
+				band = append(band, lr)
+			}
+			bg := phraseBg
+			line.Draw(func(p *ui.Painter, bounds ui.Rect) {
+				for _, r := range band {
+					p.Fill(ui.Rect{X: bounds.X + r.X, Y: bounds.Y + r.Y, W: r.W, H: r.H}, bg, radiusControl)
+				}
+			})
+		}
+	}
+	line.Children(func() {
 		padding := space1
 		if scope == "list" {
 			padding = space1 / 2
@@ -143,6 +272,10 @@ func (a *app) englishLine(c *ui.Context, scope string, seg study.Segment, style 
 			// Keep the original break opportunity and selectable text.
 			if karaoke >= 0 && text == " " {
 				mark.LetterSpacing(-padding * .75)
+			}
+			if !captionDrag && previous >= 0 && previous+1 < len(spans) &&
+				a.phraseWordSelected(seg.ID, previous) && a.phraseWordSelected(seg.ID, previous+1) {
+				mark.Background(phraseBg).Radius(0)
 			}
 			if next := marks[previous+1]; next.kind == expressionContinuation && strings.TrimSpace(text) == "" {
 				if previous != karaoke && previous+1 != karaoke {
@@ -167,7 +300,25 @@ func (a *app) englishLine(c *ui.Context, scope string, seg study.Segment, style 
 			last = end
 			word := ui.Text(c.Key(key), seg.Text[start:end])
 			karaokeWord(word, index, karaoke, padding)
+			reading := index == karaoke
+			phraseSel := a.phraseWordSelected(seg.ID, index)
+			phraseRadius := radiusControl
+			if phraseSel && ((index > 0 && a.phraseWordSelected(seg.ID, index-1)) || (index+1 < len(spans) && a.phraseWordSelected(seg.ID, index+1))) {
+				phraseRadius = 1
+			}
 			if !lookup {
+				if phraseSel && (draggingHere || !reading) {
+					if captionDrag {
+						word.TextColor(phraseFg)
+					} else {
+						word.Background(phraseBg).TextColor(phraseFg).Radius(phraseRadius)
+					}
+				}
+				if captionDrag {
+					word.Bind(&handles.words[index])
+					word.Cursor(ui.CursorPointer)
+					word.Label(seg.Text[start:end])
+				}
 				continue
 			}
 			part := dict.WordPart(d, seg.Text[start:end], seg.Text[:start], level)
@@ -177,7 +328,6 @@ func (a *app) englishLine(c *ui.Context, scope string, seg study.Segment, style 
 				(target.expr == nil || mark.expr != nil && *target.expr == *mark.expr)
 			_, saved := book.Words[part.Lemma]
 			_, known := book.Known[part.Lemma]
-			reading := index == karaoke
 			kind := mark.kind
 			if kind == 0 || kind == keyWord {
 				switch {
@@ -191,23 +341,36 @@ func (a *app) englishLine(c *ui.Context, scope string, seg study.Segment, style 
 			}
 			if open && target.expr == nil {
 				word.Background(accent).TextColor(onAccent).Radius(radiusControl)
+			} else if phraseSel && (draggingHere || !reading) {
+				if captionDrag {
+					word.TextColor(phraseFg)
+				} else {
+					word.Background(phraseBg).TextColor(phraseFg).Radius(phraseRadius)
+				}
 			} else if !reading && kind != 0 {
 				highlightSubtitle(word, kind)
 			}
-			if !part.Word && mark.expr == nil {
+			if !part.Word && mark.expr == nil && !captionDrag {
 				continue
 			}
 			word.Cursor(ui.CursorPointer)
-			if !open && !reading && word.Hovered() {
+			if captionDrag {
+				word.Label(seg.Text[start:end])
+			}
+			if !open && !reading && !phraseSel && word.Hovered() {
 				word.Background(well).Radius(radiusControl)
 			}
-			if word.Clicked() {
-				a.openWord(key, part.Text, seg, mark.expr)
-				open = true
+			if !captionDrag && word.Clicked() {
+				if part.Word || mark.expr != nil {
+					a.openWord(key, part.Text, seg, mark.expr)
+					open = true
+				}
 			}
 			if open {
 				word.Bind(&a.lookup.anchor)
 				a.lookup.anchored = true
+			} else if captionDrag {
+				word.Bind(&handles.words[index])
 			}
 		}
 		gap(seg.Text[last:], len(spans)-1, "")
@@ -253,7 +416,11 @@ func (a *app) karaokeWordIndex(seg study.Segment) int {
 	if !a.player.Playing() && pos <= seg.Start+karaokeStartSlack {
 		return -1
 	}
-	return study.SpokenWordIndex(seg.Text, seg.Start, seg.End, pos)
+	idx := study.SpokenWordIndexForSegment(seg, pos)
+	if idx >= 0 && a.phraseLoopActiveFor(seg.ID) {
+		idx = max(a.phrase.fromWord, min(a.phrase.toWord, idx))
+	}
+	return idx
 }
 
 // karaokeStartSlack is how close to a sentence's start, in seconds, a paused

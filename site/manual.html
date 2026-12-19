@@ -285,12 +285,13 @@
           <h2>逐句精听与练习</h2>
           <p class="section-lead">播放页是 Earloop 唯一的学习界面。无论聆听、跟读还是听写，视频画面始终保持可见，同一份素材按你的节奏由易到难推进。</p>
 
-          <div id="modes" class="manual-block" data-keywords="播放页 观看聆听 盲听 带字幕听 关键词盲听 完全盲听 每轮练习 本轮进度 单句循环 AB循环 倍速">
+          <div id="modes" class="manual-block" data-keywords="播放页 观看聆听 盲听 带字幕听 关键词盲听 完全盲听 每轮练习 本轮进度 单句循环 AB循环 划词局部循环 局部循环 连读 微退 慢听 倍速">
             <h3>播放页与每轮练习</h3>
             <p>顶部标签可在<strong>观看聆听</strong>、<strong>口语跟读</strong>和<strong>听写练习</strong>之间切换。观看聆听工具栏左侧菜单提供三档难度：<strong>带字幕听</strong> → <strong>关键词盲听</strong> → <strong>完全盲听</strong>（完全盲听仅隐藏文字，保留视频画面）。</p>
             <ul class="bullet-list">
               <li><strong>按轮推进：</strong>右上角「本轮 a / b」菜单支持以 5 句或 10 句为一轮，练完本轮后展示完成小结与下一轮入口；也可以随时切换到自由练习。</li>
               <li><strong>点击字幕即跳转：</strong>点击右侧字幕列表中的任意一句，音视频立即跳到该句开头播放。配合<strong>单句循环</strong>、<strong>AB 循环</strong>与<strong>倍速</strong>，无需反复拖进度条。</li>
+              <li><strong>划词局部循环与连读精听：</strong>在主字幕上横向拖选没听清的连续词组，松手即进入浅蓝无缝选区的<strong>局部循环</strong>，下方浮条可一键切换 <strong>0.75× 慢听</strong> 或按 <kbd>Esc</kbd> 退出；按住 <kbd>Option</kbd> 点击任意单词可直接从该词起播。带官方字幕的英文素材会在本地模型就绪时于后台静默对齐词级时间戳，保留官方原文与标点不变。</li>
               <li><strong>调整字幕栏宽度：</strong>拖动画面与字幕列表之间的分隔条可自由调整宽度，双击分隔条恢复默认。</li>
             </ul>
             <div class="manual-pair">
@@ -307,6 +308,12 @@
                 <figcaption>聆听方式菜单：在带字幕听、关键词盲听与完全盲听之间随时切换。</figcaption>
               </figure>
             </div>
+            <figure class="manual-figure" style="margin-top: 1.5rem">
+              <button class="shot-trigger" type="button" aria-label="放大查看字幕划词局部循环界面截图">
+                <img src="assets/phrase-loop.png" width="1340" height="900" loading="lazy" decoding="async" alt="主字幕划词局部循环：浅蓝无缝选区与 0.75× 慢听浮条">
+              </button>
+              <figcaption>划词局部循环：横向拖选连读词组进入循环，下方浮条支持一键 0.75× 慢听，按 Esc 退出并恢复原速。</figcaption>
+            </figure>
           </div>
 
           <div id="shadowing" class="manual-block" data-keywords="口语跟读 影子跟读 连续跟读 逐句跟读 录音 评分">
@@ -484,6 +491,16 @@
                     <th scope="row">重听本句</th>
                     <td><kbd>Shift</kbd> + <kbd>R</kbd></td>
                     <td>口语跟读、听写练习</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">句内微退 1.5s</th>
+                    <td><kbd>Z</kbd></td>
+                    <td>在当前句内回退 1.5 秒并播放（钳位在句首）</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">慢速回听 1.5s</th>
+                    <td><kbd>X</kbd></td>
+                    <td>回退 1.5 秒并以 0.75× 播放，到触发点自动恢复原速</td>
                   </tr>
                   <tr>
                     <th scope="row">查看 / 隐藏原句</th>

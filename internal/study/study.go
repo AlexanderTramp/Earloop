@@ -24,6 +24,31 @@ type Segment struct {
 	Highlights  []string      `json:"highlights,omitempty"`
 	Speaker     string        `json:"speaker,omitempty"`
 	SourceCues  []SubtitleCue `json:"sourceCues,omitempty"`
+	Words       []TimedWord   `json:"words,omitempty"`
+}
+
+// AttachWords copies word-level timestamps from src onto matching segments in
+// dst (paired in order by timestamp and text) when dst has no words yet.
+func AttachWords(dst, src []Segment) {
+	if len(dst) == 0 || len(src) == 0 {
+		return
+	}
+	j := 0
+	for i := range dst {
+		if len(dst[i].Words) > 0 {
+			continue
+		}
+		for k := j; k < len(src); k++ {
+			if len(src[k].Words) == 0 {
+				continue
+			}
+			if src[k].Text == dst[i].Text && math.Abs(src[k].Start-dst[i].Start) < 0.05 {
+				dst[i].Words = append([]TimedWord(nil), src[k].Words...)
+				j = k + 1
+				break
+			}
+		}
+	}
 }
 
 // SubtitleCue preserves the raw parser's cue identity and content after grouping.

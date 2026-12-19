@@ -16,6 +16,8 @@ const (
 	scNext       = "next"
 	scLoop       = "loop"
 	scReplay     = "replay"
+	scRewind     = "rewind"
+	scSlowReplay = "slow-replay"
 	scReveal     = "reveal"
 	scRange      = "range"
 	scMethod     = "method"
@@ -45,6 +47,8 @@ var playbackActions = []playbackAction{
 	{scNext, "下一句", "next", "right"},
 	{scLoop, "单句循环", "repeat-one", "l"},
 	{scReplay, "重听本句", "replay", "shift+r"},
+	{scRewind, "句内微退 1.5s", "replay", "z"},
+	{scSlowReplay, "慢速回听 1.5s", "gauge", "x"},
 	{scReveal, "查看原句", "eye", "e"},
 	{scRange, "AB 循环", "repeat-range", "a"},
 	{scMethod, "练习方式", "tasks", "m"},
@@ -302,6 +306,12 @@ func (a *app) handlePlaybackShortcuts(c *ui.Context) {
 	}
 	if a.shortcutPressed(c, scReplay) && item.Session.Mode != study.Watch && a.player != nil && !item.Session.Loop {
 		a.seek(a.index(), true)
+	}
+	if a.shortcutPressed(c, scRewind) {
+		a.rewindInSentence(false)
+	}
+	if a.shortcutPressed(c, scSlowReplay) {
+		a.rewindInSentence(true)
 	}
 	if a.shortcutPressed(c, scReveal) && a.blindListeningActive() {
 		a.toggleBlindReveal()

@@ -199,7 +199,10 @@ type app struct {
 	overview                 overviewState
 	collection               collectionState
 	collectTab               int
-	rng                      loopRange // the AB loop over sentences
+	rng                      loopRange       // the AB loop over sentences
+	slowReplay               slowReplayState // temporary slowed replay (X)
+	phrase                   phraseLoopState // sub-sentence caption phrase loop
+	wordAlign                wordAlignState  // silent background word-level alignment
 	speak                    func(context.Context, string) error
 	shortSpeech              *shortSpeech
 	playlistOpen             bool
@@ -572,6 +575,7 @@ func (a *app) seek(i int, play bool) {
 	changing := before != s.ID
 	if changing {
 		a.listening.hideRevealedAnswers()
+		a.clearTemporaryPlayback()
 	}
 	item.Session.SegmentID = s.ID
 	item.Session.Position = s.Start
@@ -660,11 +664,14 @@ func (a *app) tick(c *ui.Context) {
 	a.diagHookSamplePlayback(p, item, ended)
 	if !passage && p.Ready() && p.Playing() && time.Now().After(a.seekSettles) {
 		pos := p.Position().Seconds()
+		a.tickSlowReplay(pos)
 		a.stopRoundPlayback(pos, false)
 		s := a.segment()
 		// Compare on the player's clock so rounding a source timestamp to a
 		// seek target cannot leave its endpoint just beyond that target.
-		if (blind || a.stopAfterCaption || item.Session.Mode != study.Watch || item.Session.Loop) && p.Position() >= seconds(s.End) {
+		if a.wrapPhraseLoop(pos) {
+			// Back at the start of the chosen phrase.
+		} else if !a.phraseLoopActive() && (blind || a.stopAfterCaption || item.Session.Mode != study.Watch || item.Session.Loop) && p.Position() >= seconds(s.End) {
 			if (blind && a.listening.BlindLoop || !blind && item.Session.Loop) && !a.stopAfterCaption {
 				a.seek(a.index(), true)
 			} else {
@@ -673,15 +680,16 @@ func (a *app) tick(c *ui.Context) {
 				p.Seek(seconds(s.End))
 				item.Session.Position = s.End
 			}
-		} else if !blind && a.wrapRange(pos) {
+		} else if !a.phraseLoopActive() && !blind && a.wrapRange(pos) {
 			// Back at the start of the chosen range.
-		} else if !blind && item.Session.Mode == study.Watch && !item.Session.Loop && !a.stopAfterCaption {
+		} else if !a.phraseLoopActive() && !blind && item.Session.Mode == study.Watch && !item.Session.Loop && !a.stopAfterCaption {
 			i := study.SegmentAt(item.Episode.Segments, pos)
 			if i >= 0 && item.Session.SegmentID != item.Episode.Segments[i].ID {
 				before := a.segment().ID
 				a.saveDraft()
 				item.Session.SegmentID = item.Episode.Segments[i].ID
 				if a.segment().ID != before {
+					a.clearTemporaryPlayback()
 					a.loadDraft()
 					a.grade = nil
 					a.revealed = false

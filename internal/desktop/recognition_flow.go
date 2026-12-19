@@ -132,14 +132,14 @@ func (a *app) recognizeRest(id string) {
 			from := span.From
 			window := pieceSeconds(from)
 			pieceStarted := time.Now()
-			srt, next, done, e := recognizeSentences(ctx, engine, media, from, window, func(string, int) {})
+			srt, timed, next, done, e := recognizeSentenceSegments(ctx, engine, media, from, window, func(string, int) {})
 			a.logTranscriptionPiece(media, model, from, window, next, srt, done, time.Since(pieceStarted), e)
 			if e != nil {
 				err = e
 				return
 			}
 			finished := pending.Advance(from, next, done)
-			a.post(func() { a.applyRecognized(id, version, srt, from, next, done) })
+			a.post(func() { a.applyRecognizedChunk(id, version, srt, timed, from, next, done) })
 			if finished {
 				return
 			}
@@ -197,6 +197,10 @@ func (a *app) itemByID(id string) (item library.Item, ok bool) {
 // made for. The piece joins in time order, and the episode's account of what
 // is still missing moves on.
 func (a *app) applyRecognized(id, version string, srt []byte, from, next float64, done bool) {
+	a.applyRecognizedChunk(id, version, srt, nil, from, next, done)
+}
+
+func (a *app) applyRecognizedChunk(id, version string, srt []byte, timed []study.Segment, from, next float64, done bool) {
 	if a.closed {
 		return
 	}
@@ -210,6 +214,7 @@ func (a *app) applyRecognized(id, version string, srt []byte, from, next float64
 			a.failRecognition(id, err)
 			return
 		}
+		study.AttachWords(more, timed)
 		ep.Segments = study.MergeChunk(ep.Segments, more)
 		if ep.Pending.Advance(from, next, done) {
 			ep.Pending = nil

@@ -35,6 +35,9 @@ type subtitles struct {
 	// pending is set when data is only the start of a transcript that speech
 	// recognition goes on writing.
 	pending *study.Pending
+	// timed carries word-timed segments produced by speech recognition so
+	// word-level timestamps can be attached once segment IDs are assigned.
+	timed []study.Segment
 	// translations maps English subtitle text to pre-extracted Chinese lines
 	// (e.g. from bilingual burned-in subtitles).
 	translations map[string]string
@@ -314,14 +317,14 @@ func (a *app) recognizeSpeech(ctx context.Context, report func(string), media, l
 	for from := 0.; ; {
 		window := pieceSeconds(from)
 		pieceStarted := time.Now()
-		srt, next, done, err := recognizeSentences(ctx, engine, media, from, window, progress)
+		srt, timed, next, done, err := recognizeSentenceSegments(ctx, engine, media, from, window, progress)
 		a.logTranscriptionPiece(media, model, from, window, next, srt, done, time.Since(pieceStarted), err)
 		if err != nil {
 			return subtitles{}, err
 		}
 		lastNext = next
 		if len(srt) > 0 {
-			found = subtitles{data: srt, origin: origin, recognized: true}
+			found = subtitles{data: srt, origin: origin, recognized: true, timed: timed}
 			if !done {
 				found.pending = &study.Pending{Done: next, Total: mediaTotal(ctx, engine.FFmpeg, media), Language: language}
 			}
@@ -536,6 +539,7 @@ func (a *app) episodeWith(media, title, origin string, found subtitles) (study.E
 			return study.Episode{}, err
 		}
 	}
+	study.AttachWords(ep.Segments, found.timed)
 	if !found.recognized && found.origin != subtitleHardOCR {
 		group, versionKey := subtitleGrouping(origin, found.origin)
 		if grouped := group(ep.Segments); len(grouped) != len(ep.Segments) {
