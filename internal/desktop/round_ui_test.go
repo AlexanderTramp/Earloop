@@ -21,11 +21,10 @@ func TestRoundMenuShowsOnlyThePlaceInTheRound(t *testing.T) {
 		tt.Frame()
 		tt.Advance(time.Second)
 		tt.Frame()
-		if !tt.HasText("本轮练习") {
-			t.Fatalf("%v: a free practice offers a round: %v", size, tt.Texts())
+		if tt.HasText("本轮练习") {
+			t.Fatalf("%v: resting free practice should not show 本轮练习 in the top bar: %v", size, tt.Texts())
 		}
-		free, _ := tt.Find("本轮练习")
-		studyClick(t, tt, "本轮练习")
+		studyClick(t, tt, "更多")
 		if err := tt.ChooseMenuItem("练 5 句"); err != nil {
 			t.Fatal(err)
 		}
@@ -35,8 +34,8 @@ func TestRoundMenuShowsOnlyThePlaceInTheRound(t *testing.T) {
 		tt.Advance(time.Second)
 		tt.Frame()
 		chip, ok := tt.Find("本轮 1 / 4 句 · 全篇第 2 句")
-		if !ok || !tt.HasText("本轮 1 / 4") || chip.W > free.W+40 {
-			t.Fatalf("%v: the chip is %+v, was %+v: %v", size, chip, free, tt.Texts())
+		if !ok || !tt.HasText("本轮 1 / 4") || chip.W > 140 {
+			t.Fatalf("%v: the chip is %+v: %v", size, chip, tt.Texts())
 		}
 		studyClick(t, tt, "本轮 1 / 4 句 · 全篇第 2 句")
 		tt.Frame()

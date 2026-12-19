@@ -103,8 +103,16 @@ func (a *app) practicePane(c *ui.Context) {
 
 var modeDockSwap = ui.ElementTransition{
 	Animation: &ui.Smooth,
-	Enter:     &ui.Motion{Y: 14, Scale: 0.96},
-	Exit:      &ui.Motion{Y: 14, Scale: 0.96},
+	Position:  true,
+	Size:      true,
+	Enter:     &ui.Motion{Y: 12, Scale: 0.96},
+	Exit:      &ui.Motion{Y: 12, Scale: 0.96},
+}
+
+var dockMethodSwap = ui.ElementTransition{
+	Animation: &ui.Smooth,
+	Enter:     &ui.Motion{X: -6},
+	Exit:      &ui.Motion{X: -6},
 }
 
 // floatingModeDock is the bottom capsule dock anchored under the media stage in
@@ -123,8 +131,10 @@ func (a *app) floatingModeDock(c *ui.Context) {
 	dock.Children(func() {
 		a.modeSwitch(c)
 		if a.item().Session.Mode == study.Watch {
-			groupDivider(c, "dock-sep")
-			a.practiceMethodMenu(c, groupedButton, 28)
+			ui.Row(c.Key("dock-method-wrap")).Shrink(0).Gap(space1).AlignItems(ui.Center).Transition(dockMethodSwap).Children(func() {
+				groupDivider(c, "dock-sep")
+				a.practiceMethodMenu(c, groupedButton, 28)
+			})
 		}
 	})
 }

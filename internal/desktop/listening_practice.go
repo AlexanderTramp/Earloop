@@ -24,16 +24,19 @@ const (
 	blindHidden
 )
 
-// practiceSwap fades and lifts practice content as the chosen mode changes.
+// practiceSwap cross-fades and gently lifts practice content as the mode or
+// reveal state changes, using MyGo's Smooth spring so switches feel fluid
+// instead of snapping out the old view.
 var practiceSwap = ui.ElementTransition{
-	Duration: 160 * time.Millisecond,
-	Enter:    &ui.Motion{Y: 6},
+	Animation: &ui.Smooth,
+	Enter:     &ui.Motion{Y: 8, Scale: 0.99},
+	Exit:      &ui.Motion{Y: -4},
 }
 
 // colorTransition eases a control's colours between states (a segmented
 // thumb's fill, a button's hover and press fills, a navigation row's
 // selection), so a state change blends instead of snapping.
-var colorTransition = ui.ElementTransition{Colors: true, Duration: 120 * time.Millisecond}
+var colorTransition = ui.ElementTransition{Colors: true, Duration: 160 * time.Millisecond}
 
 type listeningPractice struct {
 	ShadowMethod int

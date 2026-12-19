@@ -426,7 +426,7 @@ func (a *app) studyLane(c *ui.Context, height float32, mode study.Mode, taskMinH
 	} else {
 		a.pictureStage(c, height)
 	}
-	ui.Column(c.Key("stage-bar")).FillWidth().Shrink(0).Gap(space2).Children(func() {
+	ui.Column(c.Key("stage-bar")).FillWidth().Shrink(0).Gap(space2).Transition(studyBarGlide).Children(func() {
 		if !foldedAudio {
 			a.stageControls(c)
 		}
@@ -524,12 +524,12 @@ func studyStageTransition(episodeID string) ui.ElementTransition {
 var (
 	studyBarGlide   = ui.ElementTransition{Animation: &ui.Smooth, Position: true, Size: true}
 	workbenchSlideX = []ui.Keyframe{
-		{Value: 28},
-		{At: 240 * time.Millisecond, Value: 0, Ease: ui.EaseOut},
+		{Value: 20},
+		{At: 260 * time.Millisecond, Value: 0, Ease: ui.EaseOut},
 	}
 	workbenchSlideOpacity = []ui.Keyframe{
 		{Value: 0},
-		{At: 200 * time.Millisecond, Value: 1, Ease: ui.EaseOut},
+		{At: 220 * time.Millisecond, Value: 1, Ease: ui.EaseOut},
 	}
 )
 

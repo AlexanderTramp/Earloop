@@ -681,10 +681,22 @@ func (a *app) sentenceEntry(c *ui.Context, i int) {
 }
 
 // studyMoreMenu is the player page's more menu, holding less frequent controls
-// such as AB range looping alongside diagnosis.
+// such as AB range looping and small-goal round selection alongside diagnosis.
 func (a *app) studyMoreMenu(c *ui.Context) {
 	b := iconAction(c, "study-more", "更多", "more")
 	b.PopoverMenuButton(func(m *ui.Menu) {
+		if item := a.item(); item != nil && len(a.sentenceUnits()) > 0 && !a.practice.RoundEnd {
+			if a.roundStatus() == "" {
+				for _, size := range study.RoundSizes {
+					if m.Item(fmt.Sprintf("练 %d 句", size)).Radio(a.roundSize() == size).Chosen() {
+						a.startRound(size, true)
+					}
+				}
+			} else if m.Item("结束本轮").Chosen() {
+				a.endRound()
+			}
+			m.Separator()
+		}
 		if item := a.item(); item != nil && item.Session.Mode == study.Watch && !a.blindListeningActive() {
 			label := a.rangeLabel()
 			if combo, ok := a.comboFor(scRange); ok {

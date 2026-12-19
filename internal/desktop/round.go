@@ -339,17 +339,21 @@ func (a *app) roundRange() string {
 	return fmt.Sprintf("全篇第 %d 句 · 本轮第 %d–%d 句", span.cur+1, span.first+1, span.last+1)
 }
 
-// roundMenu is the compact gray pill menu at the head of the right workbench
-// (or in the folded top bar for audio-only media): it starts a round of 5 or 10
-// sentences, keeps the learner's place in view, and ends the round.
+// roundMenu is the compact gray pill shown only while a round is active (or
+// just finished), keeping the learner's place in view without crowding the top
+// bar with a "本轮练习" picker before a round begins. Starting a round lives
+// in the 更多 menu (or automatically from Home / First Lesson).
 func (a *app) roundMenu(c *ui.Context) {
 	units := a.sentenceUnits()
 	if len(units) == 0 {
 		return
 	}
 	status := a.roundStatus()
+	if status == "" && !a.practice.RoundEnd {
+		return
+	}
 	chip := a.roundChip()
-	b := ui.ButtonBase(c.Key("round-menu")).Label(chip).Height(28).Padding(0, space2+2).Gap(space1 + 2).Radius(radiusControl).Background(well).TextColor(ink).Shrink(0).Transition(colorTransition)
+	b := ui.ButtonBase(c.Key("round-menu")).Label(chip).Height(28).Padding(0, space2+2).Gap(space1 + 2).Radius(radiusControl).Background(well).TextColor(ink).Shrink(0).Transition(practiceSwap)
 	if b.Hovered() {
 		b.Background(pressed)
 	}
