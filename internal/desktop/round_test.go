@@ -28,10 +28,10 @@ func TestRoundRunsToItsEndAndOffersAnother(t *testing.T) {
 		tt.Frame()
 		tt.Advance(time.Second)
 		tt.Frame()
-		if tt.HasText("本轮 ") {
-			t.Fatal("a free practice shows no round")
+		if tt.HasText("本轮 ") || tt.HasText("本轮练习") {
+			t.Fatal("a free practice shows no round in the top bar")
 		}
-		studyClick(t, tt, "本轮练习")
+		studyClick(t, tt, "更多")
 		if err := tt.ChooseMenuItem("练 5 句"); err != nil {
 			t.Fatal(err)
 		}

@@ -91,7 +91,7 @@ func (a *app) practicePane(c *ui.Context) {
 			})
 
 			if !roundEnd && !finished && mode == study.Dictation {
-				ui.Row(c.Key("dictation-actions")).FillWidth().Shrink(0).Justify(ui.Center).Gap(space1).AlignItems(ui.Center).Padding(space2, 0, 0, 0).Children(func() {
+				ui.Row(c.Key("dictation-actions")).FillWidth().Shrink(0).Wrap().Justify(ui.Center).Gap(space1).AlignItems(ui.Center).Padding(space2, 0, 0, 0).Children(func() {
 					a.dictationPrimary(c)
 					a.dictationSecondary(c)
 					a.studyReviewAction(c)

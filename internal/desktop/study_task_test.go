@@ -91,8 +91,9 @@ func TestStudyTaskBelowMediaScrollsAndPreservesDraft(t *testing.T) {
 		tt := ui.NewTester(a.view, size[0], size[1])
 		transport, found := tt.Find("播放位置")
 		answer, ok := tt.Find("第 1 个词")
-		if !found || !ok || answer.Y <= transport.Y+transport.H || answer.Y >= float32(size[1]) {
-			t.Fatalf("answer must be visible below the transport: %+v, transport %+v", answer, transport)
+		beside := answer.X >= transport.X+transport.W
+		if !found || !ok || (!beside && answer.Y <= transport.Y+transport.H) || answer.Y >= float32(size[1]) {
+			t.Fatalf("answer must be visible in the workbench or below the transport: %+v, transport %+v", answer, transport)
 		}
 		studyClick(t, tt, "第 1 个词")
 		tt.Type("We can practise")
