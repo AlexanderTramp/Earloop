@@ -457,8 +457,10 @@ func (a *app) studyLane(c *ui.Context, height float32, mode study.Mode, taskMinH
 	ui.Scroll(c.Key("study-task")).Bind(&a.studyTask).Grow(1).MinHeight(0).FillWidth().Children(func() {
 		ui.Column(c).FillWidth().MinHeight(fit).Padding(top, space2, space3, space2).Gap(space3).AlignItems(ui.Center).Justify(justify).Children(func() {
 			if workbench {
-				if !a.concealsPracticeAnswer() {
-					ui.Column(c.Key("reading-zone")).FillWidth().Padding(space4, space5).Gap(space2).AlignItems(ui.Center).Radius(radiusCard).Background(sidebarBg).Children(func() {
+				if a.concealsPracticeAnswer() || mode == study.Dictation {
+					a.blindReadingZone(c, mode)
+				} else {
+					ui.Column(c.Key("reading-zone")).FillWidth().Padding(space4, space5).Gap(space2).AlignItems(ui.Center).Radius(radiusCard).Background(sidebarBg).Transition(practiceSwap).Children(func() {
 						a.captionArea(c)
 					})
 				}
@@ -629,6 +631,32 @@ func (a *app) collapseButton(c *ui.Context, show bool) {
 	if b.Children(func() { icon(c, "shrink", 16) }).Clicked() {
 		a.leaveStudy()
 	}
+}
+
+// blindReadingZone is the quiet masked card shown under the video while the
+// workbench hides the sentence (dictation or blind listening), so the layout
+// holds steady and fades smoothly into reading-zone when revealed.
+func (a *app) blindReadingZone(c *ui.Context, mode study.Mode) {
+	title := "当前句已隐藏 · 听完在右侧输入"
+	if mode != study.Dictation {
+		title = "当前句已隐藏 · 专注听原声"
+	}
+	playKey := "空格"
+	if combo, ok := a.comboFor(scPlay); ok {
+		playKey = comboText(combo)
+	}
+	replayKey := "Shift+R"
+	if combo, ok := a.comboFor(scReplay); ok {
+		replayKey = comboText(combo)
+	}
+	hint := fmt.Sprintf("%s 播放 / 暂停  ·  %s 重听本句", playKey, replayKey)
+	if mode == study.Dictation {
+		hint += "  ·  Tab 切换词槽"
+	}
+	ui.Column(c.Key("reading-zone-blind")).FillWidth().Padding(space4, space5).Gap(space2).AlignItems(ui.Center).Radius(radiusCard).Background(sidebarBg).Transition(practiceSwap).Children(func() {
+		ui.Text(c, title).FontSize(fontBody).FontWeight(500).TextColor(muted)
+		ui.Text(c, hint).FontSize(fontSmall).TextColor(muted).Opacity(0.78)
+	})
 }
 
 // captionArea shows the current sentence the way the mode needs it. Dictation
@@ -804,13 +832,20 @@ func (a *app) stageControls(c *ui.Context) {
 		})
 		timecode(c, end).Width(width)
 		a.loopButton(c)
+		if !a.workbenchPracticeActive() && item.Session.Mode != study.Watch {
+			if a.withShortcut(iconAction(c, "replay", "重听本句", "replay"), scReplay, "重听本句").Size(28, 28).Radius(14).Disabled(p == nil || item.Session.Loop).Clicked() {
+				a.seek(a.index(), true)
+			}
+		}
 		if !a.audioFoldedPlayback() {
-			if item.Session.Mode == study.Watch && !a.blindListeningActive() {
+			if item.Session.Mode == study.Watch && !a.blindListeningActive() && a.rng.state != rangeOff {
 				a.rangeButton(c)
 			}
-			a.difficultyButton(c, item.Episode)
+			if item.Session.Mode == study.Watch {
+				a.difficultyButton(c, item.Episode)
+			}
 			a.speedMenuButton(c)
-			if !a.concealsPracticeAnswer() {
+			if !a.concealsPracticeAnswer() && item.Session.Mode != study.Dictation {
 				a.subtitleDisplayMenu(c)
 			}
 		}
@@ -839,16 +874,12 @@ func (a *app) studyAuxControls(c *ui.Context) {
 	item := a.item()
 	recLabel := recognitionLabel(item.Episode, a.recognizing(item.Episode.ID))
 	needBlind := a.blindListeningActive() && !a.workbenchPracticeActive()
-	needReplay := item.Session.Mode != study.Watch && !a.workbenchPracticeActive()
 	needAudioMenus := a.audioFoldedPlayback()
-	if recLabel == "" && !needBlind && !needReplay && !needAudioMenus {
+	if recLabel == "" && !needBlind && !needAudioMenus {
 		return
 	}
 	ui.Row(c.Key("study-controls")).FillWidth().Shrink(0).Wrap().Justify(ui.SpaceBetween).Padding(0, space1).Gap(space1).AlignItems(ui.Center).Children(func() {
 		ui.Row(c.Key("playback-buttons")).Shrink(0).MinHeight(28).Gap(space1).AlignItems(ui.Center).Children(func() {
-			if needReplay && a.withShortcut(iconAction(c, "replay", "重听本句", "replay"), scReplay, "重听本句").Size(28, 28).Radius(14).Disabled(a.player == nil || item.Session.Loop).Clicked() {
-				a.seek(a.index(), true)
-			}
 			if needBlind {
 				label := "查看原句"
 				if a.listening.BlindReveal {

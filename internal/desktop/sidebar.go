@@ -293,9 +293,12 @@ func (a *app) sidebarSpan() float32 {
 	return sidebarWidth
 }
 
-// sidebarRail keeps the same destinations in icon form. Unfold stays at the
-// top; settings stays at the foot, independent of the source list.
+// sidebarRail keeps the same destinations in icon form. On the study page it
+// narrows to the five high-frequency destinations plus settings with concise
+// labels so learners never have to guess unlabelled icons; elsewhere it keeps
+// every section icon. Unfold stays at the top; settings stays at the foot.
 func (a *app) sidebarRail(c *ui.Context) {
+	studyRail := a.page == pageStudy && !a.review.open
 	// The folded sidebar is at least as wide as the window controls over it,
 	// so they never hang over the page beside it.
 	ui.Column(c.Key("sidebar")).Width(max(railWidth, c.TitleBar().Left+space2)).FillHeight().Padding(0, space2, space3, space2).Gap(space2).AlignItems(ui.Center).Background(sidebarBg).BorderWidth(0, 1, 0, 0).BorderColor(line).Children(func() {
@@ -310,7 +313,39 @@ func (a *app) sidebarRail(c *ui.Context) {
 		} else {
 			ui.Row(c.Key("rail-top")).FillWidth().Height(topBarHeight).Shrink(0).AlignItems(ui.Center).Justify(ui.Center).DragWindow().Children(expand)
 		}
-		home := ui.ButtonBase(c.Key("open-home")).Label("首页").Size(heightLarge, heightControl).Radius(radiusControl).Border(1, ui.Transparent)
+		if studyRail {
+			if railLabeledBrand(c, a.page == pageHome, a.rainbowUnlocked()).Clicked() {
+				a.page = pageHome
+			}
+			if railLabeledItem(c, "import", "添加素材", "添加", "plus", a.page == pageImport, 0).Clicked() {
+				a.page = pageImport
+			}
+			if a.importing {
+				busy := ui.ButtonBase(c.Key("import-progress-rail")).Label("正在准备素材："+a.importStatus).Tooltip("正在准备素材，点击查看进度").Size(heightLarge, heightControl).Radius(radiusControl)
+				if busy.Children(func() { ui.Spinner(c) }).Clicked() {
+					a.setCompactSidebar(false)
+				}
+			}
+			ui.Box(c.Key("rail-rule-study")).Width(space5).Height(1).Background(line).Margin(space1, 0)
+			if railLabeledItem(c, "open-reviews", "复习清单", "复习", "review", a.page == pageReviews, a.reviewDueCount()).Clicked() {
+				a.page = pageReviews
+			}
+			if railLabeledItem(c, "open-collection", "收藏", "收藏", "bookmark", a.page == pageCollection, 0).Clicked() {
+				a.openCollection(a.collectTab)
+			}
+			libraryActive := (a.page == pageLibrary || a.page == pageDocument) && materialFilterGroup(a.groups, a.groupUI.filter) == ""
+			if railLabeledItem(c, "open-library", "素材库", "素材", "library", libraryActive, 0).Clicked() {
+				a.page = pageLibrary
+				a.groupUI.filter = ""
+			}
+			ui.Box(c).Grow(1)
+			a.taskEntry(c, true)
+			if railLabeledItem(c, "open-settings", "设置", "设置", "settings", a.page == pageSettings, 0).Clicked() {
+				a.openSettings(a.settingsTab)
+			}
+			return
+		}
+		home := ui.ButtonBase(c.Key("open-home")).Label("首页").Size(heightLarge, heightControl).Radius(radiusControl).Border(1, ui.Transparent).Transition(colorTransition)
 		if a.page == pageHome {
 			selectedStyle(home)
 		} else if home.Hovered() {
@@ -352,6 +387,53 @@ func (a *app) sidebarRail(c *ui.Context) {
 	})
 }
 
+func railLabeledBrand(c *ui.Context, active, golden bool) ui.Element {
+	b := ui.ButtonBase(c.Key("open-home")).Label("首页").Width(56).Padding(space1, 0).Gap(2).Radius(radiusControl).Border(1, ui.Transparent).TextColor(muted).Transition(colorTransition)
+	labelColor := muted
+	if active {
+		selectedStyle(b).TextColor(accent)
+		labelColor = accent
+	} else if b.Hovered() {
+		b.Background(pressed).TextColor(ink)
+		labelColor = ink
+	}
+	b.Children(func() {
+		ui.Column(c).AlignItems(ui.Center).Gap(2).Children(func() {
+			brandIcon(c, 20, golden)
+			ui.Text(c, "首页").FontSize(10).TextColor(labelColor).SingleLine()
+		})
+	})
+	return b
+}
+
+func railLabeledItem(c *ui.Context, key, label, short, iconName string, active bool, badge int) ui.Element {
+	a11y := label
+	if badge > 0 {
+		a11y = fmt.Sprintf("%s，%d 项到期", label, badge)
+	}
+	b := ui.ButtonBase(c.Key(key)).Label(a11y).Width(56).Padding(space1, 0).Radius(radiusControl).Border(1, ui.Transparent).TextColor(muted).Transition(colorTransition)
+	labelColor := muted
+	if active {
+		selectedStyle(b).TextColor(accent)
+		labelColor = accent
+	} else if b.Hovered() {
+		b.Background(pressed).TextColor(ink)
+		labelColor = ink
+	}
+	b.Children(func() {
+		ui.Column(c).AlignItems(ui.Center).Gap(2).Children(func() {
+			ui.Box(c).Size(24, 20).Center().Children(func() {
+				sidebarIcon(c, iconName, sidebarIconTone(active))
+				if badge > 0 {
+					ui.Box(c.Key(key+"-dot")).Absolute().Top(-1).Right(-2).Size(8, 8).Radius(4).Background(accent).Border(1, sidebarBg).IgnoreInput(true)
+				}
+			})
+			ui.Text(c, short).FontSize(10).TextColor(labelColor).SingleLine()
+		})
+	})
+	return b
+}
+
 // railItem is an entry of the folded sidebar: an icon that is named for
 // assistive technology, filled when its page is open.
 func railItem(c *ui.Context, key, label, name string, active bool) ui.Element {
@@ -362,7 +444,7 @@ func railItem(c *ui.Context, key, label, name string, active bool) ui.Element {
 // belongs to the button: it is placed against the button, not against the
 // rail, and takes no input.
 func railItemWith(c *ui.Context, key, label, name string, active bool, mark func()) ui.Element {
-	b := ui.ButtonBase(c.Key(key)).Label(label).Size(heightLarge, heightControl).Radius(radiusControl).Border(1, ui.Transparent).TextColor(muted)
+	b := ui.ButtonBase(c.Key(key)).Label(label).Size(heightLarge, heightControl).Radius(radiusControl).Border(1, ui.Transparent).TextColor(muted).Transition(colorTransition)
 	if active {
 		selectedStyle(b).TextColor(ink)
 	} else if b.Hovered() {

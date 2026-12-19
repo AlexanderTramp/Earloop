@@ -680,10 +680,21 @@ func (a *app) sentenceEntry(c *ui.Context, i int) {
 	})
 }
 
-// studyMoreMenu is the player page's more menu, with the way into diagnosis.
+// studyMoreMenu is the player page's more menu, holding less frequent controls
+// such as AB range looping alongside diagnosis.
 func (a *app) studyMoreMenu(c *ui.Context) {
 	b := iconAction(c, "study-more", "更多", "more")
 	b.PopoverMenuButton(func(m *ui.Menu) {
+		if item := a.item(); item != nil && item.Session.Mode == study.Watch && !a.blindListeningActive() {
+			label := a.rangeLabel()
+			if combo, ok := a.comboFor(scRange); ok {
+				label += " · " + comboText(combo)
+			}
+			if m.Item(label).Chosen() {
+				a.toggleRange()
+			}
+			m.Separator()
+		}
 		if m.Item("问题诊断").Chosen() {
 			a.openDiagnosis("play", "")
 		}

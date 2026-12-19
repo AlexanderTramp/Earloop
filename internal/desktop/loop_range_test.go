@@ -34,7 +34,13 @@ func rangeApp(t *testing.T) *app {
 func TestPickingTwoSentencesLoopsThemAndTheButtonCancels(t *testing.T) {
 	a := rangeApp(t)
 	tt := newTester(a, 1340, 900)
-	if err := tt.Click("AB 循环"); err != nil {
+	if tt.HasText("AB 循环") {
+		t.Fatal("inactive AB 循环 should live in the 更多 menu, not crowd the resting control bar")
+	}
+	if err := tt.Click("更多"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.Click("AB 循环 · A"); err != nil {
 		t.Fatal(err)
 	}
 	if !a.picking() || !tt.HasText("请点击下方的句子，选择开始和结束") || !tt.HasText("× 选起点 A") {
