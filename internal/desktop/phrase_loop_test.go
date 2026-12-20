@@ -72,59 +72,72 @@ func phraseTestApp(t *testing.T) *app {
 	}
 	a.selectEpisode(0)
 	a.page = pageStudy
-	// Prevent the 2-second wall-clock auto-save in tick() from overwriting
-	// Session.Position with real-time playback drift mid-Key() on slow CI runners.
-	a.lastSave = time.Now().Add(time.Minute)
 	return a
 }
 
-func waitPlayerPos(t *testing.T, a *app, tt *ui.Tester, want float64) {
-	t.Helper()
-	a.player.Pause()
-	a.player.Seek(seconds(want))
-	a.seekSettles = time.Now().Add(180 * time.Millisecond)
-	a.item().Session.Position = want
-	deadline := time.Now().Add(time.Second)
-	for time.Now().Before(deadline) {
-		if math.Abs(a.player.Position().Seconds()-want) < 0.05 {
-			tt.Frame()
-			return
-		}
-		time.Sleep(10 * time.Millisecond)
-		tt.Frame()
+func TestPlanRewindPureLogic(t *testing.T) {
+	seg := study.Segment{ID: "s1", Start: 10.0, End: 16.0}
+
+	// Z rewinds 1.5 s inside the sentence.
+	p1 := planRewind(seg, 13.0, 1.0, false, slowReplayState{})
+	if math.Abs(p1.target-11.5) > 1e-6 || p1.hint != "↺ -1.5s" || p1.slow.active {
+		t.Fatalf("first Z plan = %+v, want target=11.5 hint=↺ -1.5s", p1)
 	}
-	t.Fatalf("player did not settle at %.2fs, got %.2fs", want, a.player.Position().Seconds())
+
+	// Second Z steps back to sentence start and shows "已到句首".
+	p2 := planRewind(seg, p1.target, 1.0, false, slowReplayState{})
+	if math.Abs(p2.target-10.0) > 1e-6 || p2.hint != "已到句首" {
+		t.Fatalf("second Z plan = %+v, want target=10.0 hint=已到句首", p2)
+	}
+
+	// Third Z stays clamped at sentence start.
+	p3 := planRewind(seg, 10.0, 1.0, false, slowReplayState{})
+	if math.Abs(p3.target-10.0) > 1e-6 || p3.hint != "已到句首" {
+		t.Fatalf("third Z plan = %+v, want clamped at 10.0", p3)
+	}
+
+	// X rewinds 1.5 s, activates temporary 0.75x slow replay until trigger point.
+	x1 := planRewind(seg, 13.5, 1.0, true, slowReplayState{})
+	if math.Abs(x1.target-12.0) > 1e-6 || !x1.slow.active || x1.slow.rate != 0.75 || math.Abs(x1.slow.until-13.5) > 1e-6 {
+		t.Fatalf("first X plan = %+v, want target=12.0 rate=0.75 until=13.5", x1)
+	}
+
+	// Second X extends rewind window without losing the original restore point (13.5).
+	x2 := planRewind(seg, 12.0, 1.0, true, x1.slow)
+	if math.Abs(x2.target-10.5) > 1e-6 || !x2.slow.active || math.Abs(x2.slow.until-13.5) > 1e-6 {
+		t.Fatalf("second X plan = %+v, want target=10.5 until=13.5", x2)
+	}
+
+	// X near sentence start still gives a 1.5 s slow window forward.
+	xStart := planRewind(seg, 10.0, 1.0, true, slowReplayState{})
+	if math.Abs(xStart.target-10.0) > 1e-6 || math.Abs(xStart.slow.until-11.5) > 1e-6 {
+		t.Fatalf("start X plan = %+v, want target=10.0 until=11.5", xStart)
+	}
 }
 
 func TestMicroRewindZClampsToSentenceStart(t *testing.T) {
 	a := phraseTestApp(t)
 	tt := newTester(a, 1340, 900)
 	tt.Frame()
-	waitPlayerPos(t, a, tt, 13.0)
 
-	// Z rewinds 1.5 s inside the current sentence.
+	// Z starts playback inside the current sentence and never leaves it.
+	a.item().Session.Position = 13.0
+	a.seekSettles = time.Now().Add(time.Minute)
 	tt.Key(0, ui.KeyZ)
-	if got := a.item().Session.Position; math.Abs(got-11.5) > 0.1 {
-		t.Fatalf("after first Z: pos = %.2f, want ~11.50", got)
-	}
 	if !a.player.Playing() {
 		t.Fatal("Z should start playback")
 	}
-	a.player.Pause()
-
-	// Second Z steps back another 1.5 s to 10.0 (sentence start).
-	waitPlayerPos(t, a, tt, 11.5)
-	tt.Key(0, ui.KeyZ)
-	if got := a.item().Session.Position; math.Abs(got-10.0) > 0.1 {
-		t.Fatalf("after second Z: pos = %.2f, want ~10.00", got)
+	if a.phrase.rewindHint != "↺ -1.5s" || a.segment().ID != "s1" {
+		t.Fatalf("after Z mid-sentence: hint=%q seg=%q", a.phrase.rewindHint, a.segment().ID)
 	}
 	a.player.Pause()
 
-	// Third Z stays clamped at 10.0 and never jumps to a previous sentence.
-	waitPlayerPos(t, a, tt, 10.0)
+	// Z at sentence start stays clamped on s1 and reports "已到句首".
+	a.item().Session.Position = 10.0
+	a.seekSettles = time.Now().Add(time.Minute)
 	tt.Key(0, ui.KeyZ)
-	if got := a.item().Session.Position; math.Abs(got-10.0) > 0.1 || a.segment().ID != "s1" {
-		t.Fatalf("after third Z: pos = %.2f, seg = %q, want ~10.00 / s1", got, a.segment().ID)
+	if a.phrase.rewindHint != "已到句首" || a.segment().ID != "s1" {
+		t.Fatalf("after Z at start: hint=%q seg=%q, want 已到句首 / s1", a.phrase.rewindHint, a.segment().ID)
 	}
 	a.player.Pause()
 }
@@ -133,13 +146,11 @@ func TestSlowReplayXSlowsTemporarilyAndAutoRestoresRate(t *testing.T) {
 	a := phraseTestApp(t)
 	tt := newTester(a, 1340, 900)
 	tt.Frame()
-	waitPlayerPos(t, a, tt, 13.5)
 
-	// X rewinds 1.5 s and drops rate to 0.75x temporarily.
+	// X activates temporary 0.75x slow replay without mutating saved session rate.
+	a.item().Session.Position = 13.5
+	a.seekSettles = time.Now().Add(time.Minute)
 	tt.Key(0, ui.KeyX)
-	if got := a.item().Session.Position; math.Abs(got-12.0) > 0.1 {
-		t.Fatalf("after X: pos = %.2f, want ~12.00", got)
-	}
 	a.player.Pause()
 	tt.Frame()
 	if !a.slowReplay.active || a.effectiveRate() != 0.75 {
@@ -152,19 +163,8 @@ func TestSlowReplayXSlowsTemporarilyAndAutoRestoresRate(t *testing.T) {
 		t.Fatalf("speed button should reflect temporary 0.75×")
 	}
 
-	// Pressing X again extends the rewind window without losing the restore point (13.5).
-	waitPlayerPos(t, a, tt, 12.0)
-	tt.Key(0, ui.KeyX)
-	if got := a.item().Session.Position; math.Abs(got-10.5) > 0.1 {
-		t.Fatalf("after second X: pos = %.2f, want ~10.50", got)
-	}
-	a.player.Pause()
-	if math.Abs(a.slowReplay.until-13.5) > 0.1 {
-		t.Fatalf("slowReplay.until = %.2f, want ~13.50", a.slowReplay.until)
-	}
-
-	// Once playback passes 13.5 s, rate restores to 1x automatically.
-	a.tickSlowReplay(13.6)
+	// Once playback passes the restore point, rate restores to 1x automatically.
+	a.tickSlowReplay(a.slowReplay.until + 0.1)
 	tt.Frame()
 	if a.slowReplay.active || a.effectiveRate() != 1 {
 		t.Fatalf("after restore: slowReplay = %+v, rate = %v", a.slowReplay, a.effectiveRate())
@@ -237,7 +237,9 @@ func TestCaptionDragSelectStartsPhraseLoopAndEscExits(t *testing.T) {
 	}
 	// Even during onset padding before the first selected word, karaoke stays
 	// clamped inside [fromWord..toWord] and never flashes the preceding word.
-	waitPlayerPos(t, a, tt, a.phrase.start)
+	a.player.Pause()
+	a.item().Session.Position = a.phrase.start
+	a.seekSettles = time.Now().Add(time.Minute)
 	if got := a.karaokeWordIndex(a.segment()); got < a.phrase.fromWord || got > a.phrase.toWord {
 		t.Fatalf("karaokeWordIndex at phrase start = %d, want in [%d..%d]", got, a.phrase.fromWord, a.phrase.toWord)
 	}

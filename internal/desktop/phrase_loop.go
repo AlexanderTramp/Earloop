@@ -152,6 +152,49 @@ func (a *app) phraseLoopActiveFor(id string) bool {
 	return a.phraseLoopActive() && a.phrase.segmentID == id
 }
 
+type rewindPlan struct {
+	target float64
+	hint   string
+	slow   slowReplayState
+}
+
+// planRewind computes the pure target position, hint text, and slow-replay
+// state for a Z/X micro-rewind without touching the media player or wall clock.
+func planRewind(seg study.Segment, pos, baseRate float64, slow bool, prev slowReplayState) rewindPlan {
+	if pos < seg.Start {
+		pos = seg.Start
+	} else if pos > seg.End {
+		pos = seg.End
+	}
+	target := max(seg.Start, pos-microRewindSeconds)
+	plan := rewindPlan{target: target}
+	if !slow {
+		if target <= seg.Start+0.01 {
+			plan.hint = "已到句首"
+		} else {
+			plan.hint = "↺ -1.5s"
+		}
+		return plan
+	}
+	rate := tempSlowRateFor(baseRate)
+	if prev.active && prev.segmentID == seg.ID {
+		prev.rate = rate
+		plan.slow = prev
+		return plan
+	}
+	until := pos
+	if until <= target+0.2 {
+		until = min(seg.End, target+microRewindSeconds)
+	}
+	plan.slow = slowReplayState{
+		active:    true,
+		segmentID: seg.ID,
+		until:     until,
+		rate:      rate,
+	}
+	return plan
+}
+
 // rewindInSentence steps back microRewindSeconds (1.5 s) inside the current
 // sentence, clamped to the sentence start. When slow is true (X), playback
 // temporarily drops to tempSlowRateFor(base) until it reaches the original
@@ -169,46 +212,23 @@ func (a *app) rewindInSentence(slow bool) {
 		a.clearPhraseLoop()
 	}
 	pos, _ := a.playbackClock()
-	if pos < seg.Start {
-		pos = seg.Start
-	} else if pos > seg.End {
-		pos = seg.End
-	}
-	target := max(seg.Start, pos-microRewindSeconds)
+	plan := planRewind(seg, pos, item.Session.Rate, slow, a.slowReplay)
 	if !slow {
-		if target <= seg.Start+0.01 {
-			a.phrase.rewindHint = "已到句首"
-		} else {
-			a.phrase.rewindHint = "↺ -1.5s"
-		}
+		a.phrase.rewindHint = plan.hint
 		a.phrase.rewindHintUntil = time.Now().Add(700 * time.Millisecond)
 		mygo.Haptics.Selection()
 	}
 	if slow {
-		rate := tempSlowRateFor(item.Session.Rate)
-		if a.slowReplay.active && a.slowReplay.segmentID == seg.ID {
-			a.slowReplay.rate = rate
-		} else {
-			until := pos
-			if until <= target+0.2 {
-				until = min(seg.End, target+microRewindSeconds)
-			}
-			a.slowReplay = slowReplayState{
-				active:    true,
-				segmentID: seg.ID,
-				until:     until,
-				rate:      rate,
-			}
-		}
+		a.slowReplay = plan.slow
 		a.player.SetRate(a.slowReplay.rate)
 	} else if a.slowReplay.active {
 		a.clearSlowReplay()
 	}
 	a.practice.RoundEnd = false
 	a.stopAfterCaption = false
-	a.player.Seek(seconds(target))
+	a.player.Seek(seconds(plan.target))
 	a.seekSettles = time.Now().Add(180 * time.Millisecond)
-	item.Session.Position = target
+	item.Session.Position = plan.target
 	if !a.player.Playing() {
 		a.playMedia()
 	}
