@@ -101,17 +101,19 @@ func TestMicroRewindZClampsToSentenceStart(t *testing.T) {
 
 	// Z rewinds 1.5 s inside the current sentence.
 	tt.Key(0, ui.KeyZ)
+	if !a.player.Playing() {
+		t.Fatal("Z should start playback")
+	}
+	a.player.Pause()
 	tt.Frame()
 	if got := a.item().Session.Position; math.Abs(got-11.5) > 0.1 {
 		t.Fatalf("after first Z: pos = %.2f, want ~11.50", got)
-	}
-	if !a.player.Playing() {
-		t.Fatal("Z should start playback")
 	}
 
 	// Second Z steps back another 1.5 s to 10.0 (sentence start).
 	waitPlayerPos(t, a, tt, 11.5)
 	tt.Key(0, ui.KeyZ)
+	a.player.Pause()
 	tt.Frame()
 	if got := a.item().Session.Position; math.Abs(got-10.0) > 0.1 {
 		t.Fatalf("after second Z: pos = %.2f, want ~10.00", got)
@@ -120,6 +122,7 @@ func TestMicroRewindZClampsToSentenceStart(t *testing.T) {
 	// Third Z stays clamped at 10.0 and never jumps to a previous sentence.
 	waitPlayerPos(t, a, tt, 10.0)
 	tt.Key(0, ui.KeyZ)
+	a.player.Pause()
 	tt.Frame()
 	if got := a.item().Session.Position; math.Abs(got-10.0) > 0.1 || a.segment().ID != "s1" {
 		t.Fatalf("after third Z: pos = %.2f, seg = %q, want ~10.00 / s1", got, a.segment().ID)
@@ -134,6 +137,7 @@ func TestSlowReplayXSlowsTemporarilyAndAutoRestoresRate(t *testing.T) {
 
 	// X rewinds 1.5 s and drops rate to 0.75x temporarily.
 	tt.Key(0, ui.KeyX)
+	a.player.Pause()
 	tt.Frame()
 	if got := a.item().Session.Position; math.Abs(got-12.0) > 0.1 {
 		t.Fatalf("after X: pos = %.2f, want ~12.00", got)
@@ -151,6 +155,7 @@ func TestSlowReplayXSlowsTemporarilyAndAutoRestoresRate(t *testing.T) {
 	// Pressing X again extends the rewind window without losing the restore point (13.5).
 	waitPlayerPos(t, a, tt, 12.0)
 	tt.Key(0, ui.KeyX)
+	a.player.Pause()
 	tt.Frame()
 	if got := a.item().Session.Position; math.Abs(got-10.5) > 0.1 {
 		t.Fatalf("after second X: pos = %.2f, want ~10.50", got)
