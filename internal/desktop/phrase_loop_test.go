@@ -128,8 +128,7 @@ func TestSlowReplayXSlowsTemporarilyAndAutoRestoresRate(t *testing.T) {
 	a := phraseTestApp(t)
 	tt := newTester(a, 1340, 900)
 	tt.Frame()
-	a.player.Seek(seconds(13.5))
-	tt.Frame()
+	waitPlayerPos(t, a, tt, 13.5)
 
 	// X rewinds 1.5 s and drops rate to 0.75x temporarily.
 	tt.Key(0, ui.KeyX)
@@ -148,8 +147,7 @@ func TestSlowReplayXSlowsTemporarilyAndAutoRestoresRate(t *testing.T) {
 	}
 
 	// Pressing X again extends the rewind window without losing the restore point (13.5).
-	a.player.Pause()
-	a.player.Seek(seconds(12.0))
+	waitPlayerPos(t, a, tt, 12.0)
 	tt.Key(0, ui.KeyX)
 	tt.Frame()
 	if got := a.item().Session.Position; math.Abs(got-10.5) > 0.1 {
@@ -233,8 +231,7 @@ func TestCaptionDragSelectStartsPhraseLoopAndEscExits(t *testing.T) {
 	}
 	// Even during onset padding before the first selected word, karaoke stays
 	// clamped inside [fromWord..toWord] and never flashes the preceding word.
-	a.player.Pause()
-	a.player.Seek(seconds(a.phrase.start))
+	waitPlayerPos(t, a, tt, a.phrase.start)
 	if got := a.karaokeWordIndex(a.segment()); got < a.phrase.fromWord || got > a.phrase.toWord {
 		t.Fatalf("karaokeWordIndex at phrase start = %d, want in [%d..%d]", got, a.phrase.fromWord, a.phrase.toWord)
 	}
