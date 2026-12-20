@@ -1,5 +1,9 @@
 # Earloop 更新日志
 
+## v1.1.40
+
+- 在 `phraseTestApp` 中隔离 2 秒墙钟自动保存定时器，彻底杜绝 `tt.Key()` KeyUp 帧触发 `a.save()` 覆写 `Session.Position` 的 CI 竞态，完成发布。
+
 ## v1.1.39
 
 - 修复 `phrase_loop_test.go` 在 `macos-15` runner 上跨过 2 秒自动保存窗口时 `tt.Frame()` 触发 `a.save()` 覆写 `Session.Position` 导致的测试失败，完成发布。

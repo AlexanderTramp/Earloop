@@ -72,6 +72,9 @@ func phraseTestApp(t *testing.T) *app {
 	}
 	a.selectEpisode(0)
 	a.page = pageStudy
+	// Prevent the 2-second wall-clock auto-save in tick() from overwriting
+	// Session.Position with real-time playback drift mid-Key() on slow CI runners.
+	a.lastSave = time.Now().Add(time.Minute)
 	return a
 }
 
