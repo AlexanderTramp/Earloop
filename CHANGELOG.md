@@ -1,5 +1,9 @@
 # Earloop 更新日志
 
+## v1.1.39
+
+- 修复 `phrase_loop_test.go` 在 `macos-15` runner 上跨过 2 秒自动保存窗口时 `tt.Frame()` 触发 `a.save()` 覆写 `Session.Position` 导致的测试失败，完成发布。
+
 ## v1.1.38
 
 - 消除 `phrase_loop_test.go` 中 `Z`/`X` 键断言前实时播放漂移（在高负载 `macos-15` runner 上 `tt.Frame()` 期间音频前移超过 `180ms`），完成发布。
