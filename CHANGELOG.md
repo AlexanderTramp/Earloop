@@ -1,5 +1,9 @@
 # Earloop 更新日志
 
+## v1.1.35
+
+- 修复 `TestMicroRewindZClampsToSentenceStart` 在高负载 macOS runner 上因异步 Seek 未落位导致的偶发失败，完成发布。
+
 ## v1.1.34
 
 - 修复学习页精简侧栏轨中「学习成果」入口缺失的问题，并补齐「重听本句」按钮的无障碍名称。

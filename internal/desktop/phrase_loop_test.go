@@ -75,12 +75,27 @@ func phraseTestApp(t *testing.T) *app {
 	return a
 }
 
+func waitPlayerPos(t *testing.T, a *app, tt *ui.Tester, want float64) {
+	t.Helper()
+	a.player.Pause()
+	a.player.Seek(seconds(want))
+	deadline := time.Now().Add(time.Second)
+	for time.Now().Before(deadline) {
+		if math.Abs(a.player.Position().Seconds()-want) < 0.05 {
+			tt.Frame()
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+		tt.Frame()
+	}
+	t.Fatalf("player did not settle at %.2fs, got %.2fs", want, a.player.Position().Seconds())
+}
+
 func TestMicroRewindZClampsToSentenceStart(t *testing.T) {
 	a := phraseTestApp(t)
 	tt := newTester(a, 1340, 900)
 	tt.Frame()
-	a.player.Seek(seconds(13.0))
-	tt.Frame()
+	waitPlayerPos(t, a, tt, 13.0)
 
 	// Z rewinds 1.5 s inside the current sentence.
 	tt.Key(0, ui.KeyZ)
@@ -93,8 +108,7 @@ func TestMicroRewindZClampsToSentenceStart(t *testing.T) {
 	}
 
 	// Second Z steps back another 1.5 s to 10.0 (sentence start).
-	a.player.Pause()
-	a.player.Seek(seconds(11.5))
+	waitPlayerPos(t, a, tt, 11.5)
 	tt.Key(0, ui.KeyZ)
 	tt.Frame()
 	if got := a.item().Session.Position; math.Abs(got-10.0) > 0.1 {
@@ -102,8 +116,7 @@ func TestMicroRewindZClampsToSentenceStart(t *testing.T) {
 	}
 
 	// Third Z stays clamped at 10.0 and never jumps to a previous sentence.
-	a.player.Pause()
-	a.player.Seek(seconds(10.0))
+	waitPlayerPos(t, a, tt, 10.0)
 	tt.Key(0, ui.KeyZ)
 	tt.Frame()
 	if got := a.item().Session.Position; math.Abs(got-10.0) > 0.1 || a.segment().ID != "s1" {
