@@ -168,7 +168,7 @@ func (a *app) rewindInSentence(slow bool) {
 	if a.phrase.active {
 		a.clearPhraseLoop()
 	}
-	pos := a.player.Position().Seconds()
+	pos, _ := a.playbackClock()
 	if pos < seg.Start {
 		pos = seg.Start
 	} else if pos > seg.End {

@@ -1,5 +1,9 @@
 # Earloop 更新日志
 
+## v1.1.37
+
+- 修复连按 `Z`（句内微退）或 `X`（慢速回听）时忽略 `seekSettles`、误读旧音频缓冲进度（导致偏移约 0.37s）的问题，改用 `playbackClock()` 读取当前播放位置。
+
 ## v1.1.36
 
 - 修复 `phrase_loop_test.go` 中其余两处异步 Seek 竞态（`TestSlowReplayXSlowsTemporarilyAndAutoRestoresRate` 与 `TestCaptionDragSelectStartsPhraseLoopAndEscExits`），完成发布。

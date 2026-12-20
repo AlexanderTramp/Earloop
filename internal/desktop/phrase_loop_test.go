@@ -79,6 +79,8 @@ func waitPlayerPos(t *testing.T, a *app, tt *ui.Tester, want float64) {
 	t.Helper()
 	a.player.Pause()
 	a.player.Seek(seconds(want))
+	a.seekSettles = time.Now().Add(180 * time.Millisecond)
+	a.item().Session.Position = want
 	deadline := time.Now().Add(time.Second)
 	for time.Now().Before(deadline) {
 		if math.Abs(a.player.Position().Seconds()-want) < 0.05 {
