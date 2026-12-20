@@ -333,6 +333,9 @@ func (a *app) sidebarRail(c *ui.Context) {
 			if railLabeledItem(c, "open-collection", "收藏", "收藏", "bookmark", a.page == pageCollection, 0).Clicked() {
 				a.openCollection(a.collectTab)
 			}
+			if railLabeledItem(c, "open-profile", "学习成果", "成果", "outcome", a.page == pageProfile, 0).Clicked() {
+				a.page = pageProfile
+			}
 			libraryActive := (a.page == pageLibrary || a.page == pageDocument) && materialFilterGroup(a.groups, a.groupUI.filter) == ""
 			if railLabeledItem(c, "open-library", "素材库", "素材", "library", libraryActive, 0).Clicked() {
 				a.page = pageLibrary

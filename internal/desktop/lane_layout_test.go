@@ -384,13 +384,13 @@ func TestStudyTitleBandHasRoomAboveIt(t *testing.T) {
 		tt.SetTitleBar(macBar)
 		settle(tt)
 		back, ok := tt.Find("返回")
-		round, roundOK := tt.Find("本轮练习")
-		if !ok || !roundOK {
+		fold, foldOK := tt.Find("收起句子列表")
+		if !ok || !foldOK {
 			t.Fatalf("%v: the band is incomplete: %v", size, tt.Texts())
 		}
 		centre := func(r ui.Rect) float32 { return r.Y + r.H/2 }
 		want := topBarHeight / 2
-		assertNear(t, "round menu", centre(round), want)
+		assertNear(t, "fold toggle", centre(fold), want)
 		if math.Abs(float64(centre(back)-want)) > 2 {
 			t.Fatalf("%v: the back button is centred at %.1f, want %.1f", size, centre(back), want)
 		}

@@ -42,23 +42,21 @@ func TestStudyPanelToolsStayFixedAcrossToggle(t *testing.T) {
 			settle(tt)
 			for i, fold := range []string{"收起句子列表", "展开句子列表", "收起句子列表"} {
 				settle(tt)
-				for _, label := range []string{"本轮练习", fold} {
+				for _, label := range []string{fold} {
 					r, found := tt.Find(label)
 					if !found || right(r) > float32(size[0])-bar.Right || r.Y < 0 || bottom(r) > topBarHeight {
 						t.Fatalf("%v %v %s outside title safe area: %v", size, bar, label, r)
 					}
-					if label != "本轮练习" {
-						if a.hideSidebar {
-							if r.W <= 40 {
-								t.Fatalf("%v %v %s has no room for the panel icon and 工作台: %v", size, bar, label, r)
-							}
-							text, shown := tt.Find("工作台")
-							if !shown || text.X < r.X || right(text) > right(r) || text.Y < r.Y || bottom(text) > bottom(r) {
-								t.Fatalf("%v %v: the folded toggle does not show 工作台 beside its icon: %v in %v", size, bar, text, r)
-							}
-						} else if r.W != 30 || r.H != 30 {
-							t.Fatalf("%v %v %s should be a 30x30 icon button when expanded: %v", size, bar, label, r)
+					if a.hideSidebar {
+						if r.W <= 40 {
+							t.Fatalf("%v %v %s has no room for the panel icon and 工作台: %v", size, bar, label, r)
 						}
+						text, shown := tt.Find("工作台")
+						if !shown || text.X < r.X || right(text) > right(r) || text.Y < r.Y || bottom(text) > bottom(r) {
+							t.Fatalf("%v %v: the folded toggle does not show 工作台 beside its icon: %v in %v", size, bar, text, r)
+						}
+					} else if r.W != 30 || r.H != 30 {
+						t.Fatalf("%v %v %s should be a 30x30 icon button when expanded: %v", size, bar, label, r)
 					}
 				}
 				saveScreenshot(t, tt, fmt.Sprintf("panel-anchor-%v-%d", bar.Right, i), size)

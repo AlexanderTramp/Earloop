@@ -40,7 +40,7 @@ func (a *app) practicePane(c *ui.Context) {
 						if combo, ok := a.comboFor(scReplay); ok {
 							replayLabel = "重听 · " + comboText(combo)
 						}
-						if a.withShortcut(button(c, "workbench-replay", replayLabel, "replay", secondaryButton).Height(28).Padding(0, space2).Disabled(a.player == nil || a.item().Session.Loop), scReplay, "重听本句").Clicked() {
+						if a.withShortcut(button(c, "workbench-replay", replayLabel, "replay", secondaryButton).Label("重听本句").Height(28).Padding(0, space2).Disabled(a.player == nil || a.item().Session.Loop), scReplay, "重听本句").Clicked() {
 							a.seek(a.index(), true)
 						}
 					} else if a.blindListeningActive() {

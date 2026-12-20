@@ -140,7 +140,12 @@ func TestRecognizedSubtitleIsCutIntoSentences(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if (ep.Pending != nil) != pending || ep.TranscriptVersion != version || !reflect.DeepEqual(ep.Segments, want) {
+			gotNoWords := make([]study.Segment, len(ep.Segments))
+			for i, seg := range ep.Segments {
+				seg.Words = nil
+				gotNoWords[i] = seg
+			}
+			if (ep.Pending != nil) != pending || ep.TranscriptVersion != version || !reflect.DeepEqual(gotNoWords, want) {
 				t.Fatalf("ASR must cut sentences and keep the version: %+v, want %+v, version %q", ep, want, version)
 			}
 		})

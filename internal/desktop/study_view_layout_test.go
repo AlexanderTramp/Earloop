@@ -119,9 +119,13 @@ func TestStudyControlsStayOnOneLine(t *testing.T) {
 		tt.Advance(time.Second)
 		tt.Frame()
 		loop, ok := tt.AccessByRole(ui.RoleButton, "单句循环")
-		captions, found := tt.AccessByRole(ui.RoleMenuButton, "双语")
-		if !ok || !found || loop.Bounds.Y != captions.Bounds.Y {
-			t.Fatalf("%s at %v: the controls wrap: %+v %+v", tc.mode, tc.size, loop.Bounds, captions.Bounds)
+		rightLabel := "双语"
+		if tc.mode == study.Dictation {
+			rightLabel = "1×"
+		}
+		rightMenu, found := tt.AccessByRole(ui.RoleMenuButton, rightLabel)
+		if !ok || !found || loop.Bounds.Y != rightMenu.Bounds.Y {
+			t.Fatalf("%s at %v: the controls wrap: %+v %+v", tc.mode, tc.size, loop.Bounds, rightMenu.Bounds)
 		}
 	}
 }
