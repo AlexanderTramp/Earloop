@@ -155,6 +155,14 @@ func TestDictationResultLookedAtAndReturn(t *testing.T) {
 			t.Fatalf("looking at the original sounded: %v", *played)
 		}
 		saveScreenshot(t, tt, "result-dictation-looked", size)
+		// Revealing the original scrolls the feedback into view. With taller
+		// fallback fonts the first word can be above the visible workbench.
+		feedback, ok := tt.Find("已查看原句")
+		if !ok || feedback.H <= 0 {
+			t.Fatalf("%v: revealed feedback is outside the workbench: %v", size, feedback)
+		}
+		tt.Scroll(feedback.X+feedback.W/2, centreY(feedback), 0, -1000)
+		settle(tt)
 		writeAnswer(t, tt, textTwo)
 		studyClick(t, tt, "检查答案")
 		wantTexts(t, tt, "写对了", "看过原句，不算独立写对")

@@ -1148,21 +1148,30 @@ func (a *app) vibrantQuickControls(c *ui.Context) {
 		return
 	}
 	ready := a.player != nil && a.player.Ready() && a.media == mediaUsable
-	ui.Row(c.Key("vibrant-quick-controls")).FillWidth().Padding(space1, space1, 0, space1).Gap(space2).AlignItems(ui.Center).Wrap().Children(func() {
+	// Leave room for difficulty, speed and subtitles even with wider CJK fonts.
+	width, height := c.Size()
+	compact := min(width-a.listClearance(c), a.studyLaneWidth(width, height)) < 810
+	pad, gap, inset := float32(14), float32(space2), float32(4)
+	rewind, slow := "Z · 微退 1.5s", "X · 0.75× 慢听"
+	if compact {
+		pad, gap, inset = 7, 4, 0
+		rewind, slow = "Z 微退", "X 慢听"
+	}
+	ui.Row(c.Key("vibrant-quick-controls")).FillWidth().Padding(space1, space1, 0, space1).Gap(gap).AlignItems(ui.Center).Wrap().Children(func() {
 		// Left group: Z · 微退 1.5s, X · 0.75× 慢听, 单句循环, and Watch method menu
-		zBtn := ui.ButtonBase(c.Key("quick-z")).Label("微退 1.5s").Height(32).Padding(0, 14).Radius(999).
+		zBtn := ui.ButtonBase(c.Key("quick-z")).Label("微退 1.5s").Tooltip("Z · 微退 1.5s").Height(32).Padding(0, pad).Radius(999).
 			LinearGradient(ui.LinearGradient{Angle: 135, Stops: []ui.GradientStop{{Color: vibrantSky, At: 0}, {Color: vibrantBlue, At: 1}}}).
 			TextColor(ui.Hex("#FFFFFF")).Shadow(0, 4, 12, 0, withAlpha(vibrantBlue, .28)).Disabled(!ready)
 		pressFeedback(zBtn, zBtn.Pressed())
-		if zBtn.Children(func() { ui.Text(c, "Z · 微退 1.5s").FontSize(12).Bold().TextColor(ui.Hex("#FFFFFF")).SingleLine() }).Clicked() {
+		if zBtn.Children(func() { ui.Text(c, rewind).FontSize(12).Bold().TextColor(ui.Hex("#FFFFFF")).SingleLine() }).Clicked() {
 			a.rewindInSentence(false)
 		}
 
-		xBtn := ui.ButtonBase(c.Key("quick-x")).Label("慢速回听 1.5s").Height(32).Padding(0, 14).Radius(999).
+		xBtn := ui.ButtonBase(c.Key("quick-x")).Label("慢速回听 1.5s").Tooltip("X · 0.75× 慢听 1.5s").Height(32).Padding(0, pad).Radius(999).
 			LinearGradient(ui.LinearGradient{Angle: 135, Stops: []ui.GradientStop{{Color: ui.Hex("#FF9F43"), At: 0}, {Color: ui.Hex("#EA580C"), At: 1}}}).
 			TextColor(ui.Hex("#FFFFFF")).Shadow(0, 4, 12, 0, withAlpha(ui.Hex("#EA580C"), .28)).Disabled(!ready)
 		pressFeedback(xBtn, xBtn.Pressed())
-		if xBtn.Children(func() { ui.Text(c, "X · 0.75× 慢听").FontSize(12).Bold().TextColor(ui.Hex("#FFFFFF")).SingleLine() }).Clicked() {
+		if xBtn.Children(func() { ui.Text(c, slow).FontSize(12).Bold().TextColor(ui.Hex("#FFFFFF")).SingleLine() }).Clicked() {
 			a.rewindInSentence(true)
 		}
 
@@ -1171,7 +1180,7 @@ func (a *app) vibrantQuickControls(c *ui.Context) {
 		if loopOn {
 			loopLabel = "单句循环开"
 		}
-		lBtn := ui.ButtonBase(c.Key("quick-loop")).Label("循环本句").Height(32).Padding(0, 14).Gap(6).Radius(999)
+		lBtn := ui.ButtonBase(c.Key("quick-loop")).Label("循环本句").Height(32).Padding(0, pad).Gap(6).Radius(999)
 		if loopOn {
 			lBtn.LinearGradient(ui.LinearGradient{
 				Angle: 135,
@@ -1182,7 +1191,9 @@ func (a *app) vibrantQuickControls(c *ui.Context) {
 		}
 		pressFeedback(lBtn, lBtn.Pressed())
 		if lBtn.Children(func() {
-			icon(c, "repeat-one", 14)
+			if !compact {
+				icon(c, "repeat-one", 14)
+			}
 			ui.Text(c, loopLabel).FontSize(12).Bold().SingleLine()
 		}).Clicked() {
 			a.toggleLoop()
@@ -1203,7 +1214,7 @@ func (a *app) vibrantQuickControls(c *ui.Context) {
 					bg = withAlpha(ui.Hex("#FFFFFF"), .08)
 					bd = withAlpha(ui.Hex("#FFFFFF"), .16)
 				}
-				ui.Row(c).Height(32).Padding(0, 4).Radius(999).Background(bg).Border(1, bd).AlignItems(ui.Center).Children(body)
+				ui.Row(c).Height(32).Padding(0, inset).Radius(999).Background(bg).Border(1, bd).AlignItems(ui.Center).Children(body)
 			}
 			if item.Session.Mode == study.Watch && !a.blindListeningActive() && a.rng.state != rangeOff {
 				pillWrap(func() { a.rangeButton(c) })

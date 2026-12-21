@@ -346,6 +346,7 @@ async function syncRelease() {
   if (!label) return;
   label.textContent = "v" + ver;
   document.querySelectorAll("[data-installer]").forEach(a => {
+    a.textContent = a.textContent.replace(/v\d+\.\d+\.\d+/, rel.tag_name);
     const file = `Earloop-${ver}-${a.dataset.installer}`;
     a.href = `https://github.com/${repo}/releases/download/${rel.tag_name}/${file}`;
   });
