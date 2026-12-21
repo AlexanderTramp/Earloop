@@ -58,8 +58,8 @@ type phraseLoopState struct {
 	dragCurrent int
 	dragMods    ui.Modifiers
 
-	rewindHint      string
-	rewindHintUntil time.Time
+	rewindHint   string
+	rewindHintAt time.Time
 
 	savedKey string
 	saved    bool
@@ -220,7 +220,7 @@ func (a *app) rewindInSentence(slow bool) {
 	plan := planRewind(seg, pos, item.Session.Rate, slow, a.slowReplay)
 	if !slow {
 		a.phrase.rewindHint = plan.hint
-		a.phrase.rewindHintUntil = time.Now().Add(700 * time.Millisecond)
+		a.phrase.rewindHintAt = time.Time{}
 		mygo.Haptics.Selection()
 	}
 	if slow {
@@ -482,13 +482,17 @@ func (a *app) togglePhraseExpression(seg study.Segment, text string) {
 func (a *app) phraseLoopBar(c *ui.Context, seg study.Segment) {
 	if !a.phraseLoopActiveFor(seg.ID) {
 		if a.phrase.rewindHint != "" {
-			if rem := time.Until(a.phrase.rewindHintUntil); rem > 0 {
+			if a.phrase.rewindHintAt.IsZero() {
+				a.phrase.rewindHintAt = c.Now()
+			}
+			if rem := 700*time.Millisecond - c.Now().Sub(a.phrase.rewindHintAt); rem > 0 {
 				ui.Row(c.Key("rewind-hint")).AlignItems(ui.Center).Padding(space1/2, space2).Radius(12).Background(well).Transition(practiceSwap).Children(func() {
 					ui.Text(c, a.phrase.rewindHint).FontSize(fontSmall).TextColor(muted)
 				})
 				c.After(rem + 20*time.Millisecond)
 			} else {
 				a.phrase.rewindHint = ""
+				a.phrase.rewindHintAt = time.Time{}
 			}
 		}
 		return
