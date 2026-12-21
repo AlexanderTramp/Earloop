@@ -189,6 +189,17 @@
     "cover": "https://static.libsyn.com/p/assets/a/b/d/d/abdd123b8ad18413/FLAG_ECUBED_DONE.jpg"
   },
   {
+    "name": "JEN's British English Hub",
+    "link": "https://www.youtube.com/channel/UCDTlmXJfOBmqgTk52Ng59CA",
+    "region": "global",
+    "group": "learning",
+    "about": "英式口音的日常对话和雅思听力长音频，适合磨耳朵和日常跟听。",
+    "cefr": "B1",
+    "listeningTip": "听日常情景对话，辨认英式发音和常用表达",
+    "default": false,
+    "cover": "https://yt3.googleusercontent.com/e519LGLdlSDfJoD03JFPj8gW8B88_iyZqVH36p2bxAPZjS9JktrkKjtEdIDwVJK4jXXBUUM4e6c=s240-c-k-c0x00ffffff-no-rj"
+  },
+  {
     "name": "TED Talks Daily",
     "link": "https://www.xiaoyuzhoufm.com/podcast/5e4b9067418a84a046e35aef",
     "region": "china",
