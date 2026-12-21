@@ -29,12 +29,8 @@ type suggestion struct {
 
 // suggest shows s in place of any suggestion still up.
 func (a *app) suggest(s suggestion) {
-	s.since = time.Now()
+	s.since = time.Time{}
 	a.suggestion = &s
-	if a.win != nil {
-		win := a.win
-		time.AfterFunc(suggestionLife+100*time.Millisecond, win.Invalidate)
-	}
 }
 
 // suggestionCard draws the open suggestion, if it is still wanted: it goes
@@ -45,10 +41,19 @@ func (a *app) suggestionCard(c *ui.Context) {
 	if s == nil {
 		return
 	}
-	if time.Since(s.since) >= suggestionLife || s.episode != "" && (a.item() == nil || a.item().Episode.ID != s.episode) {
+	if s.episode != "" && (a.item() == nil || a.item().Episode.ID != s.episode) {
 		a.suggestion = nil
 		return
 	}
+	if s.since.IsZero() {
+		s.since = c.Now()
+	}
+	rem := suggestionLife - c.Now().Sub(s.since)
+	if rem <= 0 {
+		a.suggestion = nil
+		return
+	}
+	c.After(rem + 20*time.Millisecond)
 	bottom := float32(playerBarHeight + space4)
 	if a.page == pageStudy && a.workbenchPracticeActive() {
 		bottom = playerBarHeight + 64

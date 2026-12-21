@@ -22,7 +22,9 @@ const (
 // toast floats the current error or notice over the bottom right corner of the
 // page, above whatever is there. A notice fades after noticeLife.
 func (a *app) toast(c *ui.Context) {
-	a.expireNotice(time.Now())
+	if rem := a.expireNotice(c.Now()); rem > 0 {
+		c.After(rem + 20*time.Millisecond)
+	}
 	switch {
 	case a.err != "":
 		a.toastBox(c, a.err, true)
@@ -32,19 +34,21 @@ func (a *app) toast(c *ui.Context) {
 }
 
 // expireNotice clears a notice that has been up for noticeLife. The first frame
-// that sees a new notice starts its clock and arranges for a frame when it is
-// due, since nothing else may redraw the window by then.
-func (a *app) expireNotice(now time.Time) {
+// that sees a new notice starts its clock on the UI timeline and returns the
+// remaining duration so the caller schedules a redraw with c.After.
+func (a *app) expireNotice(now time.Time) time.Duration {
 	if a.notice != a.noticeShown {
 		a.noticeShown, a.noticeSince = a.notice, now
-		if a.notice != "" && a.win != nil {
-			win := a.win
-			time.AfterFunc(noticeLife+100*time.Millisecond, win.Invalidate)
-		}
 	}
-	if a.notice != "" && now.Sub(a.noticeSince) >= noticeLife {
+	if a.notice == "" {
+		return 0
+	}
+	rem := noticeLife - now.Sub(a.noticeSince)
+	if rem <= 0 {
 		a.notice, a.noticeShown = "", ""
+		return 0
 	}
+	return rem
 }
 
 // toastText returns text as the toast shows it. A URL loses its query and
