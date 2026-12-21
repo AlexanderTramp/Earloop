@@ -32,7 +32,7 @@ func TestWordPronunciationCache(t *testing.T) {
 	if len(ids) != 1 || a.err != "" {
 		t.Fatalf("question and result: %v, %s", ids, a.err)
 	}
-	studyClick(t, tt, "返回")
+	studyClick(t, tt, "结束复习")
 	a.shortSpeech.close()
 	a.shortSpeech = &shortSpeech{}
 	a.prefs.NarrationVoice = "edge"

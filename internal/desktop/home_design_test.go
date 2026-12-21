@@ -49,8 +49,8 @@ func TestHomeCardSaysWhereTheLearnerIsOnce(t *testing.T) {
 		sourceAt, _ := tt.Find("Synthetic silent audio")
 		progressAt, _ := tt.Find("全篇第 1 / 5 句 · 00:00")
 		button := homeAction(t, tt, "开始练习 5 句")
-		if !(titleAt.Y < sourceAt.Y && sourceAt.Y < progressAt.Y && progressAt.Y < button.Bounds.Y) {
-			t.Fatalf("%v: title, source, position and action must come in that order: %v %v %v %v", size, titleAt, sourceAt, progressAt, button.Bounds)
+		if !(progressAt.Y < titleAt.Y && titleAt.Y < sourceAt.Y && sourceAt.Y < button.Bounds.Y) {
+			t.Fatalf("%v: position, title, source and action must come in that order: %v %v %v %v", size, titleAt, sourceAt, progressAt, button.Bounds)
 		}
 		saveScreenshot(t, tt, "home-card-fresh", size)
 
@@ -74,7 +74,7 @@ func TestHomeCardSaysWhereTheLearnerIsOnce(t *testing.T) {
 				t.Fatalf("%v: the action changed width with the progress", size)
 			}
 			width = start.Bounds.W
-			if tt.HasText("自由练习") {
+			if tt.HasText("自由精听") {
 				t.Fatalf("%v: a round going on is not left for free practice from here", size)
 			}
 		}
@@ -90,12 +90,12 @@ func TestHomeCardSaysWhereTheLearnerIsOnce(t *testing.T) {
 		a.items[0].Session.SegmentID, a.items[0].Session.Position = "1", 0
 		tt.Frame()
 		homeAction(t, tt, "回到本轮")
-		homeAction(t, tt, "自由练习")
+		homeAction(t, tt, "自由精听")
 		if !tt.HasText("已离开本轮 · 全篇第 1 句 · 00:00") {
 			t.Fatalf("%v: a round left: %v", size, tt.Texts())
 		}
 		saveScreenshot(t, tt, "home-card-away", size)
-		studyClick(t, tt, "自由练习")
+		studyClick(t, tt, "自由精听")
 		if a.page != pageStudy || a.item().Session.Round == nil || a.item().Session.Round.Start != "3" || a.index() != 0 {
 			t.Fatalf("%v: free practice must open the page where it was left, with the round untouched: page %d", size, a.page)
 		}
@@ -358,9 +358,7 @@ func recentFixture(t *testing.T, a *app, n int) {
 	}
 }
 
-// Recent learning is a compact list of the four latest other episodes,
-// inside the window, while subscription updates sit beside it in the merged
-// workbench.
+// Recent learning shows up to four other practised episodes in one poster row.
 func TestHomeRecentRowsStayCompactInsideTheWindow(t *testing.T) {
 	for _, size := range homeSizes {
 		a := homeActionApp(t)
@@ -377,8 +375,8 @@ func TestHomeRecentRowsStayCompactInsideTheWindow(t *testing.T) {
 			ys[int(card.Bounds.Y)]++
 			right = max(right, card.Bounds.X+card.Bounds.W)
 		}
-		if len(ys) != 4 {
-			t.Fatalf("%v: the four recent rows must be on their own lines: %v", size, ys)
+		if len(ys) != 1 {
+			t.Fatalf("%v: the four recent rows must be in one poster row: %v", size, ys)
 		}
 		if _, ok := tt.AccessByRole(ui.RoleButton, "打开 Another practised episode number 5"); ok {
 			t.Fatalf("%v: the recent list must stop at four", size)
@@ -386,8 +384,8 @@ func TestHomeRecentRowsStayCompactInsideTheWindow(t *testing.T) {
 		if right > float32(size[0]) {
 			t.Fatalf("%v: the recent rows run out of the window: %v", size, right)
 		}
-		if !tt.HasText("订阅更新") || !tt.HasText("最近学习") {
-			t.Fatalf("%v: the two workbench columns are missing: %v", size, tt.Texts())
+		if !tt.HasText("查看全部素材库") || !tt.HasText("最近学习") {
+			t.Fatalf("%v: the poster heading and library link are missing: %v", size, tt.Texts())
 		}
 		saveScreenshot(t, tt, "home-recent", size)
 	}

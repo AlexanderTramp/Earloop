@@ -74,9 +74,9 @@ func TestHomeActionReadyStartsSuggestedMediaAndOffersLibrary(t *testing.T) {
 			if !tt.HasText(a.items[0].Episode.Title) || !tt.HasText(a.items[0].Episode.Source) || !tt.HasText("第 1 / 5 句 · 00:00") {
 				t.Fatal("the suggestion must identify its actual media and starting position")
 			}
-			feed, ok := tt.Find("订阅更新")
-			if !ok || action.Bounds.Y >= feed.Y || action.Bounds.X+action.Bounds.W > float32(size[0]) || action.Bounds.Y+action.Bounds.H > float32(size[1]) {
-				t.Fatalf("practice must be visible before discovery: action=%+v feed=%+v", action.Bounds, feed)
+			feed, ok := tt.Find("换一份素材")
+			if !ok || action.Bounds.X >= feed.X || action.Bounds.X+action.Bounds.W > float32(size[0]) || action.Bounds.Y+action.Bounds.H > float32(size[1]) {
+				t.Fatalf("practice must be visible before the library action: action=%+v feed=%+v", action.Bounds, feed)
 			}
 			if err := tt.Click("换一份素材"); err != nil || a.page != pageLibrary || a.current != -1 || a.player != nil {
 				t.Fatalf("choosing media must only open the library: %v", err)
@@ -257,7 +257,7 @@ func TestHomeActionSidebarImportUsesNavigationSelectionInBothSizes(t *testing.T)
 			if info := homeAction(t, tt, "添加素材"); info.Current != ui.CurrentPage || info.Checked {
 				t.Fatal("import must report its selected page")
 			}
-			if err := tt.Click("素材库"); err != nil {
+			if err := tt.Click("素材与订阅"); err != nil {
 				t.Fatal(err)
 			}
 			if info := homeAction(t, tt, "添加素材"); info.Current != ui.CurrentNone || info.Checked {

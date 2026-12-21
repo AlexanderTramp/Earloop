@@ -369,11 +369,12 @@ func TestGrammarBookCollectsAnalysesFromTheSidebar(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.prefs.GrammarAI = true
+	a.page = pageHome
 	tt := newTester(a, 1340, 900)
 	for range 2 {
 		tt.Frame()
 	}
-	if err := tt.Click("收藏"); err != nil {
+	if err := tt.Click("生词宝库"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()

@@ -188,6 +188,7 @@ func TestSidebarListsMaterialGroupsAndOpensThem(t *testing.T) {
 	a.page = pageHome
 	tt := newTester(a, 1340, 900)
 	tt.Frame()
+	studyClick(t, tt, "素材与订阅")
 	entry, ok := tt.AccessByRole(ui.RoleButton, "打开分组 精读")
 	if !ok || entry.Bounds.W <= 0 || entry.Bounds.H <= 0 {
 		t.Fatalf("sidebar group entry missing: %+v %v", entry, ok)
@@ -207,11 +208,11 @@ func TestSidebarListsMaterialGroupsAndOpensThem(t *testing.T) {
 	if current.Current != ui.CurrentPage {
 		t.Fatal("the chosen group is not marked current")
 	}
-	if library, _ := tt.AccessByRole(ui.RoleButton, "素材库"); library.Current == ui.CurrentPage {
+	if library, _ := tt.AccessByRole(ui.RoleButton, "全部本地素材"); library.Current == ui.CurrentPage {
 		t.Fatal("素材库 must not look chosen while a group filters the library")
 	}
 
-	if err := tt.Click("素材库"); err != nil {
+	if err := tt.Click("全部本地素材"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
@@ -265,6 +266,11 @@ func TestMaterialCoverAndGroupSidebarFitBothSizes(t *testing.T) {
 				tt.SetDark(dark)
 				documentImportFrames(tt)
 				for _, label := range []string{"更换封面图片", "移除封面图片", "打开分组 精读"} {
+					if label == "打开分组 精读" {
+						saveScreenshot(t, tt, "material-cover-"+theme, size)
+						studyClick(t, tt, "素材与订阅")
+						stableMaterial(tt)
+					}
 					info, ok := tt.AccessByRole(ui.RoleButton, label)
 					if !ok || info.Bounds.W <= 0 || info.Bounds.H <= 0 ||
 						info.Bounds.X < 0 || info.Bounds.Y < 0 ||
@@ -272,7 +278,7 @@ func TestMaterialCoverAndGroupSidebarFitBothSizes(t *testing.T) {
 						t.Fatalf("%q is missing or outside the window: %+v (found %v)", label, info.Bounds, ok)
 					}
 				}
-				saveScreenshot(t, tt, "material-cover-"+theme, size)
+				saveScreenshot(t, tt, "material-groups-"+theme, size)
 			})
 		}
 	}

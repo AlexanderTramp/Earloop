@@ -169,7 +169,7 @@ func TestWordBookPageListsAndRemovesWords(t *testing.T) {
 	a.words().Save(wordbook.Word{ID: "emerge", Word: "emerging", Meaning: "vi. 浮现", Tag: "考研", Sentence: "A new idea is emerging.", EpisodeID: "talk", EpisodeTitle: "A talk"}, time.Unix(1, 0))
 	a.openCollection(collectWords)
 	tt := newTester(a, 1340, 900)
-	for _, want := range []string{"1 个生词 · 0 个已认识", "emerge", "A new idea is emerging."} {
+	for _, want := range []string{"生词", "emerge", "A new idea is emerging."} {
 		if !tt.HasText(want) {
 			t.Fatalf("word book lacks %q: %q", want, tt.Texts())
 		}

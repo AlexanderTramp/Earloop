@@ -113,7 +113,7 @@ func TestDiscoverPageListsShowsWithTheirNewestEpisode(t *testing.T) {
 		tt := newTester(a, size[0], size[1])
 		tt.Frame()
 		a.page = pageLibrary
-		if err := tt.Click("推荐订阅"); err != nil || a.page != pageDiscover {
+		if err := tt.Click("发现"); err != nil || a.page != pageDiscover {
 			t.Fatalf("open: %v, page %d", err, a.page)
 		}
 		tt.Advance(400 * time.Millisecond)
@@ -122,11 +122,11 @@ func TestDiscoverPageListsShowsWithTheirNewestEpisode(t *testing.T) {
 	tt := newTester(a, 1340, 900)
 	tt.Frame()
 	a.page = pageLibrary
-	if err := tt.Click("推荐订阅"); err != nil || a.page != pageDiscover {
+	if err := tt.Click("发现"); err != nil || a.page != pageDiscover {
 		t.Fatalf("open: %v, page %d", err, a.page)
 	}
 	tt.Advance(400 * time.Millisecond)
-	for _, want := range []string{"推荐订阅", "实时新闻", "实时播客", "BBC Global News Podcast", "BBC Learning English", "NPR"} {
+	for _, want := range []string{"发现广场", "实时新闻", "实时播客", "BBC Global News Podcast", "BBC Learning English", "NPR"} {
 		if !tt.HasText(want) {
 			t.Fatalf("missing %q: %v", want, tt.Texts())
 		}
@@ -167,7 +167,7 @@ func TestDiscoverPageListsShowsWithTheirNewestEpisode(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(400 * time.Millisecond)
-	if err := tt.Click("推荐订阅"); err != nil || !tt.HasText("BBC Global News Podcast") {
+	if err := tt.Click("发现"); err != nil || !tt.HasText("BBC Global News Podcast") {
 		t.Fatalf("return: %v", err)
 	}
 }
@@ -339,7 +339,7 @@ func TestDiscoverRegionFilter(t *testing.T) {
 		wantTexts(t, tt, "自动检查订阅")
 		rejectTexts(t, tt, "所在地区", "国内", "国外")
 		saveScreenshot(t, tt, "settings-update", size)
-		studyClick(t, tt, "推荐订阅")
+		studyClick(t, tt, "发现")
 		settle(tt)
 		wantTexts(t, tt, "国内", "国外", "CGTN Headline News")
 		saveScreenshot(t, tt, "discover-china", size)
@@ -360,7 +360,7 @@ func TestDiscoverRegionFilter(t *testing.T) {
 		}
 		studyClick(t, tt, "设置")
 		settle(tt)
-		studyClick(t, tt, "推荐订阅")
+		studyClick(t, tt, "发现")
 		settle(tt)
 		wantTexts(t, tt, "BBC Global News Podcast")
 		if tt.HasText("CEFR 听力参考 B2") {

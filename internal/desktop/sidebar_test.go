@@ -8,10 +8,15 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+// Exercise the standalone sidebar retained for the unlocked rainbow theme.
+func sidebarTester(a *app, w, h int) *ui.Tester {
+	return ui.NewTester(func(c *ui.Context) { ui.Row(c).Fill().Children(func() { a.sidebar(c) }) }, w, h)
+}
+
 func TestSidebarFoldsIntoARailAndBack(t *testing.T) {
 	a, _ := newProviderApp(t)
 	a.page = pageLibrary
-	tt := newTester(a, 1280, 800)
+	tt := sidebarTester(a, 1280, 800)
 	tt.Frame()
 	if !tt.HasText("添加素材") || !tt.HasText("订阅  0") {
 		t.Fatal("the sidebar starts unfolded")
@@ -48,7 +53,7 @@ func TestSidebarFoldsIntoARailAndBack(t *testing.T) {
 func TestSidebarIconsAreNeutralUntilOpen(t *testing.T) {
 	a, _ := newProviderApp(t)
 	a.page = pageLibrary
-	tt := newTester(a, 1280, 800)
+	tt := sidebarTester(a, 1280, 800)
 	tt.Frame()
 	img := tt.Image()
 	// spread is the largest channel spread in an entry's icon: a gray icon
@@ -102,7 +107,7 @@ func TestSidebarShowsTheWholeTitleOfASubscriptionOnHover(t *testing.T) {
 	}
 	a.reloadShows()
 	a.page = pageLibrary
-	tt := newTester(a, 1280, 800)
+	tt := sidebarTester(a, 1280, 800)
 	tt.Frame()
 	count := func() int {
 		n := 0
@@ -147,7 +152,7 @@ func TestSidebarExpandingBottomSubscriptionGroupScrollsIntoView(t *testing.T) {
 	// where the last group sits right above 设置.
 	a.prefs.CollapsedSubscriptions = ^uint16(0)
 	a.page = pageHome
-	tt := newTester(a, 1280, 720)
+	tt := sidebarTester(a, 1280, 720)
 	tt.Frame()
 
 	settingsEl, ok := tt.AccessByRole(ui.RoleButton, "设置")

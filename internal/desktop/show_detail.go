@@ -215,18 +215,10 @@ func (a *app) showActions(c *ui.Context, show library.Show) {
 	}
 	newest := a.latestEpisodeIndex(show)
 	if vibrantOn {
-		// Primary 3D Coral-Rose CTA: 学习最新一集 (or opens latest directly via studyNow if not yet downloaded)
-		if len(a.showItems) > 0 {
-			if button(c, "play-newest", "学习最新一集", "play", primaryButton).Height(38).Clicked() {
-				if newest >= 0 {
-					a.selectEpisode(newest)
-					a.showStudy()
-				} else {
-					a.studyNow(show, a.showItems[0])
-				}
-			}
-		} else {
-			button(c, "play-newest", "学习最新一集", "play", primaryButton).Height(38).Disabled(true)
+		// Primary 3D Coral-Rose CTA: 学习最新一集 (disabled when newest episode is not yet downloaded).
+		if button(c, "play-newest", "学习最新一集", "play", primaryButton).Height(38).Disabled(newest < 0).Clicked() {
+			a.selectEpisode(newest)
+			a.showStudy()
 		}
 		// Sky-Blue Glossy Pill: 检查更新
 		rf := ui.ButtonBase(c.Key("refresh-show")).Label(label).Height(38).Padding(0, 16).Gap(6).Radius(999).
@@ -663,7 +655,8 @@ func (a *app) progressFraction(libraryIdx int) float32 {
 func (a *app) wideThumb(c *ui.Context, url, iconName string, progress float32, length string) {
 	rad := radiusControl
 	if vibrantOn {
-		rad = 14
+		// Concentric with the card's 20px radius and 12px padding: 20 - 12 = 8.
+		rad = 8
 	}
 	frame := ui.Box(c).FillWidth().AspectRatio(stageRatio).Radius(rad).Background(well).Clip().Center()
 	load := a.thumbImage

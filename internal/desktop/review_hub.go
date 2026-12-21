@@ -127,7 +127,7 @@ func (a *app) reviewList(c *ui.Context) {
 						ui.Column(c.Key("review-list")).FillWidth().Gap(space3).Children(func() {
 							for _, span := range rows {
 								first := shown[span[0]]
-								ui.Grid(c.Key("review-cards-"+reviewCardID(first))).Columns(cols).Gap(space4).FillWidth().Children(func() {
+								ui.Grid(c.Key("review-cards-" + reviewCardID(first))).Columns(cols).Gap(space4).FillWidth().Children(func() {
 									for _, card := range shown[span[0]:span[1]] {
 										el := softCard(ui.Column(c.Key("review-card-"+reviewCardID(card))).FillWidth().Padding(16, 18).Radius(20))
 										a.reviewListRow(c, el, card, day)

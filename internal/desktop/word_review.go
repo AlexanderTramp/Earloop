@@ -247,6 +247,16 @@ func (a *app) vibrantWordReviewPage(c *ui.Context, r *wordRound, w wordbook.Word
 	if ok {
 		idx = a.itemIndex(w.EpisodeID)
 	}
+	day := study.ReviewDay(time.Now())
+	var res reviewResult
+	var isWrong bool
+	if ok && r.revealed {
+		res = wordResultOf(w, r.answer, r.correct, r.gaveUp, wordOutcome(w, r.correct, day))
+		isWrong = !r.correct && !r.gaveUp && len(res.yours) > 0
+		if r.resultAt.IsZero() {
+			r.resultAt = c.Now()
+		}
+	}
 	ui.Column(c.Key("vibrant-word-review")).Grow(1).FillWidth().Padding(topPad, space5, space5, space5).Gap(28).AlignItems(ui.Center).Children(func() {
 		// Top Bar: ← 结束复习 | Chunky 14px Teal-Blue Progress Bar + N/M | Coral-Rose Status Pill
 		ui.Row(c.Key("review-header")).FillWidth().MaxWidth(1140).Height(topBarHeight).AlignItems(ui.Center).Gap(space4).Children(func() {
@@ -266,9 +276,10 @@ func (a *app) vibrantWordReviewPage(c *ui.Context, r *wordRound, w wordbook.Word
 				ui.Text(c, fmt.Sprintf("%d / %d", min(r.index+1, total), total)).FontSize(14).Bold().SingleLine()
 			})
 			ui.Box(c).Grow(1)
-			ui.Row(c).Padding(6, 16).Radius(999).LinearGradient(vibrantPrimaryGrad(90)).
+			ui.Row(c).Padding(6, 16).Gap(6).Radius(999).AlignItems(ui.Center).LinearGradient(vibrantPrimaryGrad(90)).
 				Shadow(0, 4, 12, 0, withAlpha(vibrantRose, .26)).Shrink(0).Children(func() {
-				ui.Text(c, fmt.Sprintf("生词复习 · 已对 %d", r.right)).FontSize(12).Bold().TextColor(ui.Hex("#FFFFFF")).SingleLine()
+				ui.Text(c, "生词复习").FontSize(12).Bold().TextColor(ui.Hex("#FFFFFF")).SingleLine()
+				ui.Text(c, fmt.Sprintf("· 已对 %d", r.right)).FontSize(12).Bold().TextColor(withAlpha(ui.Hex("#FFFFFF"), .88)).SingleLine()
 			})
 		})
 
@@ -286,67 +297,126 @@ func (a *app) vibrantWordReviewPage(c *ui.Context, r *wordRound, w wordbook.Word
 				return
 			}
 			// Top Context Clip Box (#F8F6FF, Radius 18)
-			ctxBg := ui.Hex("#F8F6FF")
-			if appDark {
-				ctxBg = withAlpha(ui.Hex("#FFFFFF"), .06)
-			}
-			ui.Row(c.Key("word-context-box")).FillWidth().Padding(14, 18).Gap(16).AlignItems(ui.Center).
-				Radius(18).Background(ctxBg).Border(1, vibrantBorder()).Children(func() {
-				// Indigo-Blue "▶ 原声片段" button
-				playBtn := ui.ButtonBase(c.Key("word-review-listen")).Label("听原声").Height(56).Width(118).Radius(14).Shrink(0).
-					LinearGradient(ui.LinearGradient{
-						Angle: 135,
-						Stops: []ui.GradientStop{{Color: ui.Hex("#6366F1"), At: 0}, {Color: ui.Hex("#3B82F6"), At: 1}},
-					}).TextColor(ui.Hex("#FFFFFF")).Shadow(0, 6, 16, 0, withAlpha(ui.Hex("#4F46E5"), .30))
-				pressFeedback(playBtn, playBtn.Pressed())
-				if playBtn.Children(func() {
-					ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-						ui.Icon(c, icons["play"]).Size(14, 14).TextColor(ui.Hex("#FFFFFF"))
-						ui.Text(c, "原声片段").FontSize(13).Bold().TextColor(ui.Hex("#FFFFFF")).SingleLine()
-					})
-				}).Clicked() {
-					if r.revealed && w.Sentence != "" && (idx >= 0 || a.canSpeak()) {
-						a.playSavedSentenceOver(w, idx)
-					} else if a.canSpeak() {
-						a.playReviewWord(r)
-					}
+			// Shown for the question and for right/gaveUp answers; a wrong answer
+			// keeps its single comparison + context block below so the sentence is not duplicated.
+			if !isWrong {
+				ctxBg := ui.Hex("#F8F6FF")
+				if appDark {
+					ctxBg = withAlpha(ui.Hex("#FFFFFF"), .06)
 				}
-				ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
-					src := w.EpisodeTitle
-					if src == "" {
-						src = "生词本"
+				ui.Row(c.Key("word-context-box")).FillWidth().Padding(14, 18).Gap(16).AlignItems(ui.Center).
+					Radius(18).Background(ctxBg).Border(1, vibrantBorder()).Children(func() {
+					// Word audio button (sky-blue 3D pill) always available when speech is enabled.
+					if a.canSpeak() {
+						a.vibrantWordAudioButton(c, "word-review-listen", "听单词", "volume", w.ID, false, 104, 42,
+							ui.LinearGradient{Angle: 135, Stops: []ui.GradientStop{{Color: vibrantSky, At: 0}, {Color: vibrantBlue, At: 1}}},
+							ui.Hex("#0369A1"), vibrantBlue, func() { a.playReviewWord(r) })
 					}
-					if w.Start > 0 {
-						src += " · " + clock(w.Start)
+					// Sentence audio button (indigo-blue 3D pill) after reveal when sentence exists.
+					if r.revealed && w.Sentence != "" && (idx >= 0 || a.canSpeak()) {
+						a.vibrantWordAudioButton(c, "word-review-sentence", "听例句", "play", w.ID, true, 104, 42,
+							ui.LinearGradient{Angle: 135, Stops: []ui.GradientStop{{Color: ui.Hex("#6366F1"), At: 0}, {Color: ui.Hex("#3B82F6"), At: 1}}},
+							ui.Hex("#3730A3"), ui.Hex("#4F46E5"), func() { a.playSavedSentenceOver(w, idx) })
 					}
-					ui.Text(c, src).FontSize(12).Bold().TextColor(vibrantViolet).SingleLine()
-					if w.Sentence != "" {
-						if r.revealed {
-							ui.RichText(c, wordExampleSpans(w, r.correct)...).FillWidth().FontSize(15).Bold().LineHeight(1.4)
-						} else {
-							ui.Text(c, "“"+wordCloze(w)+"”").FillWidth().FontSize(15).Bold().LineHeight(1.4)
+					ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
+						src := w.EpisodeTitle
+						if src == "" {
+							src = "生词本"
 						}
+						if w.Start > 0 {
+							src += " · " + clock(w.Start)
+						}
+						ui.Text(c, src).FontSize(12).Bold().TextColor(vibrantViolet).SingleLine()
+						if w.Sentence != "" {
+							if r.revealed {
+								ui.RichText(c, wordExampleSpans(w, r.correct)...).FillWidth().FontSize(15).Bold().LineHeight(1.4)
+							} else {
+								ui.Text(c, "“"+wordCloze(w)+"”").FillWidth().FontSize(15).Bold().LineHeight(1.4)
+							}
+						}
+						if r.revealed && w.SentenceZh != "" {
+							caption(c, w.SentenceZh).FillWidth()
+						}
+					})
+				})
+			}
+
+			// Step Badge (before reveal) or Verdict + Schedule Row (after reveal)
+			if !r.revealed {
+				stepBg, stepFg := ui.Hex("#EFF6FF"), ui.Hex("#0284C7")
+				if appDark {
+					stepBg, stepFg = withAlpha(vibrantSky, .18), vibrantSky
+				}
+				ui.Row(c).Padding(4, 14).Radius(999).Background(stepBg).Children(func() {
+					ui.Text(c, fmt.Sprintf("生词 · 第 %d 次复习", w.Step+1)).FontSize(12).Bold().TextColor(stepFg).SingleLine()
+				})
+			} else {
+				tone, wash := res.toneColors()
+				verdictRow := ui.Row(c.Key("result-head")).Gap(10).AlignItems(ui.Center).Justify(ui.Center)
+				if isWrong {
+					verdictRow.FillWidth().Justify(ui.Start)
+				}
+				verdictRow.Children(func() {
+					ui.Box(c.Key("result-badge")).Size(34, 34).Shrink(0).Radius(17).Background(wash).Border(1.5, withAlpha(tone, .40)).Center().Transition(resultBadge).Children(func() {
+						ui.Icon(c, icons[res.badgeIcon()]).Size(18, 18).TextColor(tone)
+					})
+					title := ui.Text(c, res.title).FontSize(20).Bold().SingleLine().Shrink(0)
+					if res.kind != resultRevealed {
+						title.TextColor(tone)
 					}
-					if r.revealed && w.SentenceZh != "" {
-						caption(c, w.SentenceZh).FillWidth()
+					if res.schedule != "" {
+						pillBg := vibrantLightWell
+						if appDark {
+							pillBg = withAlpha(ui.Hex("#FFFFFF"), .09)
+						}
+						ui.Row(c).Padding(4, 12).Radius(999).Background(pillBg).Border(1, vibrantBorder()).Shrink(0).Children(func() {
+							ui.Text(c, res.schedule).FontSize(12).Bold().TextColor(muted).SingleLine()
+						})
 					}
 				})
-			})
-
-			// Step Badge
-			stepBg, stepFg := ui.Hex("#EFF6FF"), ui.Hex("#0284C7")
-			if appDark {
-				stepBg, stepFg = withAlpha(vibrantSky, .18), vibrantSky
 			}
-			ui.Row(c).Padding(4, 14).Radius(999).Background(stepBg).Children(func() {
-				ui.Text(c, fmt.Sprintf("生词 · 第 %d 次复习", w.Step+1)).FontSize(12).Bold().TextColor(stepFg).SingleLine()
-			})
 
 			// Word Display or Dictation Slots
 			if r.revealed {
-				ui.Text(c, w.ID).FontSize(42).Bold().SingleLine()
-				if w.IPA != "" {
-					ui.Text(c, "/"+w.IPA+"/").FontSize(15).TextColor(muted).SingleLine()
+				if isWrong {
+					still := c.Preferences().ReduceMotion
+					spans, lit := resultSpans(res.tokens, c.Now().Sub(r.resultAt), still)
+					if !lit {
+						c.After(16 * time.Millisecond)
+					}
+					compBg := ui.Hex("#FFF7F9")
+					if appDark {
+						compBg = withAlpha(vibrantRose, .08)
+					}
+					ui.Column(c.Key("word-comparison-box")).FillWidth().Padding(18, 22).Gap(12).Radius(18).
+						Background(compBg).Border(1, vibrantBorder()).Children(func() {
+						if a.canSpeak() || (w.Sentence != "" && idx >= 0) {
+							ui.Row(c.Key("word-wrong-audio")).FillWidth().Gap(10).AlignItems(ui.Center).Children(func() {
+								if a.canSpeak() {
+									a.vibrantWordAudioButton(c, "word-review-listen", "听单词", "volume", w.ID, false, 104, 40,
+										ui.LinearGradient{Angle: 135, Stops: []ui.GradientStop{{Color: vibrantSky, At: 0}, {Color: vibrantBlue, At: 1}}},
+										ui.Hex("#0369A1"), vibrantBlue, func() { a.playReviewWord(r) })
+								}
+								if w.Sentence != "" && (idx >= 0 || a.canSpeak()) {
+									a.vibrantWordAudioButton(c, "word-review-sentence", "听例句", "play", w.ID, true, 104, 40,
+										ui.LinearGradient{Angle: 135, Stops: []ui.GradientStop{{Color: ui.Hex("#6366F1"), At: 0}, {Color: ui.Hex("#3B82F6"), At: 1}}},
+										ui.Hex("#3730A3"), ui.Hex("#4F46E5"), func() { a.playSavedSentenceOver(w, idx) })
+								}
+							})
+						}
+						wordComparison(c, res, spans)
+					})
+				} else {
+					wordCol := ui.Text(c, w.ID).FontSize(42).Bold().SingleLine()
+					if r.correct {
+						wordCol.TextColor(good)
+					}
+					if w.IPA != "" {
+						ui.Text(c, "/"+w.IPA+"/").FontSize(15).TextColor(muted).SingleLine()
+					}
+					if meaning := wordMeaning(w); meaning != "" {
+						ui.Text(c, meaning).FontSize(16).Bold().TextColor(accentFg).TextAlign(ui.Center).FillWidth()
+					}
 				}
 			} else {
 				slotBoxes{
@@ -364,11 +434,10 @@ func (a *app) vibrantWordReviewPage(c *ui.Context, r *wordRound, w wordbook.Word
 						}
 					},
 				}.draw(c)
-			}
-
-			// Meaning in Vibrant Rose
-			if meaning := wordMeaning(w); meaning != "" {
-				ui.Text(c, meaning).FontSize(16).Bold().TextColor(accentFg).TextAlign(ui.Center).FillWidth()
+				// Meaning in Vibrant Rose
+				if meaning := wordMeaning(w); meaning != "" {
+					ui.Text(c, meaning).FontSize(16).Bold().TextColor(accentFg).TextAlign(ui.Center).FillWidth()
+				}
 			}
 		})
 
@@ -388,8 +457,18 @@ func (a *app) vibrantWordReviewPage(c *ui.Context, r *wordRound, w wordbook.Word
 					LinearGradient(ui.LinearGradient{Angle: 135, Stops: []ui.GradientStop{{Color: ui.Hex("#FF9F43"), At: 0}, {Color: ui.Hex("#EA580C"), At: 1}}}).
 					TextColor(ui.Hex("#FFFFFF")).Shadow(0, 4, 0, 0, ui.Hex("#9A3412"))
 				pressFeedback(fBtn, fBtn.Pressed())
-				if fBtn.Children(func() { ui.Text(c, "不记得 · 看答案").FontSize(14).Bold().TextColor(ui.Hex("#FFFFFF")).SingleLine() }).Clicked() {
+				if fBtn.Children(func() {
+					ui.Text(c, "不记得 · 看答案").FontSize(14).Bold().TextColor(ui.Hex("#FFFFFF")).SingleLine()
+				}).Clicked() {
 					a.finishWordAnswer(r, true)
+				}
+
+				// Vibrant lavender pill "跳过"
+				sBtn := ui.ButtonBase(c.Key("word-review-skip")).Label("跳过").Height(44).Padding(0, 22).FontSize(14).FontWeight(600).Shrink(0)
+				applyVibrantSecondary(sBtn, sBtn.Hovered(), sBtn.Pressed())
+				pressFeedback(sBtn, sBtn.Pressed())
+				if sBtn.Children(func() { ui.Text(c, "跳过").SingleLine() }).Clicked() {
+					a.nextWord(r)
 				}
 			} else {
 				// 3D Emerald "下一个"
@@ -404,19 +483,47 @@ func (a *app) vibrantWordReviewPage(c *ui.Context, r *wordRound, w wordbook.Word
 				if nBtn.Children(func() { ui.Text(c, nextLabel).FontSize(15).Bold().TextColor(ui.Hex("#FFFFFF")).SingleLine() }).Clicked() {
 					a.nextWord(r)
 				}
-				// Sky-Blue "听发音"
-				if a.canSpeak() {
-					sBtn := ui.ButtonBase(c.Key("word-review-replay")).Label("听发音").Height(46).Padding(0, 22).Radius(999).
-						LinearGradient(ui.LinearGradient{Angle: 135, Stops: []ui.GradientStop{{Color: vibrantSky, At: 0}, {Color: vibrantBlue, At: 1}}}).
-						TextColor(ui.Hex("#FFFFFF")).Shadow(0, 4, 0, 0, ui.Hex("#0369A1"))
-					pressFeedback(sBtn, sBtn.Pressed())
-					if sBtn.Children(func() { ui.Text(c, "听发音").FontSize(14).Bold().TextColor(ui.Hex("#FFFFFF")).SingleLine() }).Clicked() {
-						a.playReviewWord(r)
-					}
-				}
 			}
 		})
 	})
+}
+
+// vibrantWordAudioButton renders a fixed-size 3D vibrant pill button for word
+// or sentence audio with loading ("准备中", disabled) and playing ("停止") states.
+func (a *app) vibrantWordAudioButton(c *ui.Context, key, label, iconName, id string, sentence bool, width, height float32, grad ui.LinearGradient, lipCol, glowCol ui.Color, play func()) ui.Element {
+	loading, playing := a.wordAudioState(id, sentence)
+	b := ui.ButtonBase(c.Key(key)).Height(height).Width(width).Radius(999).Shrink(0).Center().Transition(colorTransition)
+	if loading {
+		b.Label("准备中").Disabled(true).
+			Background(withAlpha(glowCol, .18)).Border(1, withAlpha(glowCol, .35)).TextColor(glowCol)
+		b.Children(func() {
+			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+				ui.Spinner(c).TextColor(glowCol)
+				ui.Text(c, "准备中").FontSize(13).Bold().TextColor(glowCol).SingleLine()
+			})
+		})
+		return b
+	}
+	lipY := float32(3)
+	if b.Pressed() {
+		lipY = 1
+	}
+	if playing {
+		label, iconName = "停止", "stop"
+	}
+	b.Label(label).LinearGradient(grad).TextColor(ui.Hex("#FFFFFF")).
+		Shadow(0, lipY, 0, 0, lipCol).Shadow(0, 6, 14, 0, withAlpha(glowCol, .26))
+	pressFeedback(b, b.Pressed())
+	b.Children(func() {
+		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+			ui.Icon(c, icons[iconName]).Size(14, 14).TextColor(ui.Hex("#FFFFFF"))
+			ui.Text(c, label).FontSize(13).Bold().TextColor(ui.Hex("#FFFFFF")).SingleLine()
+		})
+	})
+	if play != nil {
+		b.OnClick(play)
+	}
+	return b
 }
 
 // wordMedia is the dark card of a word round: the word's episode cover, the

@@ -37,8 +37,8 @@ func TestStudyTasksAreCentredInTheirArea(t *testing.T) {
 				t.Fatalf("missing dictation parts: %v %v %v", ok, editorOK, checkOK)
 			}
 			// Dictation prompt and underline slots live in the right workbench and share the left edge.
-			if math.Abs(float64(prompt.X-editor.X)) > 2 {
-				t.Fatalf("the instruction and editor must share the workbench left edge: %+v %+v", prompt, editor)
+			if editor.X < prompt.X || editor.X-prompt.X > 16 || right > prompt.X+prompt.W {
+				t.Fatalf("the instruction and editor must fit the padded workbench: %+v %+v", prompt, editor)
 			}
 			a.setMode(study.Watch)
 			a.listening.Blind = blindHidden
@@ -118,13 +118,13 @@ func TestStudyControlsStayOnOneLine(t *testing.T) {
 		tt.Frame()
 		tt.Advance(time.Second)
 		tt.Frame()
-		loop, ok := tt.AccessByRole(ui.RoleButton, "单句循环")
+		loop, ok := tt.AccessByRole(ui.RoleButton, "循环本句")
 		rightLabel := "双语"
 		if tc.mode == study.Dictation {
 			rightLabel = "1×"
 		}
 		rightMenu, found := tt.AccessByRole(ui.RoleMenuButton, rightLabel)
-		if !ok || !found || loop.Bounds.Y != rightMenu.Bounds.Y {
+		if !ok || !found || math.Abs(float64(centreY(loop.Bounds)-centreY(rightMenu.Bounds))) > 1 {
 			t.Fatalf("%s at %v: the controls wrap: %+v %+v", tc.mode, tc.size, loop.Bounds, rightMenu.Bounds)
 		}
 	}
@@ -150,14 +150,15 @@ func TestStudyModesAreTabsInTheTopBandAndTheMethodMenuStaysInTheControls(t *test
 				if !ok {
 					t.Fatalf("%v folded %v: the %s tab is missing", size, folded, name)
 				}
-				if tab.Y < float32(size[1])-120 || tab.X < last || tab.X+tab.W > float32(size[0]) {
-					t.Fatalf("%v folded %v: %s tab %+v is not in the floating bottom dock, in order and in the window", size, folded, name, tab)
+				if tab.Y < 14 || bottom(tab) > 76 || tab.X < last || tab.X+tab.W > float32(size[0]) {
+					t.Fatalf("%v folded %v: %s tab %+v is not in the top band, in order and in the window", size, folded, name, tab)
 				}
 				last = tab.X + tab.W
 			}
+			loop, loopOK := tt.Find("循环本句")
 			method, ok := tt.AccessByRole(ui.RoleMenuButton, "聆听方式：带字幕听")
-			if !ok || method.Bounds.Y < float32(size[1])-120 {
-				t.Fatalf("%v folded %v: the method menu %+v belongs in the floating bottom dock", size, folded, method.Bounds)
+			if !ok || !loopOK || loop.Y < 76 || math.Abs(float64(centreY(method.Bounds)-centreY(loop))) > 2 {
+				t.Fatalf("%v folded %v: the method menu %+v must align with the loop button", size, folded, method.Bounds)
 			}
 			if _, ok := tt.AccessByRole(ui.RoleMenuButton, "学习方式"); ok {
 				t.Fatalf("%v folded %v: the study mode must not also be a menu", size, folded)

@@ -308,8 +308,8 @@ func TestOpeningPageSharesTheLaneOfThePlaybackPage(t *testing.T) {
 			if math.Abs(float64(back.Y-studyBack.Y)) > 0.5 || back.H != studyBack.H {
 				t.Fatalf("%v: the band is at %.0f, the playback page's at %.0f", size, back.Y, studyBack.Y)
 			}
-			// The back button is the lane's left edge, which the cover shares.
-			if math.Abs(float64(cover.X-back.X)) > 6 {
+			// The window header stays fixed while the cover follows the media lane.
+			if math.Abs(float64(back.X-studyBack.X)) > 1 || cover.X < 0 {
 				t.Fatalf("%v: the band starts at %.0f, the cover at %.0f", size, back.X, cover.X)
 			}
 			// One column below the band, close to it, in the top part of the page.
@@ -318,7 +318,7 @@ func TestOpeningPageSharesTheLaneOfThePlaybackPage(t *testing.T) {
 			}
 			// The status and the cancel button are one row under the cover, on
 			// the lane's two edges.
-			if !(cover.Y < status.Y && math.Abs(float64(centreY(status)-centreY(cancel))) < 8) {
+			if !(cover.Y < status.Y && status.Y < bottom(cancel) && bottom(status) > cancel.Y) {
 				t.Fatalf("%v: the status and the cancel button are not one row under the cover: %+v %+v %+v", size, cover, status, cancel)
 			}
 			if gap := status.Y - bottom(cover); gap < 0 || gap > 2*space5 {
@@ -389,7 +389,7 @@ func TestStudyTitleBandHasRoomAboveIt(t *testing.T) {
 			t.Fatalf("%v: the band is incomplete: %v", size, tt.Texts())
 		}
 		centre := func(r ui.Rect) float32 { return r.Y + r.H/2 }
-		want := topBarHeight / 2
+		want := float32(14 + 62/2)
 		assertNear(t, "fold toggle", centre(fold), want)
 		if math.Abs(float64(centre(back)-want)) > 2 {
 			t.Fatalf("%v: the back button is centred at %.1f, want %.1f", size, centre(back), want)
@@ -402,7 +402,7 @@ func TestStudyTitleBandHasRoomAboveIt(t *testing.T) {
 		ot.SetTitleBar(macBar)
 		settle(ot)
 		openBack, openOK := ot.Find("返回")
-		if !openOK || back.W != 28 || back.H != 28 || openBack.W != back.W || openBack.H != back.H {
+		if !openOK || back.W <= back.H || back.H != 34 || openBack.W != back.W || openBack.H != back.H {
 			t.Fatalf("%v: playback and opening must share the same back button size: %+v / %+v", size, back, openBack)
 		}
 		if math.Abs(float64(centre(openBack)-want)) > 2 {

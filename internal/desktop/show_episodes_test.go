@@ -80,6 +80,15 @@ func TestSubscriptionDetailReturnsToListFromSidebar(t *testing.T) {
 	a, show, _ := episodeApp(t)
 	a.openShow(show.ID)
 	tester := newTester(a, 1120, 760)
+	if vibrantOn {
+		if err := tester.Click("素材与订阅"); err != nil {
+			t.Fatal(err)
+		}
+		if a.page != pageLibrary {
+			t.Fatalf("the top island must return to the library/subscriptions page, got %d", a.page)
+		}
+		return
+	}
 	if err := tester.Click("订阅总览"); err != nil {
 		t.Fatal(err)
 	}
@@ -211,12 +220,17 @@ func TestEpisodeGridThumbsUseConcentricCorners(t *testing.T) {
 		t.Fatalf("grid card is missing: %v", tt.Texts())
 	}
 	img := tt.Image()
-	thumbX, thumbY := int(card.Bounds.X+space2), int(card.Bounds.Y+space2)
+	cardPad, innerRad := space2, radiusControl
+	if vibrantOn {
+		// softCard adds a 1px border in vibrant light mode.
+		cardPad, innerRad = 12+1, 8
+	}
+	thumbX, thumbY := int(card.Bounds.X+cardPad), int(card.Bounds.Y+cardPad)
 	if near(img.At(thumbX+1, thumbY+1), well, 3) {
 		t.Fatal("the picture's corner fills its frame's corner: not rounded")
 	}
-	if !near(img.At(thumbX+int(radiusControl), thumbY+1), well, 3) {
-		t.Fatal("the picture's corner is wider than radiusControl inside a radiusCard card: the corners do not run parallel")
+	if !near(img.At(thumbX+int(innerRad), thumbY+1), well, 3) {
+		t.Fatal("the picture's corner does not run concentric with the card corner")
 	}
 	saveScreenshot(t, tt, "episode-grid-cards", [2]int{1340, 900})
 }

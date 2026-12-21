@@ -24,7 +24,7 @@ const (
 	vinylSize float32 = 176
 	// vinylMinSize is the smallest record the study page draws: under it the
 	// cover on the label is no longer recognisable.
-	vinylMinSize float32 = 96
+	vinylMinSize float32 = 62
 	// vinylWidthRatio and vinylHeightRatio give the drawing's box from the
 	// diameter: the record, the halo around it and, above it, the room the
 	// tonearm swings in.

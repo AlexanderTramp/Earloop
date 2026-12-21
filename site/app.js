@@ -74,55 +74,74 @@ let sbLine = 0;
 let sbMode = "sub";
 let sbPlaying = true;
 let sbWordTick = 0;
-const sbSelected = new Set(["mystery"]);
+let sbActiveWord = sandboxData[0].words[4];
+const sbSaved = new Set(["mystery"]);
+const sbKnown = new Set();
 
 const enEl = document.getElementById("sb-en");
 const zhEl = document.getElementById("sb-zh");
 const listEl = document.getElementById("sb-list");
-const saveBtn = document.getElementById("sb-save-btn");
-const clearBtn = document.getElementById("sb-clear-btn");
+const popSaveBtn = document.getElementById("pop-save-btn");
+const popKnowBtn = document.getElementById("pop-know-btn");
+const savedStatusEl = document.getElementById("sb-saved-status");
 const roundNumEl = document.getElementById("sb-round-num");
 const timeEl = document.getElementById("sb-time");
 const progEl = document.getElementById("sb-progress");
 
-function showPop(item) {
-  document.getElementById("pop-word").textContent = item.w.replace(/[.,!?]/g, "");
-  document.getElementById("pop-ipa").textContent = item.ipa;
-  document.getElementById("pop-cefr").textContent = item.cefr + (item.due ? " · 生词" : " · 词汇");
-  document.getElementById("pop-def").textContent = item.def;
+function cleanWord(w) {
+  return w.replace(/[.,!?]/g, "");
 }
 
-function updateSaveBtn() {
-  saveBtn.textContent = sbSelected.size > 0
-    ? `加入复习清单（${sbSelected.size} 词）`
-    : "点击单词即可选词";
+function syncPopActions() {
+  if (!sbActiveWord) return;
+  const key = cleanWord(sbActiveWord.w);
+  const isSaved = sbSaved.has(key);
+  const isKnown = sbKnown.has(key);
+  if (popSaveBtn) {
+    popSaveBtn.textContent = isSaved ? "✓ 已在生词本" : "+ 加入生词本";
+  }
+  if (popKnowBtn) {
+    popKnowBtn.hidden = isSaved;
+    popKnowBtn.textContent = isKnown ? "✓ 已认识" : "认识";
+  }
+  if (savedStatusEl) {
+    savedStatusEl.textContent = sbSaved.size > 0
+      ? `生词本已收藏 ${sbSaved.size} 词 · 次日自动安排复习`
+      : "点击字幕中的任意单词，查词并加入生词本";
+  }
+}
+
+function showPop(item) {
+  sbActiveWord = item;
+  document.getElementById("pop-word").textContent = cleanWord(item.w);
+  document.getElementById("pop-ipa").textContent = item.ipa;
+  document.getElementById("pop-cefr").textContent = item.cefr;
+  document.getElementById("pop-def").textContent = item.def;
+  syncPopActions();
 }
 
 function renderSandbox() {
   const row = sandboxData[sbLine];
+  const activeKey = sbActiveWord ? cleanWord(sbActiveWord.w) : "";
   enEl.innerHTML = "";
   row.words.forEach((item, idx) => {
-    const clean = item.w.replace(/[.,!?]/g, "");
+    const clean = cleanWord(item.w);
     const btn = document.createElement("button");
     btn.type = "button";
     btn.textContent = item.w;
     const blurred = sbMode === "blind" || (sbMode === "key" && !item.key);
     btn.className = "sb-word"
-      + (sbSelected.has(clean) ? " selected" : "")
-      + (item.due && !sbSelected.has(clean) ? " due" : "")
+      + (clean === activeKey ? " selected" : "")
+      + (sbSaved.has(clean) && clean !== activeKey ? " due" : "")
       + (sbPlaying && idx === sbWordTick && !blurred ? " speaking" : "")
       + (blurred ? " blurred" : "");
-    btn.addEventListener("mouseenter", () => showPop(item));
     btn.addEventListener("click", () => {
       showPop(item);
-      if (sbSelected.has(clean)) sbSelected.delete(clean);
-      else sbSelected.add(clean);
-      updateSaveBtn();
       renderSandbox();
     });
     enEl.appendChild(btn);
   });
-  zhEl.textContent = sbMode === "blind" ? "（盲听模式 · 点击上方词块或切回带字幕）" : row.zh;
+  zhEl.textContent = sbMode === "blind" ? "（完全盲听 · 隐藏文字，专注听原声）" : row.zh;
   roundNumEl.textContent = String(sbLine + 1);
   timeEl.textContent = row.time;
   progEl.style.width = row.progress + "%";
@@ -136,12 +155,15 @@ function renderSandbox() {
     card.addEventListener("click", () => {
       sbLine = idx;
       sbWordTick = 0;
+      const firstKey = r.words.find(x => x.due || x.key) || r.words[0];
+      showPop(firstKey);
       renderSandbox();
     });
     listEl.appendChild(card);
   });
-  updateSaveBtn();
+  syncPopActions();
 }
+showPop(sbActiveWord);
 renderSandbox();
 
 document.querySelectorAll(".sb-modes button").forEach(btn => {
@@ -160,19 +182,25 @@ document.getElementById("sb-play")?.addEventListener("click", () => {
   renderSandbox();
 });
 
-saveBtn?.addEventListener("click", () => {
-  saveBtn.textContent = `✓ 已加入 ${sbSelected.size} 个生词到复习计划`;
-  saveBtn.style.background = "linear-gradient(90deg, #00e5a8, #00b884)";
-  saveBtn.style.color = "#052e20";
-  setTimeout(() => {
-    saveBtn.style.background = "";
-    saveBtn.style.color = "";
-    updateSaveBtn();
-  }, 1500);
+popSaveBtn?.addEventListener("click", () => {
+  if (!sbActiveWord) return;
+  const key = cleanWord(sbActiveWord.w);
+  if (sbSaved.has(key)) sbSaved.delete(key);
+  else {
+    sbSaved.add(key);
+    sbKnown.delete(key);
+  }
+  renderSandbox();
 });
 
-clearBtn?.addEventListener("click", () => {
-  sbSelected.clear();
+popKnowBtn?.addEventListener("click", () => {
+  if (!sbActiveWord) return;
+  const key = cleanWord(sbActiveWord.w);
+  if (sbKnown.has(key)) sbKnown.delete(key);
+  else {
+    sbKnown.add(key);
+    sbSaved.delete(key);
+  }
   renderSandbox();
 });
 

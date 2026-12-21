@@ -204,10 +204,13 @@ func TestStarModeOffOpensEverythingAndCountsNothing(t *testing.T) {
 	}
 	tt := newTester(a, 1340, 900)
 	tt.Frame()
+	a.page = pageHome
+	tt.Frame()
+	studyClick(t, tt, "生词宝库")
 	if !tt.HasText("学习成果") {
 		t.Fatal("the outcomes entry is visible without star mode")
 	}
-	if err := tt.Click("学习成果"); err != nil || a.page != pageProfile {
+	if err := tt.Click("查看详细学习成果"); err != nil || a.page != pageProfile {
 		t.Fatalf("the outcomes page opens without star mode: %v, page %d", err, a.page)
 	}
 	tt.Frame()

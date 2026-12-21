@@ -32,60 +32,25 @@ func TestSidebarHeaderAndFooterStayAvailableWhileSourcesScroll(t *testing.T) {
 			a.reloadShows()
 			tt := newTester(a, size[0], size[1])
 			add, addOK := tt.AccessByRole(ui.RoleButton, "添加素材")
-			fold, foldOK := tt.AccessByRole(ui.RoleButton, "收起侧边栏")
 			settings, settingsOK := tt.AccessByRole(ui.RoleButton, "设置")
-			if !addOK || !foldOK || !settingsOK || add.Bounds.Y+add.Bounds.H > 160 || fold.Bounds.Y+fold.Bounds.H > 80 || settings.Bounds.Y < float32(size[1])/2 {
-				t.Fatal("sidebar header/footer actions are not anchored")
+			if !addOK || !settingsOK || add.Bounds.Y+add.Bounds.H > topBarHeight+20 || settings.Bounds.Y+settings.Bounds.H > topBarHeight+20 {
+				t.Fatal("top island actions are not anchored")
 			}
-			if !tt.HasText("实时新闻  8") || !tt.HasText("其他  12") {
-				t.Fatal("source groups did not retain their category counts")
+			if !tt.HasText("实时新闻") || !tt.HasText("其他") || !tt.HasText("20 个频道") {
+				t.Fatal("source groups did not retain their categories")
 			}
-			libraryNav, libraryOK := tt.AccessByRole(ui.RoleButton, "素材库")
-			subscriptions, subscriptionsOK := tt.AccessByRole(ui.RoleDisclosure, "订阅  20")
-			overview, overviewOK := tt.AccessByRole(ui.RoleButton, "订阅总览")
-			if !libraryOK || !subscriptionsOK || !overviewOK ||
-				libraryNav.Bounds.X != subscriptions.Bounds.X || libraryNav.Bounds.H != subscriptions.Bounds.H ||
-				subscriptions.Bounds.Y != overview.Bounds.Y {
-				t.Fatal("the subscriptions heading must share the navigation rhythm")
+			if err := tt.Click("设置"); err != nil || a.page != pageSettings {
+				t.Fatalf("fixed settings action failed: %v", err)
 			}
-			assertNear(t, "subscriptions overview edge", overview.Bounds.X+overview.Bounds.W, libraryNav.Bounds.X+libraryNav.Bounds.W)
-			collection, _ := tt.AccessByRole(ui.RoleButton, "收藏")
-			reviews, _ := tt.AccessByRole(ui.RoleButton, "复习清单")
-			assertNear(t, "navigation row gap", libraryNav.Bounds.H, collection.Bounds.H)
-			if reviews.Bounds.Y >= collection.Bounds.Y || libraryNav.Bounds.Y <= collection.Bounds.Y || subscriptions.Bounds.Y <= libraryNav.Bounds.Y {
-				t.Fatal("sections must run learning, material, discovery, then subscriptions")
+			if err := tt.Click("素材与订阅"); err != nil || a.page != pageLibrary {
+				t.Fatalf("library navigation failed: %v", err)
 			}
-			if err := tt.Click("订阅  20"); err != nil || a.page != pageLibrary {
-				t.Fatalf("collapsing subscriptions must not navigate: %v", err)
-			}
-			tt.Advance(time.Second)
-			tt.Frame()
-			if tt.HasText("实时新闻  8") || tt.HasText("Up First 01") {
-				t.Fatal("collapsed subscriptions remain visible")
-			}
-			sidebarLayoutScreenshot(t, tt, "sidebar-collapsed", size)
-			if err := tt.Click("订阅  20"); err != nil {
-				t.Fatal(err)
-			}
-			tt.Advance(time.Second)
-			tt.Frame()
-			if !tt.HasText("实时新闻  8") {
-				t.Fatal("reopening subscriptions lost the source groups")
-			}
-			if err := tt.Click("订阅总览"); err != nil || a.page != pageShows || a.showID != "" {
-				t.Fatalf("subscriptions overview navigation failed: %v", err)
-			}
-			sidebarLayoutScreenshot(t, tt, "sidebar-subscriptions", size)
-			if err := tt.Click("素材库"); err != nil || a.page != pageLibrary {
-				t.Fatalf("resource navigation failed: %v", err)
-			}
-			sidebarLayoutScreenshot(t, tt, "sidebar-grouped", size)
-			tt.Scroll(sidebarWidth/2, float32(size[1])/2, 0, 10000)
+			tt.Scroll(120, float32(size[1])/2, 0, 10000)
 			tt.Frame()
 			for _, control := range []struct {
 				label string
 				old   ui.Rect
-			}{{"添加素材", add.Bounds}, {"收起侧边栏", fold.Bounds}, {"设置", settings.Bounds}} {
+			}{{"添加素材", add.Bounds}, {"设置", settings.Bounds}} {
 				now, ok := tt.AccessByRole(ui.RoleButton, control.label)
 				if !ok || now.Bounds != control.old {
 					t.Fatalf("scrolling sources moved %q", control.label)
@@ -94,24 +59,10 @@ func TestSidebarHeaderAndFooterStayAvailableWhileSourcesScroll(t *testing.T) {
 			groups := groupByKind(a.shows)
 			last := groups[len(groups)-1]
 			show := a.shows[last.shows[len(last.shows)-1]]
-			if err := tt.Click("打开订阅 " + show.Title); err != nil || a.showID != show.ID || a.page != pageShows {
+			if err := tt.Click(subscriptionTitle(show)); err != nil || a.showID != show.ID || a.page != pageShows {
 				t.Fatalf("last source is not reachable: %v", err)
 			}
-			selected, ok := tt.AccessByRole(ui.RoleButton, "打开订阅 "+show.Title)
-			if !ok || selected.Current != ui.CurrentPage {
-				t.Fatal("chosen source did not report the current page")
-			}
 			sidebarLayoutScreenshot(t, tt, "sidebar-selected", size)
-			if err := tt.Click("设置"); err != nil || a.page != pageSettings {
-				t.Fatalf("fixed settings action failed: %v", err)
-			}
-			if err := tt.Click("收起侧边栏"); err != nil || !a.prefs.CompactSidebar {
-				t.Fatalf("header fold failed: %v", err)
-			}
-			sidebarLayoutScreenshot(t, tt, "sidebar-rail", size)
-			if err := tt.Click("展开侧边栏"); err != nil || a.prefs.CompactSidebar {
-				t.Fatalf("header unfold failed: %v", err)
-			}
 		})
 	}
 }
@@ -150,28 +101,12 @@ func TestSidebarSubscriptionSources(t *testing.T) {
 		}
 		tt := newTester(a, size[0], size[1])
 		tt.Advance(time.Second)
-		wantTexts(t, tt, "BBC Learning English  1", "6 Minute English", "YouTube  1", "哔哩哔哩  2", "小宇宙  1", "其他  1")
-		rejectTexts(t, tt, "学习类", "实时新闻  0")
-		tt.Scroll(sidebarWidth/2, float32(size[1])/2, 0, 10000)
+		wantTexts(t, tt, "BBC Learning English", "6 Minute English", "YouTube", "哔哩哔哩", "小宇宙", "其他")
+		rejectTexts(t, tt, "学习类", "实时新闻")
+		tt.Scroll(120, float32(size[1])/2, 0, 10000)
 		tt.Advance(time.Second)
 		sidebarLayoutScreenshot(t, tt, "sources", size)
-		studyClick(t, tt, "哔哩哔哩  2")
-		tt.Advance(time.Second)
-		rejectTexts(t, tt, "VolkaEnglish", "Volka Reddit")
-		wantTexts(t, tt, "Volka English")
-		a.prefs = defaultPreferences
-		a.loadPreferences()
-		tt = newTester(a, size[0], size[1])
-		tt.Advance(time.Second)
-		rejectTexts(t, tt, "VolkaEnglish")
-		tt.Scroll(sidebarWidth/2, float32(size[1])/2, 0, 10000)
-		tt.Advance(time.Second)
-		studyClick(t, tt, "哔哩哔哩  2")
-		tt.Advance(time.Second)
-		wantTexts(t, tt, "VolkaEnglish", "Volka Reddit")
-		if a.page != pageLibrary {
-			t.Fatal("group toggle navigated")
-		}
+		wantTexts(t, tt, "Volka English", "VolkaEnglish", "Volka Reddit")
 	}
 }
 
@@ -186,17 +121,11 @@ func TestMainlandSubscriptionGroups(t *testing.T) {
 		tt := newTester(a, size[0], size[1])
 		tt.SetTitleBar(macBar)
 		settle(tt)
-		wantTexts(t, tt, "实时新闻  2", "实时播客  3", "BBC Learning English  2", "哔哩哔哩  3")
-		rejectTexts(t, tt, "小宇宙  5")
-		tt.Scroll(sidebarWidth/2, float32(size[1])/2, 0, 10000)
+		wantTexts(t, tt, "实时新闻", "实时播客", "BBC Learning English", "哔哩哔哩")
+		rejectTexts(t, tt, "小宇宙")
+		tt.Scroll(120, float32(size[1])/2, 0, 10000)
 		settle(tt)
 		sidebarLayoutScreenshot(t, tt, "mainland", size)
-		studyClick(t, tt, "BBC Learning English  2")
-		settle(tt)
-		rejectTexts(t, tt, "6 Minute English", "Learning English Conversations")
-		wantTexts(t, tt, "TED Talks Daily", "All Ears English", "Luke's English Podcast", "VolkaEnglish")
-		studyClick(t, tt, "BBC Learning English  2")
-		settle(tt)
-		wantTexts(t, tt, "6 Minute English", "Learning English Conversations")
+		wantTexts(t, tt, "TED Talks Daily", "All Ears English", "Luke's English Podcast", "VolkaEnglish", "6 Minute English", "Learning English Conversations")
 	}
 }

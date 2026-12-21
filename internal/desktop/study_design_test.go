@@ -98,7 +98,7 @@ func TestPlaybackPageFollowsTheDesign(t *testing.T) {
 		if !ok || last.Bounds.X+last.Bounds.W > float32(size[0]) {
 			t.Fatalf("%v: the mode tabs are missing or clipped: %+v", size, last.Bounds)
 		}
-		if _, ok := tt.AccessByRole(ui.RoleButton, "单句循环"); !ok {
+		if _, ok := tt.AccessByRole(ui.RoleButton, "循环本句"); !ok {
 			t.Fatalf("%v: the loop button is missing", size)
 		}
 

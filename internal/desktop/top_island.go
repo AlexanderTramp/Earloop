@@ -15,8 +15,12 @@ func (a *app) topNavIsland(c *ui.Context) {
 	// side margins aligned with the page cards below.
 	topPad := float32(14)
 	leftPad := float32(18)
+	rightPad := float32(18)
 	if bar.Left > 0 {
 		leftPad = max(bar.Left-space5+14, 86)
+	}
+	if bar.Right > 0 {
+		rightPad = max(bar.Right-space5+14, 18)
 	}
 	islandBg := withAlpha(ui.Hex("#FFFFFF"), .94)
 	islandBorder := vibrantLightBorder
@@ -28,7 +32,7 @@ func (a *app) topNavIsland(c *ui.Context) {
 	}
 
 	ui.Row(c.Key("top-nav-wrap")).FillWidth().Padding(topPad, space5, space2, space5).Shrink(0).DragWindow().Children(func() {
-		ui.Row(c.Key("top-nav-island")).FillWidth().Height(62).Padding(0, 18, 0, leftPad).Gap(space3).
+		ui.Row(c.Key("top-nav-island")).FillWidth().Height(62).Padding(0, rightPad, 0, leftPad).Gap(space3).
 			AlignItems(ui.Center).Radius(999).Background(islandBg).Border(1, islandBorder).
 			Shadow(0, 10, 28, 0, islandShadow).DragWindow().Children(func() {
 
@@ -69,6 +73,7 @@ func (a *app) topNavIsland(c *ui.Context) {
 				for _, tab := range tabs {
 					tb := ui.ButtonBase(c.Key(tab.key)).Label(tab.label).Height(38).Padding(0, 15).Gap(6).Radius(999).Shrink(0).Transition(colorTransition)
 					if tab.active {
+						tb.Current(ui.CurrentPage)
 						lip := vibrantRoseLip
 						glow := vibrantRose
 						if !vibrantDefaultTheme {
@@ -122,7 +127,7 @@ func (a *app) topNavIsland(c *ui.Context) {
 
 			ui.Box(c).Grow(1)
 
-			// Right: Tactile Theme Toggle + Settings Gear + Glossy Emerald Import Button
+			// Right: Optional Live Background Tasks Pill + Tactile Theme Toggle + Settings Gear + Glossy Emerald Import Button
 			ui.Row(c.Key("top-nav-right")).Gap(space2).AlignItems(ui.Center).Shrink(0).Children(func() {
 				pillBg := ui.Hex("#FAF8FF")
 				pillBorder := ui.Hex("#E2DCFA")
@@ -133,6 +138,35 @@ func (a *app) topNavIsland(c *ui.Context) {
 					pillBorder = withAlpha(ui.Hex("#FFFFFF"), .16)
 					pillLip = withAlpha(ui.Hex("#000000"), .35)
 					pillFg = ui.Hex("#C4B5FD")
+				}
+
+				if a.importing {
+					a.vibrantImportPill(c, "top-nav-import-progress")
+				}
+
+				if groups := a.taskGroups(); len(groups) > 0 {
+					tLabel := fmt.Sprintf("后台任务，%d 项", len(groups))
+					tb := ui.ButtonBase(c.Key("open-tasks")).Label(tLabel).Tooltip(tLabel).
+						Height(38).Padding(0, 12).Gap(6).Radius(999).
+						Background(pillBg).Border(1, pillBorder).TextColor(pillFg).
+						Shadow(0, 2, 0, 0, pillLip).Shrink(0).Transition(colorTransition)
+					if a.tasksOpen {
+						tb.LinearGradient(vibrantPrimaryGrad(135)).Border(0, ui.Transparent).TextColor(ui.Hex("#FFFFFF"))
+					} else if tb.Hovered() {
+						tb.Background(mix(pillBg, pillFg, .12))
+					}
+					pressFeedback(tb, tb.Pressed())
+					if tb.Children(func() {
+						icon(c, "tasks", 15)
+						countPill(c, len(groups))
+					}).Clicked() {
+						a.tasksOpen = !a.tasksOpen
+					}
+					ui.Popover(c.Key("tasks-popover"), tb, &a.tasksOpen, func() {
+						a.taskPanel(c, groups)
+					})
+				} else {
+					a.tasksOpen = false
 				}
 
 				// Quick Light / Dark appearance toggle
@@ -185,6 +219,9 @@ func (a *app) topNavIsland(c *ui.Context) {
 						},
 					}).TextColor(ui.Hex("#FFFFFF")).Shrink(0).
 					Shadow(0, 6, 16, 0, withAlpha(ui.Hex("#059669"), .30))
+				if a.page == pageImport {
+					imp.Current(ui.CurrentPage)
+				}
 				if imp.Hovered() {
 					imp.Shadow(0, 8, 20, 0, withAlpha(ui.Hex("#059669"), .40))
 				}
@@ -197,5 +234,73 @@ func (a *app) topNavIsland(c *ui.Context) {
 				}
 			})
 		})
+	})
+}
+
+// vibrantImportPill shows live import progress in the top island (and as a
+// floating corner pill on study/detail pages where the island is hidden),
+// opening a popover with the full status and a cancel action.
+func (a *app) vibrantImportPill(c *ui.Context, key string) {
+	status := a.importStatus
+	if status == "" {
+		status = "正在准备素材…"
+	}
+	label := "正在准备素材：" + status
+	bg := withAlpha(vibrantRose, .10)
+	border := withAlpha(vibrantRose, .30)
+	fg := vibrantRose
+	lip := withAlpha(vibrantRose, .20)
+	if appDark {
+		bg = withAlpha(vibrantCoral, .18)
+		border = withAlpha(vibrantCoral, .38)
+		fg = ui.Hex("#FED7AA")
+		lip = withAlpha(ui.Hex("#000000"), .35)
+	}
+	pb := ui.ButtonBase(c.Key(key)).Label(label).Tooltip(label).
+		Height(36).Padding(0, 12).Gap(6).Radius(999).
+		Background(bg).Border(1, border).TextColor(fg).
+		Shadow(0, 2, 0, 0, lip).Shrink(0).Transition(colorTransition)
+	open := ui.Local(pb, "open", func() bool { return false })
+	if pb.Hovered() {
+		pb.Background(mix(bg, fg, .10))
+	}
+	pressFeedback(pb, pb.Pressed())
+	if pb.Children(func() {
+		ui.Spinner(c).Size(14, 14).TextColor(fg)
+		ui.Text(c, status).FontSize(12).Bold().TextColor(fg).SingleLine().MaxWidth(210)
+	}).Clicked() {
+		*open = !*open
+	}
+	ui.Popover(c.Key(key+"-popover"), pb, open, func() {
+		pop := ui.Column(c).Width(280).Padding(space3).Gap(space3).Radius(18)
+		if appDark {
+			pop.Background(surface).Border(1, withAlpha(ui.Hex("#FFFFFF"), .16))
+		} else {
+			pop.Background(surface).Border(1, vibrantBorder())
+		}
+		pop.Children(func() {
+			ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
+				ui.Spinner(c).Size(14, 14).TextColor(fg)
+				ui.Text(c, "正在准备素材").FontSize(13).Bold().SingleLine()
+			})
+			note(c, status).MaxLines(3)
+			if a.importCancel != nil {
+				if button(c, key+"-cancel", "取消准备", "close", primaryButton).Height(34).Clicked() {
+					a.importCancel()
+					*open = false
+				}
+			}
+		})
+	})
+}
+
+// floatingImportPill keeps import progress visible and cancellable on pages
+// where the top island is hidden (such as the study stage or detail views).
+func (a *app) floatingImportPill(c *ui.Context) {
+	if !vibrantOn || !a.importing {
+		return
+	}
+	ui.Box(c.Key("floating-import-wrap")).Absolute().Left(space5).Bottom(space5).Children(func() {
+		a.vibrantImportPill(c, "floating-import-progress")
 	})
 }

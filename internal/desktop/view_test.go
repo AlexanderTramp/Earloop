@@ -82,11 +82,12 @@ func TestSidebarNavigationAndSettingsSubpages(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := &app{store: s, current: 0, items: []library.Item{{Episode: ep, Session: study.Session{Mode: study.Watch, SegmentID: "a", Rate: 1}}}, bookmarks: map[string]bool{}}
+	a.page = pageHome
 	tt := ui.NewTester(a.view, 1340, 900)
 	for _, step := range []struct {
 		click string
 		page  page
-	}{{"添加素材", pageImport}, {"首页", pageHome}, {"素材库", pageLibrary}, {"订阅总览", pageShows}, {"设置", pageSettings}} {
+	}{{"添加素材", pageImport}, {"首页", pageHome}, {"素材与订阅", pageLibrary}, {"播放记录", pageHistory}, {"设置", pageSettings}} {
 		if err = tt.Click(step.click); err != nil {
 			t.Fatalf("%s: %v", step.click, err)
 		}
@@ -111,6 +112,7 @@ func TestSidebarNavigationAndSettingsSubpages(t *testing.T) {
 	if a.item().Session.Mode != study.Shadow {
 		t.Fatal("mode switch did not change the study mode")
 	}
+	studyClick(t, tt, "返回")
 	if err = tt.Click("设置"); err != nil {
 		t.Fatal(err)
 	}
@@ -158,7 +160,7 @@ func TestBannerCloseIconStaysLegibleOnHover(t *testing.T) {
 		tt.Move(r.X+r.W/2, r.Y+r.H/2)
 		tt.Frame()
 		img := tt.Image()
-		fill := luminance(img.At(int(r.X)+4, int(r.Y+r.H/2))) // left edge: inside the fill, clear of the icon
+		fill := luminance(img.At(int(r.X)+16, int(r.Y+r.H/2))) // left edge: inside the fill, clear of the icon
 		spread := 0.0
 		for y := int(r.Y) + 8; y < int(r.Y+r.H)-8; y++ { // the middle, clear of rounded corners
 			for x := int(r.X) + 8; x < int(r.X+r.W)-8; x++ {
@@ -234,6 +236,7 @@ func TestSidebarListsSubscriptionsWithPicturesAndOpensThem(t *testing.T) {
 	a.thumbs.fetch = func(url string) ([]byte, error) { asked[url] = true; return solidPNG(t, 80), nil }
 	a.reloadShows()
 	tt := newTester(a, 1340, 900)
+	studyClick(t, tt, "素材与订阅")
 	if !tt.HasText("99+") || !tt.HasText("3") {
 		t.Fatal("each subscription shows how many episodes are not imported, capped at 99+")
 	}
@@ -308,14 +311,15 @@ func TestPlayerBarPreviewShowsExpandIconOnHover(t *testing.T) {
 	if !ok {
 		t.Fatal("player bar not found")
 	}
+	settle(tt)
 	x, y := r.X+barPreviewWidth/2, r.Y+r.H/2
 	tt.Move(r.X+r.W-20, y) // on the title, away from the preview
 	tt.Frame()
-	before := luminance(tt.Image().At(int(r.X)+4, int(y)))
+	before := luminance(tt.Image().At(int(r.X)+16, int(y)))
 	tt.Move(x, y)
 	tt.Frame()
 	tt.Frame()
-	after := luminance(tt.Image().At(int(r.X)+4, int(y)))
+	after := luminance(tt.Image().At(int(r.X)+16, int(y)))
 	if after >= before-10 {
 		t.Fatalf("the preview must darken under the pointer: %.0f -> %.0f", before, after)
 	}

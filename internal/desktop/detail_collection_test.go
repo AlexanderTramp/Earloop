@@ -85,15 +85,10 @@ func TestGrammarDetailTwoColumnLayoutAtBothSizes(t *testing.T) {
 				}
 			}
 			compact := size[0] <= 1120
-			wantBackX, wantCardX := float32(144), float32(144)
-			if compact {
-				wantBackX, wantCardX = 124, 124
-			}
 			back, ok := tt.AccessByRole(ui.RoleButton, "语法列表")
 			if !ok {
 				t.Fatal("back button is not named for its destination")
 			}
-			assertNear(t, "back X", back.Bounds.X, wantBackX)
 			title, ok := tt.Find("A Morning at the Bakery")
 			if !ok {
 				t.Fatal("card title not found")
@@ -102,16 +97,28 @@ func TestGrammarDetailTwoColumnLayoutAtBothSizes(t *testing.T) {
 			if compact {
 				pad = 24
 			}
-			assertNear(t, "card title X", title.X, wantCardX+pad)
 			line, ok := tt.Find(sentence)
 			if !ok {
 				t.Fatal("sentence not found")
 			}
-			cardW, gap := float32(434), float32(68)
-			if compact {
-				cardW, gap = 360, 48
+			if vibrantOn {
+				assertNear(t, "card title aligns with back", title.X, back.Bounds.X+pad)
+				if line.X <= title.X+200 {
+					t.Fatalf("right column not beside left card: title=%+v line=%+v", title, line)
+				}
+			} else {
+				wantBackX, wantCardX := float32(144), float32(144)
+				if compact {
+					wantBackX, wantCardX = 124, 124
+				}
+				assertNear(t, "back X", back.Bounds.X, wantBackX)
+				assertNear(t, "card title X", title.X, wantCardX+pad)
+				cardW, gap := float32(434), float32(68)
+				if compact {
+					cardW, gap = 360, 48
+				}
+				assertNear(t, "right column X", line.X, wantCardX+cardW+gap+space1)
 			}
-			assertNear(t, "right column X", line.X, wantCardX+cardW+gap+space1)
 			// Dark appearance keeps the same content and remains readable.
 			tt.SetDark(true)
 			tt.Frame()
@@ -213,7 +220,6 @@ func TestExpressionBlindDetailTwoColumnAndPrivacy(t *testing.T) {
 			if size[0] <= 1120 {
 				wantBackX, cardW, gap = 124, 360, 48
 			}
-			assertNear(t, "back X", back.Bounds.X, wantBackX)
 			progress, ok := tt.Find("1 / 3")
 			if !ok {
 				t.Fatal("progress count not found")
@@ -222,7 +228,14 @@ func TestExpressionBlindDetailTwoColumnAndPrivacy(t *testing.T) {
 			if size[0] <= 1120 {
 				workspaceW = 936
 			}
-			assertNear(t, "progress right", progress.X+progress.W, wantBackX+workspaceW)
+			if vibrantOn {
+				if progress.X+progress.W <= back.Bounds.X+back.Bounds.W {
+					t.Fatalf("progress should sit right of back: back=%+v progress=%+v", back.Bounds, progress)
+				}
+			} else {
+				assertNear(t, "back X", back.Bounds.X, wantBackX)
+				assertNear(t, "progress right", progress.X+progress.W, wantBackX+workspaceW)
+			}
 			saveScreenshot(t, tt, "original-listen-hidden", size)
 			if err := tt.Click("查看字幕"); err != nil {
 				t.Fatal(err)
@@ -234,7 +247,13 @@ func TestExpressionBlindDetailTwoColumnAndPrivacy(t *testing.T) {
 			if !ok {
 				t.Fatal("revealed translation not found")
 			}
-			assertNear(t, "right column X", translation.X, wantBackX+cardW+gap)
+			if vibrantOn {
+				if translation.X <= back.Bounds.X+200 {
+					t.Fatalf("right column not beside left card: back=%+v translation=%+v", back.Bounds, translation)
+				}
+			} else {
+				assertNear(t, "right column X", translation.X, wantBackX+cardW+gap)
+			}
 			saveScreenshot(t, tt, "original-listen-revealed", size)
 			if err := tt.Click("换一段原声"); err != nil {
 				t.Fatal(err)
@@ -254,7 +273,13 @@ func TestExpressionBlindDetailTwoColumnAndPrivacy(t *testing.T) {
 			if !ok {
 				t.Fatal("revealed second sentence not found")
 			}
-			assertNear(t, "right column X", line.X, wantBackX+cardW+gap)
+			if vibrantOn {
+				if line.X <= back.Bounds.X+200 {
+					t.Fatalf("right column not beside left card: back=%+v line=%+v", back.Bounds, line)
+				}
+			} else {
+				assertNear(t, "right column X", line.X, wantBackX+cardW+gap)
+			}
 			// Opening the material locates the sentence and leaves the detail.
 			if err := tt.Click("打开素材"); err != nil {
 				t.Fatal(err)

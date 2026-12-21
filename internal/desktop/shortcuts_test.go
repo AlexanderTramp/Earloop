@@ -119,15 +119,15 @@ func TestPlaybackShortcutsPressButtons(t *testing.T) {
 	}
 }
 
-// The back button is an icon square, and its shortcut leaves the study
+// The back button is a labeled pill, and its shortcut leaves the study
 // page — but an Escape that closes an open menu leaves the page alone.
 func TestBackButtonAndShortcut(t *testing.T) {
 	a := studyApp(t)
 	tt := newTester(a, 1340, 900)
 	tt.Frame()
 	back, ok := tt.Find("返回")
-	if !ok || back.W != 28 || back.H != 28 {
-		t.Fatalf("the back button must be an icon square: %+v, %v", back, ok)
+	if !ok || back.W <= back.H || back.H != 34 {
+		t.Fatalf("the back button must be a labeled pill: %+v, %v", back, ok)
 	}
 	tt.Key(0, ui.KeyP)
 	tt.Frame()
@@ -155,10 +155,14 @@ func TestSettingsCaptureShortcut(t *testing.T) {
 		initial := newTester(a, size[0], size[1])
 		initial.Frame()
 		saveScreenshot(t, initial, "shortcuts-initial", size)
-		top := textNode(t, initial, "设置")
+		heading := "设置"
+		if vibrantOn {
+			heading = "系统设置"
+		}
+		top := textNode(t, initial, heading)
 		initial.Scroll(800, 450, 0, 1000)
 		initial.Frame()
-		assertNear(t, "settings header stays visible", textNode(t, initial, "设置").Y, top.Y)
+		assertNear(t, "settings header stays visible", textNode(t, initial, heading).Y, top.Y)
 		saveScreenshot(t, initial, "shortcuts-learning", size)
 	}
 	tt := newTester(a, 1340, 900)

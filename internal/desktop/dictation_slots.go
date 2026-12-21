@@ -94,13 +94,13 @@ func (b slotBoxes) draw(c *ui.Context) {
 		total += widths[i]
 	}
 	// Centre a short answer as a unit; wrapped rows share the editor's left edge.
-	row := ui.Row(c.Key("dictation-answer-" + b.key)).FillWidth().Wrap().Justify(ui.Start).GapX(space2).GapY(space3).AlignItems(ui.Start)
+	row := ui.Row(c.Key("dictation-answer-" + b.key)).FillWidth().Wrap().Justify(ui.Start).GapX(space2).GapY(space2).AlignItems(ui.Start)
 	if vibrantOn {
 		trayBg := ui.Hex("#F8F6FF")
 		if appDark {
 			trayBg = withAlpha(ui.Hex("#FFFFFF"), .05)
 		}
-		row.Padding(16).Radius(18).Background(trayBg).Border(1, vibrantBorder())
+		row.Padding(10, 12).Radius(16).Background(trayBg).Border(1, vibrantBorder())
 	} else {
 		row.MaxWidth(total).AlignSelf(ui.Center)
 	}
@@ -130,7 +130,7 @@ func (b slotBoxes) draw(c *ui.Context) {
 						borderCol = accent
 						borderW = 2
 					}
-					input.Height(44).Padding(0, 10).Radius(12).Background(bg).Border(borderW, borderCol).Bold()
+					input.Height(36).Padding(0, 8).Radius(10).Background(bg).Border(borderW, borderCol).Bold()
 				} else {
 					input.Height(heightLarge).Padding(0, space1).Background(ui.Transparent).Border(0, ui.Transparent)
 				}

@@ -64,6 +64,7 @@ func TestAnEpisodeAlreadyBeingImportedIsNotQueuedAgain(t *testing.T) {
 
 func TestEpisodeRowsShowTheirDownloadInPlaceAndStillOpen(t *testing.T) {
 	a, show, item := episodeApp(t)
+	a.openShow(show.ID)
 	tt := newTester(a, 1340, 900)
 	if tt.HasText("正在下载音频") {
 		t.Fatal("no import yet")

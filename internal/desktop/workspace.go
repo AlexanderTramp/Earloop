@@ -36,6 +36,9 @@ func (a *app) view(c *ui.Context) {
 			ui.Box(c.Key("rainbow-bar")).FillWidth().Height(4).LinearGradient(rainbowGradient(90))
 		}
 		a.windowBody(c)
+		if vibrantOn && a.importing && (a.review.open || a.collectionDetailActive() || a.page == pageStudy) {
+			a.floatingImportPill(c)
+		}
 		a.toast(c)
 		a.suggestionCard(c)
 		if !a.review.open {
@@ -65,18 +68,30 @@ func (a *app) view(c *ui.Context) {
 func (a *app) windowBody(c *ui.Context) {
 	detail := a.review.open || a.collectionDetailActive()
 	useIsland := vibrantOn && !detail && a.page != pageStudy
-	if useIsland {
-		ui.Column(c).Grow(1).FillWidth().Children(func() {
-			a.topNavIsland(c)
-			page := ui.Column(c.Key(a.pageSwapKey())).Grow(1).FillWidth().Padding(space3, space5, space4, space5).Gap(space4)
+	if vibrantOn {
+		ui.Column(c.Key("vibrant-shell")).Grow(1).FillWidth().Children(func() {
+			if useIsland {
+				a.topNavIsland(c)
+			}
+			page := ui.Column(c.Key(a.pageSwapKey())).Grow(1).FillWidth()
+			if useIsland {
+				page.Padding(space3, space5, space4, space5).Gap(space4)
+			} else if !(a.page == pageStudy && !a.review.open) {
+				page.Padding(0, space5, space5, space5).Gap(space4)
+			}
 			if a.pageSwapped {
 				page.Transition(studyPageSwap)
 			}
 			page.Children(func() {
+				if !useIsland && !(a.page == pageStudy && !a.review.open) {
+					mainTopBand(c, space4)
+				}
 				a.content(c)
 			})
 		})
-		a.playerBar(c)
+		if !detail {
+			a.playerBar(c)
+		}
 		return
 	}
 	ui.Row(c).Grow(1).FillWidth().Children(func() {

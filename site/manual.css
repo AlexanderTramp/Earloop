@@ -1,44 +1,116 @@
-/* Earloop 使用手册样式：复用 styles.css 的纸面色板、字体与页眉页脚，专注长文阅读与检索。 */
+/* Earloop 使用手册样式：复用 styles.css 的色板、字体与悬浮岛页眉，专注长文阅读与检索。 */
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) {
+  color-scheme: dark;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="light"]) {
+  color-scheme: light;
+}
 
 .manual-page {
-  --wrap: 1180px;
-  --gutter: clamp(1.5rem, 4.5vw, 2.75rem);
+  --wrap: 1200px;
+  --header-h: 92px;
+  --line: var(--border);
+  --bg: var(--bg-1);
+  --bg-soft: var(--surface-soft);
+  --accent: var(--rose);
+  --accent-text: var(--rose);
+  --font: var(--font-sans);
+  --text-body: 1rem;
+  --text-small: 0.875rem;
+  --radius-card: var(--r-lg);
+  --radius-inner: var(--r-md);
+  --ease: var(--ease-smooth);
 }
 
-.manual-page .margins {
-  --edge: max(calc(var(--gutter) - 14px), (100% - var(--wrap)) / 2 - 18px);
+:root[data-theme="dark"] .manual-page {
+  --accent-text: #ff7ba5;
 }
 
-.manual-page .nav a[aria-current="page"] {
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .manual-page {
+    --accent-text: #ff7ba5;
+  }
+}
+
+/* 跳过导航无障碍链接（仅键盘聚焦时显现） */
+.skip {
+  position: fixed;
+  inset-block-start: 14px;
+  inset-inline-start: 16px;
+  z-index: 60;
+  padding: 0.55rem 1rem;
+  border-radius: var(--r-pill);
+  background: var(--surface);
   color: var(--ink);
-  text-decoration: underline;
-  text-underline-offset: 0.35em;
-  text-decoration-thickness: 1.5px;
+  border: 1.5px solid var(--rose);
+  box-shadow: var(--shadow-dock);
+  font-size: var(--text-small);
+  font-weight: 700;
+  transform: translateY(-200%);
+  transition: transform 0.18s var(--ease);
+}
+
+.skip:focus-visible {
+  transform: translateY(0);
+  outline: 2px solid var(--rose);
+  outline-offset: 2px;
+}
+
+/* 统一矢量图标基础尺寸 */
+.manual-page .icon {
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.85;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.manual-page .nav-links a[aria-current="page"] {
+  background: var(--lavender);
+  color: var(--violet);
+}
+
+:root[data-theme="dark"] .manual-page .nav-links a[aria-current="page"] {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .manual-page .nav-links a[aria-current="page"] {
+    background: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+  }
 }
 
 /* 顶部紧凑标题区：直接进入文档，不设全屏营销横幅 */
 .manual-head {
-  padding-block: clamp(2.25rem, 4.5vw, 3.5rem) clamp(1.75rem, 3.5vw, 2.5rem);
+  padding-block: clamp(2.5rem, 5vw, 3.75rem) clamp(1.75rem, 3.5vw, 2.5rem);
   border-block-end: 1px solid var(--line);
 }
 
 .manual-head-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem);
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 23rem);
   gap: 1.5rem 2.5rem;
   align-items: end;
 }
 
 .manual-head h1 {
   font-size: clamp(2rem, 3.6vw, 2.9rem);
-  font-weight: 500;
+  font-weight: 800;
   line-height: 1.2;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.025em;
 }
 
 .manual-head .lede {
   margin-block-start: 0.75rem;
   max-inline-size: 40em;
+  color: var(--muted);
 }
 
 /* 页内快速检索 */
@@ -443,16 +515,17 @@
   display: block;
   inline-size: 100%;
   padding: 8px;
-  border: 0;
+  border: 1px solid var(--line);
   border-radius: var(--radius-card);
-  background: var(--bg-soft);
-  box-shadow: 0 0 0 1px var(--line);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
   cursor: zoom-in;
-  transition: box-shadow 0.2s var(--ease), translate 0.2s var(--ease);
+  transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease), translate 0.2s var(--ease);
 }
 
 .shot-trigger:hover {
-  box-shadow: 0 0 0 1px color-mix(in oklab, var(--accent) 42%, var(--line)), 0 14px 36px -22px rgb(25 22 20 / 0.45);
+  border-color: color-mix(in oklab, var(--accent) 48%, var(--line));
+  box-shadow: 0 22px 48px -20px rgba(76, 29, 149, 0.24);
   translate: 0 -2px;
 }
 
@@ -460,6 +533,60 @@
   inline-size: 100%;
   block-size: auto;
   border-radius: calc(var(--radius-card) - 8px);
+}
+
+/* 生词间隔复习可视化卡片 */
+.spacing {
+  padding: 1.35rem 1.5rem;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-card);
+}
+
+.spacing h4 {
+  font-size: var(--text-body);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.spacing ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-block: 1rem 0.9rem;
+}
+
+.spacing li {
+  flex: 1 1 5rem;
+  min-inline-size: 4.5rem;
+  padding: 0.85rem 0.75rem;
+  border-radius: var(--radius-inner);
+  background: var(--bg-soft);
+  border: 1px solid var(--line);
+  text-align: center;
+  display: grid;
+  gap: 0.15rem;
+}
+
+.spacing li b {
+  font-family: var(--font-mono);
+  font-size: 1.35rem;
+  font-weight: 800;
+  line-height: 1.15;
+  color: var(--accent-text);
+}
+
+.spacing li span {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.spacing-note {
+  margin-block-start: 0 !important;
+  font-size: var(--text-small);
+  color: var(--muted);
 }
 
 .manual-figure figcaption {
@@ -870,10 +997,6 @@ mark.search-hit {
 }
 
 @media (max-width: 700px) {
-  .manual-page .nav .manual {
-    display: inline;
-  }
-
   .guide-grid,
   .manual-pair {
     grid-template-columns: minmax(0, 1fr);
@@ -881,7 +1004,7 @@ mark.search-hit {
 }
 
 @media (forced-colors: active) {
-  .manual-page .nav a[aria-current="page"],
+  .manual-page .nav-links a[aria-current="page"],
   .toc-list a[aria-current="location"] {
     outline: 2px solid Highlight;
   }

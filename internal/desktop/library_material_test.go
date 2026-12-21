@@ -218,6 +218,14 @@ func stableMaterial(tt *ui.Tester) {
 func assertCardPixelsVisible(t *testing.T, tt *ui.Tester, label string) {
 	t.Helper()
 	info, ok := tt.AccessByRole(ui.RoleButton, label)
+	// A poster on the next shelf may be partially clipped at minimum height.
+	if ok && info.Bounds.H > 0 && info.Bounds.H < 100 {
+		x, y := info.Bounds.X+20, info.Bounds.Y+5
+		tt.Scroll(x, y, 0, 250)
+		stableMaterial(tt)
+		info, ok = tt.AccessByRole(ui.RoleButton, label)
+		defer func() { tt.Scroll(x, y, 0, -1000); stableMaterial(tt) }()
+	}
 	if !ok || info.Bounds.W < 120 || info.Bounds.H < 100 {
 		t.Fatalf("card %q is missing or collapsed: %+v", label, info.Bounds)
 	}
@@ -532,7 +540,7 @@ func TestLibraryContentColumnKeepsOuterMargins(t *testing.T) {
 		width       int
 		left, right float32
 	}{
-		{1340, 296, 72},
+		{1340, 296, 24},
 		{1120, 250, 20},
 	} {
 		a, _, _ := materialLibraryApp(t)
@@ -553,7 +561,7 @@ func TestLibraryContentColumnKeepsOuterMargins(t *testing.T) {
 		if margin := float32(c.width) - (pick.Bounds.X + pick.Bounds.W); margin < c.right {
 			t.Fatalf("%d: right margin %.1f is below %.1f", c.width, margin, c.right)
 		}
-		if pick.Bounds.X+pick.Bounds.W-title.X > listPageWidth+1 {
+		if pick.Bounds.X+pick.Bounds.W-title.X > float32(c.width)-c.left-c.right+1 {
 			t.Fatalf("%d: library content is wider than the reading column: %.1f", c.width, pick.Bounds.X+pick.Bounds.W-title.X)
 		}
 	}

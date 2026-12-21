@@ -114,11 +114,12 @@ func TestReviewHardSentenceAndArchiveRoutes(t *testing.T) {
 	}
 	tt.Frame()
 	reviewText(t, tt, "复习 1 句", false)
-	if entry, ok := tt.Find("复习清单"); !ok || entry.X+entry.W > sidebarWidth {
-		t.Fatalf("review list must be in the sidebar: %+v", entry)
+	if entry, ok := tt.Find("复习"); !ok || entry.Y > topBarHeight+20 {
+		t.Fatalf("review entry must be in the top navigation: %+v", entry)
 	}
-	studyClick(t, tt, "复习清单")
-	reviewText(t, tt, "以前的错句 · "+a.item().Episode.Title+" · "+clock(card.Prompt.Start), true)
+	studyClick(t, tt, "复习")
+	reviewText(t, tt, "以前的错句", true)
+	reviewText(t, tt, a.item().Episode.Title+" · "+clock(card.Prompt.Start), true)
 	heading, _ := tt.Find("复习清单")
 	importButton, _ := tt.Find("从过去的听写找错句")
 	if importButton.X < heading.X+heading.W || importButton.Y >= heading.Y+heading.H {
@@ -146,15 +147,16 @@ func TestReviewImportsOnlyUsableStoredAttempts(t *testing.T) {
 	a.page = pageHome
 	a.prefs.CompactSidebar = true
 	tt := ui.NewTester(a.view, 1120, 760)
-	studyClick(t, tt, "复习清单")
+	studyClick(t, tt, "复习")
 	if a.page != pageReviews || a.review.open {
-		t.Fatal("review list should use the normal sidebar route")
+		t.Fatal("review list should use the normal navigation route")
 	}
+	studyClick(t, tt, "素材与订阅")
 	studyClick(t, tt, "播放记录")
 	if a.page != pageHistory {
-		t.Fatal("sidebar navigation should stay available from the review list")
+		t.Fatal("navigation should stay available from the review list")
 	}
-	studyClick(t, tt, "复习清单")
+	studyClick(t, tt, "复习")
 	studyClick(t, tt, "从过去的听写找错句")
 	studyClick(t, tt, "从过去的听写找错句")
 	stored, err := a.store.SentenceReviews()

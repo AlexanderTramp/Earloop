@@ -33,7 +33,11 @@ func TestFormPagesCentreTitleAndFormIn720Column(t *testing.T) {
 			tt := newTester(a, size[0], size[1])
 			tt.Frame()
 			title := textNode(t, tt, "添加素材")
-			wantX := (float32(size[0]) + a.sidebarSpan() - formContentWidth) / 2
+			side := a.sidebarSpan()
+			if vibrantOn {
+				side = 0
+			}
+			wantX := (float32(size[0]) + side - formContentWidth) / 2
 			assertNear(t, "import title left", title.X, wantX)
 			online := textNode(t, tt, "在线添加")
 			assertNear(t, "import section left", online.X, title.X)
@@ -46,6 +50,34 @@ func TestFormPagesCentreTitleAndFormIn720Column(t *testing.T) {
 			a.openSettings(settingsAppearance)
 			tt := newTester(a, size[0], size[1])
 			tt.Frame()
+			if vibrantOn {
+				title := textNode(t, tt, "系统设置")
+				var prevBottom float32
+				var railRight float32
+				for i, tab := range settingsTabs {
+					info, ok := tt.AccessByRole(ui.RoleTab, tab.name)
+					if !ok {
+						t.Fatalf("%v: settings tab %q is missing", size, tab.name)
+					}
+					if info.Bounds.X < 0 || info.Bounds.X+info.Bounds.W > float32(size[0]) {
+						t.Fatalf("%v: settings tab %q leaves the window: %+v", size, tab.name, info.Bounds)
+					}
+					if i > 0 && info.Bounds.Y < prevBottom {
+						t.Fatalf("%v: settings tab %q overlaps previous tab: %.1f < %.1f", size, tab.name, info.Bounds.Y, prevBottom)
+					}
+					prevBottom = info.Bounds.Y + info.Bounds.H
+					railRight = max(railRight, info.Bounds.X+info.Bounds.W)
+				}
+				section := textNode(t, tt, "外观模式")
+				if section.X < railRight {
+					t.Fatalf("%v: form section overlaps left rail: section=%.1f railRight=%.1f", size, section.X, railRight)
+				}
+				if title.X > section.X {
+					t.Fatalf("%v: rail title %.1f should be left of section %.1f", size, title.X, section.X)
+				}
+				saveScreenshot(t, tt, "settings-centered", size)
+				return
+			}
 			title := textNode(t, tt, "设置")
 			wantX := (float32(size[0]) + a.sidebarSpan() - formContentWidth) / 2
 			assertNear(t, "settings title left", title.X, wantX)
@@ -131,7 +163,7 @@ func TestHomePracticeTitleUsesDisplaySize(t *testing.T) {
 		title := a.items[0].Episode.Title
 		tt := newTester(a, size[0], size[1])
 		tt.Frame()
-		heading := textNode(t, tt, "Earloop")
+		heading := textNode(t, tt, "今日复习")
 		name := textNode(t, tt, title)
 		if name.H < heading.H*1.2 {
 			t.Fatalf("%v: practice title %.1f is not the display heading over %.1f", size, name.H, heading.H)

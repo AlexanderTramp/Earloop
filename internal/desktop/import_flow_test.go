@@ -102,8 +102,13 @@ func TestSubscribeThenImportEpisodeFromLink(t *testing.T) {
 	// configure or select it again, and keep the already-open player.
 	player := a.player
 	tt := ui.NewTester(a.view, 1340, 900)
-	if err := tt.Click("首页"); err != nil {
-		t.Fatal(err)
+	if vibrantOn {
+		a.page = pageHome
+		tt.Frame()
+	} else {
+		if err := tt.Click("首页"); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if err := tt.Click(startLabel(a)); err != nil || a.page != pageStudy || a.player != player || a.player == nil || a.player.Playing() || a.playWhenReady {
 		t.Fatalf("imported media must open the normal page, paused, with its existing player: %v, page %d", err, a.page)

@@ -152,8 +152,8 @@ func (a *app) profilePage(c *ui.Context) {
 		})
 		ui.Scroll(c.Key("profile-scroll")).Grow(1).FillWidth().Children(func() {
 			ui.Column(c).FillWidth().Gap(space4).Padding(0, space3, space5, 0).Children(func() {
-				a.outcomeSummaryCard(c, summary)
 				a.outcomeCalendarCard(c, summary)
+				a.outcomeSummaryCard(c, summary)
 				if a.prefs.StarMode {
 					a.rankCard(c)
 					a.starHistoryCard(c)
@@ -523,18 +523,15 @@ func outcomeHeatColors(level int) (fill, fg ui.Color) {
 	if vibrantOn {
 		switch level {
 		case 0:
-			if appDark {
-				return withAlpha(ui.Hex("#FFFFFF"), .07), muted
-			}
-			return ui.Hex("#EDE9FE"), muted
+			return surface, muted
 		case 1:
 			return ui.Hex("#7DD3FC"), ui.Hex("#0C4A6E")
 		case 2:
 			return ui.Hex("#00D69F"), ui.Hex("#052E20")
 		case 3:
-			return ui.Hex("#FF8E42"), ui.Hex("#FFFFFF")
+			return ui.Hex("#FF8E42"), ui.Hex("#461B09")
 		default:
-			return ui.Hex("#E8346D"), ui.Hex("#FFFFFF")
+			return ui.Hex("#CF2058"), ui.Hex("#FFFFFF")
 		}
 	}
 	if level <= 0 {

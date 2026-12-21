@@ -24,7 +24,7 @@ const (
 
 // homePage is layout 04 (and, with an empty library, 05). In the vibrant
 // theme it renders the full Figma 01C / 01B Learning Arena with the dual hero
-// cards and the 5-column 3:4 colorful poster deck.
+// cards and the four-column 3:4 colorful poster deck.
 func (a *app) homePage(c *ui.Context) {
 	if vibrantOn {
 		a.vibrantHomePage(c)
@@ -54,7 +54,7 @@ func (a *app) homePage(c *ui.Context) {
 
 // vibrantHomePage implements Figma 01C (Light Default) / 01B (Dark):
 // Top 2-column Arena (White Hero Practice Card + Teal-Blue Review Challenge Card)
-// followed by a 5-column colorful 3:4 poster deck.
+// followed by a four-column colorful 3:4 poster deck.
 func (a *app) vibrantHomePage(c *ui.Context) {
 	ui.Scroll(c.Key("home-scroll")).Grow(1).FillWidth().Children(func() {
 		ui.Row(c).FillWidth().Justify(ui.Center).Children(func() {
@@ -145,30 +145,6 @@ func (a *app) vibrantPracticeCard(c *ui.Context, s homePractice, preparing bool)
 }
 
 func (a *app) vibrantReviewChallengeCard(c *ui.Context, h homeReview, compact bool) {
-	total := h.sentences + h.words
-	headline := "今日已清零"
-	detail := "新收藏的生词次日自动到期复习"
-	cta := "去复习清单"
-	goAction := func() { a.page = pageReviews }
-	if total > 0 {
-		headline = "待通关记忆卡"
-		if h.sentences > 0 && h.words > 0 {
-			detail = "句子与生词已排入今日计划"
-			headline = stringNum(total) + " 项待通关"
-		} else if h.sentences > 0 {
-			headline = stringNum(h.sentences) + " 句待通关"
-			detail = "听写出错的句子自动入库"
-		} else {
-			headline = stringNum(h.words) + " 词待通关"
-			detail = "间隔复习巩固长期记忆"
-		}
-		cta = "立即开刷"
-		if h.sentences > 0 {
-			goAction = func() { a.startReview(h.keys, true, false) }
-		} else {
-			goAction = func() { a.startWordReview(h.wordIDs) }
-		}
-	}
 	card := ui.Column(c.Key("home-reviews")).FillWidth().Grow(1).Padding(26).Gap(space3).Justify(ui.SpaceBetween).
 		Radius(26).LinearGradient(vibrantTealBlueGrad(140)).TextColor(ui.Hex("#FFFFFF")).
 		Shadow(0, 16, 36, 0, withAlpha(vibrantBlue, .26))
@@ -176,22 +152,34 @@ func (a *app) vibrantReviewChallengeCard(c *ui.Context, h homeReview, compact bo
 		card.Grow(0)
 	}
 	card.Children(func() {
-		ui.Column(c).Gap(space2).Children(func() {
-			ui.Text(c, "今日记忆挑战").FontSize(13).Bold().TextColor(ui.Hex("#FEF08A"))
-			ui.Text(c, headline).FontSize(28).Bold().TextColor(ui.Hex("#FFFFFF"))
-			ui.Text(c, detail).FontSize(13).TextColor(ui.Hex("#E0F2FE"))
-		})
-		btn := ui.ButtonBase(c.Key("home-review-cta")).Label(cta).FillWidth().Height(42).Radius(999).
-			Background(ui.Hex("#FFFFFF")).TextColor(ui.Hex("#047857")).
-			Shadow(0, 4, 0, 0, ui.Hex("#99F6E4"))
-		pressFeedback(btn, btn.Pressed())
-		if btn.Children(func() {
-			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, cta).FontSize(14).Bold().SingleLine()
-				icon(c, "chevron", 14)
-			})
-		}).Clicked() {
-			goAction()
+		ui.Text(c, "今日复习").FontSize(20).Bold().TextColor(ui.Hex("#FFFFFF"))
+		row := func(key, count, action string, open func()) {
+			btn := ui.ButtonBase(c.Key(key)).Label(action).FillWidth().Height(44).Padding(0, 12).Radius(999).Background(ui.Hex("#FFFFFF")).TextColor(ui.Hex("#047857")).Shadow(0, 4, 0, 0, ui.Hex("#99F6E4"))
+			pressFeedback(btn, btn.Pressed())
+			btn.Children(func() {
+				ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(4).Children(func() {
+					if count != "" {
+						ui.Text(c, count).FontSize(12).SingleLine()
+					}
+					ui.Box(c).Grow(1)
+					ui.Text(c, action).FontSize(13).Bold().SingleLine()
+					icon(c, "chevron", 14)
+				})
+			}).OnClick(open)
+		}
+		if h.sentences > 0 {
+			row("home-review-sentences", reviewDueText(h.sentences, "句", h.workedSentences), reviewAction("句", len(h.keys), h.sentences, h.resumeSentences), func() { a.startReview(h.keys, true, false) })
+		}
+		if h.words > 0 {
+			row("home-review-words", reviewDueText(h.words, "个生词", h.workedWords), reviewAction("个生词", len(h.wordIDs), h.words, h.resumeWords), func() { a.startWordReview(h.wordIDs) })
+		}
+		if h.sentences+h.words == 0 {
+			say := "今天没有到期的复习。"
+			if h.workedWords || h.workedSentences {
+				say = "今天的复习已完成。"
+			}
+			ui.Text(c, say).FontSize(16).Bold()
+			row("home-review-cta", "", "去复习清单", func() { a.page = pageReviews })
 		}
 	})
 }
@@ -209,11 +197,7 @@ func stringNum(n int) string {
 }
 
 func (a *app) vibrantPosterDeck(c *ui.Context) {
-	want := 5
-	if w, _ := c.Size(); w >= 1560 {
-		want = 6
-	}
-	recent := a.recentItems(want)
+	recent := a.recentIndices()
 	if len(recent) == 0 {
 		return
 	}
@@ -226,7 +210,7 @@ func (a *app) vibrantPosterDeck(c *ui.Context) {
 	}
 	ui.Column(c.Key("vibrant-posters")).FillWidth().Gap(space3).Children(func() {
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
-			ui.Text(c, "正在追的素材").FontSize(18).Bold()
+			ui.Text(c, "最近学习").FontSize(18).Bold()
 			ui.Box(c).Grow(1)
 			homeTextLink(c, "open-library-all", "查看全部素材库", "打开素材库", func() { a.page = pageLibrary })
 		})
@@ -241,7 +225,7 @@ func (a *app) vibrantPosterDeck(c *ui.Context) {
 				pctText := stringNum(percent(done, total)) + "%"
 				grad := palettes[slot%len(palettes)]
 				epIdx := idx
-				card := ui.ButtonBase(c.Key("poster-" + item.Episode.ID)).Label("继续学习 " + item.Episode.Title).
+				card := ui.ButtonBase(c.Key("poster-"+item.Episode.ID)).Label("打开 "+item.Episode.Title).Tooltip(item.Episode.Title).
 					Grow(1).Basis(0).MinWidth(0).Height(336).Radius(22).Clip().
 					Background(surface).Border(1, vibrantBorder()).
 					Shadow(0, 14, 28, 0, withAlpha(ui.Hex("#171429"), .14))
@@ -337,7 +321,7 @@ func (a *app) vibrantHomeUpdates(c *ui.Context) {
 					AlignItems(ui.Center).Radius(18)
 				softCard(card)
 				card.Children(func() {
-					body := ui.ButtonBase(c.Key("open-update-"+u.ShowID+u.Item.GUID)).Label("播放 "+u.Item.Title).
+					body := ui.ButtonBase(c.Key("open-update-" + u.ShowID + u.Item.GUID)).Label("播放 " + u.Item.Title).
 						Tooltip(u.Item.Title).Grow(1).MinWidth(0).Radius(12).Justify(ui.Start)
 					body.Children(func() {
 						ui.Row(c).FillWidth().Gap(12).AlignItems(ui.Center).Children(func() {

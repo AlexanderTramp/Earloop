@@ -70,10 +70,17 @@ func TestReviewRoundOpensInThePageAndEndsWhenLeaving(t *testing.T) {
 		t.Fatalf("the round did not open: %v", err)
 	}
 	tt.Frame()
-	if _, ok := tt.AccessByRole(ui.RoleButton, "首页"); !ok {
-		t.Fatal("the sidebar must stay while a round is open")
+	if !vibrantOn {
+		if _, ok := tt.AccessByRole(ui.RoleButton, "首页"); !ok {
+			t.Fatal("the sidebar must stay while a round is open")
+		}
+		if err := tt.Click("首页"); err != nil || a.review.open {
+			t.Fatalf("leaving the page must end the round: %v, open=%v", err, a.review.open)
+		}
+		return
 	}
-	if err := tt.Click("首页"); err != nil || a.review.open {
-		t.Fatalf("leaving the page must end the round: %v, open=%v", err, a.review.open)
+	// Vibrant review round uses a focused full-canvas layout with a dedicated 返回 button.
+	if err := tt.Click("返回"); err != nil || a.review.open {
+		t.Fatalf("returning from the review round must close it: %v, open=%v", err, a.review.open)
 	}
 }

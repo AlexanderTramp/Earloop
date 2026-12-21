@@ -526,7 +526,7 @@ func (a *app) discoverRow(c *ui.Context, r recommendation) {
 			a.discoverInfo(c, r, latest, read)
 		})
 		if subscribed {
-			badge := ui.Row(c.Key("discover-subscribed-" + r.Link)).Height(heightLarge).MinWidth(76).Shrink(0).
+			badge := ui.Row(c.Key("discover-subscribed-"+r.Link)).Height(heightLarge).MinWidth(76).Shrink(0).
 				Padding(0, 12).Gap(space1).AlignItems(ui.Center).Justify(ui.Center).Label("已订阅 " + r.Name)
 			if vibrantOn {
 				bg, fg := ui.Hex("#ECFDF5"), ui.Hex("#047857")

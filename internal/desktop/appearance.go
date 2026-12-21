@@ -303,7 +303,7 @@ func segmented(c *ui.Context, key string, names []string, selected int) int {
 	}
 	ui.Row(c.Key(key)).Padding(3).Gap(2).Background(trackBg).Radius(rad).Children(func() {
 		for i, name := range names {
-			b := ui.ButtonBase(c.Key(fmt.Sprintf("%s-%d", key, i))).Label(name).Height(heightControl - 4).Padding(0, space3).Radius(vibrantPillRadius()).TextColor(muted)
+			b := ui.ButtonBase(c.Key(fmt.Sprintf("%s-%d", key, i))).Label(name).Height(heightControl-4).Padding(0, space3).Radius(vibrantPillRadius()).TextColor(muted)
 			if i == selected {
 				segmentOn(b, canvas)
 			} else if b.Hovered() {

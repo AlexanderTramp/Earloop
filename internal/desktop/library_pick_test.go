@@ -75,7 +75,7 @@ func TestLibraryHeaderAndCompactCardsAtBothSizes(t *testing.T) {
 		a.page = pageLibrary
 		tt := newTester(a, size[0], size[1])
 		stableMaterial(tt)
-		title := textNode(t, tt, "素材库")
+		title := textNode(t, tt, "全部本地素材")
 		count := textNode(t, tt, "2 份素材")
 		if count.Y < title.Y+title.H-1 {
 			t.Fatalf("%v: the material count must sit under the 素材库 title: title %v count %v", size, title, count)
@@ -96,12 +96,13 @@ func TestLibraryHeaderAndCompactCardsAtBothSizes(t *testing.T) {
 			t.Fatalf("%v: the search field must sit below the header: %v %v", size, search, ok)
 		}
 		card, ok := tt.AccessByRole(ui.RoleButton, "Downloaded talk")
-		if !ok || card.Bounds.W < libraryCardMinWidth || card.Bounds.H < 100 || card.Bounds.W <= card.Bounds.H {
-			t.Fatalf("%v: compact horizontal card collapsed: %+v, found %v", size, card.Bounds, ok)
+		if !ok || card.Bounds.W < 210 || card.Bounds.H < 176 {
+			t.Fatalf("%v: poster card collapsed: %+v, found %v", size, card.Bounds, ok)
 		}
-		// The three horizontal cards share the available width at both sizes.
-		width := min(listPageWidth, float32(size[0])-a.sidebarSpan()-2*space5)
-		assertNear(t, "three library columns", card.Bounds.W, (width-2*libraryGap)/3)
+		// The poster grid spans the toolbar, with 16 DIP gutters.
+		width := pick.Bounds.X + pick.Bounds.W - card.Bounds.X
+		cols := min(4, int((width+16)/226))
+		assertNear(t, "poster columns", card.Bounds.W, (width+16)/float32(cols)-16)
 		saveScreenshot(t, tt, "library-header", size)
 	}
 }

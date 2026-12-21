@@ -100,8 +100,8 @@ func TestWordReviewMediaCardAndCompletion(t *testing.T) {
 			if !ok {
 				t.Fatalf("no word audio control: %q", tt.Texts())
 			}
-			instruction, ok := tt.Find("看释义和例句，写出缺的单词。")
-			if !ok || listen.X >= instruction.X {
+			instruction, ok := tt.Find("第 1 个词")
+			if !ok || bottom(listen) > instruction.Y {
 				t.Fatalf("word audio must live on the media card: listen %v task %v", listen, instruction)
 			}
 			studyClick(t, tt, "第 1 个词")
@@ -109,7 +109,7 @@ func TestWordReviewMediaCardAndCompletion(t *testing.T) {
 			tt.Key(0, ui.KeyEnter)
 			tt.Frame()
 			reviewText(t, tt, "听例句", true)
-			studyClick(t, tt, "继续")
+			studyClick(t, tt, "完成本轮 ✓")
 			settle(tt)
 			for _, want := range []string{"本轮完成", "本轮成绩", "1 个", "写对"} {
 				if !tt.HasText(want) {

@@ -46,7 +46,7 @@ func TestWordReviewAsksDueWordsAndSchedulesThem(t *testing.T) {
 
 			studyClick(t, tt, "复习 2 个生词")
 			reviewText(t, tt, "生词复习", true)
-			reviewText(t, tt, "第 1 / 2 个", true)
+			reviewText(t, tt, "1 / 2", true)
 			reviewText(t, tt, "第 1 个词", true)
 			reviewText(t, tt, "第 2 个词", false)
 			reviewScreenshot(t, tt, fmt.Sprintf("word-question-%dx%d", size[0], size[1]))
@@ -62,7 +62,7 @@ func TestWordReviewAsksDueWordsAndSchedulesThem(t *testing.T) {
 				t.Fatalf("texts = %q", tt.Texts())
 			}
 			reviewScreenshot(t, tt, fmt.Sprintf("word-wrong-%dx%d", size[0], size[1]))
-			studyClick(t, tt, "继续")
+			studyClick(t, tt, "下一个 →")
 
 			second := a.review.words.id()
 			studyClick(t, tt, "第 1 个词")
@@ -74,7 +74,7 @@ func TestWordReviewAsksDueWordsAndSchedulesThem(t *testing.T) {
 			if !tt.HasText("写对了") || !tt.HasText("3 天后再问") {
 				t.Fatalf("texts = %q", tt.Texts())
 			}
-			studyClick(t, tt, "继续")
+			studyClick(t, tt, "完成本轮 ✓")
 			reviewText(t, tt, "本轮完成", true)
 			wantTexts(t, tt, "1 个", "写对", "明天再问")
 			feedbackShot(t, tt, "word-completion", size)
@@ -99,7 +99,7 @@ func TestWordReviewCanGiveUpAndSkip(t *testing.T) {
 	studyClick(t, tt, "不记得")
 	reviewText(t, tt, "没记起来", true)
 	reviewText(t, tt, "明天再问一次", true)
-	studyClick(t, tt, "继续")
+	studyClick(t, tt, "下一个 →")
 	studyClick(t, tt, "跳过")
 	reviewText(t, tt, "本轮完成", true)
 	if due := a.words().Due(study.ReviewDay(now)); len(due) != 1 || due[0].ID != "dock" {
@@ -110,7 +110,7 @@ func TestWordReviewCanGiveUpAndSkip(t *testing.T) {
 	if a.review.words == nil || a.review.words.id() != "dock" || tt.HasText("本轮完成") {
 		t.Fatal("next round must reopen the skipped word")
 	}
-	wantTexts(t, tt, "第 1 / 1 个", "返回")
+	wantTexts(t, tt, "1 / 1", "结束复习")
 }
 
 func TestReviewListOffersWordsAndSentencesTogether(t *testing.T) {
@@ -127,9 +127,9 @@ func TestReviewListOffersWordsAndSentencesTogether(t *testing.T) {
 	a.saveWords()
 	a.page = pageHome
 	tt := ui.NewTester(a.view, 1120, 760)
-	studyClick(t, tt, "复习清单")
+	studyClick(t, tt, "复习")
 	reviewText(t, tt, "今天有 1 句、1 个生词要复习", true)
-	reviewText(t, tt, "生词本 · 今日到期 1 · 等待 0 · 已掌握 0", true)
+	reviewText(t, tt, "生词 · 到期 1 / 已掌握 0", true)
 	reviewScreenshot(t, tt, "hub-words-1120x760")
 	studyClick(t, tt, "开始今日复习 · 1 句")
 	studyClick(t, tt, "查看原句")
@@ -138,7 +138,7 @@ func TestReviewListOffersWordsAndSentencesTogether(t *testing.T) {
 	reviewScreenshot(t, tt, "round-then-words-1120x760")
 	studyClick(t, tt, "接着复习 1 个生词")
 	reviewText(t, tt, "生词复习", true)
-	studyClick(t, tt, "返回")
+	studyClick(t, tt, "结束复习")
 	if a.review.open || a.review.words != nil {
 		t.Fatal("leaving the word round closes the review")
 	}

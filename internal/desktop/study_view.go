@@ -495,9 +495,9 @@ func (a *app) studyLane(c *ui.Context, height float32, mode study.Mode, taskMinH
 	stageBar.Children(func() {
 		if !foldedAudio {
 			a.stageControls(c)
-			if vibrantOn {
-				a.vibrantQuickControls(c)
-			}
+		}
+		if vibrantOn && !a.practice.RoundEnd {
+			a.vibrantQuickControls(c)
 		}
 		a.studyAuxControls(c)
 	})
@@ -660,7 +660,12 @@ const studyTaskMinHeight float32 = 170
 // stageMaxHeight is the tallest the picture of a window of this height may be:
 // what is left once studyStageReserve is kept.
 func stageMaxHeight(window float32) float32 {
-	return max(window-studyStageReserve, 120)
+	reserve := studyStageReserve
+	if vibrantOn {
+		// Account for the taller vibrant top bar and floating control island.
+		reserve += 108
+	}
+	return max(window-reserve, 120)
 }
 
 // Reserve space for compact answer feedback above the sticky actions in every
@@ -823,6 +828,36 @@ func (a *app) studyBody(c *ui.Context) {
 	})
 }
 
+// vibrantTaskPill renders the background tasks pill in the vibrant study top
+// bar (shared by the study page and the opening page).
+func (a *app) vibrantTaskPill(c *ui.Context) {
+	if groups := a.taskGroups(); len(groups) > 0 {
+		tLabel := fmt.Sprintf("后台任务，%d 项", len(groups))
+		bg, bd, lip, fg := ui.Hex("#FAF8FF"), ui.Hex("#E2DCFA"), ui.Hex("#E4DDF9"), ui.Hex("#4F46E5")
+		if appDark {
+			bg, bd, lip, fg = withAlpha(ui.Hex("#FFFFFF"), .09), withAlpha(ui.Hex("#FFFFFF"), .16), withAlpha(ui.Hex("#000000"), .35), ui.Hex("#C4B5FD")
+		}
+		tb := ui.ButtonBase(c.Key("open-tasks")).Label(tLabel).Tooltip(tLabel).
+			Height(36).Padding(0, 12).Gap(6).Radius(999).
+			Background(bg).Border(1, bd).TextColor(fg).Shadow(0, 2, 0, 0, lip).Shrink(0).Transition(colorTransition)
+		if a.tasksOpen {
+			tb.LinearGradient(vibrantPrimaryGrad(135)).Border(0, ui.Transparent).TextColor(ui.Hex("#FFFFFF"))
+		}
+		pressFeedback(tb, tb.Pressed())
+		if tb.Children(func() {
+			icon(c, "tasks", 15)
+			countPill(c, len(groups))
+		}).Clicked() {
+			a.tasksOpen = !a.tasksOpen
+		}
+		ui.Popover(c.Key("tasks-popover"), tb, &a.tasksOpen, func() {
+			a.taskPanel(c, groups)
+		})
+	} else {
+		a.tasksOpen = false
+	}
+}
+
 // vibrantStudyTopBar implements the Figma 01C · 02 study header: aligned with
 // the macOS traffic lights (topPad=14, height=62 -> Y=45), with "← 大厅" +
 // episode title on the left, floating pill mode switch centered, and mint
@@ -861,9 +896,10 @@ func (a *app) vibrantStudyTopBar(c *ui.Context) {
 			a.modeSwitch(c)
 		}
 
-		// Right: High-Energy Round Status Pill + Tactile Workbench Toggle + Tactile More Button
+		// Right: Optional Live Background Tasks Pill + High-Energy Round Status Pill + Tactile Workbench Toggle + Tactile More Button
 		ui.Row(c.Key("minimal-top-actions")).Grow(1).Basis(0).MinWidth(0).Justify(ui.End).Gap(space2).AlignItems(ui.Center).Children(func() {
-			if st := a.roundStatus(); st != "" {
+			a.vibrantTaskPill(c)
+			if st := a.roundStatus(); st != "" || a.practice.RoundEnd {
 				roundBg, roundBd, roundLip := ui.Hex("#ECFDF5"), ui.Hex("#A7F3D0"), ui.Hex("#A7F3D0")
 				if st == "已离开本轮" {
 					roundBg, roundBd, roundLip = ui.Hex("#FFF7ED"), ui.Hex("#FED7AA"), ui.Hex("#FED7AA")
@@ -901,7 +937,7 @@ func (a *app) studySplit(c *ui.Context, body ui.Element) {
 	split := ui.Split(c.Key("study-split"), &s.width, func() { a.studyCard(c) }, func() {
 		list = ui.Column(c.Key("sentence-pane")).FillWidth().FillHeight()
 		if vibrantOn {
-			list.Padding(space1, space4, space4, 0)
+			list.Padding(space1, space2-1, space4, 0)
 		}
 		if a.workbenchOpenSeq > 0 {
 			dx := list.Keyframes("workbench-slide-x", workbenchSlideX, ui.KeyframeOptions{Run: a.workbenchOpenSeq})
@@ -1122,7 +1158,7 @@ func (a *app) vibrantQuickControls(c *ui.Context) {
 			a.rewindInSentence(false)
 		}
 
-		xBtn := ui.ButtonBase(c.Key("quick-x")).Label("0.75× 慢听").Height(32).Padding(0, 14).Radius(999).
+		xBtn := ui.ButtonBase(c.Key("quick-x")).Label("慢速回听 1.5s").Height(32).Padding(0, 14).Radius(999).
 			LinearGradient(ui.LinearGradient{Angle: 135, Stops: []ui.GradientStop{{Color: ui.Hex("#FF9F43"), At: 0}, {Color: ui.Hex("#EA580C"), At: 1}}}).
 			TextColor(ui.Hex("#FFFFFF")).Shadow(0, 4, 12, 0, withAlpha(ui.Hex("#EA580C"), .28)).Disabled(!ready)
 		pressFeedback(xBtn, xBtn.Pressed())
@@ -1135,7 +1171,7 @@ func (a *app) vibrantQuickControls(c *ui.Context) {
 		if loopOn {
 			loopLabel = "单句循环开"
 		}
-		lBtn := ui.ButtonBase(c.Key("quick-loop")).Label(loopLabel).Height(32).Padding(0, 14).Gap(6).Radius(999)
+		lBtn := ui.ButtonBase(c.Key("quick-loop")).Label("循环本句").Height(32).Padding(0, 14).Gap(6).Radius(999)
 		if loopOn {
 			lBtn.LinearGradient(ui.LinearGradient{
 				Angle: 135,

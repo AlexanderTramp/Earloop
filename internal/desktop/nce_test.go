@@ -36,10 +36,10 @@ func TestCourseIsInTheSidebarForEveryRegion(t *testing.T) {
 		a := courseApp(t, region)
 		tt := newTester(a, 1340, 900)
 		tt.Frame()
-		if !tt.HasText("新概念英语") || !tt.HasText("订阅  0") {
+		if !tt.HasText("新概念英语全四册") {
 			t.Fatalf("region %q: the course is listed, and is not a subscription", region)
 		}
-		if err := tt.Click("新概念英语"); err != nil || !a.nceOpen() {
+		if err := tt.Click("新概念英语全四册"); err != nil || !a.nceOpen() {
 			t.Fatalf("region %q: opening the course: %v, page %d, show %q", region, err, a.page, a.showID)
 		}
 		tt.Frame()
@@ -49,7 +49,7 @@ func TestCourseIsInTheSidebarForEveryRegion(t *testing.T) {
 		if tt.HasText("检查更新") || tt.HasText("更多") || tt.HasText("取消订阅") {
 			t.Fatalf("region %q: the course has nothing to refresh or unsubscribe from", region)
 		}
-		if err := tt.Click("订阅总览"); err != nil || a.nceOpen() {
+		if err := tt.Click("全部本地素材"); err != nil || a.nceOpen() {
 			t.Fatalf("region %q: leaving the course: %v", region, err)
 		}
 	}
@@ -60,7 +60,7 @@ func TestCourseIsInTheSidebarForEveryRegion(t *testing.T) {
 func TestCourseShowsOneBookAtATime(t *testing.T) {
 	a := courseApp(t, regionGlobal)
 	tt := newTester(a, 1340, 900)
-	if err := tt.Click("新概念英语"); err != nil {
+	if err := tt.Click("新概念英语全四册"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
@@ -99,10 +99,10 @@ func TestCourseShowsOneBookAtATime(t *testing.T) {
 		t.Fatal("filters apply within the chosen book")
 	}
 	// Leaving and coming back starts from the first book again.
-	if err := tt.Click("订阅总览"); err != nil {
+	if err := tt.Click("全部本地素材"); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.Click("新概念英语"); err != nil || a.showFilter.book != 0 {
+	if err := tt.Click("新概念英语全四册"); err != nil || a.showFilter.book != 0 {
 		t.Fatalf("book after returning: %d, %v", a.showFilter.book, err)
 	}
 }
@@ -113,7 +113,7 @@ func TestCoursePageAtBothSizes(t *testing.T) {
 	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
 		a := courseApp(t, regionChina)
 		tt := newTester(a, size[0], size[1])
-		if err := tt.Click("新概念英语"); err != nil {
+		if err := tt.Click("新概念英语全四册"); err != nil {
 			t.Fatal(err)
 		}
 		tt.Advance(time.Second) // past the page transition
@@ -130,7 +130,7 @@ func TestCourseIsInTheFoldedSidebarToo(t *testing.T) {
 	a.prefs.CompactSidebar = true
 	tt := newTester(a, 1340, 900)
 	tt.Frame()
-	if err := tt.Click("新概念英语"); err != nil || !a.nceOpen() {
+	if err := tt.Click("新概念英语全四册"); err != nil || !a.nceOpen() {
 		t.Fatalf("the rail keeps the course reachable: %v, page %d", err, a.page)
 	}
 }
@@ -236,7 +236,7 @@ func TestCourseLessonsAreCardsThatEnterInTurn(t *testing.T) {
 	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
 		a := courseApp(t, regionGlobal)
 		tt := newTester(a, size[0], size[1])
-		if err := tt.Click("新概念英语"); err != nil {
+		if err := tt.Click("新概念英语全四册"); err != nil {
 			t.Fatal(err)
 		}
 		tt.Advance(time.Second)
@@ -275,7 +275,7 @@ func TestCourseCoversArriveInOrderAndFadeIn(t *testing.T) {
 		return solidPNG(t, 90), nil
 	}
 	tt := newTester(a, 1340, 900)
-	if err := tt.Click("新概念英语"); err != nil {
+	if err := tt.Click("新概念英语全四册"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()

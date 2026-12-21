@@ -49,9 +49,16 @@ func TestHomeActionCoverAndFallbackKeepPracticeAvailable(t *testing.T) {
 				start := homeAction(t, tt, startLabel(a))
 				choose := homeAction(t, tt, "换一份素材")
 				title, titleOK := tt.Find(item.Episode.Title)
-				feed, feedOK := tt.Find("订阅更新")
-				if !titleOK || !feedOK || title.X <= picture.X+picture.W || start.Bounds.X <= picture.X+picture.W || start.Bounds.Y+start.Bounds.H > feed.Y || choose.Bounds.X+choose.Bounds.W > float32(size[0]) || picture.Y+picture.H >= feed.Y {
+				if !titleOK || choose.Bounds.X+choose.Bounds.W > float32(size[0]) || start.Bounds.Y+start.Bounds.H > float32(size[1]) {
 					t.Fatalf("cover disrupts content/actions: picture=%+v title=%+v start=%+v choose=%+v", picture, title, start.Bounds, choose.Bounds)
+				}
+				if !vibrantOn {
+					feed, feedOK := tt.Find("订阅更新")
+					if !feedOK || title.X <= picture.X+picture.W || start.Bounds.X <= picture.X+picture.W || start.Bounds.Y+start.Bounds.H > feed.Y || picture.Y+picture.H >= feed.Y {
+						t.Fatalf("cover disrupts content/actions: picture=%+v title=%+v start=%+v choose=%+v", picture, title, start.Bounds, choose.Bounds)
+					}
+				} else if picture.X <= title.X || title.X+title.W > picture.X+4 {
+					t.Fatalf("vibrant hero cover should sit cleanly to the right of the title: picture=%+v title=%+v", picture, title)
 				}
 				assertNear(t, "practice buttons align", start.Bounds.Y, choose.Bounds.Y)
 				pixel := tt.Image().RGBAAt(int(picture.X+picture.W/4), int(picture.Y+picture.H/4))

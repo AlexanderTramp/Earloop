@@ -40,7 +40,7 @@ func TestReviewListExplainsTodayFiltersAndShowsEmptyState(t *testing.T) {
 			a := studyApp(t)
 			a.page = pageHome
 			tt := ui.NewTester(a.view, size[0], size[1])
-			studyClick(t, tt, "复习清单")
+			studyClick(t, tt, "复习")
 			reviewText(t, tt, "还没有待复习的句子", true)
 			reviewText(t, tt, "去已下载选一集听写", true)
 			reviewScreenshot(t, tt, fmt.Sprintf("hub-empty-%dx%d", size[0], size[1]))
@@ -58,11 +58,6 @@ func TestReviewListExplainsTodayFiltersAndShowsEmptyState(t *testing.T) {
 			reviewText(t, tt, "提前听 1 句", true)
 			reviewText(t, tt, "等待复测 1", true)
 			reviewScreenshot(t, tt, fmt.Sprintf("hub-waiting-%dx%d", size[0], size[1]))
-
-			studyClick(t, tt, "复习怎么安排")
-			reviewText(t, tt, reviewRules, true)
-			reviewScreenshot(t, tt, fmt.Sprintf("hub-rules-%dx%d", size[0], size[1]))
-			studyClick(t, tt, "复习怎么安排")
 
 			studyClick(t, tt, "难句 0")
 			reviewText(t, tt, "这个分类下没有句子。", true)

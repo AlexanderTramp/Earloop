@@ -1,38 +1,69 @@
 // Earloop 使用手册交互：外观同步、目录滚动跟随、页内快速检索与截图放大预览。
 
-const appearance = document.getElementById("appearance");
+const themeBtn = document.getElementById("theme-toggle");
+const themePath = document.getElementById("theme-icon-path");
+const colorSchemeMeta = document.querySelector('meta[name="color-scheme"]');
 const systemDark = matchMedia("(prefers-color-scheme: dark)");
 
-function syncAppearance() {
-  const scheme = document.documentElement.style.colorScheme;
-  const dark = scheme ? scheme === "dark" : systemDark.matches;
-  appearance.setAttribute("aria-label", dark ? "切换至浅色" : "切换至深色");
-  appearance.querySelector("path").setAttribute(
-    "d",
-    dark
-      ? "M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"
-      : "M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"
-  );
-  return dark;
+function getStoredTheme() {
+  try {
+    const v = localStorage.getItem("earloop-theme");
+    return v === "dark" || v === "light" ? v : null;
+  } catch {
+    return null;
+  }
 }
 
-if (appearance) {
-  appearance.addEventListener("click", () => {
-    const scheme = syncAppearance() ? "light" : "dark";
-    document.documentElement.style.colorScheme = scheme;
+function getEffectiveDark() {
+  const stored = getStoredTheme();
+  return stored ? stored === "dark" : systemDark.matches;
+}
+
+function syncTheme() {
+  const stored = getStoredTheme();
+  const dark = stored ? stored === "dark" : systemDark.matches;
+  if (stored) {
+    document.documentElement.dataset.theme = stored;
+    if (colorSchemeMeta) colorSchemeMeta.content = stored;
+  } else {
+    delete document.documentElement.dataset.theme;
+    if (colorSchemeMeta) colorSchemeMeta.content = "light dark";
+  }
+  if (themeBtn) {
+    themeBtn.setAttribute("aria-label", dark ? "切换至浅色主题" : "切换至深色主题");
+  }
+  if (themePath) {
+    themePath.setAttribute(
+      "d",
+      dark
+        ? "M12 3v2m0 14v2m9-9h-2M5 12H3m15.36-6.36-1.41 1.41M7.05 16.95l-1.41 1.41m12.72 0-1.41-1.41M7.05 7.05 5.64 5.64M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"
+        : "M20 14.5A8 8 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"
+    );
+  }
+}
+
+if (themeBtn) {
+  themeBtn.addEventListener("click", () => {
+    const target = getEffectiveDark() ? "light" : "dark";
+    const systemScheme = systemDark.matches ? "dark" : "light";
     try {
-      localStorage.setItem("color-scheme", scheme);
+      if (target === systemScheme) {
+        localStorage.removeItem("earloop-theme");
+      } else {
+        localStorage.setItem("earloop-theme", target);
+      }
     } catch {}
-    syncAppearance();
+    syncTheme();
   });
-  systemDark.addEventListener("change", syncAppearance);
-  syncAppearance();
+  systemDark.addEventListener("change", syncTheme);
+  window.addEventListener("storage", (event) => {
+    if (event.key === "earloop-theme") syncTheme();
+  });
+  syncTheme();
 }
 
-// 侧边纸张刻度尺与目录当前章跟随
+// 目录当前章跟随
 function initReadingTracker() {
-  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-  const rails = document.querySelector(".margins");
   const targets = [...document.querySelectorAll(".manual-section[id], .manual-block[id]")];
   const tocLinks = [...document.querySelectorAll(".manual-toc a[href^='#']")];
   const mobileToc = document.querySelector(".toc-mobile");
@@ -51,14 +82,6 @@ function initReadingTracker() {
     pending = 0;
     const h = innerHeight;
     const y = Math.max(0, scrollY);
-
-    if (rails && !reduced.matches) {
-      const progress = Math.min(1, Math.max(0, y / Math.max(1, document.documentElement.scrollHeight - h)));
-      const track = rails.offsetHeight;
-      rails.style.setProperty("--drift", 480 * progress + "px");
-      rails.style.setProperty("--ticks", -960 * progress + "px");
-      rails.style.setProperty("--read", track * (0.07 + 0.86 * progress) + "px");
-    }
 
     const visibleTargets = targets.filter((el) => !el.hidden);
     if (!visibleTargets.length) return;
@@ -92,7 +115,6 @@ function initReadingTracker() {
 
   window.addEventListener("scroll", requestUpdate, { passive: true });
   window.addEventListener("resize", requestUpdate);
-  reduced.addEventListener("change", requestUpdate);
   update();
   return requestUpdate;
 }
@@ -218,9 +240,18 @@ function initLightbox() {
   });
 
   closeBtn?.addEventListener("click", () => dialog.close());
-  dialog.addEventListener("click", (event) => {
-    if (event.target === dialog) dialog.close();
-  });
+  if (!("closedBy" in HTMLDialogElement.prototype)) {
+    dialog.addEventListener("click", (event) => {
+      if (event.target !== dialog) return;
+      const rect = dialog.getBoundingClientRect();
+      const inside =
+        rect.top <= event.clientY &&
+        event.clientY <= rect.top + rect.height &&
+        rect.left <= event.clientX &&
+        event.clientX <= rect.left + rect.width;
+      if (!inside) dialog.close();
+    });
+  }
 }
 
 initLightbox();

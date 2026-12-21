@@ -88,16 +88,19 @@ func TestFoldedAudioWatchShowsCoverSentenceAndWaveform(t *testing.T) {
 				t.Fatalf("waveform %.0fx%.0f is not the sentence waveform", wave.W, wave.H)
 			}
 
-			// The practice lane is centred in the room left of the icon rail.
+			// The practice lane is centred in the room left of the icon rail (or full width in vibrant mode).
 			rail := max(railWidth, macBar.Left+space2)
+			if vibrantOn {
+				rail = 0
+			}
 			wantCentre := (rail + float32(size[0])) / 2
 			gotCentre := cover.Bounds.X + studyAudioLaneWidth(float32(size[0]))/2
 			if math.Abs(float64(gotCentre-wantCentre)) > 1.5 {
 				t.Fatalf("lane centre %.1f, want %.1f (cover %.1f)", gotCentre, wantCentre, cover.Bounds.X)
 			}
-			// The folded tools sit in the top bar while the mode switch sits in the bottom dock.
+			// The folded tools sit in the top bar beside the mode switch.
 			fold, foldOK := tt.AccessByRole(ui.RoleButton, "展开句子列表")
-			if !foldOK || fold.Bounds.Y+fold.Bounds.H > topBarHeight {
+			if !foldOK || fold.Bounds.Y+fold.Bounds.H > 76 {
 				t.Fatalf("missing or misplaced folded toggle: %v %v", foldOK, fold.Bounds)
 			}
 
@@ -192,8 +195,13 @@ func TestFoldedAudioCompactStageForDictationAndShadow(t *testing.T) {
 						if box.Y < play.Y+play.H {
 							t.Fatalf("word boxes must be below the controls: box %v, play %v", box, play)
 						}
-						if math.Abs(float64(box.W-slotWidth(word, ""))) > 1 {
-							t.Fatalf("word %d box width %.1f, want %.1f", i+1, box.W, slotWidth(word, ""))
+						wantW := slotWidth(word, "")
+						if vibrantOn {
+							if box.W < wantW || box.W > wantW+36 {
+								t.Fatalf("word %d box width %.1f, want within [%.1f, %.1f]", i+1, box.W, wantW, wantW+36)
+							}
+						} else if math.Abs(float64(box.W-wantW)) > 1 {
+							t.Fatalf("word %d box width %.1f, want %.1f", i+1, box.W, wantW)
 						}
 					}
 				} else {

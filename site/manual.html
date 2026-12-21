@@ -8,12 +8,15 @@
   <meta name="color-scheme" content="light dark">
   <script>
     try {
-      const scheme = localStorage.getItem("color-scheme");
-      if (scheme === "dark" || scheme === "light") document.documentElement.style.colorScheme = scheme;
+      const t = localStorage.getItem("earloop-theme");
+      if (t === "dark" || t === "light") {
+        document.documentElement.dataset.theme = t;
+        document.querySelector('meta[name="color-scheme"]').content = t;
+      }
     } catch {}
   </script>
-  <meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#131314" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f5f2ff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#120933" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="manual.css">
@@ -21,10 +24,6 @@
 </head>
 <body id="top" class="manual-page">
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-    <symbol id="i-mark" viewBox="0 0 24 24">
-      <g stroke-width="1.8"><path d="M3 12v-2a4 4 0 0 1 4-4h14M18.5 3.6 21 6l-2.5 2.4"/><path d="M21 12v2a4 4 0 0 1-4 4H3M5.5 15.6 3 18l2.5 2.4"/></g>
-      <g stroke-width="1.25"><path d="M9 11v2M10.5 10v4M12 9.2v5.6M13.5 10v4M15 11v2"/></g>
-    </symbol>
     <symbol id="i-search" viewBox="0 0 24 24">
       <circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.2 4.2"/>
     </symbol>
@@ -35,24 +34,38 @@
 
   <a class="skip" href="#main">跳到正文</a>
 
-  <div class="margins" aria-hidden="true">
-    <div class="rail"><i></i></div>
-    <div class="rail"><i></i></div>
+  <div class="ambient-orbs" aria-hidden="true">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
   </div>
 
   <header class="site-header">
-    <div class="wrap">
-      <a class="brand" href="index.html">Earloop</a>
-      <nav class="nav" aria-label="主导航">
-        <a href="index.html#practice">界面</a>
-        <a href="index.html#download">下载</a>
-        <a href="index.html#changelog">更新日志</a>
-        <a class="manual" href="manual.html" aria-current="page">使用手册</a>
-        <button id="appearance" type="button" aria-label="切换外观">
-          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/></svg>
+    <nav class="nav-island" aria-label="主导航">
+      <a class="brand" href="index.html">
+        <img src="assets/icon.svg" alt="Earloop" width="32" height="32">
+        <span>Earloop</span>
+        <span class="ver-badge" data-version>v1.2.0</span>
+      </a>
+      <div class="nav-links">
+        <a href="index.html#sandbox">交互沙盒</a>
+        <a href="index.html#materials">素材海报</a>
+        <a href="index.html#practice">听写闯关</a>
+        <a href="index.html#review">间隔复习</a>
+        <a href="manual.html" aria-current="page">使用手册</a>
+      </div>
+      <div class="nav-right">
+        <button id="theme-toggle" class="icon-pill" type="button" aria-label="切换浅色 / 深色主题">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path id="theme-icon-path" d="M20 14.5A8 8 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>
+          </svg>
         </button>
-      </nav>
-    </div>
+        <a class="btn-3d btn-coral btn-sm btn-sheen" href="index.html#download">
+          <span>免费下载</span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v12M7 12l5 5 5-5M5 19.5h14"/></svg>
+        </a>
+      </div>
+    </nav>
   </header>
 
   <main id="main">
@@ -152,7 +165,7 @@
 
         <div id="manual-empty" class="manual-empty" hidden>
           <p>没有找到与当前关键词匹配的手册条目。</p>
-          <button id="manual-filter-reset" class="btn btn-outline" type="button">显示全部内容</button>
+          <button id="manual-filter-reset" class="btn-3d btn-lavender btn-sm" type="button">显示全部内容</button>
         </div>
 
         <!-- 1. 快速开始 -->
@@ -175,10 +188,10 @@
             <p>工作台把你最常做的事放在首屏：上方是<strong>主练习卡片</strong>（继续未完成的一轮，或开始新的一轮）与<strong>今日复习</strong>，下方依次是<strong>最近学习</strong>与<strong>订阅更新</strong>。</p>
             <p>左侧边栏分为<strong>学习</strong>（复习清单、收藏、学习成果）、<strong>资料</strong>（素材库、自定义分组、播放记录）、<strong>发现</strong>（推荐订阅、新概念英语）和<strong>订阅</strong>节目列表。进入播放页后，侧栏会自动收起为图标栏，留出更大画面空间。</p>
             <figure class="manual-figure">
-              <button class="shot-trigger" type="button" aria-label="放大查看工作台界面设计稿">
-                <img src="assets/home.webp" width="1340" height="900" loading="lazy" decoding="async" alt="Earloop 工作台界面，包含主练习卡片、今日复习、最近学习与订阅更新">
+              <button class="shot-trigger" type="button" aria-label="放大查看学习大厅界面设计稿">
+                <img src="assets/manual-home.png" width="1340" height="900" loading="lazy" decoding="async" alt="Earloop 活力学习大厅界面，包含主练习卡片、今日记忆挑战与正在追的素材">
               </button>
-              <figcaption>工作台：直接从上次中断的进度继续本轮练习，右侧直看今日到期的错句与生词复习。</figcaption>
+              <figcaption>学习大厅：直接从上次中断的进度继续本轮练习，右侧直看今日到期的错句与生词复习。</figcaption>
             </figure>
           </div>
         </section>
@@ -198,15 +211,15 @@
             <div class="manual-pair">
               <figure class="manual-figure">
                 <button class="shot-trigger" type="button" aria-label="放大查看粘贴抖音单条视频链接设计稿">
-                  <img src="assets/douyin-import.png" width="1340" height="900" loading="lazy" decoding="async" alt="粘贴抖音单条视频链接并勾选同时订阅博主">
+                  <img src="assets/manual-import-douyin.png" width="1340" height="900" loading="lazy" decoding="async" alt="添加素材页：粘贴抖音单条视频链接并勾选同时订阅博主">
                 </button>
                 <figcaption>粘贴单条抖音链接，顺手勾选「同时订阅该博主」。</figcaption>
               </figure>
               <figure class="manual-figure">
                 <button class="shot-trigger" type="button" aria-label="放大查看抖音博主主页设计稿">
-                  <img src="assets/douyin-profile.png" width="1340" height="900" loading="lazy" decoding="async" alt="抖音博主主页 3:4 作品网格与左下角学习进度">
+                  <img src="assets/manual-douyin-profile.png" width="1340" height="900" loading="lazy" decoding="async" alt="抖音博主主页 3:4 作品网格与学习进度">
                 </button>
-                <figcaption>博主主页 3∶4 作品网格，封面左下角直看每条的学习进度。</figcaption>
+                <figcaption>博主主页 3∶4 作品网格，直看每条作品的学习进度与下载状态。</figcaption>
               </figure>
             </div>
           </div>
@@ -233,16 +246,16 @@
             </div>
             <div class="manual-pair">
               <figure class="manual-figure">
-                <button class="shot-trigger" type="button" aria-label="放大查看添加素材界面设计稿">
-                  <img src="assets/import.webp" width="1340" height="900" loading="lazy" decoding="async" alt="添加素材页：在线链接、搜索节目、本地音视频与文档导入">
+                <button class="shot-trigger" type="button" aria-label="放大查看节目详情与单集列表设计稿">
+                  <img src="assets/manual-show-episodes.png" width="1340" height="900" loading="lazy" decoding="async" alt="节目详情与单集列表页，按需下载并展示每集学习进度">
                 </button>
-                <figcaption>「添加素材」集中提供在线链接、节目搜索、本地音视频与文档导入入口。</figcaption>
+                <figcaption>节目详情与单集列表：支持按需下载、筛选与批量管理。</figcaption>
               </figure>
               <figure class="manual-figure">
-                <button class="shot-trigger" type="button" aria-label="放大查看素材分组管理界面设计稿">
-                  <img src="assets/groups.webp" width="1340" height="900" loading="lazy" decoding="async" alt="素材库自定义分组与批量管理">
+                <button class="shot-trigger" type="button" aria-label="放大查看播放记录与后台任务中心设计稿">
+                  <img src="assets/manual-tasks.png" width="1340" height="900" loading="lazy" decoding="async" alt="播放记录与后台任务中心，集中查看下载、转写与翻译进度">
                 </button>
-                <figcaption>素材库按来源或自定义分组整理，支持筛选与批量移动。</figcaption>
+                <figcaption>播放记录与后台任务中心：下载、转写与离线翻译进度一目了然。</figcaption>
               </figure>
             </div>
             <p class="callout"><strong>平台登录说明：</strong>下载哔哩哔哩或部分受限 YouTube 视频前，可在「设置 → 转写与工具」中登录对应账号。小宇宙旧单集可在节目页尝试从 Apple Podcasts 同名节目补齐。</p>
@@ -252,30 +265,22 @@
             <h3>文档阅读与离线合成朗读</h3>
             <p>拖入 <strong>TXT、DOCX 或文字型 PDF</strong> 文档，导入前可预览正文片段、设置 PDF 页码范围、去除重复页眉页脚，并指定分组与封面。纯文本文档可先在阅读页逐句精读并自动记住位置。</p>
             <p>需要练听力时，点击「生成朗读」即可用本机 <strong>Kokoro 离线模型</strong>（约 334 MB，支持美式与英式音色）合成逐句朗读，默认以 0.75 倍速播放，之后像普通音频一样进行跟读与听写。中途取消后再次生成，会自动复用已完成的句子。</p>
-            <div class="manual-pair">
-              <figure class="manual-figure">
-                <button class="shot-trigger" type="button" aria-label="放大查看文档阅读页设计稿">
-                  <img src="assets/reader.webp" width="1340" height="900" loading="lazy" decoding="async" alt="纯文本文档逐句阅读页">
-                </button>
-                <figcaption>文档阅读页：逐句阅读并自动保存当前位置。</figcaption>
-              </figure>
-              <figure class="manual-figure">
-                <button class="shot-trigger" type="button" aria-label="放大查看文档生成离线朗读界面设计稿">
-                  <img src="assets/narration.webp" width="1340" height="900" loading="lazy" decoding="async" alt="为文档生成本机离线合成朗读">
-                </button>
-                <figcaption>一键生成本机离线合成朗读，切换美式或英式音色并进入听说练习。</figcaption>
-              </figure>
-            </div>
+            <figure class="manual-figure">
+              <button class="shot-trigger" type="button" aria-label="放大查看文档精读与离线朗读设计稿">
+                <img src="assets/manual-documents.png" width="1340" height="900" loading="lazy" decoding="async" alt="文档精读与本机离线合成朗读界面">
+              </button>
+              <figcaption>文档精读与离线朗读：逐句阅读自动保存进度，一键生成本机 Kokoro 离线美音或英音朗读。</figcaption>
+            </figure>
           </div>
 
           <div id="nce" class="manual-block" data-keywords="新概念英语 课文 插图 美音">
             <h3>内置《新概念英语》</h3>
             <p>侧栏「发现 → 新概念英语」内置全四册 276 篇课文。点击任意课文即自动下载美音音频与双语字幕，无需转写。学习页的画面区域会随当前句子进度自动切换对应插图，适合作为每日固定精听教材。</p>
             <figure class="manual-figure">
-              <button class="shot-trigger" type="button" aria-label="放大查看新概念英语学习页设计稿">
-                <img src="assets/nce-study.webp" width="1340" height="900" loading="lazy" decoding="async" alt="新概念英语学习页，画面区域随句子切换插图">
+              <button class="shot-trigger" type="button" aria-label="放大查看发现广场与新概念英语设计稿">
+                <img src="assets/manual-discover-nce.png" width="1340" height="900" loading="lazy" decoding="async" alt="发现广场：内置新概念英语全四册与精选推荐订阅">
               </button>
-              <figcaption>《新概念英语》学习页：原声美音、双语字幕与随句切换的课文插图。</figcaption>
+              <figcaption>发现广场与《新概念英语》：内置全四册 276 课与精选播客、视频频道，点击即刻开始精听。</figcaption>
             </figure>
           </div>
         </section>
@@ -285,34 +290,34 @@
           <h2>逐句精听与练习</h2>
           <p class="section-lead">播放页是 Earloop 唯一的学习界面。无论聆听、跟读还是听写，视频画面始终保持可见，同一份素材按你的节奏由易到难推进。</p>
 
-          <div id="modes" class="manual-block" data-keywords="播放页 观看聆听 盲听 带字幕听 关键词盲听 完全盲听 每轮练习 本轮进度 单句循环 AB循环 划词局部循环 局部循环 连读 微退 慢听 倍速">
+          <div id="modes" class="manual-block" data-keywords="播放页 观看聆听 盲听 带字幕听 关键词盲听 完全盲听 每轮练习 本轮进度 单句循环 AB循环 划词局部循环 局部循环 连读 微退 慢听 倍速 工作台 沉浸态">
             <h3>播放页与每轮练习</h3>
-            <p>顶部标签可在<strong>观看聆听</strong>、<strong>口语跟读</strong>和<strong>听写练习</strong>之间切换。观看聆听工具栏左侧菜单提供三档难度：<strong>带字幕听</strong> → <strong>关键词盲听</strong> → <strong>完全盲听</strong>（完全盲听仅隐藏文字，保留视频画面）。</p>
+            <p>播放页支持<strong>左右双栏学习工作台</strong>与<strong>极简沉浸态</strong>：展开右栏时顶部提供「练习 / 字幕 / 总结」标签与本轮进度条；收起右栏后，视频居中大画幅展示，底部悬浮模式胶囊可随时在<strong>观看聆听</strong>、<strong>口语跟读</strong>和<strong>听写练习</strong>之间切换。观看聆听提供三档难度：<strong>带字幕听</strong> → <strong>关键词盲听</strong> → <strong>完全盲听</strong>（完全盲听仅隐藏文字，保留视频画面）。</p>
             <ul class="bullet-list">
               <li><strong>按轮推进：</strong>右上角「本轮 a / b」菜单支持以 5 句或 10 句为一轮，练完本轮后展示完成小结与下一轮入口；也可以随时切换到自由练习。</li>
               <li><strong>点击字幕即跳转：</strong>点击右侧字幕列表中的任意一句，音视频立即跳到该句开头播放。配合<strong>单句循环</strong>、<strong>AB 循环</strong>与<strong>倍速</strong>，无需反复拖进度条。</li>
               <li><strong>划词局部循环与连读精听：</strong>在主字幕上横向拖选没听清的连续词组，松手即进入浅蓝无缝选区的<strong>局部循环</strong>，下方浮条可一键切换 <strong>0.75× 慢听</strong> 或按 <kbd>Esc</kbd> 退出；按住 <kbd>Option</kbd> 点击任意单词可直接从该词起播。带官方字幕的英文素材会在本地模型就绪时于后台静默对齐词级时间戳，保留官方原文与标点不变。</li>
-              <li><strong>调整字幕栏宽度：</strong>拖动画面与字幕列表之间的分隔条可自由调整宽度，双击分隔条恢复默认。</li>
+              <li><strong>调整工作台宽度：</strong>拖动画面与右侧工作台之间的分隔条可自由调整宽度，双击分隔条恢复默认，或点击右上角折叠按钮进入极简沉浸态。</li>
             </ul>
             <div class="manual-pair">
               <figure class="manual-figure">
-                <button class="shot-trigger" type="button" aria-label="放大查看视频播放页设计稿">
-                  <img src="assets/playback.webp" width="1340" height="900" loading="lazy" decoding="async" alt="视频播放页与右侧可定位的双语字幕列表">
+                <button class="shot-trigger" type="button" aria-label="放大查看观看聆听与字幕工作台设计稿">
+                  <img src="assets/manual-study-watch.png" width="1340" height="900" loading="lazy" decoding="async" alt="观看聆听与字幕工作台：左侧视频与播控波形，右侧字幕列表与点词查词">
                 </button>
-                <figcaption>播放页：左侧为视频与精听控制条，右侧为可点击定位的字幕、总结与练习面板。</figcaption>
+                <figcaption>观看聆听与字幕工作台：左侧视频、词典卡片与波形微调，右侧可点击定位的字幕面板。</figcaption>
               </figure>
               <figure class="manual-figure">
-                <button class="shot-trigger" type="button" aria-label="放大查看聆听方式切换菜单设计稿">
-                  <img src="assets/practice-methods.webp" width="1340" height="900" loading="lazy" decoding="async" alt="聆听方式菜单：带字幕听、关键词盲听、完全盲听">
+                <button class="shot-trigger" type="button" aria-label="放大查看本轮完成结果卡设计稿">
+                  <img src="assets/manual-round-complete.png" width="1340" height="900" loading="lazy" decoding="async" alt="本轮练习完成后的成绩小结与下一轮入口">
                 </button>
-                <figcaption>聆听方式菜单：在带字幕听、关键词盲听与完全盲听之间随时切换。</figcaption>
+                <figcaption>本轮完成小结：汇总本轮正确率与练习成果，一键衔接下一轮或进入自由练习。</figcaption>
               </figure>
             </div>
             <figure class="manual-figure" style="margin-top: 1.5rem">
-              <button class="shot-trigger" type="button" aria-label="放大查看字幕划词局部循环界面截图">
-                <img src="assets/phrase-loop.png" width="1340" height="900" loading="lazy" decoding="async" alt="主字幕划词局部循环：浅蓝无缝选区与 0.75× 慢听浮条">
+              <button class="shot-trigger" type="button" aria-label="放大查看字幕划词局部循环设计稿">
+                <img src="assets/manual-phrase-loop.png" width="1340" height="900" loading="lazy" decoding="async" alt="主字幕划词局部循环：浅蓝选区与 0.75× 慢听浮条">
               </button>
-              <figcaption>划词局部循环：横向拖选连读词组进入循环，下方浮条支持一键 0.75× 慢听，按 Esc 退出并恢复原速。</figcaption>
+              <figcaption>划词局部循环：横向拖选连读词组进入循环，下方浮条支持一键 0.75× 慢听与收藏表达，按 Esc 退出并恢复原速。</figcaption>
             </figure>
           </div>
 
@@ -325,9 +330,9 @@
             </ul>
             <figure class="manual-figure">
               <button class="shot-trigger" type="button" aria-label="放大查看口语跟读界面设计稿">
-                <img src="assets/shadow.webp" width="1340" height="900" loading="lazy" decoding="async" alt="口语跟读界面，显示波形录音状态与加入复习操作">
+                <img src="assets/manual-shadowing.png" width="1340" height="900" loading="lazy" decoding="async" alt="口语跟读工作台，显示原句、录音波形、准确度评分与加入复习操作">
               </button>
-              <figcaption>口语跟读：保留视频画面与原句提示，支持实时录音与一键加入复习。</figcaption>
+              <figcaption>口语跟读：保留视频画面与原句提示，支持实时录音波形、多维评分与一键加入复习。</figcaption>
             </figure>
           </div>
 
@@ -342,14 +347,14 @@
             <p>连续 5 句听写达标时，右下角会建议提高难度；连续 3 句未通过或盲听连续 3 句查看原句时，会建议降低难度。所有建议均由你确认后才生效，可在「设置 → 学习与生词」关闭。</p>
             <div class="manual-pair">
               <figure class="manual-figure">
-                <button class="shot-trigger" type="button" aria-label="放大查看音频听写练习界面设计稿">
-                  <img src="assets/audio-dictate.webp" width="1340" height="900" loading="lazy" decoding="async" alt="音频听写练习页，显示逐词输入框与检查答案按钮">
+                <button class="shot-trigger" type="button" aria-label="放大查看逐词听写工作台设计稿">
+                  <img src="assets/manual-study-dictation.png" width="1340" height="900" loading="lazy" decoding="async" alt="逐词听写工作台，显示词槽输入、即时拼写反馈与检查答案按钮">
                 </button>
-                <figcaption>听写练习：纯音频素材自动切换为紧凑圆盘抬头，留足输入空间。</figcaption>
+                <figcaption>逐词听写工作台：右侧整列专注逐词听写与即时拼写反馈，保留左侧视频与波形微调。</figcaption>
               </figure>
               <figure class="manual-figure">
                 <button class="shot-trigger" type="button" aria-label="放大查看练习难度调整建议设计稿">
-                  <img src="assets/difficulty.webp" width="1340" height="900" loading="lazy" decoding="async" alt="右下角弹出建议提高练习难度的轻提示">
+                  <img src="assets/manual-difficulty.png" width="1340" height="900" loading="lazy" decoding="async" alt="底部弹出建议提高练习难度的轻提示">
                 </button>
                 <figcaption>动态难度建议：根据连续表现温和提示升降难度，确认后才会切换。</figcaption>
               </figure>
@@ -386,16 +391,16 @@
             </ul>
             <div class="manual-pair">
               <figure class="manual-figure">
-                <button class="shot-trigger" type="button" aria-label="放大查看收藏页生词列表设计稿">
-                  <img src="assets/vocabulary.webp" width="1340" height="900" loading="lazy" decoding="async" alt="收藏页面，按生词、语法、表达、难点分类查看并支持朗读与复习">
+                <button class="shot-trigger" type="button" aria-label="放大查看收藏页与学习成果设计稿">
+                  <img src="assets/manual-collection.png" width="1340" height="900" loading="lazy" decoding="async" alt="生词宝库（收藏）与学习成果页面">
                 </button>
-                <figcaption>「收藏」页：集中管理生词、语法、表达与难点，随时朗读或发起生词复习。</figcaption>
+                <figcaption>「生词宝库 / 收藏」页：集中管理生词、语法、表达与难点，随时朗读或发起生词复习。</figcaption>
               </figure>
               <figure class="manual-figure">
-                <button class="shot-trigger" type="button" aria-label="放大查看句子语法分析设计稿">
-                  <img src="assets/grammar.webp" width="1340" height="900" loading="lazy" decoding="async" alt="句子语法分析页面，标出主语谓语宾语与习惯用法">
+                <button class="shot-trigger" type="button" aria-label="放大查看句子语法分析与 AI 总结设计稿">
+                  <img src="assets/manual-grammar.png" width="1340" height="900" loading="lazy" decoding="async" alt="句子语法分析与 AI 总结面板，标出主干成分与常用表达">
                 </button>
-                <figcaption>语法分析：直观标出句子主干与常用搭配，支持一键加入错句复习。</figcaption>
+                <figcaption>语法分析与 AI 总结：直观标出句子主干与常用搭配，支持一键加入错句复习。</figcaption>
               </figure>
             </div>
           </div>
@@ -406,7 +411,7 @@
             <p>口头回答支持打字或直接录音转写，配置 AI 服务后还可获取点评与参考表达；练习内容和作答进度均保存在本机，盲听和听写进行时会自动收起防剧透。</p>
             <figure class="manual-figure">
               <button class="shot-trigger" type="button" aria-label="放大查看 BBC 官方练习侧栏设计稿">
-                <img src="assets/worksheet.webp" width="1340" height="900" loading="lazy" decoding="async" alt="播放页右侧的 BBC 官方练习面板，含主旨、词汇与小测题">
+                <img src="assets/manual-bbc-worksheet.png" width="1340" height="900" loading="lazy" decoding="async" alt="播放页右侧的 BBC 官方练习面板，含主旨、词汇与小测题">
               </button>
               <figcaption>BBC 官方练习：边听边在侧栏完成词汇核对与随堂小测，也可下载原 PDF。</figcaption>
             </figure>
@@ -427,9 +432,9 @@
             </ul>
             <figure class="manual-figure">
               <button class="shot-trigger" type="button" aria-label="放大查看今日复习界面设计稿">
-                <img src="assets/review.webp" width="1340" height="900" loading="lazy" decoding="async" alt="今日复习页面，听原声进行错句听写检验">
+                <img src="assets/manual-review.png" width="1340" height="900" loading="lazy" decoding="async" alt="语境词卡复习与错句听写检验页面">
               </button>
-              <figcaption>今日复习：专注听写到期错句，顶部进度条清晰标示当前轮次进度。</figcaption>
+              <figcaption>今日复习：结合原句语境检验到期错句与生词，顶部进度条清晰标示当前轮次进度。</figcaption>
             </figure>
           </div>
 
@@ -584,6 +589,12 @@
                 <p>支持在「设置 → 数据与缓存」迁移数据目录或打开本地问题诊断（日志仅留本机，不自动上传）。在「设置 → 关于」可检查并直接更新应用，原有学习记录完整保留。</p>
               </div>
             </div>
+            <figure class="manual-figure">
+              <button class="shot-trigger" type="button" aria-label="放大查看系统设置界面设计稿">
+                <img src="assets/manual-settings.png" width="1340" height="900" loading="lazy" decoding="async" alt="系统设置页面，包含外观主题、本地模型与转写工具设置">
+              </button>
+              <figcaption>系统设置：集中管理外观主题、AI 服务、本地离线模型与数据目录。</figcaption>
+            </figure>
           </div>
 
           <div id="faq" class="manual-block" data-keywords="常见问题 FAQ 拦截 失败 YouTube 限流 离线 同步 源码">
@@ -628,7 +639,7 @@
     </div>
   </main>
 
-  <dialog id="lightbox" class="lightbox" aria-label="放大查看界面设计稿">
+  <dialog id="lightbox" class="lightbox" closedby="any" aria-label="放大查看界面设计稿">
     <div class="lightbox-frame">
       <div class="lightbox-bar">
         <span id="lightbox-caption"></span>
@@ -640,19 +651,14 @@
     </div>
   </dialog>
 
-  <footer>
-    <div class="wrap">
-      <div>
-        <strong><svg class="icon" aria-hidden="true"><use href="#i-mark"/></svg>Earloop</strong>
-        <p>基于真实音视频的分级英语听说训练。MIT 许可。</p>
-      </div>
-      <ul>
-        <li><a href="index.html">首页</a></li>
-        <li><a href="index.html#download">下载</a></li>
-        <li><a href="index.html#changelog">更新日志</a></li>
-        <li><a href="https://github.com/AlexanderTramp/Earloop">GitHub</a></li>
-        <li><a href="https://github.com/AlexanderTramp/Earloop/issues">问题反馈</a></li>
-      </ul>
+  <footer class="wrap">
+    <div><strong>Earloop</strong> · 用真实音视频练英语听说（MIT License）</div>
+    <div class="foot-links">
+      <a href="index.html">首页</a>
+      <a href="index.html#download">下载</a>
+      <a href="index.html#changelog">更新日志</a>
+      <a href="https://github.com/AlexanderTramp/Earloop">GitHub</a>
+      <a href="https://github.com/AlexanderTramp/Earloop/issues">问题反馈</a>
     </div>
   </footer>
 </body>

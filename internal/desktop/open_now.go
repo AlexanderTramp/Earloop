@@ -106,16 +106,48 @@ func (a *app) openingPage(c *ui.Context) {
 	o := a.opening
 	viewport, height := c.Size()
 	height -= studyHeaderInset(c) - studyTopInset
-	practiceColumn(c, min(pictureLaneWidth(height, stageRatio), studyAudioLaneWidth(viewport)), 0, a.listClearance(c), space4, func() {
-		ui.Row(c.Key("opening-header")).FillWidth().Height(topBarHeight).Shrink(0).Gap(space2 + 2).AlignItems(ui.Center).DragWindow().Children(func() {
-			if a.withShortcut(quietBackButton(c, "back", "返回"), scBack, "返回").Clicked() {
-				a.leaveStudy()
-			}
-			ui.Row(c).Grow(1).MinWidth(0).Gap(space2 + 2).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, o.item.Title).FontSize(fontTitle).Bold().SingleLine().Shrink(1).MinWidth(0).Tooltip(o.item.Title)
+	if vibrantOn {
+		bar := c.TitleBar()
+		leftPad := float32(space5)
+		if bar.Left > 0 {
+			leftPad = max(bar.Left+14, 110)
+		}
+		rightPad := space5 + bar.Right
+		ui.Row(c.Key("study-top-bar")).FillWidth().Height(62).Shrink(0).
+			Padding(0, rightPad, 0, leftPad).Margin(14, 0, space2, 0).Gap(space3).
+			AlignItems(ui.Center).DragWindow().Children(func() {
+			ui.Row(c.Key("opening-header")).Grow(1).MinWidth(0).Gap(space3).AlignItems(ui.Center).Children(func() {
+				bk := ui.ButtonBase(c.Key("back")).Label("返回").Height(34).Padding(0, 14).Gap(6).Radius(999).
+					Background(surface).Border(1, vibrantBorder()).TextColor(ink).Shrink(0).
+					Shadow(0, 4, 12, 0, withAlpha(ui.Hex("#4C1D95"), .05))
+				if bk.Hovered() {
+					bk.Background(well)
+				}
+				pressFeedback(bk, bk.Pressed())
+				if a.withShortcut(bk, scBack, "返回").Children(func() {
+					icon(c, "back", 14)
+					ui.Text(c, "大厅").FontSize(13).Bold().SingleLine()
+				}).Clicked() {
+					a.leaveStudy()
+				}
+				ui.Text(c, o.item.Title).FontSize(16).Bold().SingleLine().Shrink(1).MinWidth(0).Tooltip(o.item.Title)
 				caption(c, o.show.Title).FontSize(fontBody).SingleLine().Shrink(0).MaxWidth(240)
 			})
+			a.vibrantTaskPill(c)
 		})
+	}
+	practiceColumn(c, min(pictureLaneWidth(height, stageRatio), studyAudioLaneWidth(viewport)), 0, a.listClearance(c), space4, func() {
+		if !vibrantOn {
+			ui.Row(c.Key("opening-header")).FillWidth().Height(topBarHeight).Shrink(0).Gap(space2 + 2).AlignItems(ui.Center).DragWindow().Children(func() {
+				if a.withShortcut(quietBackButton(c, "back", "返回"), scBack, "返回").Clicked() {
+					a.leaveStudy()
+				}
+				ui.Row(c).Grow(1).MinWidth(0).Gap(space2 + 2).AlignItems(ui.Center).Children(func() {
+					ui.Text(c, o.item.Title).FontSize(fontTitle).Bold().SingleLine().Shrink(1).MinWidth(0).Tooltip(o.item.Title)
+					caption(c, o.show.Title).FontSize(fontBody).SingleLine().Shrink(0).MaxWidth(240)
+				})
+			})
+		}
 		ui.Column(c.Key("opening-body")).FillWidth().Shrink(0).Gap(space4).Children(func() {
 			ui.Box(c.Key("opening-cover")).FillWidth().Label("素材封面").Children(func() {
 				a.coverThumb(c, itemThumb(&o.show, o.item), "headphones", "")

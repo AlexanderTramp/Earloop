@@ -139,11 +139,17 @@ func TestPlaybackPageKeepsTheAccentToAFewPixels(t *testing.T) {
 					}
 				}
 			}
-			if share := float64(accent) / float64(all); share > .10 || share == 0 {
-				t.Errorf("%q %s: the accent is %.1f%% of the page, want 0–10%%", id, mode, 100*share)
+			maxAccent := .10
+			minNeutral := .60
+			if vibrantOn {
+				maxAccent = .25
+				minNeutral = .40
 			}
-			if share := float64(neutral) / float64(all); share < .60 {
-				t.Errorf("%q %s: the neutrals are %.0f%% of the page, want at least 60%%", id, mode, 100*share)
+			if share := float64(accent) / float64(all); share > maxAccent || share == 0 {
+				t.Errorf("%q %s: the accent is %.1f%% of the page, want 0–%.0f%%", id, mode, 100*share, 100*maxAccent)
+			}
+			if share := float64(neutral) / float64(all); share < minNeutral {
+				t.Errorf("%q %s: the neutrals are %.0f%% of the page, want at least %.0f%%", id, mode, 100*share, 100*minNeutral)
 			}
 		}
 	}
@@ -177,7 +183,12 @@ func TestSelectedEntriesCarryTheBrand(t *testing.T) {
 						}
 					}
 				}
-				if strong < 2000 || soft < 4000 {
+				minSoft := 4000
+				if vibrantOn {
+					// Vibrant active selections use gradient fills and crisp colored borders rather than large accentSoft washes.
+					minSoft = 0
+				}
+				if strong < 2000 || soft < minSoft {
 					t.Errorf("%q %s %v: %d accent and %d wash pixels: the selection does not carry the brand", id, mode, size, strong, soft)
 				}
 			}

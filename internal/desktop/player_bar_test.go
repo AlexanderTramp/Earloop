@@ -33,19 +33,19 @@ func TestPlayerBarLayoutAtBothSizes(t *testing.T) {
 				a.shows[0].Title = strings.Repeat("Long source ", 15)
 				tt.Frame()
 			}
-			for label, offset := range map[string]float32{"上一句": 3, "播放这一集": 45, "下一句": 87} {
+			for label, offset := range map[string]float32{"上一句": 4, "播放这一集": 49, "下一句": 94} {
 				b, ok := tt.AccessByRole(ui.RoleButton, label)
 				if !ok {
 					t.Fatalf("missing %s", label)
 				}
 				assertNear(t, label, b.Bounds.X+b.Bounds.W/2, float32(size[0])/2+offset)
-				assertNear(t, label, centerY(b.Bounds), float32(size[1])-36)
+				assertNear(t, label, centerY(b.Bounds), float32(size[1])-space3-playerBarHeight/2)
 			}
 			menu, ok := tt.AccessByRole(ui.RoleButton, "播放列表")
 			if !ok || !tt.HasText("00:04 / 00:27") {
 				t.Fatal("missing playlist or playback time")
 			}
-			assertNear(t, "playlist right", right(menu.Bounds), float32(size[0])-space5)
+			assertNear(t, "playlist right", right(menu.Bounds), float32(size[0])-2*space5)
 			if long {
 				saveScreenshot(t, tt, "player-bar-long", size)
 			}

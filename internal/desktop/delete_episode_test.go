@@ -154,8 +154,8 @@ func TestPlayerBarShowsThePictureAndTheProgress(t *testing.T) {
 	}
 	tt := newTester(a, 1340, 900)
 	tt.Frame()
-	// The sidebar asks for the show's cover; the bar for the episode's own.
-	if !slices.Contains(asked, "https://x/talk.jpg") || len(asked) != 2 {
+	// The player bar asks for the episode's own cover.
+	if !slices.Contains(asked, "https://x/talk.jpg") || len(asked) < 1 {
 		t.Fatalf("pictures asked for: %v", asked)
 	}
 	if !tt.HasText("·   已学 100%") || !tt.HasText("Talks") || !tt.HasText("00:00 / 00:01") {

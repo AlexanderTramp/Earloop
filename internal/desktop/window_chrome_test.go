@@ -44,7 +44,7 @@ func TestStudyPanelToolsStayFixedAcrossToggle(t *testing.T) {
 				settle(tt)
 				for _, label := range []string{fold} {
 					r, found := tt.Find(label)
-					if !found || right(r) > float32(size[0])-bar.Right || r.Y < 0 || bottom(r) > topBarHeight {
+					if !found || right(r) > float32(size[0])-bar.Right || r.Y < 0 || bottom(r) > 76 {
 						t.Fatalf("%v %v %s outside title safe area: %v", size, bar, label, r)
 					}
 					if a.hideSidebar {
@@ -55,8 +55,8 @@ func TestStudyPanelToolsStayFixedAcrossToggle(t *testing.T) {
 						if !shown || text.X < r.X || right(text) > right(r) || text.Y < r.Y || bottom(text) > bottom(r) {
 							t.Fatalf("%v %v: the folded toggle does not show 工作台 beside its icon: %v in %v", size, bar, text, r)
 						}
-					} else if r.W != 30 || r.H != 30 {
-						t.Fatalf("%v %v %s should be a 30x30 icon button when expanded: %v", size, bar, label, r)
+					} else if r.W != 36 || r.H != 36 {
+						t.Fatalf("%v %v %s should be a 36x36 icon button when expanded: %v", size, bar, label, r)
 					}
 				}
 				saveScreenshot(t, tt, fmt.Sprintf("panel-anchor-%v-%d", bar.Right, i), size)
@@ -83,8 +83,8 @@ func TestStudySentencePanelTabsAndAnchorAtBothSizes(t *testing.T) {
 		tt.SetTitleBar(macBar)
 		settle(tt)
 		toggle, ok := tt.AccessByRole(ui.RoleButton, "收起句子列表")
-		if !ok || toggle.Bounds.W != 30 || toggle.Bounds.H != 30 {
-			t.Fatalf("%v: the expanded toggle should be a 30x30 icon button: %+v %v", size, toggle.Bounds, ok)
+		if !ok || toggle.Bounds.W != 36 || toggle.Bounds.H != 36 {
+			t.Fatalf("%v: the expanded toggle should be a 36x36 icon button: %+v %v", size, toggle.Bounds, ok)
 		}
 		var first ui.Rect
 		lastRight := float32(-1)
@@ -94,8 +94,8 @@ func TestStudySentencePanelTabsAndAnchorAtBothSizes(t *testing.T) {
 				t.Fatalf("%v: the %s tab is missing", size, name)
 			}
 			tab := info.Bounds
-			if tab.X < 0 || right(tab) > float32(size[0]) || tab.Y < 0 || bottom(tab) > topBarHeight {
-				t.Fatalf("%v: the %s tab is outside the top bar: %+v", size, name, tab)
+			if tab.X < 0 || right(tab) > float32(size[0]) || tab.Y < bottom(toggle.Bounds) || bottom(tab) > bottom(toggle.Bounds)+84 {
+				t.Fatalf("%v: the %s tab is outside the workbench header: %+v", size, name, tab)
 			}
 			if i == 0 {
 				first = tab
@@ -113,7 +113,7 @@ func TestStudySentencePanelTabsAndAnchorAtBothSizes(t *testing.T) {
 		saveScreenshot(t, tt, "study-tabs-expanded", size)
 		studyClick(t, tt, "收起句子列表")
 		settle(tt)
-		if fold, ok := tt.AccessByRole(ui.RoleButton, "展开句子列表"); !ok || fold.Bounds.W <= 40 || fold.Bounds.Y < 0 || bottom(fold.Bounds) > topBarHeight {
+		if fold, ok := tt.AccessByRole(ui.RoleButton, "展开句子列表"); !ok || fold.Bounds.W <= 40 || fold.Bounds.Y < 0 || bottom(fold.Bounds) > 76 {
 			t.Fatalf("%v: the folded toggle is misplaced or lost its label: %+v", size, fold.Bounds)
 		}
 		if !tt.HasText("工作台") {
@@ -128,6 +128,21 @@ func TestRightWindowControlsKeepSidebarToggleInPlace(t *testing.T) {
 	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
 		t.Run(fmt.Sprintf("%dx%d", size[0], size[1]), func(t *testing.T) {
 			a := studyApp(t)
+			if vibrantOn {
+				// Vibrant mode replaces the left sidebar with the top navigation island.
+				a.page = pageHome
+				tt := ui.NewTester(a.view, size[0], size[1])
+				tt.SetTitleBar(bar)
+				tt.Frame()
+				for _, node := range tt.AccessAll() {
+					b := node.Bounds
+					if node.Role == ui.RoleButton && b.W > 0 && b.H > 0 && b.Y < bar.Bottom && b.X+b.W > float32(size[0])-bar.Right {
+						t.Fatalf("%q overlaps the Windows caption buttons: %+v", node.Name, b)
+					}
+				}
+				saveScreenshot(t, tt, "chrome-windows-island", size)
+				return
+			}
 			a.studySidebarOpen = true
 			tt := ui.NewTester(a.view, size[0], size[1])
 			tt.SetTitleBar(bar)
@@ -165,12 +180,38 @@ func TestRightWindowControlsKeepSidebarToggleInPlace(t *testing.T) {
 
 // TestWindowControlsShareTheTopBandWithoutOverlap checks that, with the title
 // bar hidden, nothing the app draws sits under the window controls, and that
-// the controls, the sidebar actions and the page header share one centre line.
+// the controls, the navigation actions and the page header share one centre line.
 func TestWindowControlsShareTheTopBandWithoutOverlap(t *testing.T) {
 	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
 		for _, compact := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%dx%d/compact=%t", size[0], size[1], compact), func(t *testing.T) {
 				a := studyApp(t)
+				if vibrantOn {
+					a.page = pageHome
+					islandBar := ui.TitleBar{Height: 76, Left: 100, Bottom: 51}
+					tt := ui.NewTester(a.view, size[0], size[1])
+					tt.SetTitleBar(islandBar)
+					tt.Frame()
+					lights := func(x, y, w, h float32) bool {
+						return x < islandBar.Left && y < islandBar.Bottom && x+w > 0 && y+h > 0
+					}
+					for _, node := range tt.AccessAll() {
+						b := node.Bounds
+						if node.Role == ui.RoleButton && b.W > 0 && lights(b.X, b.Y, b.W, b.H) {
+							t.Fatalf("%q sits under the window controls: %+v", node.Name, b)
+						}
+					}
+					const islandCenterY float32 = 14 + 62/2
+					for _, label := range []string{"首页", "学习大厅", "设置", "添加素材"} {
+						btn, ok := tt.AccessByRole(ui.RoleButton, label)
+						if !ok {
+							t.Fatalf("missing top island button %q", label)
+						}
+						assertNear(t, label+" centre line", btn.Bounds.Y+btn.Bounds.H/2, islandCenterY)
+					}
+					saveScreenshot(t, tt, fmt.Sprintf("chrome-normal-island-%t", compact), size)
+					return
+				}
 				a.setMode(study.Watch)
 				a.studySidebarOpen = !compact
 				tt := ui.NewTester(a.view, size[0], size[1])
@@ -208,6 +249,34 @@ func TestTopBandTipsOpenBelowTheWindowControls(t *testing.T) {
 	for _, compact := range []bool{false, true} {
 		t.Run(fmt.Sprintf("compact=%t", compact), func(t *testing.T) {
 			a := studyApp(t)
+			if vibrantOn {
+				a.page = pageHome
+				tt := ui.NewTester(a.view, 1340, 900)
+				tt.SetTitleBar(ui.TitleBar{Height: 76, Left: 100, Bottom: 51})
+				tt.Frame()
+				name := "设置"
+				if compact {
+					name = "切换夜空暗色"
+				}
+				icon, ok := tt.AccessByRole(ui.RoleButton, name)
+				if !ok {
+					t.Fatalf("no %q icon", name)
+				}
+				tt.Move(icon.Bounds.X+icon.Bounds.W/2, icon.Bounds.Y+icon.Bounds.H/2)
+				for range 8 {
+					tt.Advance(100 * time.Millisecond)
+				}
+				tipNode, ok := tt.AccessByRole(ui.RoleTooltip, "")
+				if !ok {
+					t.Fatal("the tip did not show")
+				}
+				tip := tipNode.Bounds
+				if tip.Y < icon.Bounds.Y+icon.Bounds.H {
+					t.Fatalf("the tip opens above its icon, under the window controls: %+v over %+v", tip, icon.Bounds)
+				}
+				saveScreenshot(t, tt, fmt.Sprintf("chrome-tip-island-%t", compact), [2]int{1340, 900})
+				return
+			}
 			a.setMode(study.Watch)
 			a.studySidebarOpen = !compact
 			tt := ui.NewTester(a.view, 1340, 900)

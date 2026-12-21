@@ -63,13 +63,15 @@ func (a *app) settingsPage(c *ui.Context) {
 			ui.Row(c).FillWidth().MaxWidth(1140).FillHeight().Gap(24).AlignItems(ui.Stretch).Children(func() {
 				// Left floating category rail (matching Figma 01C · 08)
 				nav := ui.Column(c.Key("settings-tabs")).Width(224).Shrink(0).FillHeight().
-					Padding(18, 12).Gap(6).Radius(24)
+					Padding(18, 12).Gap(6).Radius(24).Role(ui.RoleTabList)
 				softCard(nav)
+				tabHandles := ui.Local(nav, "handles", func() []ui.Handle { return make([]ui.Handle, len(settingsTabs)) })
 				nav.Children(func() {
 					ui.Text(c, "系统设置").FontSize(16).Bold().Padding(4, 12, 8, 12).SingleLine()
-					for _, item := range settingsTabs {
+					for i, item := range settingsTabs {
 						on := item.value == a.settingsTab
-						tb := ui.ButtonBase(c.Key("settings-tab-"+fmt.Sprint(item.value))).Label(item.name).
+						tb := ui.ButtonBase(c.Key("settings-tab-"+fmt.Sprint(item.value))).
+							Role(ui.RoleTab).Label(item.name).AccessSelected(on).Bind(&(*tabHandles)[i]).
 							FillWidth().Height(40).Padding(0, 14).Radius(12).Justify(ui.Start).Transition(colorTransition)
 						if on {
 							tb.LinearGradient(vibrantPrimaryGrad(90)).TextColor(ui.Hex("#FFFFFF"))
@@ -79,6 +81,24 @@ func (a *app) settingsPage(c *ui.Context) {
 								tb.Background(well)
 							}
 						}
+						idx := i
+						tb.HandleInput(func(ev ui.InputEvent) bool {
+							if ev.Kind != ui.InputKeyDown {
+								return false
+							}
+							var next int
+							switch ev.Key {
+							case ui.KeyLeft, ui.KeyUp:
+								next = (idx - 1 + len(settingsTabs)) % len(settingsTabs)
+							case ui.KeyRight, ui.KeyDown:
+								next = (idx + 1) % len(settingsTabs)
+							default:
+								return false
+							}
+							a.openSettings(settingsTabs[next].value)
+							(*tabHandles)[next].Focus(c)
+							return true
+						})
 						if tb.Children(func() {
 							ui.Text(c, item.name).FontSize(13).Bold().SingleLine()
 						}).Clicked() {

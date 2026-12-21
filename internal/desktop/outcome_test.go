@@ -291,7 +291,8 @@ func TestEmptyHomeKeepsFirstLessonWithoutOutcomeRow(t *testing.T) {
 	if _, ok := tt.AccessByRole(ui.RoleButton, "下载并练习"); !ok {
 		t.Fatal("empty library must still offer the first lesson")
 	}
-	if err := tt.Click("学习成果"); err != nil {
+	studyClick(t, tt, "生词宝库")
+	if err := tt.Click("查看详细学习成果"); err != nil {
 		t.Fatal(err)
 	}
 	if a.page != pageProfile {
