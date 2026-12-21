@@ -23,7 +23,17 @@ func regroupPlan(ep study.Episode) (merged []study.Segment, oldToNew map[string]
 	if len(ep.Segments) == 0 || ep.Pending != nil || strings.HasPrefix(ep.SubtitleSource, subtitleTranscript) {
 		return nil, nil, false
 	}
-	group, _ := subtitleGrouping(ep.Source, ep.SubtitleSource)
+	var raw []study.Segment
+	for _, seg := range ep.Segments {
+		if len(seg.SourceCues) == 0 {
+			raw = append(raw, seg)
+			continue
+		}
+		for _, cue := range seg.SourceCues {
+			raw = append(raw, study.Segment{ID: cue.ID, Start: cue.Start, End: cue.End, Text: cue.Text, Translation: cue.Translation, Speaker: cue.Speaker})
+		}
+	}
+	group, _ := subtitleGrouping(ep.Source, ep.SubtitleSource, raw)
 	merged, oldToNew = study.Regroup(ep.Segments, group)
 	if slicesEqualSegments(merged, ep.Segments) {
 		return nil, nil, false

@@ -209,3 +209,37 @@ func isShortReply(text string) bool {
 	}
 	return false
 }
+
+// HasReliablePunctuation reports whether segments look like a carefully
+// punctuated English transcript (sentence-final marks distributed naturally
+// across clauses), so sentence-based grouping can be chosen from the text
+// itself rather than hard-coding a source domain.
+func HasReliablePunctuation(segments []Segment) bool {
+	var cues, words, endings, continuations int
+	for _, seg := range segments {
+		text := strings.TrimSpace(seg.Text)
+		if text == "" {
+			continue
+		}
+		if !subtitleLatin(text) {
+			return false
+		}
+		cues++
+		words += subtitleWordCount(text)
+		switch {
+		case isSentenceEnd(text, sentenceEndOptions{ellipsisEnds: false}):
+			endings++
+		case strings.HasSuffix(text, ","):
+			continuations++
+		}
+	}
+	if cues < 4 || words < 20 || endings < 2 {
+		return false
+	}
+	// Require enough sentence endings relative to both cue count and word count,
+	// so unpunctuated auto-captions with one or two stray marks stay conservative.
+	if endings*6 < cues && endings*35 < words {
+		return false
+	}
+	return continuations > 0 || endings*4 >= cues
+}

@@ -541,7 +541,7 @@ func (a *app) episodeWith(media, title, origin string, found subtitles) (study.E
 	}
 	study.AttachWords(ep.Segments, found.timed)
 	if !found.recognized && found.origin != subtitleHardOCR {
-		group, versionKey := subtitleGrouping(origin, found.origin)
+		group, versionKey := subtitleGrouping(origin, found.origin, ep.Segments)
 		if grouped := group(ep.Segments); len(grouped) != len(ep.Segments) {
 			ep.Segments = grouped
 			ep.TranscriptVersion = study.Digest([]byte(versionKey + ep.TranscriptVersion))
@@ -565,11 +565,12 @@ func (a *app) episodeWith(media, title, origin string, found subtitles) (study.E
 }
 
 // subtitleGrouping picks how the cues of a subtitle file are joined into
-// practice units, and the key that marks the resulting transcript version. The
-// BBC punctuates its captions by sentence, so its cut-up cues are joined back
-// into whole sentences; other files are joined only on clear evidence.
-func subtitleGrouping(origin, subtitleOrigin string) (group func([]study.Segment) []study.Segment, versionKey string) {
-	if source.IsBBC(origin) && subtitleOrigin == subtitleOfficial {
+// practice units, and the key that marks the resulting transcript version.
+// Transcripts with reliable sentence punctuation (including BBC official
+// captions and well-punctuated captions from any source) are joined back into
+// whole sentences; unpunctuated captions are joined only on clear evidence.
+func subtitleGrouping(origin, subtitleOrigin string, segments []study.Segment) (group func([]study.Segment) []study.Segment, versionKey string) {
+	if (source.IsBBC(origin) && subtitleOrigin == subtitleOfficial) || study.HasReliablePunctuation(segments) {
 		return study.GroupSentences, "subtitle-sentences-v1|"
 	}
 	return study.GroupSubtitles, "subtitle-groups-v1|"
