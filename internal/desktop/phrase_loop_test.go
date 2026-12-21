@@ -255,9 +255,20 @@ func TestCaptionDragSelectStartsPhraseLoopAndEscExits(t *testing.T) {
 	}
 }
 
+// seekTargetTester keeps the session at the requested seek target while
+// drawing the follow-up frames. Native audio keeps playing in real time,
+// which can otherwise advance past a short cue before a slow race build
+// finishes dispatching the click.
+func seekTargetTester(a *app) *ui.Tester {
+	return ui.NewTester(func(c *ui.Context) {
+		a.seekSettles = time.Now().Add(time.Minute)
+		a.view(c)
+	}, 1340, 900)
+}
+
 func TestOptionClickCaptionWordSeeksDirectly(t *testing.T) {
 	a := phraseTestApp(t)
-	tt := newTester(a, 1340, 900)
+	tt := seekTargetTester(a)
 	tt.Frame()
 
 	if err := tt.ClickWith(ui.Alt, "people"); err != nil {

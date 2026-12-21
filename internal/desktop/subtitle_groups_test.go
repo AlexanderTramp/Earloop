@@ -185,7 +185,7 @@ func reopenSubtitleGroupStore(t *testing.T, a *app, path string) {
 
 func TestImportedSubtitleGroupsRoundTripAndStudyUI(t *testing.T) {
 	a, path := subtitleGroupStoreApp(t)
-	out := localGroupedImport(t, a, testWAV(), groupedImportSRT)
+	out := localGroupedImport(t, a, longTestWAV(10), groupedImportSRT)
 	a.applyOutcome(out)
 	if a.err != "" || a.item() == nil {
 		t.Fatalf("apply import: %q", a.err)
@@ -198,7 +198,7 @@ func TestImportedSubtitleGroupsRoundTripAndStudyUI(t *testing.T) {
 	assertImportedGroups(t, a.items[0].Episode, groupedImportSRT)
 	a.selectEpisode(0)
 	a.showStudy()
-	tt := newTester(a, 1340, 900)
+	tt := seekTargetTester(a)
 	if !tt.HasText("We need to finish this sentence.") || !tt.HasText("1 / 2") {
 		t.Fatalf("grouped sentence missing from native view: %q", tt.Texts())
 	}
