@@ -27,11 +27,21 @@ type speechResegment struct {
 	mapping  map[string]string
 }
 
-// speechWordsKey names the cached word timing of one media file, so a second
-// correction (or an undo followed by a redo) does not listen again.
+// speechWordsKey names the cached word timing of one media file and subtitle
+// layout, so a second correction (or an undo followed by a redo) does not
+// listen again, and changing the transcript re-aligns its speech spans.
 func speechWordsKey(ep study.Episode) string {
-	return "speech-words:v1:" + study.Digest([]byte(fmt.Sprintf("%s|%d|%d", ep.ID, ep.MediaSize, ep.MediaModified)))
+	return "speech-words:v2:" + study.Digest([]byte(fmt.Sprintf("%s|%d|%d|%s", ep.ID, ep.MediaSize, ep.MediaModified, ep.TranscriptVersion)))
 }
+
+const (
+	// speechGapSeconds is the minimum subtitle-free gap (such as intro music
+	// or a long break) that splits word alignment into separate audio spans.
+	speechGapSeconds = 1.5
+	// speechPadSeconds adds breathing room around each speech span without
+	// overlapping a neighbour.
+	speechPadSeconds = 0.2
+)
 
 // cancelSpeechResegment stops a running recognition and forgets its result.
 func (a *app) cancelSpeechResegment() {
@@ -117,35 +127,92 @@ func (a *app) episodeWords(ctx context.Context, store *library.Store, ep study.E
 		return nil, err
 	}
 	engine.Words = true
-	total := transcribe.Duration(ctx, engine.FFmpeg, ep.MediaPath)
+	spans := study.SpeechSpans(ep.Segments, speechGapSeconds, speechPadSeconds)
 	var words []study.TimedWord
-	for from := 0.; ; {
-		position := from
-		progress := func(stage string, percent int) {
-			if percent < 0 || total <= 0 {
-				report(stage + "…")
-				return
+	if len(spans) > 0 {
+		var totalDur float64
+		for _, sp := range spans {
+			totalDur += sp.End - sp.Start
+		}
+		var doneDur float64
+		for _, sp := range spans {
+			spanLen := sp.End - sp.Start
+			if spanLen <= 0 {
+				continue
 			}
-			overall := int(min(position+laterPieceSeconds*float64(percent)/100, total) / total * 100)
-			report(fmt.Sprintf("%s %d%%（整集）", stage, overall))
+			for from := sp.Start; from < sp.End-0.05; {
+				remaining := sp.End - from
+				window := min(remaining, laterPieceSeconds)
+				exact := remaining <= laterPieceSeconds
+				progressBase := doneDur + (from - sp.Start)
+				progress := func(stage string, percent int) {
+					if percent < 0 || totalDur <= 0 {
+						report(stage + "…")
+						return
+					}
+					overall := int(min(progressBase+window*float64(percent)/100, totalDur) / totalDur * 100)
+					report(fmt.Sprintf("%s %d%%（整集）", stage, overall))
+				}
+				var (
+					srt  []byte
+					next float64
+					done bool
+					err  error
+				)
+				if exact {
+					srt, next, done, err = engine.StepExact(ctx, ep.MediaPath, from, window, progress)
+				} else {
+					srt, next, done, err = engine.Step(ctx, ep.MediaPath, from, window, progress)
+				}
+				if err != nil {
+					return nil, err
+				}
+				if len(srt) > 0 {
+					cues, err := study.ParseChunk(srt, "words", 0)
+					if err != nil {
+						return nil, err
+					}
+					for _, cue := range cues {
+						words = append(words, study.TimedWord{Text: strings.TrimSpace(cue.Text), Start: cue.Start, End: cue.End})
+					}
+				}
+				if exact || done {
+					break
+				}
+				from = max(next, from+1)
+			}
+			doneDur += spanLen
 		}
-		srt, next, done, err := engine.Step(ctx, ep.MediaPath, from, laterPieceSeconds, progress)
-		if err != nil {
-			return nil, err
-		}
-		if len(srt) > 0 {
-			cues, err := study.ParseChunk(srt, "words", 0)
+	} else {
+		total := transcribe.Duration(ctx, engine.FFmpeg, ep.MediaPath)
+		for from := 0.; ; {
+			position := from
+			progress := func(stage string, percent int) {
+				if percent < 0 || total <= 0 {
+					report(stage + "…")
+					return
+				}
+				overall := int(min(position+laterPieceSeconds*float64(percent)/100, total) / total * 100)
+				report(fmt.Sprintf("%s %d%%（整集）", stage, overall))
+			}
+			srt, next, done, err := engine.Step(ctx, ep.MediaPath, from, laterPieceSeconds, progress)
 			if err != nil {
 				return nil, err
 			}
-			for _, cue := range cues {
-				words = append(words, study.TimedWord{Text: strings.TrimSpace(cue.Text), Start: cue.Start, End: cue.End})
+			if len(srt) > 0 {
+				cues, err := study.ParseChunk(srt, "words", 0)
+				if err != nil {
+					return nil, err
+				}
+				for _, cue := range cues {
+					words = append(words, study.TimedWord{Text: strings.TrimSpace(cue.Text), Start: cue.Start, End: cue.End})
+				}
 			}
+			if done {
+				break
+			}
+			from = max(next, from+1)
 		}
-		if done {
-			break
-		}
-		from = max(next, from+1)
 	}
 	if len(words) == 0 {
 		return nil, errors.New("没有识别出语音内容")

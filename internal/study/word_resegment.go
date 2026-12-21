@@ -9,6 +9,60 @@ import (
 	"unicode/utf8"
 )
 
+// TimeSpan is a contiguous [Start, End] stretch of media in seconds.
+type TimeSpan struct {
+	Start, End float64
+}
+
+// SpeechSpans groups subtitle segments into contiguous stretches, breaking
+// whenever the gap between neighbouring segments is at least gapThreshold
+// seconds (so long music breaks or silent intros are skipped). Each span is
+// padded on both sides by up to pad seconds without going negative or
+// overlapping a neighbour.
+func SpeechSpans(segments []Segment, gapThreshold, pad float64) []TimeSpan {
+	if gapThreshold < 0 {
+		gapThreshold = 0
+	}
+	if pad < 0 {
+		pad = 0
+	}
+	var raw []TimeSpan
+	for _, s := range segments {
+		if s.End <= s.Start {
+			continue
+		}
+		raw = append(raw, TimeSpan{Start: s.Start, End: s.End})
+	}
+	if len(raw) == 0 {
+		return nil
+	}
+	sort.SliceStable(raw, func(i, j int) bool { return raw[i].Start < raw[j].Start })
+	var merged []TimeSpan
+	for _, r := range raw {
+		if len(merged) == 0 || r.Start-merged[len(merged)-1].End >= gapThreshold {
+			merged = append(merged, r)
+		} else if r.End > merged[len(merged)-1].End {
+			merged[len(merged)-1].End = r.End
+		}
+	}
+	out := make([]TimeSpan, len(merged))
+	for i, sp := range merged {
+		leftPad := min(pad, sp.Start)
+		rightPad := pad
+		if i > 0 {
+			leftPad = min(leftPad, (sp.Start-merged[i-1].End)/2)
+		}
+		if i+1 < len(merged) {
+			rightPad = min(rightPad, (merged[i+1].Start-sp.End)/2)
+		}
+		out[i] = TimeSpan{
+			Start: max(0, sp.Start-leftPad),
+			End:   sp.End + max(0, rightPad),
+		}
+	}
+	return out
+}
+
 // ErrWordAlignment means the recognised words matched too little of the
 // transcript to be trusted as a timing reference.
 var ErrWordAlignment = errors.New("语音识别结果与字幕对不上，无法据此断句")

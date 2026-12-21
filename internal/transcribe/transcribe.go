@@ -155,6 +155,17 @@ const truncatedMargin = 1.0
 // Pieces are independent of each other, which lets recognition stop after any
 // of them and carry on later from the place it reached.
 func (e Engine) Step(ctx context.Context, media string, from, window float64, progress func(stage string, percent int)) (srt []byte, next float64, done bool, err error) {
+	return e.step(ctx, media, from, window, true, progress)
+}
+
+// StepExact recognises [from, from+window] of media and returns every cue
+// without trimming the trailing cue at the window boundary. It is used when
+// aligning known subtitle spans separated by music or silence.
+func (e Engine) StepExact(ctx context.Context, media string, from, window float64, progress func(stage string, percent int)) (srt []byte, next float64, done bool, err error) {
+	return e.step(ctx, media, from, window, false, progress)
+}
+
+func (e Engine) step(ctx context.Context, media string, from, window float64, trimTail bool, progress func(stage string, percent int)) (srt []byte, next float64, done bool, err error) {
 	dir, err := os.MkdirTemp("", "earloop-asr-")
 	if err != nil {
 		return nil, 0, false, err
@@ -206,7 +217,7 @@ func (e Engine) Step(ctx context.Context, media string, from, window float64, pr
 		return nil, 0, false, err
 	}
 	cues := normalizeCues(shiftCues(parseCues(raw), from))
-	if done {
+	if done || !trimTail {
 		return renderCues(cues), from + length, true, nil
 	}
 	end := from + length

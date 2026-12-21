@@ -124,6 +124,18 @@ func TestStepLeavesTheCutOffSentenceForTheNextPiece(t *testing.T) {
 	}
 }
 
+func TestStepExactKeepsTrailingCueAtWindowEnd(t *testing.T) {
+	t.Setenv("WAV_SECONDS", "60")
+	e := Engine{FFmpeg: script(t, fakeFFmpeg), CrispASR: script(t, fakeCrispWindow), Model: "m.bin"}
+	srt, next, done, err := e.StepExact(context.Background(), "in.mp3", 100, 60, func(string, int) {})
+	if err != nil || !done || next != 160 {
+		t.Fatalf("StepExact: next %v, done %v, err %v", next, done, err)
+	}
+	if !strings.Contains(string(srt), "C cut") {
+		t.Fatalf("StepExact dropped trailing cue: %q", srt)
+	}
+}
+
 func TestStepPastTheEndOfTheMediaIsDone(t *testing.T) {
 	t.Setenv("WAV_SECONDS", "0")
 	e := Engine{FFmpeg: script(t, fakeFFmpeg), CrispASR: script(t, "exit 9\n"), Model: "m.bin"}

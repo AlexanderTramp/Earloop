@@ -3,8 +3,10 @@ package desktop
 import (
 	"fmt"
 	"math"
+	"strings"
 	"time"
 
+	"earloop/internal/library"
 	"earloop/internal/study"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -58,6 +60,9 @@ type phraseLoopState struct {
 
 	rewindHint      string
 	rewindHintUntil time.Time
+
+	savedKey string
+	saved    bool
 }
 
 type phraseHandles struct {
@@ -405,6 +410,72 @@ func phraseSelectionColors() (bg, fg ui.Color) {
 	return withAlpha(grammarSubject, 0.16), grammarSubject
 }
 
+// phraseLoopSpanText returns the original text substring covering the inclusive
+// word indices [from..to] of seg.
+func phraseLoopSpanText(seg study.Segment, from, to int) string {
+	spans := study.SpokenWordSpans(seg.Text)
+	if len(spans) == 0 {
+		return ""
+	}
+	if from > to {
+		from, to = to, from
+	}
+	if from < 0 || to >= len(spans) {
+		return ""
+	}
+	return strings.TrimSpace(seg.Text[spans[from][0]:spans[to][1]])
+}
+
+func (a *app) phraseLoopSaved(epID, text string) bool {
+	if a.store == nil || epID == "" || text == "" {
+		return false
+	}
+	key := epID + "|" + text
+	if a.phrase.savedKey == key {
+		return a.phrase.saved
+	}
+	picks, err := a.store.Picks(epID)
+	saved := false
+	if err == nil {
+		for _, p := range picks {
+			if p.Kind == "expressions" && p.Text == text {
+				saved = true
+				break
+			}
+		}
+	}
+	a.phrase.savedKey, a.phrase.saved = key, saved
+	return saved
+}
+
+func (a *app) togglePhraseExpression(seg study.Segment, text string) {
+	item := a.item()
+	if item == nil || a.store == nil || text == "" {
+		return
+	}
+	ep := item.Episode
+	saved := a.phraseLoopSaved(ep.ID, text)
+	source := seg
+	source.SourceCues = nil
+	pick := library.Pick{
+		EpisodeID: ep.ID,
+		Kind:      "expressions",
+		Text:      text,
+		SegmentID: seg.ID,
+		Source:    &source,
+	}
+	if err := a.store.SetPick(pick, !saved); err != nil {
+		a.reportError("收藏未保存：" + err.Error())
+		return
+	}
+	a.phrase.savedKey, a.phrase.saved = ep.ID+"|"+text, !saved
+	if a.overview.key == overviewKey(ep) {
+		if picks, err := a.store.Picks(ep.ID); err == nil {
+			a.overview.picks = picks
+		}
+	}
+}
+
 // phraseLoopBar renders the compact floating control pill when a word-level
 // phrase loop is active on the current caption, or a brief quiet rewind hint
 // right after pressing Z.
@@ -429,6 +500,16 @@ func (a *app) phraseLoopBar(c *ui.Context, seg study.Segment) {
 	bg, fg := phraseSelectionColors()
 	slowRate := tempSlowRateFor(item.Session.Rate)
 	slowLabel := fmt.Sprintf("%g× 慢听", slowRate)
+	var phraseText string
+	var canSave bool
+	var isSaved bool
+	if a.phrase.toWord > a.phrase.fromWord {
+		phraseText = phraseLoopSpanText(seg, a.phrase.fromWord, a.phrase.toWord)
+		if phraseText != "" && a.store != nil {
+			canSave = true
+			isSaved = a.phraseLoopSaved(item.Episode.ID, phraseText)
+		}
+	}
 	ui.Row(c.Key("phrase-loop-bar")).AlignItems(ui.Center).Gap(space1).Padding(space1/2, space2).Radius(14).Background(bg).TextColor(fg).Transition(practiceSwap).Children(func() {
 		icon(c, "repeat-one", 14)
 		ui.Text(c, "局部循环").FontSize(fontSmall).FontWeight(500).TextColor(fg)
@@ -447,6 +528,27 @@ func (a *app) phraseLoopBar(c *ui.Context, seg study.Segment) {
 		})
 		if slowBtn.Clicked() {
 			a.togglePhraseSlow()
+		}
+		if canSave {
+			label, iconName, tip := "收藏为表达", "bookmark", "收藏为表达"
+			if isSaved {
+				label, iconName, tip = "取消收藏表达", "bookmark-on", "取消收藏表达"
+			}
+			saveBtn := ui.ButtonBase(c.Key("phrase-loop-save")).Label(label).Tooltip(tip).Size(24, 24).Radius(12).AlignItems(ui.Center).Justify(ui.Center).Transition(colorTransition)
+			if isSaved {
+				saveBtn.Background(fg).TextColor(onAccent)
+			} else {
+				saveBtn.TextColor(fg)
+				if saveBtn.Hovered() {
+					saveBtn.Background(withAlpha(fg, 0.12))
+				}
+			}
+			saveBtn.Children(func() {
+				icon(c, iconName, 13)
+			})
+			if saveBtn.Clicked() {
+				a.togglePhraseExpression(seg, phraseText)
+			}
 		}
 		closeBtn := ui.ButtonBase(c.Key("phrase-loop-close")).Label("退出局部循环").Tooltip("退出局部循环 · Esc").Size(24, 24).Radius(12).TextColor(fg).AlignItems(ui.Center).Justify(ui.Center).Transition(colorTransition)
 		if closeBtn.Hovered() {

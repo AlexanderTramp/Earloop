@@ -275,3 +275,53 @@ func TestOptionClickCaptionWordSeeksDirectly(t *testing.T) {
 		t.Fatal("Option+Click should start playing")
 	}
 }
+
+func TestPhraseLoopSavesAndRemovesExpression(t *testing.T) {
+	a := phraseTestApp(t)
+	tt := newTester(a, 1340, 900)
+	tt.Frame()
+
+	seg := a.segment()
+	if got := phraseLoopSpanText(seg, 8, 9); got != "saying about" {
+		t.Fatalf("phraseLoopSpanText = %q, want %q", got, "saying about")
+	}
+
+	// Select two words ("saying about") -> bookmark button appears.
+	a.phrase.active = true
+	a.phrase.segmentID = seg.ID
+	a.phrase.fromWord, a.phrase.toWord = 8, 9
+	a.phrase.start, a.phrase.end = 12.76, 14.26
+	tt.Frame()
+
+	if err := tt.Click("收藏为表达"); err != nil {
+		t.Fatalf("save button missing or failed: %v", err)
+	}
+	tt.Frame()
+	picks, err := a.store.Picks(a.item().Episode.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(picks) != 1 || picks[0].Kind != "expressions" || picks[0].Text != "saying about" || picks[0].SegmentID != seg.ID {
+		t.Fatalf("picks after save = %+v", picks)
+	}
+
+	// Clicking again removes it from the expression collection.
+	if err := tt.Click("取消收藏表达"); err != nil {
+		t.Fatalf("unsave button missing or failed: %v", err)
+	}
+	tt.Frame()
+	picks, err = a.store.Picks(a.item().Episode.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(picks) != 0 {
+		t.Fatalf("picks after unsave = %+v, want empty", picks)
+	}
+
+	// Single-word selection should not offer "收藏为表达".
+	a.phrase.fromWord, a.phrase.toWord = 8, 8
+	tt.Frame()
+	if err := tt.Click("收藏为表达"); err == nil {
+		t.Fatal("single-word phrase loop should not show expression bookmark button")
+	}
+}

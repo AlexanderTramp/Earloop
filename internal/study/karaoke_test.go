@@ -171,3 +171,35 @@ func TestAlignWordsOntoSegmentsSkipsDriftedAndCollapsedSegments(t *testing.T) {
 		t.Fatalf("drifted segment 1 should be left empty, got %+v", official[1].Words)
 	}
 }
+
+func TestSpeechSpansSplitsAcrossMusicGapAndPadsSafely(t *testing.T) {
+	segs := []Segment{
+		{Start: 0.08, End: 1.10, Text: "Hi Georgie."},
+		{Start: 1.10, End: 2.54, Text: "Hi Neil."},
+		{Start: 29.68, End: 39.62, Text: "Before music."},
+		{Start: 45.68, End: 48.64, Text: "After music."},
+		{Start: 48.64, End: 51.68, Text: "Follow up."},
+	}
+	spans := SpeechSpans(segs, 1.5, 0.2)
+	if len(spans) != 3 {
+		t.Fatalf("got %d spans %+v, want 3", len(spans), spans)
+	}
+	if spans[0].Start != 0 || spans[0].End < 2.73 || spans[0].End > 2.75 {
+		t.Fatalf("span[0] = %+v, want [0, ~2.74]", spans[0])
+	}
+	if spans[1].Start < 29.47 || spans[1].Start > 29.49 || spans[1].End < 39.81 || spans[1].End > 39.83 {
+		t.Fatalf("span[1] = %+v, want [~29.48, ~39.82]", spans[1])
+	}
+	if spans[2].Start < 45.47 || spans[2].Start > 45.49 || spans[2].End < 51.87 || spans[2].End > 51.89 {
+		t.Fatalf("span[2] = %+v, want [~45.48, ~51.88]", spans[2])
+	}
+	// Small gap between two segments should pad only up to the midpoint.
+	tight := []Segment{
+		{Start: 10.0, End: 12.0, Text: "One."},
+		{Start: 13.6, End: 15.0, Text: "Two."},
+	}
+	ts := SpeechSpans(tight, 1.5, 1.0)
+	if len(ts) != 2 || ts[0].End > ts[1].Start {
+		t.Fatalf("padded spans overlapped: %+v", ts)
+	}
+}
