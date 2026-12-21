@@ -1,5 +1,11 @@
 # Earloop 更新日志
 
+## v1.1.43
+
+- 统一字幕断句核心规则：将句末标点、缩写、有限小句、从句开头、简短回复及长度/停顿默认值收敛至 `internal/study/sentence_rules.go`，供字幕分组、练习单元派生与词级重断句共同复用。
+- 自动检测字幕标点质量：新增 `study.HasReliablePunctuation`，不再仅针对 BBC 官方字幕按整句合并；任何带可靠标点的英文字幕均可自动走整句合并路径。
+- 统一桌面端瞬态提示计时：将句内回退提示（`phrase_loop.go`）、通知浮层（`toast.go`）与建议卡片（`suggestion.go`）的过期控制统一改为 MyGo 渲染时钟（`c.Now()` + `c.After()`），避免慢帧或高负载下提示提前消失，并在 `AGENTS.md` 中沉淀该规范。
+
 ## v1.1.42
 
 - 优化官方字幕的后台词级对齐：新增 `study.SpeechSpans` 与 `transcribe.Engine.StepExact`，按无字幕空隙切分连续语音区间，跳过片头/插曲音乐与长静音后再做词级对齐，并升级词级缓存键（`v2`）。
