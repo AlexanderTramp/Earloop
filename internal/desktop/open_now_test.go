@@ -62,14 +62,37 @@ func TestCancellingTheWaitedDownloadEndsTheOpening(t *testing.T) {
 	a := studyApp(t)
 	job := downloadJob("one")
 	a.jobs = []*importJob{job}
+	a.studyFrom = pageDiscover
+	a.page = pageStudy
 	a.opening = &opening{show: job.show, item: job.item, page: pageStudy}
 	a.cancelJob(job)
 	if a.opening != nil || !job.cancelling {
 		t.Fatalf("opening = %v", a.opening)
 	}
+	if a.page != pageDiscover {
+		t.Fatalf("cancelling the opening page should return to studyFrom (%v), got %v", pageDiscover, a.page)
+	}
 	a.finishJob(job, outcome{}, errors.New("late"))
 	if a.err != "" || len(a.failures) != 0 {
 		t.Fatalf("a cancelled download leaves no failure: %q %+v", a.err, a.failures)
+	}
+}
+
+func TestCancellingOpeningPageButtonReturnsToSource(t *testing.T) {
+	a, show, item := episodeApp(t)
+	a.items = nil
+	job := &importJob{show: show, item: item, running: true, status: "正在下载音频 3.0 / 9.0 MB", fraction: .33, known: true, cancel: func() {}, open: true}
+	a.jobs = []*importJob{job}
+	a.studyFrom = pageDiscover
+	a.page = pageStudy
+	a.opening = &opening{show: show, item: item, page: pageStudy}
+	tt := newTester(a, 1280, 800)
+	studyClick(t, tt, "取消")
+	if a.opening != nil || a.page != pageDiscover {
+		t.Fatalf("cancel button should leave opening page to studyFrom (%v): page=%v opening=%v", pageDiscover, a.page, a.opening)
+	}
+	if tt.HasText("从一份真实的英语开始") {
+		t.Fatal("cancelling should not fall through to the empty study state")
 	}
 }
 

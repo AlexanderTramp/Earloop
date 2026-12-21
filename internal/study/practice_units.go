@@ -3,8 +3,6 @@ package study
 import (
 	"math"
 	"strings"
-	"unicode"
-	"unicode/utf8"
 )
 
 // PracticeUnit is a derived prompt and its inclusive indices in Episode.Segments.
@@ -54,7 +52,7 @@ func PracticeUnits(source []Segment) []PracticeUnit {
 		for last < ending {
 			next := source[last+1]
 			count := subtitleWordCount(next.Text)
-			if !reliable && (next.End-source[first].Start > 12 || words+count > 40) {
+			if !reliable && (next.End-source[first].Start > defaultMaxUnitSeconds || words+count > defaultMaxUnitWords) {
 				break
 			}
 			words += count
@@ -75,7 +73,7 @@ func practiceAdjacent(source []Segment, i int) bool {
 	return a.End > a.Start && b.End > b.Start &&
 		!math.IsNaN(a.Start) && !math.IsNaN(a.End) && !math.IsNaN(b.Start) && !math.IsNaN(b.End) &&
 		!math.IsInf(a.Start, 0) && !math.IsInf(a.End, 0) && !math.IsInf(b.Start, 0) && !math.IsInf(b.End, 0) &&
-		gap >= 0 && gap <= 0.45 &&
+		gap >= 0 && gap <= defaultTightGapSeconds &&
 		(i+2 >= len(source) || source[i+2].Start >= b.End) &&
 		a.Speaker == b.Speaker && !strings.ContainsAny(a.Speaker, "\r\n")
 }
@@ -100,87 +98,20 @@ func practiceTextContinues(left, right Segment, dependent, english bool) bool {
 	return true
 }
 
-// Recognize an overt finite predicate after a short noun subject as well as a
-// pronoun. A relative/object clause inside that noun phrase is not an independent
-// reply, so relative markers and intervening pronouns stop this narrow scan.
 func practiceFiniteClause(text string) bool {
-	if subtitleFiniteClause(text) {
-		return true
-	}
-	n := 0
-	for word := range strings.FieldsSeq(text) {
-		word = strings.Trim(word, `"'“”‘’(),.!?;:`)
-		if n == 0 {
-			if !subtitleOneOf(word, "the", "a", "an", "this", "that", "these", "those", "my", "your", "our", "their", "his", "her") {
-				return false
-			}
-		} else {
-			if subtitleOneOf(word, "I", "you", "he", "she", "it", "we", "they", "who", "whom", "which", "that", "whose") {
-				return false
-			}
-			if subtitleOneOf(word, "am", "is", "are", "was", "were", "has", "have", "had", "can", "could", "will", "would", "should", "may", "might", "must",
-				"starts", "started", "begins", "began", "ends", "ended", "came", "went", "happens", "happened") {
-				return true
-			}
-		}
-		n++
-		if n == 5 {
-			break
-		}
-	}
-	return false
+	return hasFiniteClause(text, true)
 }
 
 func practiceDependent(text string) bool {
-	return subtitleOneOf(subtitleFirstWord(text), "if", "when", "although", "because", "while", "unless", "until", "before", "after", "since", "whether", "once")
+	return isDependentOpener(text)
 }
 
 func practiceReply(text string) bool {
-	words := strings.Fields(strings.Trim(text, `"'“”‘’(),.!?`))
-	if len(words) == 1 {
-		return subtitleOneOf(words[0], "yes", "no", "yeah", "yep", "nope", "okay", "ok", "sure", "thanks", "hello", "hi", "bye", "goodbye", "sorry", "right", "exactly", "absolutely", "certainly", "indeed")
-	}
-	if len(words) == 2 {
-		return strings.EqualFold(words[0], "thank") && strings.EqualFold(words[1], "you") ||
-			strings.EqualFold(words[0], "of") && strings.EqualFold(words[1], "course") ||
-			subtitleOneOf(words[0], "I", "you", "he", "she", "it", "we", "they") &&
-				subtitleOneOf(words[1], "can", "could", "will", "would", "should", "may", "might", "must", "cannot", "can't", "won't", "wouldn't", "couldn't")
-	}
-	return false
+	return isShortReply(text)
 }
 
-// A period in a title, initialism or decimal is not automatically an ending.
-// Ambiguous abbreviations only continue into a lowercase/numeric continuation;
-// independent finite clause is handled separately by practiceTextContinues.
 func practiceSentenceEnd(text, next string) bool {
-	text = strings.TrimRight(strings.TrimSpace(text), `"'”’)]}`)
-	if text == "" {
-		return false
-	}
-	if strings.HasSuffix(text, "…") || strings.HasSuffix(text, "..") || strings.HasSuffix(text, "!") || strings.HasSuffix(text, "?") || strings.HasSuffix(text, "。") || strings.HasSuffix(text, "！") || strings.HasSuffix(text, "？") {
-		return true
-	}
-	if !strings.HasSuffix(text, ".") {
-		return false
-	}
-	last := subtitleLastWord(text)
-	if subtitleOneOf(last, "Mr.", "Mrs.", "Ms.", "Dr.", "Prof.", "St.", "Sr.", "Jr.") {
-		return false
-	}
-	abbreviation := subtitleOneOf(last, "e.g.", "i.e.", "etc.", "vs.", "approx.", "a.m.", "p.m.")
-	initialism := true
-	for i, r := range last {
-		if i%2 == 0 && !unicode.IsUpper(r) || i%2 == 1 && r != '.' {
-			initialism = false
-			break
-		}
-	}
-	if abbreviation || initialism {
-		r, _ := utf8.DecodeRuneInString(strings.TrimLeft(next, `"'“‘(`))
-		return next == "" || !unicode.IsLower(r) && !unicode.IsDigit(r) &&
-			!(initialism && subtitleWordCount(text) <= 3)
-	}
-	return true
+	return isSentenceEnd(text, sentenceEndOptions{ellipsisEnds: true, next: next})
 }
 
 func practiceUnit(source []Segment, first, last int) PracticeUnit {

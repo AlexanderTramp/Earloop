@@ -76,21 +76,15 @@ const (
 	minAlignedShare = 0.5
 	// pauseBreakSeconds is a silence long enough to end a sentence even when
 	// no punctuation marks it.
-	pauseBreakSeconds = 1.0
+	pauseBreakSeconds = defaultSentenceGapSeconds
 	// maxSentenceWords bounds a sentence; longer ones are cut at their
 	// longest pause.
-	maxSentenceWords = 36
+	maxSentenceWords = defaultMaxWordSentenceWords
 	// minPartWords is the fewest words a bounded cut may leave on a side.
-	minPartWords = 6
+	minPartWords = defaultMinWordPartWords
 	// minSentenceSeconds keeps a rebuilt sentence playable.
 	minSentenceSeconds = 0.1
 )
-
-// abbreviations end in a period without ending a sentence.
-var abbreviations = map[string]bool{
-	"mr.": true, "mrs.": true, "ms.": true, "dr.": true, "st.": true, "vs.": true,
-	"prof.": true, "sr.": true, "jr.": true, "etc.": true, "u.s.": true, "e.g.": true, "i.e.": true,
-}
 
 // wordToken is one whitespace-separated word of the transcript with the time
 // it was said at.
@@ -218,34 +212,10 @@ func normalizeWord(word string) string {
 	return b.String()
 }
 
-// endsSentence reports whether a word closes a sentence: it ends in . ? or !,
-// ignoring closing quotes and brackets, and is neither an abbreviation, an
-// initial nor an ellipsis.
+// endsSentence reports whether a word closes a sentence; delegated to the
+// shared rule in sentence_rules.go.
 func endsSentence(word string) bool {
-	trimmed := strings.TrimRight(word, `"'”’)]}`)
-	if trimmed == "" {
-		return false
-	}
-	last, _ := utf8.DecodeLastRuneInString(trimmed)
-	switch last {
-	case '?', '!', '？', '！':
-		return true
-	case '.', '。':
-	default:
-		return false
-	}
-	if strings.HasSuffix(trimmed, "..") || strings.HasSuffix(trimmed, "…") {
-		return false
-	}
-	lower := strings.ToLower(trimmed)
-	if abbreviations[lower] {
-		return false
-	}
-	// A single capital with a period is an initial, as in "J. K. Rowling".
-	if utf8.RuneCountInString(trimmed) == 2 && unicode.IsUpper([]rune(trimmed)[0]) {
-		return false
-	}
-	return true
+	return isWordSentenceEnd(word)
 }
 
 // alignTokens gives each transcript word the time of the recognised word it

@@ -81,9 +81,9 @@ func GroupSubtitles(segments []Segment) []Segment {
 const (
 	// maxUnitWords and maxUnitSeconds bound one merged unit; maxSentenceCues
 	// bounds how many cues are examined as one sentence.
-	maxUnitWords    = 40
-	maxUnitSeconds  = 12
-	maxSentenceCues = 12
+	maxUnitWords    = defaultMaxUnitWords
+	maxUnitSeconds  = defaultMaxUnitSeconds
+	maxSentenceCues = defaultMaxSentenceCues
 )
 
 // GroupSentences joins the cues of a carefully punctuated caption file, such
@@ -150,7 +150,7 @@ func splitSentence(cues []Segment) [][]Segment {
 
 // sentenceGapSeconds is the longest silence inside a sentence that captions
 // are allowed to cut across.
-const sentenceGapSeconds = 1.0
+const sentenceGapSeconds = defaultSentenceGapSeconds
 
 func sentenceContinuation(left, right Segment) bool {
 	if len(left.SourceCues) != 0 || len(right.SourceCues) != 0 ||
@@ -172,7 +172,7 @@ func sentenceContinuation(left, right Segment) bool {
 	case strings.HasSuffix(a, "...") || strings.HasSuffix(a, "…"):
 		// A trailing-off cue goes on only when the next one clearly does.
 		return unicode.IsLower(r)
-	case subtitleOneOf(subtitleLastWord(a), "Mr.", "Mrs.", "Ms.", "Dr.", "Prof.", "St."):
+	case subtitleOneOf(subtitleLastWord(a), sentenceTitles...):
 		return true
 	case strings.ContainsAny(a[len(a)-1:], ".!?;:。！？"):
 		return false
@@ -186,7 +186,7 @@ func sentenceContinuation(left, right Segment) bool {
 
 func subtitleContinuation(left, right Segment) bool {
 	if len(left.SourceCues) != 0 || len(right.SourceCues) != 0 ||
-		right.Start < left.End || right.Start-left.End > 0.45 ||
+		right.Start < left.End || right.Start-left.End > defaultTightGapSeconds ||
 		left.Speaker != right.Speaker || strings.ContainsAny(left.Speaker, "\r\n") ||
 		(left.Translation == "") != (right.Translation == "") {
 		return false
@@ -202,7 +202,7 @@ func subtitleContinuation(left, right Segment) bool {
 	first := subtitleFirstWord(b)
 	// Titles are the only period-ending forms we join: an acronym, an
 	// abbreviation such as "etc.", or a decimal is not a sentence decision.
-	if subtitleOneOf(last, "Mr.", "Mrs.", "Ms.", "Dr.", "Prof.", "St.") {
+	if subtitleOneOf(last, sentenceTitles...) {
 		r, _ := utf8.DecodeRuneInString(first)
 		return unicode.IsUpper(r)
 	}
@@ -242,46 +242,15 @@ func subtitleContinuation(left, right Segment) bool {
 	// Broadcasters cut one sentence into several cues at its commas. A comma
 	// followed by a word that links clauses ("but", "so", "which") shows the
 	// sentence goes on; a comma followed by a bare new clause does not.
-	if strings.HasSuffix(a, ",") && subtitleOneOf(first, subtitleClauseLinkers...) {
+	if strings.HasSuffix(a, ",") && subtitleOneOf(first, sentenceClauseLinkers...) {
 		return true
 	}
 	return false
 }
 
-// subtitleClauseLinkers are the lower-case words that open a clause tied to
-// the one before the comma.
-var subtitleClauseLinkers = []string{"and", "but", "so", "or", "yet", "because", "which", "who", "whose", "where", "while", "although", "though", "then"}
-
-// A pronoun plus an overt finite predicate is evidence of an independent
-// clause, not an infinitive or prepositional complement. This intentionally
-// recognizes only clear cases; object pronouns ("to you yesterday") still fit.
+// subtitleFiniteClause delegates to the shared pronoun finite-clause check.
 func subtitleFiniteClause(text string) bool {
-	first := true
-	for word := range strings.FieldsSeq(text) {
-		word = strings.Trim(word, `"‘’“”'(),.!?;:`)
-		if first {
-			first = false
-			if apostrophe := strings.IndexAny(word, "'’"); apostrophe >= 0 {
-				_, size := utf8.DecodeRuneInString(word[apostrophe:])
-				if subtitleOneOf(word[:apostrophe], "I", "you", "he", "she", "it", "we", "they", "this", "that") &&
-					subtitleOneOf(word[apostrophe+size:], "m", "re", "s", "ve", "ll", "d") {
-					return true
-				}
-			}
-			if !subtitleOneOf(word, "I", "you", "he", "she", "it", "we", "they", "this", "that", "someone", "everyone", "nobody") {
-				return false
-			}
-			continue
-		}
-		if subtitleOneOf(word, "already", "never", "always", "often", "really", "just", "also", "still", "probably", "certainly", "actually", "not", "now", "then") {
-			continue
-		}
-		return subtitleOneOf(word, "am", "is", "are", "was", "were", "have", "has", "had", "do", "does", "did", "can", "could", "will", "would", "shall", "should", "may", "might", "must",
-			"cannot", "can't", "won't", "don't", "doesn't", "didn't", "isn't", "aren't", "wasn't", "weren't", "haven't", "hasn't", "hadn't", "wouldn't", "couldn't", "shouldn't", "mustn't",
-			"know", "knew", "agree", "understand", "understood", "think", "thought", "want", "need", "mean", "meant", "see", "saw", "say", "says", "said", "tell", "told", "go", "goes", "went", "come", "comes", "came", "leave", "leaves", "left", "start", "starts", "begin", "begins", "began", "work", "works", "happen", "happens") ||
-			(len(word) > 4 && strings.HasSuffix(word, "ed"))
-	}
-	return false
+	return hasFiniteClause(text, false)
 }
 
 func subtitleHasDialogue(text string) bool {

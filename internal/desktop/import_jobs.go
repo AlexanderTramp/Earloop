@@ -184,10 +184,16 @@ func (a *app) finishJob(j *importJob, out outcome, err error) {
 	a.pumpJobs()
 }
 
-// clearOpening ends the wait for the episode of j.
+// clearOpening ends the wait for the episode of j, leaving the study page if
+// the learner was waiting there.
 func (a *app) clearOpening(j *importJob) {
-	if a.opening.matches(j.show, j.item) {
-		a.opening = nil
+	if !a.opening.matches(j.show, j.item) {
+		return
+	}
+	wasStudy := a.opening.page == pageStudy && a.page == pageStudy
+	a.opening = nil
+	if wasStudy {
+		a.leaveStudy()
 	}
 }
 
