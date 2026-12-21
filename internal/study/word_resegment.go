@@ -91,16 +91,33 @@ func AlignWordsOntoSegments(segments []Segment, heard []TimedWord) (filled int, 
 	}
 	interpolateTimes(tokens, segments)
 	grouped := make([][]TimedWord, len(segments))
+	spans := make([][][2]float64, len(segments))
+	matchedCount := make([]int, len(segments))
+	totalCount := make([]int, len(segments))
 	for _, tok := range tokens {
+		totalCount[tok.seg]++
+		if tok.matched {
+			matchedCount[tok.seg]++
+		}
 		start := max(segments[tok.seg].Start, min(segments[tok.seg].End, tok.start))
 		end := max(start, min(segments[tok.seg].End, tok.end))
 		grouped[tok.seg] = append(grouped[tok.seg], TimedWord{Text: tok.text, Start: start, End: end})
+		spans[tok.seg] = append(spans[tok.seg], [2]float64{start, end})
 	}
 	for i := range segments {
-		if len(segments[i].Words) == 0 && len(grouped[i]) > 0 {
-			segments[i].Words = grouped[i]
-			filled++
+		if len(segments[i].Words) != 0 || len(grouped[i]) == 0 {
+			continue
 		}
+		// Skip segments where recognition matched too few words or collapsed
+		// timestamps onto zero-duration points (e.g. drift across music).
+		if matchedCount[i] == 0 || matchedCount[i]*5 < totalCount[i]*3 {
+			continue
+		}
+		if wordTimesCollapsed(spans[i], segments[i].Start, segments[i].End) {
+			continue
+		}
+		segments[i].Words = grouped[i]
+		filled++
 	}
 	return filled, nil
 }

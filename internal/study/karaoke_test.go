@@ -97,3 +97,77 @@ func TestAlignWordsOntoSegmentsPreservesOfficialText(t *testing.T) {
 		t.Fatalf("WordSpanRange(4,7) = (%v, %v, %v), want (11.55, 12.85, true)", ws, we, exact)
 	}
 }
+
+func TestCollapsedPersistedWordsFallBackToEstimate(t *testing.T) {
+	// Reproduces an episode where Whisper drifted ahead during intro music and
+	// clamped the first 8 words onto seg.Start (45.68 -> 45.68).
+	seg := Segment{
+		ID:    "s12",
+		Start: 45.68,
+		End:   48.64,
+		Text:  "So, Neil, you said you're in the Christmas spirit.",
+		Words: []TimedWord{
+			{Text: "So,", Start: 45.68, End: 45.68},
+			{Text: "Neil,", Start: 45.68, End: 45.68},
+			{Text: "you", Start: 45.68, End: 45.68},
+			{Text: "said", Start: 45.68, End: 45.68},
+			{Text: "you're", Start: 45.68, End: 45.68},
+			{Text: "in", Start: 45.68, End: 45.68},
+			{Text: "the", Start: 45.68, End: 45.68},
+			{Text: "Christmas", Start: 45.68, End: 45.68},
+			{Text: "spirit.", Start: 45.68, End: 46.88},
+		},
+	}
+	if _, exact := AlignWordSpans(seg); exact {
+		t.Fatal("AlignWordSpans treated collapsed word timestamps as exact")
+	}
+	if got := SpokenWordIndexForSegment(seg, 45.75); got != 0 {
+		t.Fatalf("SpokenWordIndexForSegment(45.75) = %d, want 0 (So)", got)
+	}
+}
+
+func TestAlignWordsOntoSegmentsSkipsDriftedAndCollapsedSegments(t *testing.T) {
+	official := []Segment{
+		{ID: "s1", Start: 29.68, End: 35.0, Text: "But people need to remember that they can get a free worksheet."},
+		{ID: "s2", Start: 45.68, End: 48.64, Text: "So, Neil, you said you're in the Christmas spirit."},
+	}
+	// First segment matches well; second segment drifted into preceding music
+	// (39..45s) so only "spirit." falls inside the alignment window.
+	heard := []TimedWord{
+		{Text: "But", Start: 29.7, End: 29.9},
+		{Text: "people", Start: 29.9, End: 30.2},
+		{Text: "need", Start: 30.2, End: 30.4},
+		{Text: "to", Start: 30.4, End: 30.6},
+		{Text: "remember", Start: 30.6, End: 31.1},
+		{Text: "that", Start: 31.1, End: 31.3},
+		{Text: "they", Start: 31.3, End: 31.6},
+		{Text: "can", Start: 31.6, End: 31.9},
+		{Text: "get", Start: 31.9, End: 32.2},
+		{Text: "a", Start: 32.2, End: 32.3},
+		{Text: "free", Start: 32.3, End: 32.6},
+		{Text: "worksheet.", Start: 32.6, End: 33.4},
+		// Drifted segment 2 words
+		{Text: "So", Start: 38.76, End: 39.13},
+		{Text: "Neil,", Start: 39.13, End: 40.24},
+		{Text: "you", Start: 40.24, End: 40.79},
+		{Text: "said", Start: 40.79, End: 41.53},
+		{Text: "you're", Start: 41.53, End: 42.63},
+		{Text: "in", Start: 42.63, End: 43.00},
+		{Text: "the", Start: 43.00, End: 43.58},
+		{Text: "Christmas", Start: 43.58, End: 45.22},
+		{Text: "spirit.", Start: 45.22, End: 46.88},
+	}
+	filled, err := AlignWordsOntoSegments(official, heard)
+	if err != nil {
+		t.Fatalf("AlignWordsOntoSegments err = %v", err)
+	}
+	if filled != 1 {
+		t.Fatalf("filled = %d, want 1", filled)
+	}
+	if len(official[0].Words) == 0 {
+		t.Fatal("healthy segment 0 was not populated")
+	}
+	if len(official[1].Words) != 0 {
+		t.Fatalf("drifted segment 1 should be left empty, got %+v", official[1].Words)
+	}
+}

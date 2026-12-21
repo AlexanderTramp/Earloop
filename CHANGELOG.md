@@ -1,5 +1,10 @@
 # Earloop 更新日志
 
+## v1.1.41
+
+- 修复带片头音乐或静音的官方字幕视频中，逐词高亮提前漂移、开头多词被压扁成 0 时长导致直接跳到句尾的问题：`karaoke` 渲染层检测塌陷时间戳并自动回退为按句时长估算，`AlignWordsOntoSegments` 增加单句匹配率与塌陷校验。
+- 在国外推荐订阅中新增 YouTube 频道 `JEN's British English Hub`。
+
 ## v1.1.40
 
 - 在 `phraseTestApp` 中隔离 2 秒墙钟自动保存定时器，彻底杜绝 `tt.Key()` KeyUp 帧触发 `a.save()` 覆写 `Session.Position` 的 CI 竞态，完成发布。

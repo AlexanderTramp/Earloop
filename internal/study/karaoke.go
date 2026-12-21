@@ -160,7 +160,44 @@ func matchPersistedWords(seg Segment, spans [][]int) ([][2]float64, bool) {
 		}
 		i = j
 	}
+	if wordTimesCollapsed(out, seg.Start, seg.End) {
+		return nil, false
+	}
 	return out, true
+}
+
+// wordTimesCollapsed reports whether word timestamps collapsed onto zero-length
+// points (for example, when speech recognition drifted ahead of an official
+// sentence start across music or silence and got clamped to seg.Start).
+func wordTimesCollapsed(times [][2]float64, start, end float64) bool {
+	if len(times) < 2 {
+		return false
+	}
+	const minWordDur = 0.001
+	zeroCount := 0
+	leadingZero := 0
+	inLeading := true
+	for _, t := range times {
+		if t[1]-t[0] <= minWordDur {
+			zeroCount++
+			if inLeading {
+				leadingZero++
+			}
+		} else {
+			inLeading = false
+		}
+	}
+	if leadingZero >= 2 {
+		return true
+	}
+	if len(times) >= 3 && zeroCount*3 >= len(times) {
+		return true
+	}
+	covered := times[len(times)-1][1] - times[0][0]
+	if end-start > 0.5 && covered < 0.05 {
+		return true
+	}
+	return false
 }
 
 func wordIndexAt(times [][2]float64, start, end, pos float64) int {
