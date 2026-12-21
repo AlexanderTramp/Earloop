@@ -153,7 +153,7 @@ func pressFeedback(b ui.Element, pressed bool) ui.Element {
 // buttonFull is buttonWith with an icon after the label, when trailing names
 // one.
 func buttonFull(c *ui.Context, key, label, name string, style buttonStyle, spinning bool, trailing string) ui.Element {
-	b := ui.ButtonBase(c.Key(key)).Label(label).Height(heightControl).Padding(0, space3).Gap(space2).Radius(radiusControl).TextColor(ink).FontSize(fontSmall)
+	b := ui.ButtonBase(c.Key(key)).Label(label).Height(heightControl).Padding(0, space3).Gap(space2).Radius(vibrantPillRadius()).TextColor(ink).FontSize(fontSmall)
 	bg := ui.Color{}
 	switch style {
 	case primaryButton:
@@ -185,6 +185,10 @@ func buttonFull(c *ui.Context, key, label, name string, style buttonStyle, spinn
 	pressFeedback(b, b.Pressed())
 	if rainbowOn && style == primaryButton {
 		b.LinearGradient(rainbowGradient(90))
+	} else if vibrantOn && style == primaryButton {
+		applyVibrantPrimary(b, b.Hovered(), b.Pressed())
+	} else if vibrantOn && style == secondaryButton {
+		applyVibrantSecondary(b, b.Hovered(), b.Pressed())
 	}
 	b.Children(func() {
 		switch {
@@ -289,9 +293,17 @@ func inputLabel(c *ui.Context, text string) { ui.Text(c, text).FontSize(fontSmal
 // clicked this frame, or -1.
 func segmented(c *ui.Context, key string, names []string, selected int) int {
 	clicked := -1
-	ui.Row(c.Key(key)).Padding(2).Gap(2).Background(well).Radius(radiusControl + 2).Children(func() {
+	rad := radiusControl + 2
+	trackBg := well
+	if vibrantOn {
+		rad = 999
+		if !appDark {
+			trackBg = vibrantLightWell
+		}
+	}
+	ui.Row(c.Key(key)).Padding(3).Gap(2).Background(trackBg).Radius(rad).Children(func() {
 		for i, name := range names {
-			b := ui.ButtonBase(c.Key(fmt.Sprintf("%s-%d", key, i))).Label(name).Height(heightControl-4).Padding(0, space3).Radius(radiusControl).TextColor(muted)
+			b := ui.ButtonBase(c.Key(fmt.Sprintf("%s-%d", key, i))).Label(name).Height(heightControl - 4).Padding(0, space3).Radius(vibrantPillRadius()).TextColor(muted)
 			if i == selected {
 				segmentOn(b, canvas)
 			} else if b.Hovered() {
@@ -312,6 +324,9 @@ func segmented(c *ui.Context, key string, names []string, selected int) int {
 func selectedStyle(b ui.Element) ui.Element {
 	b.Current(ui.CurrentPage)
 	if branded {
+		if vibrantOn {
+			return b.Background(accentSoft).Radius(999)
+		}
 		return b.Background(accentSoft)
 	}
 	return b.Background(surface)
@@ -321,6 +336,9 @@ func selectedStyle(b ui.Element) ui.Element {
 // in a colour theme, else the tint (white, or a rainbow colour).
 func segmentOn(b ui.Element, tint ui.Color) ui.Element {
 	if branded {
+		if vibrantOn {
+			return b.LinearGradient(vibrantPrimaryGrad(90)).TextColor(onAccent)
+		}
 		return b.Background(accent).BorderColor(accent).TextColor(onAccent)
 	}
 	return b.Background(tint).TextColor(ink)

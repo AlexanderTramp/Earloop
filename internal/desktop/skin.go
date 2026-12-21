@@ -171,6 +171,8 @@ func (a *app) applySkin(systemDark bool) {
 	dark := a.darkAppearance(systemDark)
 	a.dark, a.systemDark = dark, systemDark
 	rainbowOn = a.rainbowActive()
+	vibrantOn = !rainbowOn
+	vibrantDefaultTheme = a.themeID() == themeDefault
 	s := themeSkin(a.themeID(), dark)
 	if rainbowOn {
 		s = rainbowSubtitleSkins.light
@@ -289,7 +291,7 @@ func selectionEdge(c *ui.Context, vertical bool) {
 
 // appearanceSetting picks between following the system and a fixed appearance.
 func (a *app) appearanceSetting(c *ui.Context) {
-	modes := []struct{ id, name string }{{appearanceSystem, "跟随系统"}, {appearanceLight, "浅色"}, {appearanceDark, "深色"}}
+	modes := []struct{ id, name string }{{appearanceLight, "亮色活力"}, {appearanceDark, "夜空暗色"}, {appearanceSystem, "跟随系统"}}
 	names := make([]string, len(modes))
 	selected := 0
 	for i, mode := range modes {
@@ -328,24 +330,39 @@ func (a *app) themeChip(c *ui.Context, theme themeChoice) {
 		s = theme.dark
 	}
 	chosen := a.themeID() == theme.id
-	chip := ui.ButtonBase(c.Key("theme-" + theme.id)).Label(theme.name).Width((formContentWidth - 2*space3) / 3).Height(98).Radius(radiusCard).TextColor(ink).Transition(colorTransition)
+	chipRad := radiusCard
+	swatchRad := space1
+	if vibrantOn {
+		chipRad = 20
+		swatchRad = 10
+	}
+	chip := ui.ButtonBase(c.Key("theme-" + theme.id)).Label(theme.name).Width((formContentWidth - 2*space3) / 3).Height(108).Radius(chipRad).TextColor(ink).Transition(colorTransition)
 	softCard(chip)
 	if chosen {
 		chip.Border(2, accent)
+		if vibrantOn {
+			chip.Shadow(0, 8, 22, 0, withAlpha(accent, .18))
+		}
 	} else if chip.Hovered() {
 		chip.Background(well)
 	}
 	chip.Children(func() {
-		ui.Column(c).FillWidth().FillHeight().Center().Gap(10).Children(func() {
-			ui.Row(c).Width(186).Height(26).Radius(space1).Clip().Children(func() {
+		ui.Column(c).FillWidth().FillHeight().Center().Gap(10).Padding(0, 12).Children(func() {
+			ui.Row(c).FillWidth().Height(28).Radius(swatchRad).Clip().Border(1, withAlpha(ink, .08)).Children(func() {
 				for _, color := range []ui.Color{s.canvas, s.ink, s.accent} {
 					ui.Box(c).Grow(1).FillHeight().Background(color)
 				}
 			})
 			ui.Row(c).AlignItems(ui.Center).Gap(space2).Children(func() {
-				ui.Text(c, theme.name).FontSize(fontBody).SingleLine()
+				ui.Text(c, theme.name).FontSize(fontBody).Bold().SingleLine()
 				if chosen {
-					ui.Icon(c, icons["check"]).Size(16, 16).TextColor(accentText())
+					if vibrantOn {
+						ui.Row(c).Padding(2, 8).Radius(999).Background(accentSoft).Children(func() {
+							ui.Text(c, "使用中").FontSize(10).Bold().TextColor(accentText()).SingleLine()
+						})
+					} else {
+						ui.Icon(c, icons["check"]).Size(16, 16).TextColor(accentText())
+					}
 				}
 			})
 		})

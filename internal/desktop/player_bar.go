@@ -48,17 +48,36 @@ func (a *app) playerBar(c *ui.Context) {
 		loaded = a.player
 	}
 	width, _ := c.Size()
-	ui.Row(c.Key("player-bar")).Transition(playerBarSwap).FillWidth().Height(playerBarHeight).Shrink(0).Padding(0, space5).AlignItems(ui.Center).Background(surface).BorderWidth(1, 0, 0, 0).BorderColor(line).Children(func() {
-		// Reserve the same transport position for short and long titles.
-		ui.Box(c).Width(width/2-space5-14).Padding(0, space4, 0, 0).Children(func() {
-			a.barEpisode(c, i, item, loaded, percent(done, total))
+	renderBar := func() {
+		bar := ui.Row(c.Key("player-bar")).Transition(playerBarSwap).FillWidth().Height(playerBarHeight).Shrink(0).Padding(0, space5).AlignItems(ui.Center).Background(surface)
+		if vibrantOn {
+			bar.Radius(22).Border(1, vibrantBorder()).Shadow(0, 10, 28, 0, withAlpha(ui.Hex("#4C1D95"), .08))
+		} else {
+			bar.BorderWidth(1, 0, 0, 0).BorderColor(line)
+		}
+		bar.Children(func() {
+			// Reserve the same transport position for short and long titles.
+			ui.Box(c).Width(width/2-space5*2-14).Padding(0, space4, 0, 0).Children(func() {
+				a.barEpisode(c, i, item, loaded, percent(done, total))
+			})
+			a.barTransport(c, i, item, loaded, done-1)
+			ui.Box(c).Grow(1)
+			a.playlistToggle(c)
 		})
-		a.barTransport(c, i, item, loaded, done-1)
-		ui.Box(c).Grow(1)
-		a.playlistToggle(c)
-	})
+	}
+	if vibrantOn {
+		ui.Row(c.Key("player-bar-wrap")).FillWidth().Shrink(0).Padding(0, space5, space3, space5).Children(renderBar)
+	} else {
+		renderBar()
+	}
 	if a.playlistOpen {
-		ui.Box(c).Absolute().Right(space4).Bottom(playerBarHeight + space2).Children(func() { a.playlistPanel(c, recent) })
+		bottomOff := playerBarHeight + space2
+		rightOff := space4
+		if vibrantOn {
+			bottomOff = playerBarHeight + space4 + space2
+			rightOff = space5
+		}
+		ui.Box(c).Absolute().Right(rightOff).Bottom(bottomOff).Children(func() { a.playlistPanel(c, recent) })
 	}
 }
 
@@ -96,7 +115,15 @@ func (a *app) barTransport(c *ui.Context, i int, item library.Item, loaded *play
 		if loaded != nil && loaded.Playing() {
 			label, glyph = "暂停", "pause"
 		}
-		if barControl(c, "bar-play", label, glyph, true) {
+		if vibrantOn {
+			pb := ui.ButtonBase(c.Key("bar-play")).Label(label).Tooltip(label).Size(40, 40).Radius(999).
+				LinearGradient(vibrantPrimaryGrad(135)).TextColor(ui.Hex("#FFFFFF")).
+				Shadow(0, 3, 0, 0, vibrantRoseLip)
+			pressFeedback(pb, pb.Pressed())
+			if pb.Children(func() { icon(c, glyph, 18) }).Clicked() {
+				a.playInBar(i)
+			}
+		} else if barControl(c, "bar-play", label, glyph, true) {
 			a.playInBar(i)
 		}
 		step(1, "bar-next", "下一句", "next")
@@ -196,14 +223,31 @@ func continueButton(c *ui.Context, key, label string, onClick func()) {
 }
 
 func (a *app) playlistToggle(c *ui.Context) {
-	b := ui.ButtonBase(c.Key("playlist")).Label("播放列表").Height(heightLarge).Padding(0, space3).Radius(radiusControl).TextColor(ink).Transition(colorTransition)
-	if a.playlistOpen || b.Hovered() {
+	rad := radiusControl
+	if vibrantOn {
+		rad = 999
+	}
+	b := ui.ButtonBase(c.Key("playlist")).Label("播放列表").Height(heightLarge).Padding(0, space3).Radius(rad).TextColor(ink).Transition(colorTransition)
+	if vibrantOn {
+		if a.playlistOpen {
+			b.LinearGradient(vibrantPrimaryGrad(90)).TextColor(ui.Hex("#FFFFFF"))
+		} else {
+			bg := vibrantLightWell
+			if appDark {
+				bg = withAlpha(ui.Hex("#FFFFFF"), .08)
+			}
+			if b.Hovered() {
+				bg = mix(bg, accent, .12)
+			}
+			b.Background(bg)
+		}
+	} else if a.playlistOpen || b.Hovered() {
 		b.Background(well)
 	}
 	b.Children(func() {
 		ui.Row(c).Gap(space2).AlignItems(ui.Center).Children(func() {
-			icon(c, "history", 19)
-			ui.Text(c, "播放列表").FontSize(fontBody).SingleLine()
+			icon(c, "history", 18)
+			ui.Text(c, "播放列表").FontSize(fontBody).Bold().SingleLine()
 		})
 	})
 	if b.Clicked() {
@@ -214,6 +258,31 @@ func (a *app) playlistToggle(c *ui.Context) {
 // playlistPanel lists the episodes studied recently, newest first. Picking
 // one continues its study.
 func (a *app) playlistPanel(c *ui.Context, recent []int) {
+	if vibrantOn {
+		ui.Column(c.Key("playlist")).Width(410).Background(surface).Border(1.5, vibrantBorder()).Radius(24).
+			Shadow(0, 18, 44, 0, withAlpha(ui.Hex("#4C1D95"), .16)).Clip().Children(func() {
+			ui.Row(c).FillWidth().Padding(16, 20).Gap(space2).AlignItems(ui.Center).
+				BorderWidth(0, 0, 1, 0).BorderColor(vibrantBorder()).Children(func() {
+				ui.Text(c, "播放列表").FontSize(17).Bold().SingleLine()
+				pillBg, pillFg := vibrantLavender, vibrantViolet
+				if appDark {
+					pillBg, pillFg = withAlpha(vibrantViolet, .22), ui.Hex("#C4B5FD")
+				}
+				ui.Row(c).Padding(3, 10).Radius(999).Background(pillBg).Children(func() {
+					ui.Text(c, fmt.Sprintf("%d 个项目", len(recent))).FontSize(11).Bold().TextColor(pillFg).SingleLine()
+				})
+				ui.Box(c).Grow(1)
+			})
+			ui.Scroll(c.Key("playlist-scroll")).FillWidth().MaxHeight(380).Children(func() {
+				ui.Column(c).FillWidth().Padding(10, 12).Gap(8).Children(func() {
+					for n, i := range recent {
+						a.playlistRow(c, i, n == 0)
+					}
+				})
+			})
+		})
+		return
+	}
 	ui.Column(c.Key("playlist")).Width(playlistWidth).Background(canvas).Border(1, line).Radius(radiusCard).Shadow(0, 8, 24, 0, shadowOf(.12)).Children(func() {
 		ui.Column(c).FillWidth().Padding(space3, space4).Gap(space1).BorderWidth(0, 0, 1, 0).BorderColor(line).Children(func() {
 			title(c, "播放列表")
@@ -232,6 +301,62 @@ func (a *app) playlistPanel(c *ui.Context, recent []int) {
 func (a *app) playlistRow(c *ui.Context, i int, playing bool) {
 	item := a.items[i]
 	done, total := progressOf(item)
+	if vibrantOn {
+		rowBg := ui.Color{}
+		if playing {
+			rowBg = accentSoft
+		}
+		row := ui.Row(c.Key("playlist-row-"+item.Episode.ID)).FillWidth().Padding(10, 12).Gap(10).AlignItems(ui.Center).
+			Radius(16).Background(rowBg)
+		if playing {
+			row.Border(1.5, accent)
+		} else {
+			row.Border(1, vibrantBorder())
+		}
+		row.Children(func() {
+			ui.Box(c).Size(68, 40).Shrink(0).Radius(10).Clip().Children(func() {
+				a.thumb(c, a.episodeThumb(item.Episode), "headphones", 68, 40)
+			})
+			ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
+				ui.Text(c, item.Episode.Title).FontSize(13).Bold().LineHeight(1.3).MaxLines(2).TextAlign(ui.Start)
+				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+					pctBg, pctFg := vibrantLavender, vibrantViolet
+					if playing {
+						pctBg, pctFg = accentSoft, accentFg
+					}
+					if appDark {
+						pctBg = withAlpha(accent, .22)
+						pctFg = ui.Hex("#FFFFFF")
+					}
+					ui.Row(c).Padding(1, 7).Radius(999).Background(pctBg).Children(func() {
+						ui.Text(c, fmt.Sprintf("%d%%", percent(done, total))).FontSize(10).Bold().TextColor(pctFg).SingleLine()
+					})
+					caption(c, sourceLabel(item.Episode)).Grow(1).MinWidth(0).SingleLine()
+				})
+			})
+			a.deleteControl(c, item.Episode)
+			if a.confirmDelete != item.Episode.ID {
+				pb := ui.ButtonBase(c.Key("playlist-play-"+item.Episode.ID)).Label("学习 "+item.Episode.Title).Size(36, 36).Radius(999).Shrink(0).Transition(colorTransition)
+				if playing {
+					pb.LinearGradient(vibrantPrimaryGrad(135)).TextColor(ui.Hex("#FFFFFF")).Shadow(0, 3, 0, 0, vibrantRoseLip)
+				} else {
+					bg := vibrantLightWell
+					if appDark {
+						bg = withAlpha(ui.Hex("#FFFFFF"), .10)
+					}
+					if pb.Hovered() {
+						bg = mix(bg, accent, .16)
+					}
+					pb.Background(bg).TextColor(accentFg)
+				}
+				pressFeedback(pb, pb.Pressed())
+				if pb.Children(func() { icon(c, "play", 14) }).Clicked() {
+					a.continueStudying(i)
+				}
+			}
+		})
+		return
+	}
 	ui.Row(c.Key("playlist-row-"+item.Episode.ID)).FillWidth().Padding(space2, space3).Gap(space2).AlignItems(ui.Center).Background(rowFill(playing)).Children(func() {
 		a.thumb(c, a.episodeThumb(item.Episode), "headphones", 64, 36)
 		ui.Column(c).Grow(1).Gap(space1).Children(func() {

@@ -221,6 +221,10 @@ func (a *app) wordPanel(c *ui.Context, r *wordRound) {
 	if r.revealed {
 		done++
 	}
+	if vibrantOn {
+		a.vibrantWordReviewPage(c, r, w, ok, done)
+		return
+	}
 	a.reviewShell(c, reviewHeaderSpec{
 		heading: "生词复习", position: r.position(), done: done, total: len(r.ids),
 		backLabel: "返回", onBack: a.closeReview,
@@ -228,6 +232,190 @@ func (a *app) wordPanel(c *ui.Context, r *wordRound) {
 		a.wordMedia(c, r, w, ok, width, height)
 	}, func(width, height float32, compact bool) {
 		a.wordTask(c, r, w, ok)
+	})
+}
+
+// vibrantWordReviewPage implements Figma 01C · 03 1:1:
+// Top bar (aligned with detailPage below macOS traffic lights) with chunky
+// glossy teal-blue progress bar, centered 760px Hero Flashcard with 2px rose
+// border, context audio box, and colorful 3D tactile action buttons below.
+func (a *app) vibrantWordReviewPage(c *ui.Context, r *wordRound, w wordbook.Word, ok bool, done int) {
+	topPad := a.detailMetrics(c).topPad
+	total := max(len(r.ids), 1)
+	frac := float32(done) / float32(total)
+	idx := -1
+	if ok {
+		idx = a.itemIndex(w.EpisodeID)
+	}
+	ui.Column(c.Key("vibrant-word-review")).Grow(1).FillWidth().Padding(topPad, space5, space5, space5).Gap(28).AlignItems(ui.Center).Children(func() {
+		// Top Bar: ← 结束复习 | Chunky 14px Teal-Blue Progress Bar + N/M | Coral-Rose Status Pill
+		ui.Row(c.Key("review-header")).FillWidth().MaxWidth(1140).Height(topBarHeight).AlignItems(ui.Center).Gap(space4).Children(func() {
+			reviewBackButton(c, "review-leave", "结束复习").OnClick(a.closeReview)
+			ui.Box(c).Grow(1)
+			ui.Row(c.Key("review-progress")).Width(420).Gap(12).AlignItems(ui.Center).Children(func() {
+				trackBg := vibrantLightWell
+				if appDark {
+					trackBg = withAlpha(ui.Hex("#FFFFFF"), .10)
+				}
+				ui.Row(c).Grow(1).Height(14).Radius(999).Background(trackBg).Clip().Children(func() {
+					if frac > 0 {
+						ui.Box(c).Grow(frac).FillHeight().Radius(999).LinearGradient(vibrantTealBlueGrad(90))
+					}
+					ui.Box(c).Grow(max(1-frac, .001))
+				})
+				ui.Text(c, fmt.Sprintf("%d / %d", min(r.index+1, total), total)).FontSize(14).Bold().SingleLine()
+			})
+			ui.Box(c).Grow(1)
+			ui.Row(c).Padding(6, 16).Radius(999).LinearGradient(vibrantPrimaryGrad(90)).
+				Shadow(0, 4, 12, 0, withAlpha(vibrantRose, .26)).Shrink(0).Children(func() {
+				ui.Text(c, fmt.Sprintf("生词复习 · 已对 %d", r.right)).FontSize(12).Bold().TextColor(ui.Hex("#FFFFFF")).SingleLine()
+			})
+		})
+
+		// Center Hero Flashcard (matching Figma 01C · 03)
+		cardBg := surface
+		cardShadow := withAlpha(ui.Hex("#4C1D95"), .10)
+		if appDark {
+			cardShadow = withAlpha(vibrantRose, .24)
+		}
+		card := ui.Column(c.Key("word-review-hero-card")).FillWidth().MaxWidth(760).Padding(28, 32).Gap(20).
+			AlignItems(ui.Center).Radius(26).Background(cardBg).Border(2, accent).Shadow(0, 18, 42, 0, cardShadow)
+		card.Children(func() {
+			if !ok {
+				ui.Text(c, "这个词已从生词本移除。").FontSize(16).TextColor(muted)
+				return
+			}
+			// Top Context Clip Box (#F8F6FF, Radius 18)
+			ctxBg := ui.Hex("#F8F6FF")
+			if appDark {
+				ctxBg = withAlpha(ui.Hex("#FFFFFF"), .06)
+			}
+			ui.Row(c.Key("word-context-box")).FillWidth().Padding(14, 18).Gap(16).AlignItems(ui.Center).
+				Radius(18).Background(ctxBg).Border(1, vibrantBorder()).Children(func() {
+				// Indigo-Blue "▶ 原声片段" button
+				playBtn := ui.ButtonBase(c.Key("word-review-listen")).Label("听原声").Height(56).Width(118).Radius(14).Shrink(0).
+					LinearGradient(ui.LinearGradient{
+						Angle: 135,
+						Stops: []ui.GradientStop{{Color: ui.Hex("#6366F1"), At: 0}, {Color: ui.Hex("#3B82F6"), At: 1}},
+					}).TextColor(ui.Hex("#FFFFFF")).Shadow(0, 6, 16, 0, withAlpha(ui.Hex("#4F46E5"), .30))
+				pressFeedback(playBtn, playBtn.Pressed())
+				if playBtn.Children(func() {
+					ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+						ui.Icon(c, icons["play"]).Size(14, 14).TextColor(ui.Hex("#FFFFFF"))
+						ui.Text(c, "原声片段").FontSize(13).Bold().TextColor(ui.Hex("#FFFFFF")).SingleLine()
+					})
+				}).Clicked() {
+					if r.revealed && w.Sentence != "" && (idx >= 0 || a.canSpeak()) {
+						a.playSavedSentenceOver(w, idx)
+					} else if a.canSpeak() {
+						a.playReviewWord(r)
+					}
+				}
+				ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
+					src := w.EpisodeTitle
+					if src == "" {
+						src = "生词本"
+					}
+					if w.Start > 0 {
+						src += " · " + clock(w.Start)
+					}
+					ui.Text(c, src).FontSize(12).Bold().TextColor(vibrantViolet).SingleLine()
+					if w.Sentence != "" {
+						if r.revealed {
+							ui.RichText(c, wordExampleSpans(w, r.correct)...).FillWidth().FontSize(15).Bold().LineHeight(1.4)
+						} else {
+							ui.Text(c, "“"+wordCloze(w)+"”").FillWidth().FontSize(15).Bold().LineHeight(1.4)
+						}
+					}
+					if r.revealed && w.SentenceZh != "" {
+						caption(c, w.SentenceZh).FillWidth()
+					}
+				})
+			})
+
+			// Step Badge
+			stepBg, stepFg := ui.Hex("#EFF6FF"), ui.Hex("#0284C7")
+			if appDark {
+				stepBg, stepFg = withAlpha(vibrantSky, .18), vibrantSky
+			}
+			ui.Row(c).Padding(4, 14).Radius(999).Background(stepBg).Children(func() {
+				ui.Text(c, fmt.Sprintf("生词 · 第 %d 次复习", w.Step+1)).FontSize(12).Bold().TextColor(stepFg).SingleLine()
+			})
+
+			// Word Display or Dictation Slots
+			if r.revealed {
+				ui.Text(c, w.ID).FontSize(42).Bold().SingleLine()
+				if w.IPA != "" {
+					ui.Text(c, "/"+w.IPA+"/").FontSize(15).TextColor(muted).SingleLine()
+				}
+			} else {
+				slotBoxes{
+					key: w.ID, text: w.ID, answer: r.answer, state: &r.slots, autoFocus: true,
+					change: func(i int) {
+						answer, sound, space := r.slots.edit(i)
+						if sound {
+							a.typingClick(space)
+						}
+						r.answer = answer
+					},
+					submit: func() {
+						if strings.TrimSpace(r.answer) != "" {
+							a.finishWordAnswer(r, false)
+						}
+					},
+				}.draw(c)
+			}
+
+			// Meaning in Vibrant Rose
+			if meaning := wordMeaning(w); meaning != "" {
+				ui.Text(c, meaning).FontSize(16).Bold().TextColor(accentFg).TextAlign(ui.Center).FillWidth()
+			}
+		})
+
+		// Bottom Colorful 3D Tactile Actions (below card, matching Figma 01C · 03)
+		ui.Row(c.Key("review-actions")).FillWidth().MaxWidth(760).Gap(14).Justify(ui.Center).AlignItems(ui.Center).Children(func() {
+			if !ok {
+				button(c, "word-review-skip", "下一个", "next", primaryButton).Height(44).OnClick(func() { a.nextWord(r) })
+				return
+			}
+			if !r.revealed {
+				// 3D Coral-Rose Check Answer
+				btn := button(c, "word-review-submit", "检查答案", "check", primaryButton).Height(44).Padding(0, 28).Disabled(strings.TrimSpace(r.answer) == "")
+				btn.OnClick(func() { a.finishWordAnswer(r, false) })
+
+				// 3D Warm Orange "不记得 · 看答案"
+				fBtn := ui.ButtonBase(c.Key("word-review-giveup")).Label("不记得").Height(44).Padding(0, 24).Radius(999).
+					LinearGradient(ui.LinearGradient{Angle: 135, Stops: []ui.GradientStop{{Color: ui.Hex("#FF9F43"), At: 0}, {Color: ui.Hex("#EA580C"), At: 1}}}).
+					TextColor(ui.Hex("#FFFFFF")).Shadow(0, 4, 0, 0, ui.Hex("#9A3412"))
+				pressFeedback(fBtn, fBtn.Pressed())
+				if fBtn.Children(func() { ui.Text(c, "不记得 · 看答案").FontSize(14).Bold().TextColor(ui.Hex("#FFFFFF")).SingleLine() }).Clicked() {
+					a.finishWordAnswer(r, true)
+				}
+			} else {
+				// 3D Emerald "下一个"
+				nextLabel := "下一个 →"
+				if r.index >= len(r.ids)-1 {
+					nextLabel = "完成本轮 ✓"
+				}
+				nBtn := ui.ButtonBase(c.Key(fmt.Sprintf("word-review-next-%d", r.serial))).Label(nextLabel).Height(46).Padding(0, 32).Radius(999).
+					LinearGradient(ui.LinearGradient{Angle: 135, Stops: []ui.GradientStop{{Color: ui.Hex("#10B981"), At: 0}, {Color: ui.Hex("#059669"), At: 1}}}).
+					TextColor(ui.Hex("#FFFFFF")).Shadow(0, 4, 0, 0, ui.Hex("#047857")).AutoFocus()
+				pressFeedback(nBtn, nBtn.Pressed())
+				if nBtn.Children(func() { ui.Text(c, nextLabel).FontSize(15).Bold().TextColor(ui.Hex("#FFFFFF")).SingleLine() }).Clicked() {
+					a.nextWord(r)
+				}
+				// Sky-Blue "听发音"
+				if a.canSpeak() {
+					sBtn := ui.ButtonBase(c.Key("word-review-replay")).Label("听发音").Height(46).Padding(0, 22).Radius(999).
+						LinearGradient(ui.LinearGradient{Angle: 135, Stops: []ui.GradientStop{{Color: vibrantSky, At: 0}, {Color: vibrantBlue, At: 1}}}).
+						TextColor(ui.Hex("#FFFFFF")).Shadow(0, 4, 0, 0, ui.Hex("#0369A1"))
+					pressFeedback(sBtn, sBtn.Pressed())
+					if sBtn.Children(func() { ui.Text(c, "听发音").FontSize(14).Bold().TextColor(ui.Hex("#FFFFFF")).SingleLine() }).Clicked() {
+						a.playReviewWord(r)
+					}
+				}
+			}
+		})
 	})
 }
 

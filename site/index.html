@@ -1,405 +1,335 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Earloop · 用真实音视频练英语听说</title>
-  <meta name="description" content="Earloop 是免费的 macOS / Windows 英语听说训练应用。支持抖音、YouTube、B站、播客与文档，逐句聆听、跟读、听写与复习，数据保存在本机。">
-  <meta name="color-scheme" content="light dark">
+  <title>Earloop · 把喜欢的视频变成你的英语训练场</title>
+  <meta name="description" content="Earloop 是免费的 macOS / Windows 英语听说训练应用。支持抖音、YouTube、B站、播客与文档，逐句聆听、跟读、听写与科学复习，数据保存在本机。">
   <script>
     try {
-      const scheme = localStorage.getItem("color-scheme");
-      if (scheme === "dark" || scheme === "light") document.documentElement.style.colorScheme = scheme;
+      const t = localStorage.getItem("earloop-theme");
+      if (t === "dark" || t === "light") document.documentElement.dataset.theme = t;
     } catch {}
   </script>
-  <meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#131314" media="(prefers-color-scheme: dark)">
-  <meta property="og:type" content="website">
-  <meta property="og:title" content="Earloop · 用真实音视频练英语听说">
-  <meta property="og:description" content="订阅抖音、YouTube、B站、播客与文档，逐句聆听、跟读、听写与定期复习。">
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
-  <link rel="preload" as="image" href="assets/study-workbench.png">
   <script src="app.js" defer></script>
 </head>
 <body id="top">
-  <!-- Icons share one family: 24 grid, stroke 1.75, round caps, currentColor. -->
-  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-    <symbol id="i-mark" viewBox="0 0 24 24">
-      <g stroke-width="1.8"><path d="M3 12v-2a4 4 0 0 1 4-4h14M18.5 3.6 21 6l-2.5 2.4"/><path d="M21 12v2a4 4 0 0 1-4 4H3M5.5 15.6 3 18l2.5 2.4"/></g>
-      <g stroke-width="1.25"><path d="M9 11v2M10.5 10v4M12 9.2v5.6M13.5 10v4M15 11v2"/></g>
-    </symbol>
-    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19.5h14"/></symbol>
-  </svg>
-
-  <a class="skip" href="#main">跳到正文</a>
-
-  <div class="margins" aria-hidden="true">
-    <div class="rail"><i></i></div>
-    <div class="rail"><i></i></div>
+  <div class="ambient-orbs" aria-hidden="true">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
   </div>
+
   <header class="site-header">
-    <div class="wrap">
-      <a class="brand" href="#top">Earloop</a>
-      <nav class="nav" aria-label="主导航">
-        <a href="#practice" data-spy>界面</a>
-        <a href="#download" data-spy>下载</a>
-        <a href="#changelog" data-spy>更新日志</a>
-        <a class="manual" href="manual.html">使用手册</a>
-        <button id="appearance" type="button" aria-label="切换外观">
-          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/></svg>
+    <nav class="nav-island" aria-label="主导航">
+      <a class="brand" href="#top">
+        <img src="assets/icon.svg" alt="Earloop" width="32" height="32">
+        <span>Earloop</span>
+        <span class="ver-badge" data-version>v1.2.0</span>
+      </a>
+      <div class="nav-links">
+        <a href="#sandbox">交互沙盒</a>
+        <a href="#materials">素材海报</a>
+        <a href="#practice">听写闯关</a>
+        <a href="#review">间隔复习</a>
+        <a href="manual.html">使用手册</a>
+      </div>
+      <div class="nav-right">
+        <button id="theme-toggle" class="icon-pill" type="button" aria-label="切换夜空暗色 / 亮色活力主题">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path id="theme-icon-path" d="M20 14.5A8 8 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>
+          </svg>
         </button>
-      </nav>
-    </div>
+        <a class="btn-3d btn-coral btn-sm btn-sheen" href="#download">
+          <span>免费下载</span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v12M7 12l5 5 5-5M5 19.5h14"/></svg>
+        </a>
+      </div>
+    </nav>
   </header>
 
-  <main id="main">
-    <div class="hero">
+  <main>
+    <!-- 01 · HERO & PLAYABLE WORKBENCH SANDBOX -->
+    <section class="hero" id="sandbox">
       <div class="wrap">
-        <a class="edition" href="#changelog">Earloop <span data-version>1.1.26</span> ↗</a>
-        <h1><span>逐句<em>听<svg class="listen" aria-hidden="true" viewBox="0 0 60 18">
-          <path d="M6 8v2"/><path d="M12 6v6"/><path d="M18 3v12"/><path d="M24 6v6"/><path d="M30 1.5v15"/><path d="M36 4v10"/><path d="M42 6v6"/><path d="M48 5v8"/><path d="M54 8v2"/>
-        </svg></em>，</span><span>逐句<em>说<svg class="speak" aria-hidden="true" viewBox="0 0 60 18">
-          <path d="M21 3Q30 8 39 3"/><path d="M15 5Q30 15 45 5"/><path d="M9 7Q30 23 51 7"/>
-        </svg></em>，</span><span>逐句<em>写<svg class="write" aria-hidden="true" viewBox="0 0 60 18">
-          <path pathLength="1" d="M2 10Q30 2 56 4C65 5 12 12 19 13Q30 11 45 12"/>
-        </svg></em></span></h1>
-        <p class="hero-lead">用抖音、YouTube、B站、播客与文档练英语听说。本机提取字幕，按句循环跟读听写，错句与生词自动排入复习。</p>
-        <div class="hero-actions">
-          <a class="btn" href="#download">下载 Earloop</a>
-          <a class="btn btn-outline" href="#materials">了解功能</a>
+        <div class="hero-eyebrow">
+          <span>✦ 免费开源 · macOS / Windows · 本机 Whisper &amp; OCR</span>
         </div>
-      </div>
-    </div>
-
-    <section id="practice" aria-label="Earloop 学习页">
-      <figure class="wrap preview">
-        <img src="assets/study-workbench.png" width="1340" height="900" fetchpriority="high"
-             alt="学习页左右双栏工作台：左侧视频与重点词高亮字幕，右侧逐词下划线听写、字幕与总结（设计稿）">
-      </figure>
-    </section>
-
-    <section id="materials">
-      <div class="wrap">
-        <p class="kicker">01　素材</p>
-        <h2>把常刷的视频、播客和文档变成听力库</h2>
-        <p class="lede">订阅抖音、YouTube、B站与播客，或导入本地音视频与文档。按需下载，不预占硬盘。</p>
-
-        <div class="prose" style="margin-block-start:2rem">
-          <p><strong>抖音博主变成你的英语听力库。</strong>粘贴单条视频链接即可顺手勾选「同时订阅博主」，直接归入订阅并开始练习；博主主页采用 3∶4 作品网格，左下角直看学习进度，自动提取画面双语硬字幕与博主标亮的重点词。</p>
-        </div>
-        <div class="pair">
-          <figure class="shot">
-            <img src="assets/douyin-import.png" width="1340" height="900" loading="lazy" decoding="async" alt="粘贴抖音单条视频链接并一键同时订阅博主（设计稿）">
-          </figure>
-          <figure class="shot">
-            <img src="assets/douyin-profile.png" width="1340" height="900" loading="lazy" decoding="async" alt="抖音博主主页 3:4 作品网格与学习进度（设计稿）">
-          </figure>
+        <h1>把喜欢的视频，<br>变成你的<span class="grad-text">英语训练场</span></h1>
+        <p class="hero-lead">导入抖音、YouTube、B站与播客，逐句精听、开口跟读、下划线听写，生词与错句自动排入科学复习。</p>
+        <div class="hero-cta">
+          <a class="btn-3d btn-coral btn-sheen" href="#download">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M8.6 5.4C7.3 4.6 6 5.5 6 7v10c0 1.5 1.3 2.4 2.6 1.6l8.6-5c1.2-.7 1.2-2.5 0-3.2l-8.6-5z"/></svg>
+            <span>免费下载 Earloop</span>
+          </a>
+          <a class="btn-3d btn-lavender" href="#practice">试玩听写闯关</a>
         </div>
 
-        <div class="split" style="margin-block-start:3rem">
-          <dl class="facts">
-            <div><dt><span class="mark sky"></span>多平台订阅</dt><dd>抖音、YouTube、哔哩哔哩、BBC Learning English、小宇宙、Apple Podcasts、RSS 与 OPML。</dd></div>
-            <div><dt><span class="mark sky"></span>本地音视频</dt><dd>自动匹配同名 SRT / VTT 字幕，无字幕时本机 Whisper 转写。</dd></div>
-            <div><dt><span class="mark sky"></span>文档与离线朗读</dt><dd>导入 TXT、DOCX、文字型 PDF，逐句阅读或生成离线合成朗读用于练习。</dd></div>
-            <div><dt><span class="mark sky"></span>分组与封面</dt><dd>支持自定义分组管理，以及自定义素材封面。</dd></div>
-            <div><dt><span class="mark jade"></span>新概念英语</dt><dd>内置全四册 276 篇课文，美音朗读、逐句双语字幕与随句插图。</dd></div>
-            <div><dt><span class="mark jade"></span>BBC 官方练习</dt><dd>自动读取 6 Minute English 等节目的官方练习 PDF，在侧栏直接作答。</dd></div>
-          </dl>
-          <figure class="shot">
-            <img src="assets/import.webp" width="1340" height="900" loading="lazy" decoding="async" alt="添加素材页的在线链接、本地文件和文档导入入口（设计稿）">
-          </figure>
-        </div>
-      </div>
-    </section>
+        <div class="sandbox-wrap">
+          <div class="deco-planet" id="deco-planet" aria-hidden="true"></div>
+          <svg class="deco-star" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 1.5 14.6 9.4 22.5 12l-7.9 2.6L12 22.5l-2.6-7.9L1.5 12l7.9-2.6z"/></svg>
 
-    <section id="levels">
-      <div class="wrap">
-        <p class="kicker">02　分级练习</p>
-        <h2>聆听、跟读、听写，由易到难</h2>
-        <p class="lede">同一份素材支持三档难度切换。每轮 5 句或 10 句，按练习表现给出升降难度建议。</p>
-
-        <div class="tabs" data-tabs>
-          <div class="tablist" role="tablist" aria-label="练习类型">
-            <button type="button" role="tab" id="lv-listen" aria-selected="true">聆听</button>
-            <button type="button" role="tab" id="lv-dictate" aria-selected="false" tabindex="-1">听写</button>
-          </div>
-          <div role="tabpanel" aria-labelledby="lv-listen">
-            <ol class="ladder">
-              <li data-level="容易"><h3>带字幕听</h3><p>显示双语字幕与重点词高亮，边看边听。</p></li>
-              <li data-level="中等"><h3>关键词盲听</h3><p>仅保留少量关键词，其余留空。</p></li>
-              <li data-level="困难"><h3>完全盲听</h3><p>隐藏字幕、保留视频画面，按需查看原句。</p></li>
-            </ol>
-            <div class="try-stage" data-try-stage>
-              <div class="try-bar">
-                <div class="try-left">
-                  <button class="try-play" type="button" data-try-play aria-label="试看逐词高亮">
-                    <svg class="icon icon-solid" aria-hidden="true" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg>
-                  </button>
-                  <span class="try-meta">A Morning at the Bakery · 试一下点词与盲听</span>
-                </div>
-                <div class="try-modes" role="group" aria-label="试玩聆听方式">
-                  <button type="button" data-try-mode="sub" aria-pressed="true">带字幕听</button>
-                  <button type="button" data-try-mode="key" aria-pressed="false">关键词盲听</button>
-                  <button type="button" data-try-mode="blind" aria-pressed="false">完全盲听</button>
-                </div>
+          <div class="sandbox" id="hero-sandbox">
+            <div class="sb-chrome">
+              <div class="sb-dots" aria-hidden="true">
+                <i style="background:#ff5f56"></i><i style="background:#ffbd2e"></i><i style="background:#27c93f"></i>
               </div>
-              <div class="try-sentence">
-                <p class="try-en" data-try-en></p>
-                <p class="try-zh" data-try-zh>我们每天早上七点开门。</p>
-                <div class="try-foot">
-                  <button class="try-reveal" type="button" data-try-reveal hidden>查看原句</button>
-                  <span class="try-hint" data-try-hint>点击任意单词查释义，或点播放按钮看逐词高亮</span>
-                </div>
-                <div class="try-card" data-try-card hidden role="status" aria-live="polite">
-                  <div class="try-card-head">
-                    <div class="try-card-word">
-                      <strong data-card-word></strong>
-                      <span data-card-phonetic></span>
-                      <span data-card-cefr></span>
-                    </div>
-                    <button class="try-card-save" type="button" data-card-save aria-pressed="false">收藏生词</button>
-                  </div>
-                  <p class="try-card-def" data-card-def></p>
-                </div>
+              <div class="sb-url">▶ youtube.com / 抖音 / 播客 · 实时双语精听沙盒</div>
+              <div class="sb-modes" role="group" aria-label="聆听模式">
+                <button type="button" data-mode="sub" aria-pressed="true">带字幕</button>
+                <button type="button" data-mode="key" aria-pressed="false">关键词</button>
+                <button type="button" data-mode="blind" aria-pressed="false">全盲听</button>
               </div>
             </div>
-            <figure class="shot" style="max-width: 54rem; margin: 2rem auto 0">
-              <img src="assets/study-cinema.png" width="1340" height="900" loading="lazy" decoding="async" alt="收起工作台后的沉浸聆听态与底部悬浮模式胶囊（设计稿）">
-            </figure>
-            <figure class="shot" style="max-width: 54rem; margin: 2rem auto 0">
-              <img src="assets/phrase-loop.png" width="1340" height="900" loading="lazy" decoding="async" alt="主字幕划词局部循环：浅蓝无缝选区与 0.75× 慢听浮条">
-            </figure>
+
+            <div class="sb-body">
+              <!-- Left Video Stage -->
+              <div class="sb-video">
+                <canvas class="sb-wave" id="hero-wave"></canvas>
+
+                <div class="sb-popover" id="sb-popover">
+                  <div class="sb-pop-head">
+                    <div>
+                      <span class="sb-pop-word" id="pop-word">mystery</span>
+                      <span class="sb-pop-ipa" id="pop-ipa">/ˈmɪs.tər.i/</span>
+                    </div>
+                    <span class="sb-cefr" id="pop-cefr">B1 · 生词</span>
+                  </div>
+                  <div class="sb-pop-def" id="pop-def">n. 神秘事物，奥秘；难以理解的事</div>
+                  <div class="sb-pop-acts">
+                    <span class="sb-mini-pill" id="pop-hint">点击单词加入右侧复习清单</span>
+                    <span class="sb-mini-pill muted">0.75× 慢听</span>
+                  </div>
+                </div>
+
+                <div class="sb-subtitles">
+                  <div class="sb-en" id="sb-en"></div>
+                  <div class="sb-zh" id="sb-zh">宇宙充满了神秘与奇观。</div>
+                </div>
+
+                <div class="sb-controls">
+                  <button class="sb-play" id="sb-play" type="button" aria-label="播放/暂停">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" id="sb-play-icon"><path d="M8.6 5.4C7.3 4.6 6 5.5 6 7v10c0 1.5 1.3 2.4 2.6 1.6l8.6-5c1.2-.7 1.2-2.5 0-3.2l-8.6-5z"/></svg>
+                  </button>
+                  <div class="energy-bar sm" style="flex:1;background:rgba(255,255,255,0.2)">
+                    <div class="energy-fill" id="sb-progress" style="width:42%"></div>
+                  </div>
+                  <span class="sb-time" id="sb-time">00:36</span>
+                  <span class="sb-chip">0.75×</span>
+                </div>
+              </div>
+
+              <!-- Right Light Subtitle Workbench -->
+              <aside class="sb-panel">
+                <div>
+                  <div class="sb-panel-head" style="margin-bottom:10px">
+                    <div class="sb-panel-tabs"><span>字幕</span><span class="dim">听写</span><span class="dim">总结</span></div>
+                    <span class="sb-round-pill">本轮 <b id="sb-round-num">1</b> / 4</span>
+                  </div>
+                  <div class="sb-list" id="sb-list"></div>
+                </div>
+                <div class="sb-actions">
+                  <button class="btn-3d btn-coral btn-sm" id="sb-save-btn" type="button">加入复习清单（1 词）</button>
+                  <button class="btn-3d btn-lavender btn-sm" id="sb-clear-btn" type="button">清空当前选择</button>
+                </div>
+              </aside>
+            </div>
           </div>
-          <div role="tabpanel" aria-labelledby="lv-dictate" hidden>
-            <ol class="ladder">
-              <li data-level="容易"><h3>听音选词</h3><p>听原声，从候选词中选词填空。</p></li>
-              <li data-level="中等"><h3>听音填空</h3><p>听原声，在空缺处输入听到的词。</p></li>
-              <li data-level="困难"><h3>整句听写</h3><p>逐词输入，提交后标出漏词与错词。</p></li>
-            </ol>
-            <figure class="shot" style="max-width: 54rem; margin: 2rem auto 0">
-              <img src="assets/study-workbench.png" width="1340" height="900" loading="lazy" decoding="async" alt="左右双栏工作台中的逐词下划线听写与检查答案（设计稿）">
-            </figure>
+
+          <div class="try-callout">
+            <strong>悬停在单词上试试看！</strong>
+            <span>try it!</span>
           </div>
         </div>
       </div>
     </section>
 
-    <section id="review">
+    <!-- 02 · MULTI-PLATFORM 3:4 POSTER DECK -->
+    <section class="band" id="materials">
       <div class="wrap">
-        <p class="kicker">03　复习</p>
-        <h2>错句与生词按计划复习</h2>
-        <p class="lede">听写出错的句子自动入库，收藏的生词次日到期。用听写和填词检验记忆，每轮最多 5 句或 10 词。</p>
-
-        <div class="spacing">
-          <h3>生词复习间隔</h3>
-          <ol aria-label="复习间隔，单位为天">
-            <li><b>1</b><span>天后</span></li>
-            <li><b>3</b><span>天后</span></li>
-            <li><b>7</b><span>天后</span></li>
-            <li><b>14</b><span>天后</span></li>
-            <li><b>30</b><span>天后</span></li>
-          </ol>
-          <p class="spacing-note">答对延长间隔，连续 5 次掌握；答错次日重来。多次未过的句子自动归入「难句」专项练习。</p>
+        <div class="band-head reveal">
+          <span class="band-kicker">01 · 任意真实素材</span>
+          <h2>把常刷的视频、播客和文档变成听力库</h2>
+          <p>订阅抖音博主、YouTube、B站与播客，内置新概念英语全四册 276 课。按需下载，不预占硬盘。</p>
         </div>
-
-        <figure class="shot" style="margin-block-start:2.5rem">
-          <img src="assets/home.webp" width="1340" height="900" loading="lazy" decoding="async" alt="工作台中的本轮进度、今日复习、最近学习和订阅更新（设计稿）">
-        </figure>
-      </div>
-    </section>
-
-    <section id="local" class="local">
-      <div class="wrap">
-        <p class="kicker">04　本地优先</p>
-        <h2>离线可用，记录留在自己电脑</h2>
-        <p class="lede">素材、字幕、录音和学习记录均保存在本机，AI 服务完全可选。</p>
-        <dl class="facts">
-          <div><dt>字幕提取与转写</dt><dd>支持跨平台画面硬字幕 OCR 与本机 Whisper 语音转写，断句支持一键纠正。</dd></div>
-          <div><dt>离线翻译与朗读</dt><dd>内置离线词典，默认提供本机离线翻译与离线朗读模型，组件按需下载。</dd></div>
-          <div><dt>AI 增强（可选）</dt><dd>配置自己的 AI 服务后，可使用句子语法分析、整集内容总结与口语点评。</dd></div>
-        </dl>
-      </div>
-    </section>
-
-    <section id="details">
-      <div class="wrap">
-        <p class="kicker">05　常用工具</p>
-        <h2>专注精听的顺手细节</h2>
-        <dl class="details">
-          <div><dt>点击字幕跳转</dt><dd>点任意一句即从该句开头播放，不用拖进度条。</dd></div>
-          <div><dt>单句与 AB 循环</dt><dd>配合倍速播放，反复听清连读弱读。</dd></div>
-          <div><dt>划词局部循环与微退</dt><dd>拖选字幕词组即刻循环连读并可一键 0.75× 慢听；左手按 Z 微退 1.5s、按 X 慢速回听 1.5s 后自动恢复原速。</dd></div>
-          <div><dt>点词即查</dt><dd>点击单词或视频重点标注表达，查看释义并一键收藏。</dd></div>
-          <div><dt>逐句与连续跟读</dt><dd>录音对比原声，实时查看准确度与流利度反馈。</dd></div>
-          <div><dt>后台任务与应用内更新</dt><dd>下载、转写、翻译集中查看；支持应用内检查更新并保留数据。</dd></div>
-        </dl>
-      </div>
-    </section>
-
-    <section id="download">
-      <div class="wrap">
-        <p class="kicker">macOS / Windows</p>
-        <h2>下载 Earloop</h2>
-        <p class="lede">免费、开源，使用 MIT 许可。安装包及校验文件由 GitHub Releases 提供。</p>
-        <div class="platforms">
-          <article>
-            <h3>macOS · Apple 芯片</h3>
-            <p>磁盘映像（.dmg）。打开后把 Earloop 拖进「应用程序」。</p>
-            <a class="btn btn-primary" data-installer="macos-arm64.dmg" aria-label="下载 Apple 芯片 安装包" href="https://github.com/AlexanderTramp/Earloop/releases/download/v1.1.26/Earloop-1.1.26-macos-arm64.dmg"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>下载</a>
+        <div class="poster-grid reveal">
+          <article class="poster-card" style="background:linear-gradient(155deg,#ff5c93,#7c3aed)">
+            <div class="poster-top"><span class="poster-tag">抖音博主</span><span class="poster-pct">68%</span></div>
+            <div>
+              <h3 class="poster-title">地道连读：gonna / wanna</h3>
+              <p class="poster-sub">3∶4 作品网格 · 自动提取双语硬字幕</p>
+              <div class="energy-bar sm" style="background:rgba(255,255,255,0.28)"><div class="energy-fill mint" style="width:68%"></div></div>
+            </div>
           </article>
-          <article>
-            <h3>macOS · Intel</h3>
-            <p>磁盘映像（.dmg）。打开后把 Earloop 拖进「应用程序」。</p>
-            <a class="btn btn-outline" data-installer="macos-x86_64.dmg" aria-label="下载 Intel 安装包" href="https://github.com/AlexanderTramp/Earloop/releases/download/v1.1.26/Earloop-1.1.26-macos-x86_64.dmg"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>下载</a>
+          <article class="poster-card" style="background:linear-gradient(155deg,#38bdf8,#2563eb)">
+            <div class="poster-top"><span class="poster-tag">YouTube</span><span class="poster-pct">40%</span></div>
+            <div>
+              <h3 class="poster-title">Why Coffee Fuels Creativity</h3>
+              <p class="poster-sub">原生字幕直拉 · 重点词自动标亮</p>
+              <div class="energy-bar sm" style="background:rgba(255,255,255,0.28)"><div class="energy-fill mint" style="width:40%"></div></div>
+            </div>
           </article>
-          <article>
-            <h3>Windows 10 / 11 · 64 位</h3>
-            <p>安装程序（.exe）。运行后按提示安装。</p>
-            <a class="btn btn-outline" data-installer="windows-x86_64-setup.exe" aria-label="下载 Windows 安装包" href="https://github.com/AlexanderTramp/Earloop/releases/download/v1.1.26/Earloop-1.1.26-windows-x86_64-setup.exe"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>下载</a>
+          <article class="poster-card" style="background:linear-gradient(155deg,#10b981,#047857)">
+            <div class="poster-top"><span class="poster-tag">新概念全四册</span><span class="poster-pct">100%</span></div>
+            <div>
+              <h3 class="poster-title">Lesson 18 · He Often Does This</h3>
+              <p class="poster-sub">276 课美音朗读与随句插图</p>
+              <div class="energy-bar sm" style="background:rgba(255,255,255,0.28)"><div class="energy-fill" style="width:100%"></div></div>
+            </div>
+          </article>
+          <article class="poster-card" style="background:linear-gradient(155deg,#ff9f43,#ea580c)">
+            <div class="poster-top"><span class="poster-tag">BBC 6Min</span><span class="poster-pct">新更新</span></div>
+            <div>
+              <h3 class="poster-title">Can AI Truly Understand?</h3>
+              <p class="poster-sub">自动读取官方练习 PDF 侧栏作答</p>
+              <div class="energy-bar sm" style="background:rgba(255,255,255,0.28)"><div class="energy-fill mint" style="width:18%"></div></div>
+            </div>
           </article>
         </div>
-        <p class="fine">macOS 首次打开未签名安装包若被拦截，请到「系统设置 → 隐私与安全性」点击「仍要打开」。更多上手指引与快捷键见<a href="manual.html">使用手册</a>。</p>
       </div>
     </section>
-    <section id="changelog" aria-labelledby="history">
-      <div class="wrap">
-        <p class="kicker">更新日志</p>
-        <div class="log-intro">
-          <h2 id="history">版本记录</h2>
-          <p>按发布日期查看新功能、改进与修复。<br><a href="https://github.com/AlexanderTramp/Earloop/releases">全部版本与校验文件 ↗</a></p>
+
+    <!-- 03 · INTERACTIVE DICTATION & TACTILE KEYCAPS -->
+    <section class="band" id="practice">
+      <div class="night-band reveal">
+        <div class="band-head">
+          <span class="band-kicker" style="background:rgba(0,229,168,0.18);color:#5eead4">02 · 听写闯关 &amp; 快捷键</span>
+          <h2>逐词下划线听写，左手盲操无缝精听</h2>
+          <p>点击按钮体验逐词弹入通关动效，或按压下方 Z / X 实体键帽感受微退与 0.75× 慢听。</p>
         </div>
-        <ol class="timeline">
-          <li id="v1.1.26">
-            <h3><a href="https://github.com/AlexanderTramp/Earloop/releases/tag/v1.1.26">1.1.26</a><span class="latest">最新</span><time datetime="2026-12-17">2026年12月17日</time></h3>
-            <h4>字幕标注与表达释义</h4>
-            <ul><li>主字幕和右侧字幕列表按当前主题分别标出重点词汇和表达。正在播放的词保留实心胶囊。</li><li>点击高亮表达中的任意单词，即可查看整条表达的释义。句子分析提供用法和双语例句时一并显示。点击「查单词」可单独查询所选单词。</li><li>调整英文字幕的字重、词间距和长句换行，统一英中字幕间距。「内容总结」中的单词和表达列表更紧凑。</li></ul>
-          </li>
-          <li id="v1.1.25">
-            <h3><a href="https://github.com/AlexanderTramp/Earloop/releases/tag/v1.1.25">1.1.25</a><time datetime="2026-12-16">2026年12月16日</time></h3>
-            <h4>改进</h4>
-            <ul><li>逐词跟读覆盖数字与句末词：像 8 这样的数字也会随朗读进度高亮，主字幕与句子列表共用同一套朗读分词，句子的最后一个词不再漏高亮；非词形的内容只跟读、不打开词卡。</li></ul>
-          </li>
-          <li id="v1.1.24">
-            <h3><a href="https://github.com/AlexanderTramp/Earloop/releases/tag/v1.1.24">1.1.24</a><time datetime="2026-12-16">2026年12月16日</time></h3>
-            <h4>改进</h4>
-            <ul><li>正在播放的词改为圆角玫红胶囊（白字），两侧与前后词留有距离，在白色页面和当前句的玫红浅底上都有清楚边界，胶囊移动时整行不移位；已收藏与悬停的词用同一圆角形状。</li><li>设置、分组管理等卡片内的分割线改为与行内文字对齐的缩进线，不再通到卡片两边；设置页各行间距统一，组件名称与状态的字号字重对齐。</li><li>节目详情页的单集列表改为独立卡片：圆角封面、柔和投影、卡与卡之间和筛选栏下方留白，标签改为小胶囊；已下载的单集显示学习进度条和打开入口，视频网格卡同步使用卡面，封面圆角与卡片圆角同心。</li></ul>
-          </li>
-          <li id="v1.1.23">
-            <h3><a href="https://github.com/AlexanderTramp/Earloop/releases/tag/v1.1.23">1.1.23</a><time datetime="2026-12-16">2026年12月16日</time></h3>
-            <h4>改进</h4>
-            <ul><li>按钮与卡片取消描边：次按钮改为浅灰填充，选中状态只以填充表示，学习成果条、订阅更新卡片与详情页日历卡改用柔和投影；对错、选段与卡内分隔线保留。</li></ul>
-          </li>
-          <li id="v1.1.22">
-            <h3><a href="https://github.com/AlexanderTramp/Earloop/releases/tag/v1.1.22">1.1.22</a><time datetime="2026-12-16">2026年12月16日</time></h3>
-            <h4>新功能</h4>
-            <ul><li>当前播放的节目会显示在系统媒体控制中，显示标题、来源、封面与进度，媒体键可直接控制播放。</li><li>播放区域的功能按键新增可自定义快捷键，可在「设置 → 快捷键」中逐项修改、清除或恢复默认。</li><li>内容总结的条目卡片显示出处原句：单词条目同时显示词性，语法条目同时显示句型。</li></ul>
-            <h4>改进</h4>
-            <ul><li>默认主题改用中性浅灰底色与深色中性灰层级，玫红色只用于主操作、选中与进度；侧栏与各区域取消专属配色，统一以中性灰与玫红表示状态，学习成果月历的热力改为玫红由浅到深。</li><li>卡片改用柔和投影与更大的同心圆角，按钮按压有轻微回弹，悬停与选中颜色平滑过渡。</li></ul>
-          </li>
-          <li id="v1.1.21">
-            <h3><a href="https://github.com/AlexanderTramp/Earloop/releases/tag/v1.1.21">1.1.21</a><time datetime="2026-12-16">2026年12月16日</time></h3>
-            <h4>新功能</h4>
-            <ul><li>默认订阅和推荐订阅新增 CEFR 听力参考等级与选材建议，订阅后可在订阅总览和节目详情页继续查看。</li><li>单句字幕的「更多」菜单新增重新翻译本句：翻译期间保留旧译文，失败可就地重试，完成后可撤销本次替换。</li></ul>
-          </li>
-          <li id="v1.1.20">
-            <h3><a href="https://github.com/AlexanderTramp/Earloop/releases/tag/v1.1.20">1.1.20</a><time datetime="2026-12-16">2026年12月16日</time></h3>
-            <h4>修复</h4>
-            <ul><li>修复 Windows 上 CPU 不兼容导致自动转写失败的问题：自动选择兼容当前 CPU 的语音识别引擎，标准版报告 CPU 不兼容时使用兼容版自动重试一次。</li><li>问题诊断区分 CPU 不兼容与组件下载失败；CPU 不兼容时提示可为本地音视频导入同名 SRT 或 VTT 字幕。</li></ul>
-          </li>
-          <li id="v1.1.19">
-            <h3><a href="https://github.com/AlexanderTramp/Earloop/releases/tag/v1.1.19">1.1.19</a><time datetime="2026-12-16">2026年12月16日</time></h3>
-            <h4>新功能</h4>
-            <ul><li>字幕面板顶部菜单新增「重新转写字幕」，可选择自动识别、英语或中文，使用已下载的媒体在本机重新转写整集。应用前保留原字幕，应用后可撤销，学习进度、草稿、标记和复习记录按时间迁移，原译文不沿用。</li><li>新增本地问题诊断。在「设置 → 数据与缓存」中选择「打开问题诊断」，可查看近期操作、记录 60 秒内的重试过程，并生成便于拍照的反馈卡或复制摘要。诊断记录保存在本机，不会自动上传。</li></ul>
-            <h4>修复</h4>
-            <ul><li>修复部分英文视频因标题含中文而被按中文转写的问题。新导入的素材根据音频自动识别语言，手动选择英语时不再附加中文提示。</li></ul>
-          </li>
-          <li id="v1.1.18">
-            <h3><a href="https://github.com/AlexanderTramp/Earloop/releases/tag/v1.1.18">1.1.18</a><time datetime="2026-12-16">2026年12月16日</time></h3>
-            <h4>新功能</h4>
-            <ul><li>新增「学习成果」页面和首页摘要。月历按学习量分为四档，点击日期可查看当日练习、生词复习和相关素材；页面展示上月同期对比和近 30 天趋势。</li><li>单词、短语、例句和文档统一使用本地 Kokoro 离线朗读，首次使用需准备约 334 MB 的模型。单词发音按音色缓存在本机，生词复习会提前准备当前单词的发音。</li></ul>
-            <h4>改进</h4>
-            <ul><li>优化生词复习的答题反馈，突出答对和答错状态，在例句中标出对应单词，并显示朗读准备和播放状态。</li><li>历史作答无法确认是否独立完成时，不计入独立正确率。</li></ul>
-          </li>
-          <li id="v1.1.17">
-            <h3><a href="https://github.com/AlexanderTramp/Earloop/releases/tag/v1.1.17">1.1.17</a><time datetime="2026-12-15">2026年12月15日</time></h3>
-            <h4>修复</h4>
-            <ul><li>修复「设置 → 关于」显示旧版本号、检查更新误报新版本的问题：应用版本改为读取安装包的实际版本，并在源码构建时与 mygo.json 保持一致。</li></ul>
-          </li>
-          <li id="v1.1.16">
-            <h3><a href="https://github.com/AlexanderTramp/Earloop/releases/tag/v1.1.16">1.1.16</a><time datetime="2026-12-15">2026年12月15日</time></h3>
-            <h4>改进</h4>
-            <ul><li>离线朗读模型和朗读组件的下载增加国内可访问的 GitHub 镜像源，下载后仍校验 SHA-256；在国内网络无法直连 GitHub 时自动改用镜像完成下载。</li><li>检查更新改为读取 GitHub 发布页的最新版本跳转，不再调用有匿名请求次数限制的 GitHub API，减少共享网络下无法检查更新的情况。</li><li>修复哔哩哔哩投稿信息补全并优化合集展示：未补全的分集显示「待补全」并可点击「补全信息」补齐，投稿列表保持投稿顺序，合集目录按合集分组展示合集内视频。</li></ul>
-          </li>
-          <li id="v1.1.15">
-            <h3><a href="https://github.com/AlexanderTramp/Earloop/releases/tag/v1.1.15">1.1.15</a><time datetime="2026-12-15">2026年12月15日</time></h3>
-            <h4>修复</h4>
-            <ul><li>修复学习记录来自较新版本时应用无法启动的问题：启动时把较新的记录备份到原数据库旁，并以空白记录继续打开，避免应用被旧版本卡在启动阶段。</li></ul>
-          </li>
-          <li id="v1.1.14">
-            <h3><a href="https://github.com/AlexanderTramp/Earloop/releases/tag/v1.1.14">1.1.14</a><time datetime="2026-12-15">2026年12月15日</time></h3>
-            <h4>新功能</h4>
-            <ul><li>支持导入 TXT、DOCX 和文字型 PDF 文档，提供逐句阅读页，并生成离线合成朗读用于练习。</li><li>素材库支持自定义分组与批量管理，侧边栏显示分组及数量；本地素材和文档可设置封面图片。</li></ul>
-            <h4>改进</h4>
-            <ul><li>文档合成朗读默认以 0.75 倍速播放，朗读失败时记录原因并提示在线服务限流。</li><li>统一句子和单词复习完成页；国外推荐订阅新增 Madeline Argy。</li></ul>
-          </li>
-          <li id="v1.1.13">
-            <h3><a href="https://github.com/AlexanderTramp/Earloop/releases/tag/v1.1.13">1.1.13</a><time datetime="2026-12-15">2026年12月15日</time></h3>
-            <ul><li>侧栏和订阅总览按节目类型分组，国内和国外默认订阅顺序一致。</li><li>「推荐订阅」页新增「国内」和「国外」筛选，切换筛选只改变推荐列表。</li></ul>
-          </li>
-          <li id="v1.1.12">
-            <h3><a href="https://github.com/AlexanderTramp/Earloop/releases/tag/v1.1.12">1.1.12</a><time datetime="2026-12-14">2026年12月14日</time></h3>
-            <ul><li>上线 Earloop 官网，更新使用说明和应用截图；调整自动化测试分组和安装包构建流程。</li></ul>
-          </li>
-          <li id="v1.1.11">
-            <h3><a href="https://github.com/AlexanderTramp/Earloop/releases/tag/v1.1.11">1.1.11</a><time datetime="2026-12-14">2026年12月14日</time></h3>
-            <h4>新功能</h4>
-            <ul><li>连续影子跟读支持跟随原声逐句练习，并对练过的句子评分。</li><li>支持导入哔哩哔哩视频，订阅 UP 主与合集。</li></ul>
-            <h4>改进</h4>
-            <ul><li>首页以便签形式显示「今日复习」，默认主题采用暖白背景与玫红色强调。</li></ul>
-          </li>
-          <li id="v1.1.9">
-            <h3><a href="https://github.com/AlexanderTramp/Earloop/releases/tag/v1.1.9">1.1.9</a><time datetime="2026-12-11">2026年12月11日</time></h3>
-            <h4>改进</h4>
-            <ul><li>调整播放页的标题、字幕和操作区间距，统一各练习模式的视觉层级。</li></ul>
-          </li>
-          <li id="v1.1.8">
-            <h3><a href="https://github.com/AlexanderTramp/Earloop/releases/tag/v1.1.8">1.1.8</a><time datetime="2026-12-11">2026年12月11日</time></h3>
-            <h4>改进</h4>
-            <ul><li>统一页面留白、标题层级和卡片圆角。</li></ul>
-          </li>
-          <li id="v1.1.7">
-            <h3><a href="https://github.com/AlexanderTramp/Earloop/releases/tag/v1.1.7">1.1.7</a><time datetime="2026-12-11">2026年12月11日</time></h3>
-            <h4>改进</h4>
-            <ul><li>调整听写结果与操作按钮的位置。切换练习模式时，视频画面保持相同尺寸。</li></ul>
-          </li>
-          <li id="v1.1.6">
-            <h3><a href="https://github.com/AlexanderTramp/Earloop/releases/tag/v1.1.6">1.1.6</a><time datetime="2026-12-11">2026年12月11日</time></h3>
-            <h4>新功能</h4>
-            <ul><li>在「设置 → AI 服务 → 模型分配」中，可单独为翻译选择离线模型。</li></ul>
-          </li>
-          <li id="v1.1.5">
-            <h3><a href="https://github.com/AlexanderTramp/Earloop/releases/tag/v1.1.5">1.1.5</a><time datetime="2026-12-11">2026年12月11日</time></h3>
-            <h4>修复</h4>
-            <ul><li>修复 Windows 播放页布局和标题栏的显示问题。</li></ul>
-          </li>
-        </ol>
+
+        <div class="practice-grid">
+          <div class="glass-card">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <strong style="font-size:17px">逐词听写试玩</strong>
+              <span class="mono" style="color:#5eead4;font-weight:700" id="dict-status">ROUND 2 / 5</span>
+            </div>
+            <div class="slot-row" id="dict-slots"></div>
+            <div class="energy-bar" style="background:rgba(255,255,255,0.14)">
+              <div class="energy-fill mint" id="dict-bar" style="width:40%"></div>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:12px">
+              <button class="btn-3d btn-coral btn-sm" id="dict-fill-btn" type="button">填入下一词 ↵</button>
+              <button class="btn-3d btn-lavender btn-sm" id="dict-reset-btn" type="button">重置</button>
+            </div>
+          </div>
+
+          <div class="glass-card">
+            <div>
+              <strong style="font-size:17px;display:block;margin-bottom:8px">顺手到上瘾的精听微操作</strong>
+              <p style="font-size:14px;color:#c4bee6">无需碰鼠标，听不清连读时轻按即刻回放，随后自动恢复原速。</p>
+            </div>
+            <div class="keycap-row">
+              <button class="keycap-btn z" id="btn-key-z" type="button"><kbd>Z</kbd><span>微退 1.5s</span></button>
+              <button class="keycap-btn x" id="btn-key-x" type="button"><kbd>X</kbd><span>0.75× 慢听</span></button>
+            </div>
+            <div id="key-feedback" style="font-size:13px;font-weight:700;color:#fde047">点击键帽试试实时反馈 →</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 04 · SPACED REPETITION FLIP CARD -->
+    <section class="band" id="review">
+      <div class="wrap srs-grid reveal">
+        <div class="card-white">
+          <span class="band-kicker">03 · 科学间隔复习</span>
+          <h2 style="font-size:clamp(1.7rem,3vw,2.2rem);font-weight:900;margin-bottom:10px">错句与生词按计划复习</h2>
+          <p style="color:var(--muted)">听写出错的句子自动入库，答对延长间隔，连续 5 次掌握；所有数据保存在你的电脑里。</p>
+          <div class="day-nodes" id="day-nodes">
+            <button type="button" class="day-node" data-day="0">1天<small>初记</small></button>
+            <button type="button" class="day-node" data-day="1">3天<small>巩固</small></button>
+            <button type="button" class="day-node active" data-day="2">7天<small>今日到期</small></button>
+            <button type="button" class="day-node" data-day="3">14天<small>深化</small></button>
+            <button type="button" class="day-node" data-day="4">30天<small>掌握</small></button>
+          </div>
+          <div class="energy-bar"><div class="energy-fill" id="srs-bar" style="width:60%"></div></div>
+        </div>
+
+        <div class="flip-scene">
+          <div class="flip-card" id="flip-card" role="button" tabindex="0" aria-label="点击翻转词卡">
+            <div class="flip-face">
+              <span class="sb-cefr">地道表达 · 点击翻转</span>
+              <h3>walk me through</h3>
+              <p style="font-size:13.5px;color:var(--muted)">“Could you walk me through how this works?”</p>
+            </div>
+            <div class="flip-face flip-back">
+              <span class="sb-cefr" style="background:rgba(0,229,168,0.2);color:#5eead4">释义与连读</span>
+              <h3 style="font-size:24px">带我逐步了解一遍</h3>
+              <p style="font-size:13.5px;color:#e2dff5">walk me 中 k 轻弱爆破，through 咬舌音衔接自然。</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 05 · DOWNLOAD & CHANGELOG -->
+    <section class="band" id="download">
+      <div class="wrap">
+        <div class="band-head reveal">
+          <span class="band-kicker">macOS / Windows · MIT 开源</span>
+          <h2>下载 Earloop</h2>
+          <p>完全免费，本机 Whisper / OCR / 离线词典均按需下载，安装包由 GitHub Releases 提供。</p>
+        </div>
+        <div class="dl-grid reveal">
+          <article class="dl-card featured">
+            <div>
+              <h3>macOS · Apple 芯片</h3>
+              <p>适用于 M1 / M2 / M3 / M4 · 磁盘映像（.dmg）</p>
+            </div>
+            <a class="btn-3d btn-coral btn-sheen" data-installer="macos-arm64.dmg" href="https://github.com/AlexanderTramp/Earloop/releases/download/v1.2.0/Earloop-1.2.0-macos-arm64.dmg">立即下载 v1.2.0 ↓</a>
+          </article>
+          <article class="dl-card">
+            <div>
+              <h3>macOS · Intel</h3>
+              <p>适用于 x86_64 处理器 · 磁盘映像（.dmg）</p>
+            </div>
+            <a class="btn-3d btn-sky" data-installer="macos-x86_64.dmg" href="https://github.com/AlexanderTramp/Earloop/releases/download/v1.2.0/Earloop-1.2.0-macos-x86_64.dmg">下载 Intel 版 ↓</a>
+          </article>
+          <article class="dl-card">
+            <div>
+              <h3>Windows 10 / 11</h3>
+              <p>64 位安装程序（.exe），运行按提示安装。</p>
+            </div>
+            <a class="btn-3d btn-mint" data-installer="windows-x86_64-setup.exe" href="https://github.com/AlexanderTramp/Earloop/releases/download/v1.2.0/Earloop-1.2.0-windows-x86_64-setup.exe">下载 Windows 版 ↓</a>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="changelog" style="padding-top:24px">
+      <div class="wrap">
+        <div class="band-head reveal" style="margin-bottom:28px">
+          <span class="band-kicker">更新日志</span>
+          <h2>近期版本记录</h2>
+        </div>
+        <div class="changelog-list reveal">
+          <article class="log-item">
+            <h3><span>v1.2.0</span><span class="ver-badge">最新</span><time datetime="2026-12-21">2026-12-21</time></h3>
+            <p>统一字幕断句核心规则与标点质量自动检测；桌面端瞬态提示计时统一改用渲染时钟，避免高负载下提前消失。</p>
+          </article>
+          <article class="log-item">
+            <h3><span>v1.1.42</span><time datetime="2026-12-20">2026-12-20</time></h3>
+            <p>优化官方字幕后台词级对齐（跳过片头/插曲音乐）；划词局部循环浮条支持一键收藏多词表达。</p>
+          </article>
+          <article class="log-item">
+            <h3><span>v1.1.41</span><time datetime="2026-12-19">2026-12-19</time></h3>
+            <p>修复带片头音乐视频的逐词高亮提前漂移问题，推荐订阅新增 JEN's British English Hub。</p>
+          </article>
+        </div>
       </div>
     </section>
   </main>
 
-  <footer>
-    <div class="wrap">
-      <div>
-        <strong><svg class="icon" aria-hidden="true"><use href="#i-mark"/></svg>Earloop</strong>
-        <p>基于真实音视频的分级英语听说训练。MIT 许可。</p>
-      </div>
-      <ul>
-        <li><a href="https://github.com/AlexanderTramp/Earloop">GitHub</a></li>
-        <li><a href="#changelog">更新日志</a></li>
-        <li><a href="https://github.com/AlexanderTramp/Earloop/issues">问题反馈</a></li>
-        <li><a href="manual.html">使用手册</a></li>
-      </ul>
+  <footer class="wrap">
+    <div><strong>Earloop</strong> · 用真实音视频练英语听说（MIT License）</div>
+    <div class="foot-links">
+      <a href="https://github.com/AlexanderTramp/Earloop">GitHub</a>
+      <a href="https://github.com/AlexanderTramp/Earloop/releases">Releases</a>
+      <a href="manual.html">使用手册</a>
+      <a href="https://github.com/AlexanderTramp/Earloop/issues">问题反馈</a>
     </div>
   </footer>
 </body>

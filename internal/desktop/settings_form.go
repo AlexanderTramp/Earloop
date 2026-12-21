@@ -17,10 +17,30 @@ func (a *app) settingsNav(c *ui.Context) {
 		*idx = int(a.settingsTab)
 	}
 	root.Children(func() {
-		tabs.List.FillWidth().Justify(ui.SpaceBetween).Gap(0).Children(func() {
+		list := tabs.List.FillWidth().Justify(ui.SpaceBetween).Gap(0)
+		if vibrantOn {
+			list.Padding(5).Gap(4).Radius(999).Background(surface).Border(1, vibrantBorder()).
+				Shadow(0, 8, 22, 0, withAlpha(ui.Hex("#4C1D95"), .06))
+		}
+		list.Children(func() {
 			for i, item := range settingsTabs {
-				tab := tabs.Tab(i).Height(heightControl).Padding(0, 0).Radius(radiusControl).FocusRingOffset(2).TextColor(muted)
 				on := i == *idx
+				if vibrantOn {
+					tab := tabs.Tab(i).Height(34).Padding(0, 12).Radius(999).FocusRingOffset(2).TextColor(muted).Transition(colorTransition)
+					if on {
+						tab.LinearGradient(vibrantPrimaryGrad(90)).TextColor(ui.Hex("#FFFFFF"))
+					} else if tab.Hovered() {
+						tab.Background(well).TextColor(ink)
+					}
+					tab.Children(func() {
+						label := ui.Text(c, item.name).FontSize(fontSmall).Bold().SingleLine()
+						if on {
+							label.TextColor(ui.Hex("#FFFFFF"))
+						}
+					})
+					continue
+				}
+				tab := tabs.Tab(i).Height(heightControl).Padding(0, 0).Radius(radiusControl).FocusRingOffset(2).TextColor(muted)
 				if on {
 					tab.TextColor(accentText())
 				} else if tab.Hovered() {
@@ -65,7 +85,11 @@ func settingsSectionWith(c *ui.Context, heading string, trailing, rows func()) {
 				trailing()
 			}
 		})
-		softCard(ui.Column(c).FillWidth().Radius(radiusCard).Clip()).Children(func() {
+		cardRad := radiusCard
+		if vibrantOn {
+			cardRad = 22
+		}
+		softCard(ui.Column(c).FillWidth().Radius(cardRad).Clip()).Children(func() {
 			settingsCardRows = 0
 			defer func() { settingsCardRows = -1 }()
 			rows()

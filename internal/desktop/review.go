@@ -81,6 +81,7 @@ func (a *app) loadReviews() {
 		return
 	}
 	a.review.cards = cards
+	a.maybeInjectMockReviews()
 	a.sortReviews()
 }
 

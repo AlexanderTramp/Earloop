@@ -20,6 +20,13 @@ const (
 // avatar with name and actions, tabs, and a grid of episodes. It all scrolls
 // as one list.
 func (a *app) showDetail(c *ui.Context, show library.Show) {
+	// Douyin creators use vertical 3:4 portrait video posters (Figma 01C · 05);
+	// YouTube / Bilibili / Podcast / NCE keep their widescreen/calendar/series
+	// layout styled in the vibrant theme.
+	if vibrantOn && source.IsDouyinSpace(show.FeedURL) {
+		a.vibrantShowDetail(c, show)
+		return
+	}
 	if a.showList == nil {
 		a.showList = &ui.ListState{}
 	}
@@ -120,9 +127,20 @@ func (a *app) showRow(c *ui.Context, show library.Show, row showRow, now time.Ti
 
 // showHead is the banner, picture, name and actions of the subscription.
 func (a *app) showHead(c *ui.Context, show library.Show) {
-	ui.Column(c).FillWidth().Gap(space4).Padding(0, 0, space4, 0).Children(func() {
+	head := ui.Column(c).FillWidth().Gap(space4)
+	if vibrantOn {
+		head.Padding(20, 24).Radius(24).Margin(0, 0, space4, 0)
+		softCard(head)
+	} else {
+		head.Padding(0, 0, space4, 0)
+	}
+	head.Children(func() {
 		if show.Banner != "" {
-			ui.Box(c).FillWidth().AspectRatio(bannerRatio).Radius(radiusCard).Background(well).Clip().Children(func() {
+			bannerRad := radiusCard
+			if vibrantOn {
+				bannerRad = 16
+			}
+			ui.Box(c).FillWidth().AspectRatio(bannerRatio).Radius(bannerRad).Background(well).Clip().Children(func() {
 				if bmp := a.thumbImageAt(show.Banner, bannerMaxSide); bmp != nil {
 					ui.Image(c, bmp).Fill().Fit(ui.Cover)
 				}
@@ -195,21 +213,59 @@ func (a *app) showActions(c *ui.Context, show library.Show) {
 	if a.refreshing {
 		label = "正在检查…"
 	}
-	if button(c, "refresh-show", label, "refresh", secondaryButton).Disabled(a.importing || a.refreshing).Clicked() {
-		a.refreshShow(show)
-	}
-	if source.IsBilibiliSpace(show.FeedURL) && a.hasBiliPending() {
-		if button(c, "fill-bili", "补全信息", "refresh", secondaryButton).Clicked() {
-			a.fillBiliSpace(true)
-		}
-	}
 	newest := a.latestEpisodeIndex(show)
-	if button(c, "play-newest", "学习最新一集", "play", secondaryButton).Disabled(newest < 0).Clicked() {
-		a.selectEpisode(newest)
-		a.showStudy()
-	}
-	if button(c, "show-more", "更多", "more", secondaryButton).TextColor(muted).Clicked() {
-		a.showMore, a.confirmUnsubscribe = !a.showMore, false
+	if vibrantOn {
+		// Primary 3D Coral-Rose CTA: 学习最新一集 (or opens latest directly via studyNow if not yet downloaded)
+		if len(a.showItems) > 0 {
+			if button(c, "play-newest", "学习最新一集", "play", primaryButton).Height(38).Clicked() {
+				if newest >= 0 {
+					a.selectEpisode(newest)
+					a.showStudy()
+				} else {
+					a.studyNow(show, a.showItems[0])
+				}
+			}
+		} else {
+			button(c, "play-newest", "学习最新一集", "play", primaryButton).Height(38).Disabled(true)
+		}
+		// Sky-Blue Glossy Pill: 检查更新
+		rf := ui.ButtonBase(c.Key("refresh-show")).Label(label).Height(38).Padding(0, 16).Gap(6).Radius(999).
+			LinearGradient(ui.LinearGradient{
+				Angle: 135,
+				Stops: []ui.GradientStop{{Color: vibrantSky, At: 0}, {Color: vibrantBlue, At: 1}},
+			}).TextColor(ui.Hex("#FFFFFF")).Shadow(0, 5, 14, 0, withAlpha(vibrantBlue, .28)).
+			Disabled(a.importing || a.refreshing).Shrink(0)
+		pressFeedback(rf, rf.Pressed())
+		if rf.Children(func() {
+			ui.Icon(c, icons["refresh"]).Size(14, 14).TextColor(ui.Hex("#FFFFFF"))
+			ui.Text(c, label).FontSize(13).Bold().TextColor(ui.Hex("#FFFFFF")).SingleLine()
+		}).Clicked() {
+			a.refreshShow(show)
+		}
+		if source.IsBilibiliSpace(show.FeedURL) && a.hasBiliPending() {
+			if button(c, "fill-bili", "补全信息", "refresh", secondaryButton).Height(38).Clicked() {
+				a.fillBiliSpace(true)
+			}
+		}
+		if button(c, "show-more", "更多", "more", secondaryButton).Height(38).Clicked() {
+			a.showMore, a.confirmUnsubscribe = !a.showMore, false
+		}
+	} else {
+		if button(c, "refresh-show", label, "refresh", secondaryButton).Disabled(a.importing || a.refreshing).Clicked() {
+			a.refreshShow(show)
+		}
+		if source.IsBilibiliSpace(show.FeedURL) && a.hasBiliPending() {
+			if button(c, "fill-bili", "补全信息", "refresh", secondaryButton).Clicked() {
+				a.fillBiliSpace(true)
+			}
+		}
+		if button(c, "play-newest", "学习最新一集", "play", secondaryButton).Disabled(newest < 0).Clicked() {
+			a.selectEpisode(newest)
+			a.showStudy()
+		}
+		if button(c, "show-more", "更多", "more", secondaryButton).TextColor(muted).Clicked() {
+			a.showMore, a.confirmUnsubscribe = !a.showMore, false
+		}
 	}
 	if !a.showMore {
 		return
@@ -221,6 +277,33 @@ func (a *app) showActions(c *ui.Context, show library.Show) {
 		if imported > 0 && source.BilibiliFeedURL(show.FeedURL) == "" {
 			label = fmt.Sprintf("确认取消并删除已下载的 %d 集", imported)
 		}
+	}
+	if vibrantOn {
+		ub := ui.ButtonBase(c.Key("unsubscribe")).Label(label).Height(38).Padding(0, 16).Gap(6).Radius(999).Transition(colorTransition).Shrink(0)
+		if a.confirmUnsubscribe {
+			ub.Background(ui.Hex("#E11D48")).TextColor(ui.Hex("#FFFFFF")).Shadow(0, 3, 0, 0, ui.Hex("#9F1239"))
+		} else {
+			bg, border, fg := ui.Hex("#FFF1F2"), ui.Hex("#FECDD3"), ui.Hex("#E11D48")
+			if appDark {
+				bg, border, fg = withAlpha(ui.Hex("#E11D48"), .18), withAlpha(ui.Hex("#FB7185"), .38), ui.Hex("#FDA4AF")
+			}
+			if ub.Hovered() {
+				bg = mix(bg, ui.Hex("#E11D48"), .10)
+			}
+			ub.Background(bg).Border(1.5, border).TextColor(fg).Shadow(0, 2, 0, 0, border)
+		}
+		pressFeedback(ub, ub.Pressed())
+		if ub.Children(func() {
+			icon(c, "trash", 14)
+			ui.Text(c, label).FontSize(13).Bold().SingleLine()
+		}).Clicked() {
+			if !a.confirmUnsubscribe {
+				a.confirmUnsubscribe = true
+			} else {
+				a.unsubscribe(show)
+			}
+		}
+		return
 	}
 	if button(c, "unsubscribe", label, "trash", secondaryButton).TextColor(muted).Clicked() {
 		if !a.confirmUnsubscribe {
@@ -334,17 +417,39 @@ func (a *app) episodeFilters(c *ui.Context) {
 				f.kind = episodeFilter(i)
 			}
 			ui.Box(c).Grow(1)
-			ui.TextInput(c.Key("episode-query"), &f.query).Width(220).Height(heightControl).Placeholder("搜索本节目").Label("搜索单集").FontSize(fontSmall)
+			q := ui.TextInput(c.Key("episode-query"), &f.query).Width(220).Height(heightControl).Placeholder("搜索本节目").Label("搜索单集").FontSize(fontSmall)
+			if vibrantOn {
+				q.Height(36).Radius(999).Background(surface).Border(1.5, vibrantBorder()).Padding(0, 14)
+			}
 			// A listing with no dates, the course's, has no months to pick.
 			if anyDated(a.showItems) {
-				cal := toneIconAction(c, "calendar-toggle", "按月份查看", "calendar", onCanvas())
-				if f.calendar {
-					cal.Background(well).TextColor(ink)
-				}
-				if cal.Clicked() {
-					f.calendar = !f.calendar
-					if !f.calendar {
-						f.month = 0
+				if vibrantOn {
+					cal := ui.ButtonBase(c.Key("calendar-toggle")).Label("按月份查看").Tooltip("按月份查看").
+						Size(36, 36).Radius(999).Transition(colorTransition).Shrink(0)
+					if f.calendar {
+						cal.LinearGradient(vibrantPrimaryGrad(135)).TextColor(ui.Hex("#FFFFFF"))
+					} else {
+						cal.Background(surface).Border(1, vibrantBorder()).TextColor(muted)
+						if cal.Hovered() {
+							cal.Background(well).TextColor(ink)
+						}
+					}
+					if cal.Children(func() { icon(c, "calendar", 16) }).Clicked() {
+						f.calendar = !f.calendar
+						if !f.calendar {
+							f.month = 0
+						}
+					}
+				} else {
+					cal := toneIconAction(c, "calendar-toggle", "按月份查看", "calendar", onCanvas())
+					if f.calendar {
+						cal.Background(well).TextColor(ink)
+					}
+					if cal.Clicked() {
+						f.calendar = !f.calendar
+						if !f.calendar {
+							f.month = 0
+						}
 					}
 				}
 			}
@@ -385,14 +490,22 @@ func (a *app) episodeListItem(c *ui.Context, show library.Show, item library.Sho
 	focused := item.GUID == a.showFocus
 	box := ui.Box(c.Key("show-item-"+item.GUID)).FillWidth().Padding(0, 0, space3, 0)
 	box.Children(func() {
-		card := softCard(ui.ButtonBase(c.Key("episode-" + item.GUID)).FillWidth().Padding(space4).Radius(radiusCard).Label(item.Title).Transition(colorTransition))
+		cardRad := radiusCard
+		if vibrantOn {
+			cardRad = 20
+		}
+		card := softCard(ui.ButtonBase(c.Key("episode-" + item.GUID)).FillWidth().Padding(space4).Radius(cardRad).Label(item.Title).Transition(colorTransition))
 		switch {
 		case focused:
-			card.Background(well).Border(2, ink)
+			card.Background(well).Border(2, accent)
 		case card.Pressed():
 			card.Background(pressed)
 		case card.Hovered():
-			card.Background(well)
+			if vibrantOn {
+				card.Border(1.5, accent)
+			} else {
+				card.Background(well)
+			}
 		}
 		card.Children(func() {
 			row := ui.Row(c).FillWidth().Gap(space4).AlignItems(ui.Center)
@@ -450,9 +563,28 @@ const (
 	episodeArtworkRadius float32 = 12
 )
 
-// episodeTagPill is one quiet fact about an episode (音频, 已下载): a small
-// rounded capsule on the well, never a colour of its own.
+// episodeTagPill is one fact about an episode (视频, 音频, 已下载): a colorful
+// rounded pill in vibrant mode, or a quiet gray capsule in classic mode.
 func episodeTagPill(c *ui.Context, tag string) {
+	if vibrantOn {
+		bg, fg := vibrantLavender, vibrantViolet
+		switch {
+		case strings.Contains(tag, "已下载") || strings.Contains(tag, "已看") || strings.Contains(tag, "已学"):
+			bg, fg = ui.Hex("#ECFDF5"), ui.Hex("#047857")
+		case strings.Contains(tag, "视频"):
+			bg, fg = ui.Hex("#EFF6FF"), ui.Hex("#0284C7")
+		case strings.Contains(tag, "字幕"):
+			bg, fg = ui.Hex("#FFF7ED"), ui.Hex("#EA580C")
+		}
+		if appDark {
+			bg = withAlpha(fg, .18)
+			fg = mix(fg, ui.Hex("#FFFFFF"), .45)
+		}
+		ui.Row(c).Padding(3, 10).Radius(999).Background(bg).Children(func() {
+			ui.Text(c, tag).FontSize(11).Bold().TextColor(fg).SingleLine()
+		})
+		return
+	}
 	ui.Text(c, tag).FontSize(fontCaption).TextColor(muted).Padding(2, space2).Background(well).Radius(radiusControl).SingleLine()
 }
 
@@ -465,11 +597,21 @@ func (a *app) episodeCard(c *ui.Context, show library.Show, item library.ShowIte
 	imported := idx >= 0
 	box := entry.apply(ui.Box(c.Key("show-item-"+item.GUID)).Grow(1).Basis(0), row, column, columns)
 	box.Children(func() {
-		card := softCard(ui.ButtonBase(c.Key("episode-" + item.GUID)).FillWidth().Padding(space2).Radius(radiusCard).Label(item.Title).Transition(colorTransition))
+		cardRad := radiusCard
+		cardPad := space2
+		if vibrantOn {
+			cardRad = 20
+			cardPad = 12
+		}
+		card := softCard(ui.ButtonBase(c.Key("episode-" + item.GUID)).FillWidth().Padding(cardPad).Radius(cardRad).Label(item.Title).Transition(colorTransition))
 		if item.GUID == a.showFocus {
-			card.Background(well).Border(2, ink)
+			card.Background(well).Border(2, accent)
 		} else if card.Hovered() {
-			card.Background(well)
+			if vibrantOn {
+				card.Border(1.5, accent).Shadow(0, 12, 28, 0, withAlpha(accent, .14))
+			} else {
+				card.Background(well)
+			}
 		}
 		card.Children(func() {
 			ui.Column(c).FillWidth().Gap(space2).Children(func() {
@@ -519,7 +661,11 @@ func (a *app) progressFraction(libraryIdx int) float32 {
 // with space2 of padding), so its own corner is radiusControl: the two
 // corners run parallel instead of one bulging inside the other.
 func (a *app) wideThumb(c *ui.Context, url, iconName string, progress float32, length string) {
-	frame := ui.Box(c).FillWidth().AspectRatio(stageRatio).Radius(radiusControl).Background(well).Clip().Center()
+	rad := radiusControl
+	if vibrantOn {
+		rad = 14
+	}
+	frame := ui.Box(c).FillWidth().AspectRatio(stageRatio).Radius(rad).Background(well).Clip().Center()
 	load := a.thumbImage
 	if source.IsNCEImage(url) {
 		load = a.orderedThumbImage // the course's pictures arrive one by one

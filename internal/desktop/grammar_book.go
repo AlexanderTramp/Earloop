@@ -67,10 +67,27 @@ func (a *app) grammarBookRow(c *ui.Context, el ui.Element, e grammarEntry) {
 		if row.Children(func() {
 			ui.Column(c).FillWidth().Gap(space2).Children(func() {
 				ui.Row(c).FillWidth().Padding(0, heightControl+space2, 0, 0).Gap(space2).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, clock(e.segment.Start)).Font("monospace").FontSize(fontCaption).TextColor(muted).Padding(1, space2).Background(pressed).Radius(space2)
+					if vibrantOn {
+						tBg, tFg := ui.Hex("#EFF6FF"), ui.Hex("#0284C7")
+						if appDark {
+							tBg, tFg = withAlpha(vibrantSky, .18), vibrantSky
+						}
+						ui.Row(c).Padding(2, 9).Radius(999).Background(tBg).Shrink(0).Children(func() {
+							ui.Text(c, clock(e.segment.Start)).Font("monospace").FontSize(11).Bold().TextColor(tFg).SingleLine()
+						})
+					} else {
+						ui.Text(c, clock(e.segment.Start)).Font("monospace").FontSize(fontCaption).TextColor(muted).Padding(1, space2).Background(pressed).Radius(space2)
+					}
 					caption(c, e.episode.Title).Grow(1).SingleLine().TextAlign(ui.Start)
 				})
-				ui.Text(c, e.segment.Text).FillWidth().FontSize(fontBody).LineHeight(lineHeight).MaxLines(3).TextAlign(ui.Start)
+				sentSize := float32(fontBody)
+				if vibrantOn {
+					sentSize = 16
+				}
+				sent := ui.Text(c, e.segment.Text).FillWidth().FontSize(sentSize).LineHeight(lineHeight).MaxLines(3).TextAlign(ui.Start)
+				if vibrantOn {
+					sent.FontWeight(600)
+				}
 				translation := strings.TrimSpace(e.segment.Translation)
 				if translation == "" {
 					translation = e.analysis.Translation
@@ -79,13 +96,29 @@ func (a *app) grammarBookRow(c *ui.Context, el ui.Element, e grammarEntry) {
 					note(c, translation).FillWidth().TextAlign(ui.Start)
 				}
 				if len(e.analysis.Expressions) > 0 {
-					ui.Row(c).FillWidth().Gap(space1).Wrap().Children(func() {
+					ui.Row(c).FillWidth().Gap(6).Wrap().Children(func() {
 						for _, expr := range e.analysis.Expressions {
-							ui.Text(c, expr.Text).FontSize(fontCaption).TextColor(muted).Padding(1, space2).Background(well).Radius(space2)
+							if vibrantOn {
+								pBg, pFg := vibrantLavender, vibrantViolet
+								if appDark {
+									pBg, pFg = withAlpha(vibrantViolet, .22), ui.Hex("#C4B5FD")
+								}
+								ui.Row(c).Padding(3, 10).Radius(999).Background(pBg).Children(func() {
+									ui.Text(c, expr.Text).FontSize(11).Bold().TextColor(pFg).SingleLine()
+								})
+							} else {
+								ui.Text(c, expr.Text).FontSize(fontCaption).TextColor(muted).Padding(1, space2).Background(well).Radius(space2)
+							}
 						}
 					})
 				} else if n := len(e.analysis.Annotations); n > 0 {
-					caption(c, fmt.Sprintf("%d 处结构标注", n)).TextAlign(ui.Start)
+					if vibrantOn {
+						ui.Row(c).Padding(3, 10).Radius(999).Background(ui.Hex("#ECFDF5")).Children(func() {
+							ui.Text(c, fmt.Sprintf("%d 处结构标注", n)).FontSize(11).Bold().TextColor(ui.Hex("#047857")).SingleLine()
+						})
+					} else {
+						caption(c, fmt.Sprintf("%d 处结构标注", n)).TextAlign(ui.Start)
+					}
 				}
 			})
 		}).Clicked() {
@@ -116,7 +149,18 @@ func (a *app) grammarDetailPage(c *ui.Context, e grammarEntry) {
 			}
 			ui.Text(c, "语法分析").FontSize(fontHeading).Bold().LetterSpacing(trackingFor(fontHeading, "语法分析")).SingleLine()
 			ui.Box(c).Grow(1)
-			if iconAction(c, "grammar-detail-delete", "删除语法分析 "+e.segment.ID, "trash").Clicked() {
+			if vibrantOn {
+				delBg, delBd, delFg := ui.Hex("#FFF1F2"), ui.Hex("#FECDD3"), ui.Hex("#E11D48")
+				if appDark {
+					delBg, delBd, delFg = withAlpha(ui.Hex("#E11D48"), .18), withAlpha(ui.Hex("#FB7185"), .38), ui.Hex("#FDA4AF")
+				}
+				del := ui.ButtonBase(c.Key("grammar-detail-delete")).Label("删除语法分析 "+e.segment.ID).Tooltip("删除语法分析").
+					Size(36, 36).Radius(999).Background(delBg).Border(1, delBd).TextColor(delFg).Transition(colorTransition)
+				pressFeedback(del, del.Pressed())
+				if del.Children(func() { icon(c, "trash", 15) }).Clicked() {
+					a.deleteGrammar(e.episode, e.segment)
+				}
+			} else if iconAction(c, "grammar-detail-delete", "删除语法分析 "+e.segment.ID, "trash").Clicked() {
 				a.deleteGrammar(e.episode, e.segment)
 			}
 		},

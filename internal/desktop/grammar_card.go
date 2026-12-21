@@ -263,9 +263,21 @@ func (a *app) grammarExpressions(c *ui.Context, s study.Segment, expressions []g
 	ui.Column(c.Key("grammar-expressions")).FillWidth().Gap(space2).Children(func() {
 		ui.Text(c, "习惯用法与词组").FontSize(fontSmall).Bold().TextColor(muted)
 		for i, expr := range expressions {
-			ui.Column(c.Key("grammar-expression-"+strconv.Itoa(i))).FillWidth().Gap(space1).Padding(space2, space3).Background(well).Radius(space2).Children(func() {
+			exprCard := ui.Column(c.Key("grammar-expression-"+strconv.Itoa(i))).FillWidth().Gap(space1).Padding(space2, space3).Background(well).Radius(space2)
+			if vibrantOn {
+				bg := ui.Hex("#F8F6FF")
+				if appDark {
+					bg = withAlpha(ui.Hex("#FFFFFF"), .06)
+				}
+				exprCard.Padding(14, 16).Gap(6).Background(bg).Radius(16).Border(1, vibrantBorder())
+			}
+			exprCard.Children(func() {
 				ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, expr.Text).Grow(1).FontSize(fontBody).Bold()
+					sz := float32(fontBody)
+					if vibrantOn {
+						sz = 16
+					}
+					ui.Text(c, expr.Text).Grow(1).FontSize(sz).Bold()
 					a.grammarSpeakButton(c, s, i, expr.Text)
 				})
 				ui.Text(c, expr.Meaning).FillWidth().FontSize(fontBody).LineHeight(lineHeight)

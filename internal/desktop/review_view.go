@@ -120,6 +120,26 @@ func (a *app) reviewSentenceMedia(c *ui.Context, r *reviewRound, card study.Sent
 	}
 	if usable {
 		spec.controls = func() {
+			if vibrantOn {
+				label, glyph := "播放原句", "play"
+				click := func() { r.audio.play(card.Prompt.Start, card.Prompt.End, 1) }
+				if playing {
+					label, glyph = "暂停", "pause"
+					click = r.audio.pause
+				}
+				reviewMediaButton(c, "review-listen", label, glyph, !ready, click)
+				if showPrompt {
+					reviewMediaButton(c, "review-context", "听前后文", "", !ready, func() {
+						r.audio.play(max(0, card.Prompt.Start-4), card.Prompt.End+4, 1)
+					})
+					if r.coaching {
+						reviewMediaButton(c, "review-slow", "慢速听原句", "", !ready, func() {
+							r.audio.play(card.Prompt.Start, card.Prompt.End, 0.8)
+						})
+					}
+				}
+				return
+			}
 			reviewMediaButton(c, "review-listen", "播放原句", "play", !ready, func() {
 				r.audio.play(card.Prompt.Start, card.Prompt.End, 1)
 			})

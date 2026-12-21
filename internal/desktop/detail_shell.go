@@ -80,7 +80,11 @@ type detailMetrics struct {
 // compact set when the workspace is narrower than the default one.
 func (a *app) detailMetrics(c *ui.Context) detailMetrics {
 	width, height := c.Size()
-	room := width - a.sidebarSpan() - 120
+	side := a.sidebarSpan()
+	if vibrantOn {
+		side = 0
+	}
+	room := width - side - 120
 	workspace := min(detailWorkspaceMax, room)
 	if workspace < 1 {
 		workspace = 1
@@ -142,7 +146,12 @@ func (a *app) detailPage(c *ui.Context, m detailMetrics, spec detailPageSpec) {
 			ui.Box(c.Key(spec.key+"-rule")).FillWidth().Height(1).Background(line).Margin(m.ruleGap, 0, 0, 0)
 			ui.Row(c.Key(spec.key+"-body")).FillWidth().Gap(m.gap).AlignItems(ui.Start).Margin(m.bodyGap, 0, 0, 0).Children(func() {
 				spec.card(c, m.cardWidth, m.cardHeight)
-				ui.Column(c.Key(spec.key + "-right")).Grow(1).Height(m.cardHeight).MinWidth(0).Children(func() {
+				right := ui.Column(c.Key(spec.key + "-right")).Grow(1).Height(m.cardHeight).MinWidth(0)
+				if vibrantOn {
+					right.Padding(24).Radius(26)
+					softCard(right)
+				}
+				right.Children(func() {
 					spec.right(c, m.rightWidth)
 				})
 			})
@@ -153,8 +162,18 @@ func (a *app) detailPage(c *ui.Context, m detailMetrics, spec detailPageSpec) {
 // detailBack is the labelled return control of a detail page. Its visible text
 // names the destination; label is the accessible name kept for callers.
 func detailBack(c *ui.Context, key, label, text string) ui.Element {
+	rad := radiusControl
+	bg := well
+	if vibrantOn {
+		rad = 999
+		bg = surface
+	}
 	b := ui.ButtonBase(c.Key(key)).Label(label).Height(heightLarge).Padding(0, space4).Gap(space2).
-		Radius(radiusControl).Background(well).TextColor(ink).Transition(colorTransition).Shrink(0)
+		Radius(rad).Background(bg).TextColor(ink).Transition(colorTransition).Shrink(0)
+	if vibrantOn {
+		b.Border(1, vibrantBorder()).Shadow(0, 2, 0, 0, vibrantBorder())
+		pressFeedback(b, b.Pressed())
+	}
 	if b.Hovered() {
 		b.Background(pressed)
 	}
@@ -214,8 +233,21 @@ type detailMediaCardSpec struct {
 // detailMediaCard is the dark left column: artwork above, then source, time,
 // title and the original-audio action with its waveform.
 func (a *app) detailMediaCard(c *ui.Context, m detailMetrics, spec detailMediaCardSpec) ui.Element {
+	rad := detailCardRadius
+	if vibrantOn {
+		rad = 24
+	}
 	card := ui.Column(c.Key(spec.key)).Width(m.cardWidth).Height(m.cardHeight).Shrink(0).
-		Background(detailMediaBg).Radius(detailCardRadius).Clip()
+		Background(detailMediaBg).Radius(rad).Clip()
+	if vibrantOn {
+		card.LinearGradient(ui.LinearGradient{
+			Angle: 150,
+			Stops: []ui.GradientStop{
+				{Color: ui.Hex("#1B1045"), At: 0},
+				{Color: ui.Hex("#2B1868"), At: 1},
+			},
+		}).Shadow(0, 18, 42, 0, withAlpha(ui.Hex("#4C1D95"), .24))
+	}
 	card.Children(func() {
 		picture := ui.Box(c.Key(spec.key + "-art")).FillWidth().Grow(1).MinWidth(0).MinHeight(0).Center()
 		picture.Children(func() {
@@ -239,12 +271,22 @@ func (a *app) detailMediaCard(c *ui.Context, m detailMetrics, spec detailMediaCa
 			Padding(m.footerTop, m.cardPadX, m.cardBottom, m.cardPadX).Gap(space2).Children(func() {
 			ui.Row(c.Key(spec.key + "-meta")).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
 				if spec.source != "" {
-					ui.Text(c, spec.source).Grow(1).MinWidth(0).FontSize(fontSmall).TextColor(detailMediaMuted).SingleLine()
+					srcCol := detailMediaMuted
+					if vibrantOn {
+						srcCol = ui.Hex("#C4BEE6")
+					}
+					ui.Text(c, spec.source).Grow(1).MinWidth(0).FontSize(fontSmall).Bold().TextColor(srcCol).SingleLine()
 				} else {
 					ui.Box(c).Grow(1)
 				}
 				if spec.timeRange != "" {
-					ui.Text(c, spec.timeRange).FontSize(fontCaption).TextColor(detailMediaMuted).SingleLine().Shrink(0)
+					if vibrantOn {
+						ui.Row(c).Padding(3, 10).Radius(999).Background(withAlpha(ui.Hex("#FFFFFF"), .14)).Shrink(0).Children(func() {
+							ui.Text(c, spec.timeRange).FontSize(11).Bold().TextColor(ui.Hex("#FEF08A")).SingleLine()
+						})
+					} else {
+						ui.Text(c, spec.timeRange).FontSize(fontCaption).TextColor(detailMediaMuted).SingleLine().Shrink(0)
+					}
 				}
 			})
 			title := ui.Text(c.Key(spec.key+"-title"), spec.title).FillWidth().FontSize(detailCardTitleSize(m.compact)).
@@ -275,6 +317,27 @@ func detailCardTitleSize(compact bool) float32 {
 // companion): it has the card's own surface colours, so the accent stays for
 // the page's primary action.
 func detailMediaButton(c *ui.Context, key, label, text, iconName string, loading, playing bool, click func()) ui.Element {
+	if vibrantOn {
+		b := ui.ButtonBase(c.Key(key)).Label(label).Height(38).Padding(0, 16).Gap(space2).
+			Radius(999).LinearGradient(vibrantPrimaryGrad(135)).TextColor(ui.Hex("#FFFFFF")).
+			FontSize(13).Bold().Shrink(0).Shadow(0, 4, 14, 0, withAlpha(vibrantRose, .34)).Transition(colorTransition)
+		if loading {
+			b.Disabled(true)
+		} else if click != nil {
+			b.OnClick(click)
+		}
+		pressFeedback(b, b.Pressed())
+		b.Children(func() {
+			switch {
+			case loading:
+				ui.Spinner(c).TextColor(ui.Hex("#FFFFFF"))
+			case iconName != "":
+				ui.Icon(c, icons[iconName]).Size(14, 14).TextColor(ui.Hex("#FFFFFF"))
+			}
+			ui.Text(c, text).TextColor(ui.Hex("#FFFFFF")).SingleLine()
+		})
+		return b
+	}
 	b := ui.ButtonBase(c.Key(key)).Label(label).Height(heightLarge).Padding(0, space3).Gap(space2).
 		Radius(radiusControl).Background(detailMediaBtnBg).TextColor(detailMediaInk).FontSize(fontBody).FontWeight(600).
 		Shrink(0).Transition(colorTransition)
@@ -344,6 +407,9 @@ func detailWaveform(c *ui.Context, key string, progress float32, onDark bool, pe
 
 func detailWaveColors(onDark bool) (played, rest ui.Color) {
 	if onDark {
+		if vibrantOn {
+			return vibrantCoral, withAlpha(ui.Hex("#D6D1F0"), .42)
+		}
 		played = detailMediaInk
 		if branded {
 			played = accent

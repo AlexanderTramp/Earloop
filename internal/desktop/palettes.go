@@ -25,11 +25,10 @@ type tones struct {
 	canvas, sidebar, surface, ink, accent string
 }
 
-// earloopAccent is the default theme's one brand colour: a deep rose dark
-// enough for white button labels in both appearances. The grounds stay
-// neutral, so the rose appears only where it carries the main action, the
-// selection and progress.
-const earloopAccent = "#CD406A"
+// earloopAccent is the default theme's primary brand rose: dark enough for
+// white button labels in both appearances, paired with vibrantCoral (#FF8E42)
+// in gradients for the approved High-Energy Vibrant design.
+const earloopAccent = "#D42A5E"
 
 // colorPalettes are the colour themes after the grayscale, in the order
 // settings shows them. The first is the default.
@@ -37,9 +36,9 @@ var colorPalettes = []colorPalette{
 	{
 		id: themeDefault, name: "Earloop",
 		wordSwatch: 2, expressionSwatch: 1,
-		light:  tones{canvas: "#FAFAFA", sidebar: "#F4F4F5", surface: "#FFFFFF", ink: "#27272A", accent: earloopAccent},
-		dark:   tones{canvas: "#131314", sidebar: "#1B1B1D", surface: "#232326", ink: "#F4F4F5", accent: earloopAccent},
-		others: []string{"#1C8CA8", "#269D69", "#CC7A0A", "#7058BE"},
+		light:  tones{canvas: "#F5F2FF", sidebar: "#FFFFFF", surface: "#FFFFFF", ink: "#171429", accent: earloopAccent},
+		dark:   tones{canvas: "#120933", sidebar: "#1A1044", surface: "#231757", ink: "#FFFFFF", accent: earloopAccent},
+		others: []string{"#0284C7", "#00B884", "#EA580C", "#6D28D9"},
 	},
 	{
 		id: "gruvbox", name: "Gruvbox",

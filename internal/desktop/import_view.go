@@ -19,7 +19,11 @@ func (a *app) importPage(c *ui.Context) {
 		})
 		settingsSection(c, "从文件导入", func() {
 			settingRow(c, "本地文件、字幕和文档", "", func() {
-				button(c, "import-files", "添加", "plus", secondaryButton).
+				st := secondaryButton
+				if vibrantOn {
+					st = primaryButton
+				}
+				button(c, "import-files", "添加", "plus", st).
 					Label("添加本地文件").Height(heightLarge).Disabled(a.importing).OnClick(a.pickFiles)
 			})
 			settingRow(c, "OPML 订阅列表", "", func() {
@@ -37,9 +41,18 @@ func (a *app) importPage(c *ui.Context) {
 func (a *app) importSearchField(c *ui.Context) {
 	settingBlock(c, "搜索节目", "", func() {
 		ui.Row(c).FillWidth().Gap(space2).Children(func() {
-			ui.TextInput(c.Key("search-query"), &a.searchQuery).Placeholder("节目或频道名称").
+			inp := ui.TextInput(c.Key("search-query"), &a.searchQuery).Placeholder("节目或频道名称").
 				Label("搜索节目").Grow(1).MinWidth(0).Height(heightLarge).OnSubmit(a.search)
-			button(c, "search", "搜索", "search", secondaryButton).
+			st := secondaryButton
+			if vibrantOn {
+				bg := vibrantLightWell
+				if appDark {
+					bg = withAlpha(ui.Hex("#FFFFFF"), .07)
+				}
+				inp.Radius(999).Background(bg).Border(1, vibrantBorder()).Padding(0, 16)
+				st = primaryButton
+			}
+			button(c, "search", "搜索", "search", st).
 				Height(heightLarge).Disabled(a.searching).OnClick(a.search)
 		})
 	})
@@ -48,9 +61,18 @@ func (a *app) importSearchField(c *ui.Context) {
 func (a *app) importLinkField(c *ui.Context) {
 	settingBlock(c, "链接或 RSS", "", func() {
 		ui.Row(c).FillWidth().Gap(space2).Children(func() {
-			ui.TextInput(c.Key("import-url"), &a.importURL).Placeholder("https://…").
+			inp := ui.TextInput(c.Key("import-url"), &a.importURL).Placeholder("https://…").
 				Label("链接或 RSS 地址").Grow(1).MinWidth(0).Height(heightLarge).OnSubmit(a.importLink)
-			button(c, "import-link", "添加", "plus", secondaryButton).
+			st := secondaryButton
+			if vibrantOn {
+				bg := vibrantLightWell
+				if appDark {
+					bg = withAlpha(ui.Hex("#FFFFFF"), .07)
+				}
+				inp.Radius(999).Background(bg).Border(1, vibrantBorder()).Padding(0, 16)
+				st = primaryButton
+			}
+			button(c, "import-link", "添加", "plus", st).
 				Label("添加链接或 RSS").Height(heightLarge).Disabled(a.importing).OnClick(a.importLink)
 		})
 	})

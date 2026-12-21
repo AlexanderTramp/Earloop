@@ -316,7 +316,11 @@ const (
 func (a *app) discoverPage(c *ui.Context) {
 	listPageColumn(c, "discover-page", func() {
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(space3).Margin(0, 0, space2, 0).Children(func() {
-			ui.Text(c, "推荐订阅").FontSize(fontHeading).LetterSpacing(trackingFor(fontHeading, "推荐订阅")).Bold().Grow(1).SingleLine()
+			heading := "推荐订阅"
+			if vibrantOn {
+				heading = "发现广场"
+			}
+			ui.Text(c, heading).FontSize(fontHeading).LetterSpacing(trackingFor(fontHeading, heading)).Bold().Grow(1).SingleLine()
 			region := a.discoverRegion()
 			names, selected := make([]string, len(regionChoices)), -1
 			for i, choice := range regionChoices {
@@ -338,6 +342,9 @@ func (a *app) discoverPage(c *ui.Context) {
 			return
 		}
 		var rows []discoverRow
+		if vibrantOn && a.course.ID != "" {
+			rows = append(rows, discoverRow{nceShowcase: true})
+		}
 		for _, g := range recommendGroups {
 			var group []recommendation
 			for _, r := range offered {
@@ -356,6 +363,10 @@ func (a *app) discoverPage(c *ui.Context) {
 		a.discover.list.Key = func(i int) any { return rows[i].key() }
 		ui.List(c.Key("discover-list-"+a.discoverRegion()), &a.discover.list, len(rows), func(i int) {
 			row := rows[i]
+			if row.nceShowcase {
+				a.vibrantNCEShowcase(c)
+				return
+			}
 			if row.heading != "" {
 				ui.Row(c.Key(row.key())).FillWidth().AlignItems(ui.Center).Padding(space5, 0, space5, 0).Children(func() {
 					ui.Text(c, row.heading).FontSize(fontBody).Bold().SingleLine()
@@ -374,15 +385,65 @@ func (a *app) discoverPage(c *ui.Context) {
 
 // discoverRow is a line of the page: a group's heading, or a line of show rows.
 type discoverRow struct {
-	heading string
-	cards   []recommendation
+	nceShowcase bool
+	heading     string
+	cards       []recommendation
 }
 
 func (r discoverRow) key() string {
+	if r.nceShowcase {
+		return "discover-nce-showcase"
+	}
 	if r.heading != "" {
 		return "discover-heading-" + r.heading
 	}
 	return "discover-cards-" + r.cards[0].Link
+}
+
+// vibrantNCEShowcase renders the 4 colorful hardcover New Concept English cards
+// at the top of 发现广场, matching Figma 01C · 07 1:1.
+func (a *app) vibrantNCEShowcase(c *ui.Context) {
+	books := []struct {
+		book        int
+		level, name string
+		sub         string
+		grad        ui.LinearGradient
+	}{
+		{1, "A1 · 零基础", "新概念英语 1", "First Things First", ui.LinearGradient{Angle: 145, Stops: []ui.GradientStop{{Color: ui.Hex("#10B981"), At: 0}, {Color: ui.Hex("#047857"), At: 1}}}},
+		{2, "A2-B1 · 进阶", "新概念英语 2", "Practice & Progress", ui.LinearGradient{Angle: 145, Stops: []ui.GradientStop{{Color: ui.Hex("#38BDF8"), At: 0}, {Color: ui.Hex("#2563EB"), At: 1}}}},
+		{3, "B2 · 提升", "新概念英语 3", "Developing Skills", ui.LinearGradient{Angle: 145, Stops: []ui.GradientStop{{Color: ui.Hex("#FF9F43"), At: 0}, {Color: ui.Hex("#EA580C"), At: 1}}}},
+		{4, "C1 · 流利", "新概念英语 4", "Fluency in English", ui.LinearGradient{Angle: 145, Stops: []ui.GradientStop{{Color: ui.Hex("#A855F7"), At: 0}, {Color: ui.Hex("#5B21B6"), At: 1}}}},
+	}
+	ui.Column(c.Key("discover-nce-showcase")).FillWidth().Gap(space3).Margin(space2, 0, space3, 0).Children(func() {
+		ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
+			ui.Text(c, "经典教材 · 新概念英语全四册").FontSize(fontTitle).Bold().SingleLine()
+			ui.Box(c).Grow(1)
+			homeTextLink(c, "discover-open-nce-all", "进入全部课程", "打开新概念英语", a.openNCE)
+		})
+		ui.Grid(c.Key("discover-nce-grid")).Columns(4).Gap(16).FillWidth().Children(func() {
+			for _, bk := range books {
+				bookNum := bk.book
+				card := ui.ButtonBase(c.Key(fmt.Sprintf("discover-nce-book-%d", bookNum))).Label(bk.name).
+					FillWidth().Height(148).Padding(18).Radius(22).LinearGradient(bk.grad).
+					TextColor(ui.Hex("#FFFFFF")).Shadow(0, 12, 26, 0, withAlpha(ui.Hex("#171429"), .16))
+				pressFeedback(card, card.Pressed())
+				if card.Children(func() {
+					ui.Column(c).FillWidth().FillHeight().Justify(ui.SpaceBetween).Children(func() {
+						ui.Row(c).Padding(3, 10).Radius(999).Background(withAlpha(ui.Hex("#FFFFFF"), .24)).Children(func() {
+							ui.Text(c, bk.level).FontSize(11).Bold().TextColor(ui.Hex("#FFFFFF")).SingleLine()
+						})
+						ui.Column(c).FillWidth().Gap(3).Children(func() {
+							ui.Text(c, bk.name).FontSize(17).Bold().TextColor(ui.Hex("#FFFFFF")).SingleLine().TextAlign(ui.Start)
+							ui.Text(c, bk.sub).FontSize(12).TextColor(withAlpha(ui.Hex("#FFFFFF"), .85)).SingleLine().TextAlign(ui.Start)
+						})
+					})
+				}).Clicked() {
+					a.openNCE()
+					a.showFilter.book = bookNum
+				}
+			}
+		})
+	})
 }
 
 // discoverDetails returns the stable open flag of a show's information
@@ -405,8 +466,8 @@ func (a *app) closeDiscoverDetails() {
 	}
 }
 
-// discoverRow is one recommended show without a card box: a large cover, its
-// name and source, the subscribe action, and its details on demand.
+// discoverRow is one recommended show: a crisp vibrant card in the vibrant
+// theme, or a clean unboxed row in classic themes.
 func (a *app) discoverRow(c *ui.Context, r recommendation) {
 	latest, read := a.discover.latest[r.Link]
 	cover := r.Cover
@@ -414,11 +475,43 @@ func (a *app) discoverRow(c *ui.Context, r recommendation) {
 		cover = latest.cover
 	}
 	subscribed := a.subscribedTo(r)
-	ui.Row(c.Key("discover-row-" + r.Link)).FillWidth().Gap(space4).AlignItems(ui.Center).Children(func() {
-		a.thumb(c, cover, "rss", discoverCoverSize, discoverCoverSize)
+	row := ui.Row(c.Key("discover-row-" + r.Link)).FillWidth().Gap(space4).AlignItems(ui.Center)
+	if vibrantOn {
+		row.Padding(16).Radius(22)
+		softCard(row)
+	}
+	row.Children(func() {
+		if vibrantOn {
+			ui.Box(c).Size(discoverCoverSize, discoverCoverSize).Shrink(0).Radius(16).Clip().Children(func() {
+				a.thumb(c, cover, "rss", discoverCoverSize, discoverCoverSize)
+			})
+		} else {
+			a.thumb(c, cover, "rss", discoverCoverSize, discoverCoverSize)
+		}
 		ui.Column(c).Grow(1).MinWidth(0).Gap(space1).Children(func() {
+			if vibrantOn && r.CEFR != "" {
+				pillBg, pillFg := ui.Hex("#EFF6FF"), ui.Hex("#0284C7")
+				switch r.CEFR {
+				case "A1", "A2":
+					pillBg, pillFg = ui.Hex("#ECFDF5"), ui.Hex("#047857")
+				case "C1", "C2":
+					pillBg, pillFg = vibrantLavender, vibrantViolet
+				}
+				if appDark {
+					pillBg = withAlpha(pillFg, .18)
+					pillFg = mix(pillFg, ui.Hex("#FFFFFF"), .45)
+				}
+				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+					ui.Row(c).Padding(2, 8).Radius(999).Background(pillBg).Children(func() {
+						ui.Text(c, r.CEFR).FontSize(11).Bold().TextColor(pillFg).SingleLine()
+					})
+					caption(c, recommendationSource(r)).SingleLine().TextAlign(ui.Start)
+				})
+			}
 			ui.Text(c, r.Name).FontSize(fontTitle).Bold().LineHeight(lineHeight).MaxLines(2).TextAlign(ui.Start)
-			caption(c, recommendationSource(r)).SingleLine().TextAlign(ui.Start)
+			if !vibrantOn || r.CEFR == "" {
+				caption(c, recommendationSource(r)).SingleLine().TextAlign(ui.Start)
+			}
 		})
 		open := a.discoverDetails(r.Link)
 		info := iconAction(c, "discover-info-"+r.Link, "节目详情 "+r.Name, "info")
@@ -433,15 +526,32 @@ func (a *app) discoverRow(c *ui.Context, r recommendation) {
 			a.discoverInfo(c, r, latest, read)
 		})
 		if subscribed {
-			ui.Row(c.Key("discover-subscribed-" + r.Link)).Height(heightLarge).MinWidth(68).Shrink(0).
-				Gap(space1).AlignItems(ui.Center).Justify(ui.Center).Label("已订阅 " + r.Name).Children(func() {
+			badge := ui.Row(c.Key("discover-subscribed-" + r.Link)).Height(heightLarge).MinWidth(76).Shrink(0).
+				Padding(0, 12).Gap(space1).AlignItems(ui.Center).Justify(ui.Center).Label("已订阅 " + r.Name)
+			if vibrantOn {
+				bg, fg := ui.Hex("#ECFDF5"), ui.Hex("#047857")
+				if appDark {
+					bg, fg = withAlpha(vibrantMint, .16), vibrantMint
+				}
+				badge.Radius(999).Background(bg).TextColor(fg)
+				badge.Children(func() {
+					ui.Icon(c, icons["check"]).Size(14, 14).TextColor(fg)
+					ui.Text(c, "已订阅").FontSize(fontSmall).Bold().TextColor(fg).SingleLine()
+				})
+				return
+			}
+			badge.Children(func() {
 				ui.Icon(c, icons["check"]).Size(15, 15).TextColor(accentFg)
 				ui.Text(c, "已订阅").FontSize(fontSmall).Bold().SingleLine()
 			})
 			return
 		}
-		button(c, "discover-subscribe-"+r.Link, "订阅", "", secondaryButton).
-			Height(heightLarge).MinWidth(68).Shrink(0).Disabled(a.importing).OnClick(func() { a.subscribe(r.Link) })
+		btnStyle := secondaryButton
+		if vibrantOn {
+			btnStyle = primaryButton
+		}
+		button(c, "discover-subscribe-"+r.Link, "订阅", "", btnStyle).
+			Height(heightLarge).MinWidth(74).Shrink(0).Disabled(a.importing).OnClick(func() { a.subscribe(r.Link) })
 	})
 }
 

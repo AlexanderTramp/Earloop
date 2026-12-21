@@ -119,12 +119,14 @@ var dockMethodSwap = ui.ElementTransition{
 // both expanded and folded states, so switching between 观看聆听, 口语跟读 and
 // 听写练习 never jumps vertically across the window.
 func (a *app) floatingModeDock(c *ui.Context) {
-	if a.item() == nil || !isEnglish(a.item().Episode) {
+	if vibrantOn || a.item() == nil || !isEnglish(a.item().Episode) {
 		return
 	}
-	dock := ui.Row(c.Key("floating-mode-dock")).Shrink(0).AlignSelf(ui.Center).Padding(space1+1, space2).Gap(space1).AlignItems(ui.Center).Radius(99).Background(surface).Transition(modeDockSwap)
+	dock := ui.Row(c.Key("floating-mode-dock")).Shrink(0).AlignSelf(ui.Center).Padding(space1+2, space2+2).Gap(space1).AlignItems(ui.Center).Radius(999).Background(surface).Transition(modeDockSwap)
 	if appDark {
-		dock.Border(1, line)
+		dock.Border(1, withAlpha(ui.Hex("#FFFFFF"), .16))
+	} else if vibrantOn {
+		dock.Border(1, vibrantLightBorder).Shadow(0, 10, 28, 0, withAlpha(ui.Hex("#4C1D95"), .10))
 	} else {
 		dock.Border(1, line).Shadow(0, 6, 20, 0, shadowOf(.08))
 	}

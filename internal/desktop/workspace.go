@@ -27,7 +27,11 @@ func (a *app) view(c *ui.Context) {
 		a.tick(c)
 	}
 	// The player bar spans the whole window under the sidebar and the page.
-	ui.Column(c).Fill().Background(canvas).TextColor(ink).Children(func() {
+	rootCol := ui.Column(c).Fill().Background(canvas).TextColor(ink)
+	if vibrantOn {
+		rootCol.LinearGradient(vibrantCanvasGrad())
+	}
+	rootCol.Children(func() {
 		if rainbowOn {
 			ui.Box(c.Key("rainbow-bar")).FillWidth().Height(4).LinearGradient(rainbowGradient(90))
 		}
@@ -60,8 +64,25 @@ func (a *app) view(c *ui.Context) {
 // appearance ripple spreads (appearance_wave.go).
 func (a *app) windowBody(c *ui.Context) {
 	detail := a.review.open || a.collectionDetailActive()
+	useIsland := vibrantOn && !detail && a.page != pageStudy
+	if useIsland {
+		ui.Column(c).Grow(1).FillWidth().Children(func() {
+			a.topNavIsland(c)
+			page := ui.Column(c.Key(a.pageSwapKey())).Grow(1).FillWidth().Padding(space3, space5, space4, space5).Gap(space4)
+			if a.pageSwapped {
+				page.Transition(studyPageSwap)
+			}
+			page.Children(func() {
+				a.content(c)
+			})
+		})
+		a.playerBar(c)
+		return
+	}
 	ui.Row(c).Grow(1).FillWidth().Children(func() {
-		a.sidebar(c)
+		if !vibrantOn {
+			a.sidebar(c)
+		}
 		ui.Column(c).Grow(1).FillHeight().Children(func() {
 			// The study page and the browsing pages are different boxes, so
 			// opening or leaving the study page fades and lifts the new one in.
@@ -117,11 +138,19 @@ func (a *app) content(c *ui.Context) {
 	case pageStudy:
 		a.studyPage(c)
 	case pageLibrary:
-		a.libraryPage(c)
+		if vibrantOn {
+			a.vibrantLibraryPage(c)
+		} else {
+			a.libraryPage(c)
+		}
 	case pageDocument:
 		a.documentPage(c)
 	case pageHistory:
-		a.historyPage(c)
+		if vibrantOn {
+			a.vibrantMediaShell(c, func() { a.historyPage(c) })
+		} else {
+			a.historyPage(c)
+		}
 	case pageReviews:
 		a.reviewList(c)
 	case pageSettings:
@@ -129,7 +158,11 @@ func (a *app) content(c *ui.Context) {
 	case pageImport:
 		a.importPage(c)
 	case pageShows:
-		a.showsPage(c)
+		if vibrantOn {
+			a.vibrantMediaShell(c, func() { a.showsPage(c) })
+		} else {
+			a.showsPage(c)
+		}
 	case pageDiscover:
 		a.discoverPage(c)
 	case pageCollection:
@@ -192,7 +225,10 @@ func (a *app) libraryPage(c *ui.Context) {
 	listPageColumn(c, "library-page", func() {
 		rows := materialRows(materials, a.libraryQuery, a.groupUI.filter, a.memberships, a.groups, a.groupUI.byGroup)
 		a.libraryToolbar(c, materialVisibleIDs(rows, materials), materials)
-		ui.TextInput(c.Key("library-search"), &a.libraryQuery).Placeholder("搜索标题").Label("搜索素材").FillWidth().Height(heightLarge)
+		search := ui.TextInput(c.Key("library-search"), &a.libraryQuery).Placeholder("搜索标题").Label("搜索素材").FillWidth().Height(heightLarge)
+		if vibrantOn {
+			search.Radius(999).Background(surface).Border(1.5, vibrantBorder()).Padding(0, 16)
+		}
 		a.manageGroups(c)
 		if len(rows) == 0 {
 			emptyState(c, "search", "没有匹配的内容。", nil)
@@ -319,6 +355,35 @@ func (a *app) libraryCard(c *ui.Context, el ui.Element, i int) {
 		},
 		progress: progress,
 		meta: func() {
+			if vibrantOn {
+				if v, ok := a.difficultyOf(ep); ok {
+					bg, fg := ui.Hex("#EFF6FF"), ui.Hex("#0284C7")
+					switch v.level {
+					case study.Easy:
+						bg, fg = ui.Hex("#ECFDF5"), ui.Hex("#047857")
+					case study.Hard:
+						bg, fg = ui.Hex("#FFF7ED"), ui.Hex("#EA580C")
+					}
+					if appDark {
+						bg = withAlpha(fg, .18)
+						fg = mix(fg, ui.Hex("#FFFFFF"), .45)
+					}
+					ui.Row(c).Padding(3, 10).Gap(4).Radius(999).Background(bg).AlignItems(ui.Center).Children(func() {
+						ui.Icon(c, icons[iconName(v.level)]).Size(12, 12).TextColor(fg)
+						ui.Text(c, v.text()).FontSize(11).Bold().TextColor(fg).SingleLine()
+					})
+				}
+				if total > 0 {
+					pillBg, pillFg := vibrantLavender, vibrantViolet
+					if appDark {
+						pillBg, pillFg = withAlpha(vibrantViolet, .22), ui.Hex("#C4B5FD")
+					}
+					ui.Row(c).Padding(3, 10).Radius(999).Background(pillBg).AlignItems(ui.Center).Children(func() {
+						ui.Text(c, fmt.Sprintf("第 %d 句", done)).FontSize(11).Bold().TextColor(pillFg).SingleLine()
+					})
+				}
+				return
+			}
 			if v, ok := a.difficultyOf(ep); ok {
 				ui.Row(c).Gap(space1).AlignItems(ui.Center).Children(func() {
 					icon(c, iconName(v.level), 14)
@@ -389,12 +454,20 @@ type materialCardBody struct {
 // the check box, delete control or confirmation veil laid over it.
 func (a *app) materialCard(c *ui.Context, el ui.Element, id, title string, selected bool, question, hint string, click func(), body materialCardBody) {
 	el.Children(func() {
-		card := ui.ButtonBase(c.Key("library-card-" + id)).Label(title).FillWidth().Padding(space4).Radius(radiusCard)
+		cardRad := radiusCard
+		if vibrantOn {
+			cardRad = 20
+		}
+		card := ui.ButtonBase(c.Key("library-card-" + id)).Label(title).FillWidth().Padding(space4).Radius(cardRad)
 		softCard(card)
 		if selected {
 			card.Border(2, accent)
 		} else if card.Hovered() {
-			card.Background(well)
+			if vibrantOn {
+				card.Border(1.5, accent)
+			} else {
+				card.Background(well)
+			}
 		}
 		card.Children(func() {
 			ui.Column(c).FillWidth().Gap(space3).Children(func() {

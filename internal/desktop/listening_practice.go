@@ -300,11 +300,27 @@ func (a *app) practiceMethodMenu(c *ui.Context, style buttonStyle, height float3
 // thumb on a well, whose fill eases between the choices.
 func segmentedChoice(c *ui.Context, label string, selected *int, options []string, width, textSize float32) ui.Element {
 	parts := ui.SegmentedBase(c, selected, len(options))
-	parts.Track.Label(label).Padding(space1).Gap(space1).Radius(radiusControl + space1).Background(well).Children(func() {
+	trackRad := radiusControl + space1
+	segRad := radiusControl
+	trackBg := well
+	if vibrantOn {
+		trackRad = 999
+		segRad = 999
+		if !appDark {
+			trackBg = vibrantLightWell
+		} else {
+			trackBg = withAlpha(ui.Hex("#FFFFFF"), .08)
+		}
+	}
+	parts.Track.Label(label).Padding(space1).Gap(space1).Radius(trackRad).Background(trackBg).Children(func() {
 		for i, option := range options {
-			segment := parts.Segment(i).Label(option).Height(heightControl-space1).Radius(radiusControl).Border(1, ui.Color{}).TextColor(muted).Transition(colorTransition)
+			segment := parts.Segment(i).Label(option).Height(heightControl-space1).Radius(segRad).Border(1, ui.Color{}).TextColor(muted).Transition(colorTransition)
 			if i == *selected {
-				segment.Background(canvas).Shadow(0, 1, 2, 0, shadowOf(.10)).TextColor(ink)
+				if vibrantOn {
+					segment.LinearGradient(vibrantPrimaryGrad(90)).TextColor(ui.Hex("#FFFFFF"))
+				} else {
+					segment.Background(canvas).Shadow(0, 1, 2, 0, shadowOf(.10)).TextColor(ink)
+				}
 			} else if segment.Hovered() {
 				segment.TextColor(ink)
 			}

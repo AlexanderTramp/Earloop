@@ -44,10 +44,22 @@ func (a *app) modeSwitch(c *ui.Context) {
 	}
 	shown := selected
 	parts := ui.SegmentedBase(c.Key("study-mode"), &selected, len(modes))
-	parts.Track.Label("学习方式").Padding(space1).Gap(space1).Radius(radiusControl + space1).Background(well).Shrink(0).Transition(modeSwitchFly).Children(func() {
+	trackRad := radiusControl + space1
+	segRad := radiusControl
+	trackBg := well
+	if vibrantOn {
+		trackRad = 999
+		segRad = 999
+		trackBg = surface
+	}
+	track := parts.Track.Label("学习方式").Padding(space1).Gap(space1).Radius(trackRad).Background(trackBg).Shrink(0).Transition(modeSwitchFly)
+	if vibrantOn {
+		track.Border(1, vibrantBorder()).Shadow(0, 6, 18, 0, withAlpha(ui.Hex("#4C1D95"), .06))
+	}
+	track.Children(func() {
 		for i, mode := range modes {
 			locked := !a.modeUnlocked(mode.value)
-			seg := parts.Segment(i).Label(mode.name).Height(heightControl-space1).Padding(0, space2).Gap(space1).Radius(radiusControl).TextColor(muted).Transition(colorTransition)
+			seg := parts.Segment(i).Label(mode.name).Height(heightControl-space1).Padding(0, space2).Gap(space1).Radius(segRad).TextColor(muted).Transition(colorTransition)
 			switch {
 			case i == shown:
 				seg.TextColor(onAccent)
@@ -56,7 +68,12 @@ func (a *app) modeSwitch(c *ui.Context) {
 			}
 			seg.Children(func() {
 				if i == shown {
-					ui.Box(c.Key("mode-pill")).Absolute().Fill().ZIndex(-1).Radius(radiusControl).Background(accent).IgnoreInput(true).Transition(modePillSlide)
+					pill := ui.Box(c.Key("mode-pill")).Absolute().Left(0).Right(0).Top(0).Bottom(0).ZIndex(-1).Radius(segRad).IgnoreInput(true).Transition(modePillSlide)
+					if vibrantOn {
+						pill.LinearGradient(vibrantPrimaryGrad(90))
+					} else {
+						pill.Background(accent)
+					}
 				}
 				ui.Row(c).ZIndex(1).Gap(space1).AlignItems(ui.Center).Children(func() {
 					if locked {
@@ -70,7 +87,11 @@ func (a *app) modeSwitch(c *ui.Context) {
 			})
 		}
 	})
-	parts.Track.FillEqually().Width(modeSwitchWidth)
+	w := modeSwitchWidth
+	if vibrantOn {
+		w = 264
+	}
+	parts.Track.FillEqually().Width(w)
 	if selected != shown {
 		a.chooseMode(modes[selected].value)
 	}

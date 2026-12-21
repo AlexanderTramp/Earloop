@@ -9,19 +9,14 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// settingsPage 渲染设置：顶部是二级页面的分类标签，其下是当前页面的表单。
+// settingsPage 渲染设置：高活力主题下采用 01C · 08 左侧悬浮分类卡 + 右侧卡片表单双栏布局；
+// 经典主题保持顶部二级分类标签 + 居中表单列。
 func (a *app) settingsPage(c *ui.Context) {
 	key := "settings-scroll-" + fmt.Sprint(a.settingsTab)
 	if a.settingsTab == settingsAI && a.prov.pickTask != "" {
 		key += "-picker"
 	}
-	ui.Row(c).FillWidth().Shrink(0).Justify(ui.Center).Children(func() {
-		ui.Column(c.Key("settings-header")).Width(formContentWidth).Gap(space5).Padding(space2, 0, space3, 0).Children(func() {
-			formTitle(c, "设置")
-			a.settingsNav(c)
-		})
-	})
-	formScroll(c, key, func() {
+	body := func() {
 		switch a.settingsTab {
 		case settingsLearn:
 			a.learnSettings(c)
@@ -62,7 +57,50 @@ func (a *app) settingsPage(c *ui.Context) {
 				a.aiCacheSettings(c)
 			}
 		}
+	}
+	if vibrantOn {
+		ui.Row(c.Key("vibrant-settings-shell")).Grow(1).FillWidth().Justify(ui.Center).Children(func() {
+			ui.Row(c).FillWidth().MaxWidth(1140).FillHeight().Gap(24).AlignItems(ui.Stretch).Children(func() {
+				// Left floating category rail (matching Figma 01C · 08)
+				nav := ui.Column(c.Key("settings-tabs")).Width(224).Shrink(0).FillHeight().
+					Padding(18, 12).Gap(6).Radius(24)
+				softCard(nav)
+				nav.Children(func() {
+					ui.Text(c, "系统设置").FontSize(16).Bold().Padding(4, 12, 8, 12).SingleLine()
+					for _, item := range settingsTabs {
+						on := item.value == a.settingsTab
+						tb := ui.ButtonBase(c.Key("settings-tab-"+fmt.Sprint(item.value))).Label(item.name).
+							FillWidth().Height(40).Padding(0, 14).Radius(12).Justify(ui.Start).Transition(colorTransition)
+						if on {
+							tb.LinearGradient(vibrantPrimaryGrad(90)).TextColor(ui.Hex("#FFFFFF"))
+						} else {
+							tb.TextColor(ink)
+							if tb.Hovered() {
+								tb.Background(well)
+							}
+						}
+						if tb.Children(func() {
+							ui.Text(c, item.name).FontSize(13).Bold().SingleLine()
+						}).Clicked() {
+							a.openSettings(item.value)
+						}
+					}
+				})
+				// Right scrollable settings cards
+				ui.Scroll(c.Key(key)).Grow(1).MinWidth(0).FillHeight().Children(func() {
+					ui.Column(c).FillWidth().MaxWidth(formContentWidth).Gap(space5).Padding(space1, 0, space5, 0).Children(body)
+				})
+			})
+		})
+		return
+	}
+	ui.Row(c).FillWidth().Shrink(0).Justify(ui.Center).Children(func() {
+		ui.Column(c.Key("settings-header")).Width(formContentWidth).Gap(space5).Padding(space2, 0, space3, 0).Children(func() {
+			formTitle(c, "设置")
+			a.settingsNav(c)
+		})
 	})
+	formScroll(c, key, body)
 }
 
 func (a *app) dataSettings(c *ui.Context) {

@@ -66,7 +66,17 @@ type reviewHeaderSpec struct {
 // reviewBackButton is the review page's way back: a quiet gray button with a
 // chevron and what it returns to, never an outlined icon square.
 func reviewBackButton(c *ui.Context, key, label string) ui.Element {
-	b := ui.ButtonBase(c.Key(key)).Label(label).Height(heightLarge).Padding(0, space3).Gap(space1).Radius(radiusControl).Background(well).TextColor(ink).FontSize(fontSmall).Shrink(0).Transition(colorTransition)
+	rad := radiusControl
+	bg := well
+	if vibrantOn {
+		rad = 999
+		bg = surface
+	}
+	b := ui.ButtonBase(c.Key(key)).Label(label).Height(heightLarge).Padding(0, space4).Gap(space2).Radius(rad).Background(bg).TextColor(ink).FontSize(fontBody).FontWeight(600).Shrink(0).Transition(colorTransition)
+	if vibrantOn {
+		b.Border(1, vibrantBorder()).Shadow(0, 2, 0, 0, vibrantBorder())
+		pressFeedback(b, b.Pressed())
+	}
 	if b.Hovered() {
 		b.Background(pressed)
 	}
@@ -112,13 +122,27 @@ func (a *app) reviewHeader(c *ui.Context, spec reviewHeaderSpec) {
 			ui.Row(c.Key("review-progress-segments")).AlignItems(ui.Center).Gap(6).Children(func() {
 				states := reviewSegments(spec.done, spec.total)
 				segW := reviewSegmentWidth(spec.total)
+				segH := float32(6)
+				segR := float32(3)
+				if vibrantOn {
+					segH = 12
+					segR = 999
+				}
 				for i, state := range states {
-					seg := ui.Box(c.Key(fmt.Sprintf("segment-%d", i))).Width(segW).Height(6).Radius(3)
+					seg := ui.Box(c.Key(fmt.Sprintf("segment-%d", i))).Width(segW).Height(segH).Radius(segR)
 					switch state {
 					case reviewSegmentDone:
-						seg.Background(accent)
+						if vibrantOn {
+							seg.LinearGradient(vibrantPrimaryGrad(90))
+						} else {
+							seg.Background(accent)
+						}
 					case reviewSegmentCurrent:
-						seg.Background(canvas).Border(1.5, accent)
+						if vibrantOn {
+							seg.Background(accentSoft).Border(2, accent)
+						} else {
+							seg.Background(canvas).Border(1.5, accent)
+						}
 					default:
 						seg.Background(pressed)
 					}
@@ -159,20 +183,33 @@ func (a *app) reviewShell(c *ui.Context, spec reviewHeaderSpec, media func(width
 	if compact {
 		mediaW, mediaH, gap = reviewMediaWidthMin, reviewMediaHeightMin, reviewGapMin
 	}
-	room := winW - a.sidebarSpan() - 2*space5
+	side := a.sidebarSpan()
+	if vibrantOn {
+		side = 0
+	}
+	room := winW - side - 2*space5
 	if room < mediaW+gap+260 {
 		mediaW = max(240, room-gap-260)
 	}
 	if maxH := winH - 260; mediaH > maxH {
 		mediaH = max(300, maxH)
 	}
+	topPad := float32(0)
+	if vibrantOn {
+		topPad = a.detailMetrics(c).topPad
+	}
 	ui.Row(c).FillWidth().Justify(ui.Center).Children(func() {
-		ui.Column(c.Key("review-page")).FillWidth().MaxWidth(reviewWorkspaceMax).Children(func() {
+		ui.Column(c.Key("review-page")).FillWidth().MaxWidth(reviewWorkspaceMax).Padding(topPad, 0, 0, 0).Children(func() {
 			a.reviewHeader(c, spec)
 			ui.Box(c.Key("review-rule")).FillWidth().Height(1).Shrink(0).Background(line).Margin(space4, 0, 0, 0)
 			ui.Row(c.Key("review-body")).FillWidth().Gap(gap).AlignItems(ui.Start).Margin(space5+space4, 0, 0, 0).Children(func() {
 				media(mediaW, mediaH)
-				ui.Column(c.Key("review-task-column")).Grow(1).MinWidth(0).Height(mediaH).Children(func() {
+				taskCol := ui.Column(c.Key("review-task-column")).Grow(1).MinWidth(0).Height(mediaH)
+				if vibrantOn {
+					taskCol.Padding(24).Radius(26)
+					softCard(taskCol)
+				}
+				taskCol.Children(func() {
 					task(mediaW, mediaH, compact)
 				})
 			})
@@ -214,8 +251,20 @@ type reviewMediaSpec struct {
 func (a *app) reviewMediaCard(c *ui.Context, spec reviewMediaSpec) {
 	th := reviewColours()
 	visualH := spec.height * .62
-	card := ui.Column(c.Key("review-media")).Width(spec.width).Height(spec.height).Shrink(0).Radius(reviewRadius).Background(th.media).Clip()
-	if !appDark {
+	rad := reviewRadius
+	if vibrantOn {
+		rad = 24
+	}
+	card := ui.Column(c.Key("review-media")).Width(spec.width).Height(spec.height).Shrink(0).Radius(rad).Background(th.media).Clip()
+	if vibrantOn {
+		card.LinearGradient(ui.LinearGradient{
+			Angle: 150,
+			Stops: []ui.GradientStop{
+				{Color: ui.Hex("#1B1045"), At: 0},
+				{Color: ui.Hex("#2B1868"), At: 1},
+			},
+		}).Shadow(0, 18, 42, 0, withAlpha(ui.Hex("#4C1D95"), .24))
+	} else if !appDark {
 		card.Shadow(0, 1, 2, 0, shadowOf(.05)).Shadow(0, 8, 24, 0, shadowOf(.05))
 	}
 	card.Children(func() {
@@ -257,7 +306,13 @@ func (a *app) reviewMediaCard(c *ui.Context, spec reviewMediaSpec) {
 					ui.Box(c).Grow(1)
 				}
 				if spec.span != "" {
-					ui.Text(c, spec.span).FontSize(fontSmall).TextColor(th.muted).Shrink(0).SingleLine()
+					if vibrantOn {
+						ui.Row(c).Padding(3, 10).Radius(999).Background(withAlpha(ui.Hex("#FFFFFF"), .14)).Shrink(0).Children(func() {
+							ui.Text(c, spec.span).FontSize(11).Bold().TextColor(ui.Hex("#FEF08A")).SingleLine()
+						})
+					} else {
+						ui.Text(c, spec.span).FontSize(fontSmall).TextColor(th.muted).Shrink(0).SingleLine()
+					}
 				}
 			})
 			if spec.title != "" {
@@ -283,6 +338,31 @@ func reviewIconName(name string) string {
 
 // reviewMediaButton is a quiet dark button on the media card.
 func reviewMediaButton(c *ui.Context, key, label, iconName string, disabled bool, click func()) ui.Element {
+	if vibrantOn {
+		b := ui.ButtonBase(c.Key(key)).Label(label).Height(38).Padding(0, 16).Gap(space2).Radius(999).FontSize(13).Bold().Transition(colorTransition)
+		if key == "review-listen" {
+			b.LinearGradient(vibrantPrimaryGrad(135)).TextColor(ui.Hex("#FFFFFF")).Shadow(0, 4, 14, 0, withAlpha(vibrantRose, .34))
+		} else {
+			b.Background(withAlpha(ui.Hex("#FFFFFF"), .14)).Border(1, withAlpha(ui.Hex("#FFFFFF"), .20)).TextColor(ui.Hex("#FFFFFF"))
+			if b.Hovered() && !disabled {
+				b.Background(withAlpha(ui.Hex("#FFFFFF"), .22))
+			}
+		}
+		if disabled {
+			b.Disabled(true).Opacity(.55)
+		}
+		pressFeedback(b, b.Pressed())
+		b.Children(func() {
+			if iconName != "" {
+				ui.Icon(c, icons[iconName]).Size(14, 14).TextColor(ui.Hex("#FFFFFF"))
+			}
+			ui.Text(c, label).TextColor(ui.Hex("#FFFFFF")).SingleLine()
+		})
+		if click != nil {
+			b.OnClick(click)
+		}
+		return b
+	}
 	th := reviewColours()
 	b := ui.ButtonBase(c.Key(key)).Label(label).Height(heightLarge).Padding(0, space3).Gap(space2).Radius(radiusControl).Background(th.button).TextColor(th.text).FontSize(fontSmall).Transition(colorTransition)
 	if disabled {
@@ -310,6 +390,22 @@ func reviewMediaButton(c *ui.Context, key, label, iconName string, disabled bool
 // reviewMediaIconButton is the square transport control on the dark card,
 // such as pause beside the sentence's play button.
 func reviewMediaIconButton(c *ui.Context, key, label, iconName string, disabled bool, click func()) ui.Element {
+	if vibrantOn {
+		b := ui.ButtonBase(c.Key(key)).Label(label).Tooltip(label).Size(38, 38).Radius(999).
+			Background(withAlpha(ui.Hex("#FFFFFF"), .14)).Border(1, withAlpha(ui.Hex("#FFFFFF"), .20)).
+			TextColor(ui.Hex("#FFFFFF")).Transition(colorTransition)
+		if disabled {
+			b.Disabled(true).Opacity(.45)
+		} else if b.Hovered() {
+			b.Background(withAlpha(ui.Hex("#FFFFFF"), .24))
+		}
+		pressFeedback(b, b.Pressed())
+		b.Children(func() { ui.Icon(c, icons[iconName]).Size(15, 15).TextColor(ui.Hex("#FFFFFF")) })
+		if click != nil {
+			b.OnClick(click)
+		}
+		return b
+	}
 	th := reviewColours()
 	b := ui.ButtonBase(c.Key(key)).Label(label).Size(heightLarge, heightLarge).Radius(radiusControl).Background(th.button).TextColor(th.text).Transition(colorTransition)
 	if disabled {

@@ -16,20 +16,13 @@ func TestEarloopLightPalette(t *testing.T) {
 	if s.accent != themeSkin(themeDefault, true).accent {
 		t.Errorf("Earloop must keep its rose accent in both appearances")
 	}
-	if s.canvas != ui.Hex("#FAFAFA") || s.ink != ui.Hex("#27272A") {
-		t.Errorf("expected the neutral canvas and ink, got %v and %v", s.canvas, s.ink)
+	if s.canvas != ui.Hex("#F5F2FF") || s.ink != ui.Hex("#171429") {
+		t.Errorf("expected the vibrant light lavender canvas and deep indigo ink, got %v and %v", s.canvas, s.ink)
 	}
-	// The grounds carry no hue in either appearance: the rose stays on the
-	// accent, the selection wash and nothing else.
-	for _, dark := range []bool{false, true} {
-		skin := themeSkin(themeDefault, dark)
-		for name, ground := range map[string]ui.Color{"canvas": skin.canvas, "sidebar": skin.sidebarBg, "surface": skin.surface} {
-			lo := min(ground.R, ground.G, ground.B)
-			hi := max(ground.R, ground.G, ground.B)
-			if hi-lo > 3 {
-				t.Errorf("dark=%v: %s %v has a channel spread of %d, want a neutral ground", dark, name, ground, hi-lo)
-			}
-		}
+	// Light default keeps a crisp bright lavender-white ground and dark uses deep night indigo.
+	darkSkin := themeSkin(themeDefault, true)
+	if darkSkin.canvas != ui.Hex("#120933") {
+		t.Errorf("expected night indigo dark canvas, got %v", darkSkin.canvas)
 	}
 	if contrastRatio(s.ink, s.canvas) < 12 {
 		t.Errorf("expected a light reading surface with high-contrast text")

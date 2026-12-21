@@ -171,13 +171,29 @@ func progressOf(item library.Item) (done, total int) {
 	return min(1, total), total
 }
 
-// progressBar draws a thin track filled to fraction in [0, 1].
+// progressBar draws a track filled to fraction in [0, 1]. In the vibrant
+// theme it renders as a chunky glossy energy bar with a top specular highlight.
 func progressBar(c *ui.Context, fraction float32) {
-	ui.Row(c).FillWidth().Height(3).Background(well).Radius(2).Clip().Children(func() {
+	height := float32(3)
+	rad := float32(2)
+	track := well
+	if vibrantOn {
+		height = 14
+		rad = 999
+		if !appDark {
+			track = ui.Hex("#ECE8F8")
+		}
+	}
+	ui.Row(c).FillWidth().Height(height).Background(track).Radius(rad).Clip().Children(func() {
 		if fraction > 0 {
-			fill := ui.Box(c.Key("fill")).Grow(fraction).FillHeight().Background(accent)
-			if rainbowOn {
+			fill := ui.Box(c.Key("fill")).Grow(fraction).FillHeight().Background(accent).Radius(rad)
+			switch {
+			case rainbowOn:
 				fill.LinearGradient(rainbowGradient(90))
+			case vibrantOn:
+				fill.LinearGradient(vibrantPrimaryGrad(90)).Children(func() {
+					ui.Box(c.Key("gloss")).Absolute().Top(2).Left(6).Right(6).Height(3).Radius(999).Background(withAlpha(ui.Hex("#FFFFFF"), .38))
+				})
 			}
 		}
 		ui.Box(c.Key("rest")).Grow(max(1-fraction, .001))
@@ -187,16 +203,27 @@ func progressBar(c *ui.Context, fraction float32) {
 // roundMarks is one mark for each sentence of a round: done ones in the
 // accent, the one the learner is on half lit, the rest empty.
 func roundMarks(c *ui.Context, at, size int) {
-	ui.Row(c.Key("round-marks")).FillWidth().MaxWidth(360).Gap(3).Children(func() {
+	h := float32(6)
+	rad := float32(3)
+	gap := float32(3)
+	if vibrantOn {
+		h = 12
+		rad = 999
+		gap = 6
+	}
+	ui.Row(c.Key("round-marks")).FillWidth().MaxWidth(360).Gap(gap).Children(func() {
 		for i := range size {
-			fill := well
+			b := ui.Box(c.Key(i)).Grow(1).Height(h).Radius(rad)
 			switch {
+			case i < at-1 && vibrantOn:
+				b.LinearGradient(vibrantPrimaryGrad(90))
 			case i < at-1:
-				fill = accent
+				b.Background(accent)
 			case i == at-1:
-				fill = withAlpha(accent, .45)
+				b.Background(withAlpha(accent, .45))
+			default:
+				b.Background(well)
 			}
-			ui.Box(c.Key(i)).Grow(1).Height(6).Radius(3).Background(fill)
 		}
 	})
 }

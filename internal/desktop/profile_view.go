@@ -133,29 +133,40 @@ func (a *app) selectedOutcomeDay(month time.Time) string {
 func (a *app) profilePage(c *ui.Context) {
 	a.loadStars()
 	summary := a.outcomeSummary()
-	ui.Row(c).FillWidth().Gap(space3).AlignItems(ui.Center).Children(func() {
-		pageHeader(c, "学习成果", "")
-		ui.Box(c).Grow(1)
-		if a.profile.shared != "" && a.prefs.StarMode {
-			caption(c, "已保存："+a.profile.shared).SingleLine()
-		}
-		if a.prefs.StarMode {
-			if button(c, "share-progress", "生成分享图", "share", secondaryButton).Clicked() {
-				a.shareProgress()
+	body := func() {
+		ui.Row(c).FillWidth().Gap(space3).AlignItems(ui.Center).Children(func() {
+			pageHeader(c, "学习成果", "")
+			ui.Box(c).Grow(1)
+			if a.profile.shared != "" && a.prefs.StarMode {
+				caption(c, "已保存："+a.profile.shared).SingleLine()
 			}
-		}
-	})
-	ui.Scroll(c.Key("profile-scroll")).Grow(1).FillWidth().Children(func() {
-		ui.Column(c).FillWidth().Gap(space3).Padding(0, space3, space5, 0).Children(func() {
-			a.outcomeSummaryCard(c, summary)
-			a.outcomeCalendarCard(c, summary)
 			if a.prefs.StarMode {
-				a.rankCard(c)
-				a.starHistoryCard(c)
+				st := secondaryButton
+				if vibrantOn {
+					st = primaryButton
+				}
+				if button(c, "share-progress", "生成分享图", "share", st).Clicked() {
+					a.shareProgress()
+				}
 			}
-			a.outcomeTrendCard(c, summary)
 		})
-	})
+		ui.Scroll(c.Key("profile-scroll")).Grow(1).FillWidth().Children(func() {
+			ui.Column(c).FillWidth().Gap(space4).Padding(0, space3, space5, 0).Children(func() {
+				a.outcomeSummaryCard(c, summary)
+				a.outcomeCalendarCard(c, summary)
+				if a.prefs.StarMode {
+					a.rankCard(c)
+					a.starHistoryCard(c)
+				}
+				a.outcomeTrendCard(c, summary)
+			})
+		})
+	}
+	if vibrantOn {
+		listPageColumn(c, "profile-page", body)
+		return
+	}
+	body()
 }
 
 // outcomeSummaryCard is the top of the page: learning days, practised
@@ -183,6 +194,38 @@ func (a *app) outcomeSummaryCard(c *ui.Context, s outcomepkg.Summary) {
 }
 
 func outcomeMetric(c *ui.Context, key, label, value, detail, tip string) {
+	if vibrantOn {
+		var grad ui.LinearGradient
+		var shadowCol ui.Color
+		switch key {
+		case "learning-days":
+			grad = vibrantPrimaryGrad(135)
+			shadowCol = vibrantRose
+		case "practice-sentences":
+			grad = ui.LinearGradient{Angle: 135, Stops: []ui.GradientStop{{Color: vibrantSky, At: 0}, {Color: ui.Hex("#2563EB"), At: 1}}}
+			shadowCol = vibrantBlue
+		case "mastered-words":
+			grad = vibrantTealBlueGrad(135)
+			shadowCol = vibrantMintDeep
+		default:
+			grad = ui.LinearGradient{Angle: 135, Stops: []ui.GradientStop{{Color: ui.Hex("#A855F7"), At: 0}, {Color: ui.Hex("#5B21B6"), At: 1}}}
+			shadowCol = vibrantViolet
+		}
+		col := ui.Column(c.Key(key)).Padding(18, 20).Gap(4).MinWidth(0).Radius(20).
+			LinearGradient(grad).TextColor(ui.Hex("#FFFFFF")).
+			Shadow(0, 10, 22, 0, withAlpha(shadowCol, .22))
+		if tip != "" {
+			col.Tooltip(tip)
+		}
+		col.Children(func() {
+			ui.Text(c, value).FontSize(28).Bold().TextColor(ui.Hex("#FFFFFF")).SingleLine()
+			ui.Text(c, label).FontSize(12).Bold().TextColor(withAlpha(ui.Hex("#FFFFFF"), .88)).SingleLine()
+			if detail != "" {
+				ui.Text(c, detail).FontSize(11).TextColor(withAlpha(ui.Hex("#FFFFFF"), .78)).SingleLine()
+			}
+		})
+		return
+	}
 	col := ui.Column(c.Key(key)).Gap(1).MinWidth(0)
 	if tip != "" {
 		col.Tooltip(tip)
@@ -477,6 +520,23 @@ var (
 // is whichever of the ink and the accent's own text reads better on the
 // fill. Level 0 is the quiet, almost unfilled no-record cell.
 func outcomeHeatColors(level int) (fill, fg ui.Color) {
+	if vibrantOn {
+		switch level {
+		case 0:
+			if appDark {
+				return withAlpha(ui.Hex("#FFFFFF"), .07), muted
+			}
+			return ui.Hex("#EDE9FE"), muted
+		case 1:
+			return ui.Hex("#7DD3FC"), ui.Hex("#0C4A6E")
+		case 2:
+			return ui.Hex("#00D69F"), ui.Hex("#052E20")
+		case 3:
+			return ui.Hex("#FF8E42"), ui.Hex("#FFFFFF")
+		default:
+			return ui.Hex("#E8346D"), ui.Hex("#FFFFFF")
+		}
+	}
 	if level <= 0 {
 		return surface, muted
 	}

@@ -26,8 +26,12 @@ func (a *app) wordRow(c *ui.Context, el ui.Element, w wordbook.Word) {
 	sourceIndex := a.itemIndex(w.EpisodeID)
 	el.Gap(space2).Children(func() {
 		ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, w.ID).FontSize(fontTitle).Bold().SingleLine()
-			if w.IPA != "" {
+			titleSize := float32(fontTitle)
+			if vibrantOn {
+				titleSize = 19
+			}
+			ui.Text(c, w.ID).FontSize(titleSize).Bold().SingleLine()
+			if !vibrantOn && w.IPA != "" {
 				caption(c, "/"+w.IPA+"/")
 			}
 			if a.canSpeak() {
@@ -41,6 +45,9 @@ func (a *app) wordRow(c *ui.Context, el ui.Element, w wordbook.Word) {
 				})
 			}
 			ui.Box(c).Grow(1)
+			if vibrantOn {
+				wordStatusPill(c, w)
+			}
 			if iconAction(c, "word-remove-"+w.ID, "从生词本移除 "+w.ID, "trash").Clicked() {
 				if audio := a.lookup.audio; audio != nil && audio.id == w.ID {
 					a.stopWordAudio()
@@ -49,11 +56,50 @@ func (a *app) wordRow(c *ui.Context, el ui.Element, w wordbook.Word) {
 				a.saveWords()
 			}
 		})
+		if vibrantOn && w.IPA != "" {
+			ui.Text(c, "/"+w.IPA+"/").FontSize(13).TextColor(muted).SingleLine()
+		}
 		if w.Context != "" {
-			ui.Text(c, w.Context).FillWidth().FontSize(fontBody).LineHeight(lineHeight)
+			if vibrantOn {
+				ctxCol := ui.Hex("#4B4666")
+				if appDark {
+					ctxCol = ui.Hex("#D6D1F0")
+				}
+				ui.Text(c, w.Context).FillWidth().FontSize(13).LineHeight(1.45).TextColor(ctxCol)
+			} else {
+				ui.Text(c, w.Context).FillWidth().FontSize(fontBody).LineHeight(lineHeight)
+			}
 		}
 		if senses := dict.Senses(w.Meaning); len(senses) > 0 {
 			senseList(c, w.Meaning)
+		}
+		if vibrantOn {
+			quoteBg := ui.Hex("#F8F6FF")
+			if appDark {
+				quoteBg = withAlpha(ui.Hex("#FFFFFF"), .05)
+			}
+			ui.Column(c).FillWidth().Padding(10, 12).Radius(14).Background(quoteBg).Gap(4).Children(func() {
+				ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
+					ui.RichText(c, wordExampleSpans(w, false)...).Grow(1).FontSize(fontSmall).LineHeight(lineHeight)
+					if strings.TrimSpace(w.Sentence) != "" && (sourceIndex >= 0 || a.canSpeak()) {
+						loading, playing := a.wordAudioState(w.ID, true)
+						label := "播放原句 " + w.ID
+						if playing {
+							label = "停止播放原句 " + w.ID
+						}
+						audioIconButton(c, "sentence-audio-"+w.ID, label, heightControl, loading, playing, func() {
+							a.playSavedSentenceOver(w, sourceIndex)
+						})
+					}
+				})
+				if w.SentenceZh != "" {
+					note(c, w.SentenceZh).FillWidth()
+				}
+				if w.EpisodeTitle != "" {
+					caption(c, w.EpisodeTitle+" · "+clock(w.Start)).SingleLine()
+				}
+			})
+			return
 		}
 		ui.Column(c).FillWidth().Gap(2).Children(func() {
 			ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
@@ -76,6 +122,43 @@ func (a *app) wordRow(c *ui.Context, el ui.Element, w wordbook.Word) {
 				caption(c, w.EpisodeTitle+" · "+clock(w.Start)).SingleLine()
 			}
 		})
+	})
+}
+
+// wordStatusPill renders the Figma 01C · 06 colored SRS mastery capsule
+// (e.g., "5/5 · 已掌握" mint, "3/5 · 7天后" coral, "1/5 · 明天" rose, "2/5 · 3天后" sky).
+func wordStatusPill(c *ui.Context, w wordbook.Word) {
+	today := study.ReviewDay(time.Now())
+	var label string
+	var bg, fg ui.Color
+	switch {
+	case w.Mastered || w.Step >= 5:
+		label = "5/5 · 已掌握"
+		bg, fg = ui.Hex("#ECFDF5"), ui.Hex("#047857")
+	case w.Due > 0 && w.Due <= today:
+		label = fmt.Sprintf("%d/5 · 今日到期", w.Step)
+		bg, fg = ui.Hex("#FFF1F2"), ui.Hex("#E11D48")
+	case w.Due == today+1:
+		label = fmt.Sprintf("%d/5 · 明天", w.Step)
+		bg, fg = ui.Hex("#FFF1F2"), ui.Hex("#E11D48")
+	case w.Due > today+1:
+		days := w.Due - today
+		label = fmt.Sprintf("%d/5 · %d天后", w.Step, days)
+		if w.Step >= 3 {
+			bg, fg = ui.Hex("#FFF7ED"), ui.Hex("#EA580C")
+		} else {
+			bg, fg = ui.Hex("#EFF6FF"), ui.Hex("#0284C7")
+		}
+	default:
+		label = fmt.Sprintf("%d/5 · 学习中", w.Step)
+		bg, fg = vibrantLavender, vibrantViolet
+	}
+	if appDark {
+		bg = withAlpha(fg, .18)
+		fg = mix(fg, ui.Hex("#FFFFFF"), .42)
+	}
+	ui.Row(c).Padding(3, 10).Radius(999).Background(bg).Shrink(0).Children(func() {
+		ui.Text(c, label).FontSize(11).Bold().TextColor(fg).SingleLine()
 	})
 }
 

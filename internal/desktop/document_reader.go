@@ -165,6 +165,10 @@ func (a *app) documentPage(c *ui.Context) {
 		}
 		el := ui.List(c.Key("document-sentences"), &r.list, len(r.doc.Sentences)).Grow(1).FillWidth().Gap(space1).
 			Label("文档正文").OnChange(a.saveDocumentPosition)
+		if vibrantOn {
+			el.Padding(16, 20).Radius(24)
+			softCard(el)
+		}
 		el.Rows(func(row ui.ListRow) {
 			ctx := row.Context
 			s := r.doc.Sentences[row.Index]

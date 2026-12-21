@@ -170,10 +170,29 @@ func (a *app) studyPage(c *ui.Context) {
 // workbench toggle; when expanded it aligns with the media stage column.
 func (a *app) studyHeader(c *ui.Context) {
 	ep := a.item().Episode
-	ui.Row(c.Key("study-header")).FillWidth().Height(topBarHeight).Shrink(0).Gap(space2 + 2).AlignItems(ui.Center).DragWindow().Children(func() {
-		back := a.withShortcut(quietBackButton(c, "back", "返回"), scBack, "返回")
-		if back.Clicked() {
-			a.leaveStudy()
+	leftPad := float32(0)
+	if vibrantOn && c.TitleBar().Left > 0 {
+		leftPad = max(0, c.TitleBar().Left-space4)
+	}
+	ui.Row(c.Key("study-header")).FillWidth().Height(topBarHeight).Shrink(0).Padding(0, 0, 0, leftPad).Gap(space2 + 2).AlignItems(ui.Center).DragWindow().Children(func() {
+		if vibrantOn {
+			bk := ui.ButtonBase(c.Key("back")).Label("返回").Height(32).Padding(0, 14).Gap(6).Radius(999).
+				Background(surface).Border(1, vibrantBorder()).TextColor(ink).Shrink(0)
+			if bk.Hovered() {
+				bk.Background(well)
+			}
+			pressFeedback(bk, bk.Pressed())
+			if a.withShortcut(bk, scBack, "返回").Children(func() {
+				icon(c, "back", 14)
+				ui.Text(c, "大厅").FontSize(13).Bold().SingleLine()
+			}).Clicked() {
+				a.leaveStudy()
+			}
+		} else {
+			back := a.withShortcut(quietBackButton(c, "back", "返回"), scBack, "返回")
+			if back.Clicked() {
+				a.leaveStudy()
+			}
 		}
 		ui.Row(c).Grow(1).MinWidth(0).Gap(space2 + 2).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, ep.Title).FontSize(fontTitle).Bold().SingleLine().Shrink(1).MinWidth(0).Tooltip(ep.Title)
@@ -210,7 +229,34 @@ func (a *app) foldToggle(c *ui.Context) {
 		tipText = "展开工作台"
 	}
 	var b ui.Element
-	if a.hideSidebar {
+	if vibrantOn {
+		bg, bd, lip, fg := ui.Hex("#FAF8FF"), ui.Hex("#E2DCFA"), ui.Hex("#E4DDF9"), ui.Hex("#4F46E5")
+		if appDark {
+			bg, bd, lip, fg = withAlpha(ui.Hex("#FFFFFF"), .09), withAlpha(ui.Hex("#FFFFFF"), .16), withAlpha(ui.Hex("#000000"), .35), ui.Hex("#C4B5FD")
+		}
+		if a.hideSidebar {
+			b = ui.ButtonBase(c.Key("toggle-sentences")).Label(label).Height(36).Padding(0, 14).Gap(6).Radius(999).
+				Background(bg).Border(1, bd).TextColor(fg).Shadow(0, 2, 0, 0, lip).Shrink(0).Transition(colorTransition)
+			if b.Hovered() {
+				b.Background(mix(bg, fg, .10))
+			}
+			pressFeedback(b, b.Pressed())
+			b.Children(func() {
+				ui.Icon(c, icons["sidebar"]).Size(15, 15).TextColor(fg)
+				ui.Text(c, "工作台").FontSize(13).Bold().TextColor(fg).SingleLine()
+			})
+		} else {
+			b = ui.ButtonBase(c.Key("toggle-sentences")).Label(label).Size(36, 36).Radius(999).
+				Background(bg).Border(1, bd).TextColor(fg).Shadow(0, 2, 0, 0, lip).Shrink(0).Transition(colorTransition)
+			if b.Hovered() {
+				b.Background(mix(bg, fg, .10))
+			}
+			pressFeedback(b, b.Pressed())
+			b.Children(func() {
+				ui.Icon(c, icons["sidebar"]).Size(16, 16).TextColor(fg)
+			})
+		}
+	} else if a.hideSidebar {
 		b = ui.ButtonBase(c.Key("toggle-sentences")).Label(label).Height(30).Padding(0, space3).Gap(space1 + 2).Radius(radiusControl).Background(well).TextColor(ink).Shrink(0).Transition(colorTransition)
 		if b.Hovered() {
 			b.Background(pressed)
@@ -262,13 +308,26 @@ const foldedToolsClearance float32 = 176
 // roundSegments is the round as one segment per sentence, those the learner
 // has reached filled with the accent, the rest on a quiet track.
 func roundSegments(c *ui.Context, filled, size int) {
-	ui.Row(c.Key("round-segments")).FillWidth().Height(3).Shrink(0).Gap(space1).Children(func() {
+	h := float32(3)
+	rad := float32(2)
+	gap := space1
+	if vibrantOn {
+		h = 10
+		rad = 999
+		gap = 6
+	}
+	ui.Row(c.Key("round-segments")).FillWidth().Height(h).Shrink(0).Gap(gap).Children(func() {
 		for i := range size {
-			fill := pressed
+			seg := ui.Box(c.Key(i)).Grow(1).Height(h).Radius(rad)
 			if i < filled {
-				fill = accent
+				if vibrantOn {
+					seg.LinearGradient(vibrantPrimaryGrad(90))
+				} else {
+					seg.Background(accent)
+				}
+			} else {
+				seg.Background(pressed)
 			}
-			ui.Box(c.Key(i)).Grow(1).Height(3).Radius(2).Background(fill)
 		}
 	})
 }
@@ -406,7 +465,7 @@ func practiceColumn(c *ui.Context, width, top, right, bottom float32, body func(
 
 // studyLane fills the practice column.
 func (a *app) studyLane(c *ui.Context, height float32, mode study.Mode, taskMinHeight float32) {
-	if !a.hideSidebar {
+	if !a.hideSidebar && !vibrantOn {
 		a.studyHeader(c)
 	}
 	window := height + studyHeaderInset(c) - studyTopInset
@@ -426,9 +485,19 @@ func (a *app) studyLane(c *ui.Context, height float32, mode study.Mode, taskMinH
 	} else {
 		a.pictureStage(c, height)
 	}
-	ui.Column(c.Key("stage-bar")).FillWidth().Shrink(0).Gap(space2).Transition(studyBarGlide).Children(func() {
+	stageBar := ui.Column(c.Key("stage-bar")).FillWidth().Shrink(0).Gap(space2).Transition(studyBarGlide)
+	if vibrantOn {
+		stageBar.Padding(space3, space4).Radius(24).Background(surface).Border(1, vibrantBorder()).Shadow(0, 12, 30, 0, withAlpha(ui.Hex("#4C1D95"), .08))
+		if appDark {
+			stageBar.Background(withAlpha(ui.Hex("#FFFFFF"), .08)).Border(1, withAlpha(ui.Hex("#FFFFFF"), .16))
+		}
+	}
+	stageBar.Children(func() {
 		if !foldedAudio {
 			a.stageControls(c)
+			if vibrantOn {
+				a.vibrantQuickControls(c)
+			}
 		}
 		a.studyAuxControls(c)
 	})
@@ -736,12 +805,82 @@ const studyCardMinWidth float32 = 484
 func (a *app) studyBody(c *ui.Context) {
 	body := ui.Column(c.Key("study-body")).Grow(1).FillWidth()
 	body.Children(func() {
+		if vibrantOn {
+			a.vibrantStudyTopBar(c)
+			if a.hideSidebar {
+				a.studyCard(c)
+			} else {
+				a.studySplit(c, body)
+			}
+			return
+		}
 		if a.hideSidebar {
 			a.studyMinimalTopBar(c)
 			a.studyCard(c)
 		} else {
 			a.studySplit(c, body)
 		}
+	})
+}
+
+// vibrantStudyTopBar implements the Figma 01C · 02 study header: aligned with
+// the macOS traffic lights (topPad=14, height=62 -> Y=45), with "← 大厅" +
+// episode title on the left, floating pill mode switch centered, and mint
+// round status pill + workbench toggle on the right.
+func (a *app) vibrantStudyTopBar(c *ui.Context) {
+	ep := a.item().Episode
+	bar := c.TitleBar()
+	leftPad := float32(space5)
+	if bar.Left > 0 {
+		leftPad = max(bar.Left+14, 110)
+	}
+	rightPad := space5 + bar.Right
+	ui.Row(c.Key("study-top-bar")).FillWidth().Height(62).Shrink(0).
+		Padding(0, rightPad, 0, leftPad).Margin(14, 0, space2, 0).Gap(space3).
+		AlignItems(ui.Center).DragWindow().Children(func() {
+		// Left: Crisp white "← 大厅" pill + Bold Episode Title
+		ui.Row(c.Key("study-header")).Grow(1).Basis(0).MinWidth(0).Gap(space3).AlignItems(ui.Center).Children(func() {
+			bk := ui.ButtonBase(c.Key("back")).Label("返回").Height(34).Padding(0, 14).Gap(6).Radius(999).
+				Background(surface).Border(1, vibrantBorder()).TextColor(ink).Shrink(0).
+				Shadow(0, 4, 12, 0, withAlpha(ui.Hex("#4C1D95"), .05))
+			if bk.Hovered() {
+				bk.Background(well)
+			}
+			pressFeedback(bk, bk.Pressed())
+			if a.withShortcut(bk, scBack, "返回").Children(func() {
+				icon(c, "back", 14)
+				ui.Text(c, "大厅").FontSize(13).Bold().SingleLine()
+			}).Clicked() {
+				a.leaveStudy()
+			}
+			ui.Text(c, ep.Title).FontSize(16).Bold().SingleLine().Grow(1).MinWidth(0).Tooltip(ep.Title)
+		})
+
+		// Center: Floating white pill mode switcher (观看聆听 / 口语跟读 / 听写练习)
+		if isEnglish(ep) {
+			a.modeSwitch(c)
+		}
+
+		// Right: High-Energy Round Status Pill + Tactile Workbench Toggle + Tactile More Button
+		ui.Row(c.Key("minimal-top-actions")).Grow(1).Basis(0).MinWidth(0).Justify(ui.End).Gap(space2).AlignItems(ui.Center).Children(func() {
+			if st := a.roundStatus(); st != "" {
+				roundBg, roundBd, roundLip := ui.Hex("#ECFDF5"), ui.Hex("#A7F3D0"), ui.Hex("#A7F3D0")
+				if st == "已离开本轮" {
+					roundBg, roundBd, roundLip = ui.Hex("#FFF7ED"), ui.Hex("#FED7AA"), ui.Hex("#FED7AA")
+				}
+				if appDark {
+					roundBg = withAlpha(vibrantMint, .18)
+					roundBd = withAlpha(vibrantMint, .34)
+					roundLip = withAlpha(ui.Hex("#000000"), .35)
+				}
+				ui.Row(c).Height(36).Padding(0, 8).Radius(999).Background(roundBg).Border(1.5, roundBd).
+					Shadow(0, 2, 0, 0, roundLip).AlignItems(ui.Center).Shrink(0).Children(func() {
+					a.roundMenu(c)
+				})
+			}
+			a.foldToggle(c)
+			a.studyMoreMenu(c)
+		})
 	})
 }
 
@@ -761,6 +900,9 @@ func (a *app) studySplit(c *ui.Context, body ui.Element) {
 	var list ui.Element
 	split := ui.Split(c.Key("study-split"), &s.width, func() { a.studyCard(c) }, func() {
 		list = ui.Column(c.Key("sentence-pane")).FillWidth().FillHeight()
+		if vibrantOn {
+			list.Padding(space1, space4, space4, 0)
+		}
 		if a.workbenchOpenSeq > 0 {
 			dx := list.Keyframes("workbench-slide-x", workbenchSlideX, ui.KeyframeOptions{Run: a.workbenchOpenSeq})
 			op := list.Keyframes("workbench-slide-op", workbenchSlideOpacity, ui.KeyframeOptions{Run: a.workbenchOpenSeq})
@@ -831,22 +973,24 @@ func (a *app) stageControls(c *ui.Context) {
 			a.coverageLine(c, item.Episode, dur)
 		})
 		timecode(c, end).Width(width)
-		a.loopButton(c)
-		if !a.workbenchPracticeActive() && item.Session.Mode != study.Watch {
-			if a.withShortcut(iconAction(c, "replay", "重听本句", "replay"), scReplay, "重听本句").Size(28, 28).Radius(14).Disabled(p == nil || item.Session.Loop).Clicked() {
-				a.seek(a.index(), true)
+		if !vibrantOn {
+			a.loopButton(c)
+			if !a.workbenchPracticeActive() && item.Session.Mode != study.Watch {
+				if a.withShortcut(iconAction(c, "replay", "重听本句", "replay"), scReplay, "重听本句").Size(28, 28).Radius(14).Disabled(p == nil || item.Session.Loop).Clicked() {
+					a.seek(a.index(), true)
+				}
 			}
-		}
-		if !a.audioFoldedPlayback() {
-			if item.Session.Mode == study.Watch && !a.blindListeningActive() && a.rng.state != rangeOff {
-				a.rangeButton(c)
-			}
-			if item.Session.Mode == study.Watch {
-				a.difficultyButton(c, item.Episode)
-			}
-			a.speedMenuButton(c)
-			if !a.concealsPracticeAnswer() && item.Session.Mode != study.Dictation {
-				a.subtitleDisplayMenu(c)
+			if !a.audioFoldedPlayback() {
+				if item.Session.Mode == study.Watch && !a.blindListeningActive() && a.rng.state != rangeOff {
+					a.rangeButton(c)
+				}
+				if item.Session.Mode == study.Watch {
+					a.difficultyButton(c, item.Episode)
+				}
+				a.speedMenuButton(c)
+				if !a.concealsPracticeAnswer() && item.Session.Mode != study.Dictation {
+					a.subtitleDisplayMenu(c)
+				}
 			}
 		}
 	})
@@ -940,13 +1084,103 @@ func (a *app) stagePlayAction(c *ui.Context, ready bool) {
 	if p != nil && p.Playing() {
 		label, name = "暂停", "pause"
 	}
-	if a.withShortcut(ui.ButtonBase(c.Key("play")).Label(label).Size(44, 44).Radius(22).Disabled(!ready), scPlay, "").Children(func() {
-		ui.Box(c).Size(36, 36).Radius(18).Background(accent).TextColor(onAccent).Center().Children(func() {
-			icon(c, name, 15)
+	btn := a.withShortcut(ui.ButtonBase(c.Key("play")).Label(label).Size(46, 46).Radius(23).Disabled(!ready), scPlay, "")
+	if vibrantOn {
+		pressFeedback(btn, btn.Pressed())
+	}
+	if btn.Children(func() {
+		disc := ui.Box(c).Size(40, 40).Radius(20).TextColor(onAccent).Center()
+		if vibrantOn {
+			disc.LinearGradient(vibrantPrimaryGrad(135)).Shadow(0, 3, 0, 0, vibrantRoseLip)
+		} else {
+			disc.Size(36, 36).Radius(18).Background(accent)
+		}
+		disc.Children(func() {
+			icon(c, name, 16)
 		})
 	}).Clicked() {
 		a.togglePlay()
 	}
+}
+
+// vibrantQuickControls draws the second row of the Figma 01C / 01B Floating
+// Control Island: tactile sky-blue Z (-1.5s), coral-orange X (0.75x slow
+// replay), and mint-green Loop pill buttons.
+func (a *app) vibrantQuickControls(c *ui.Context) {
+	item := a.item()
+	if item == nil {
+		return
+	}
+	ready := a.player != nil && a.player.Ready() && a.media == mediaUsable
+	ui.Row(c.Key("vibrant-quick-controls")).FillWidth().Padding(space1, space1, 0, space1).Gap(space2).AlignItems(ui.Center).Wrap().Children(func() {
+		// Left group: Z · 微退 1.5s, X · 0.75× 慢听, 单句循环, and Watch method menu
+		zBtn := ui.ButtonBase(c.Key("quick-z")).Label("微退 1.5s").Height(32).Padding(0, 14).Radius(999).
+			LinearGradient(ui.LinearGradient{Angle: 135, Stops: []ui.GradientStop{{Color: vibrantSky, At: 0}, {Color: vibrantBlue, At: 1}}}).
+			TextColor(ui.Hex("#FFFFFF")).Shadow(0, 4, 12, 0, withAlpha(vibrantBlue, .28)).Disabled(!ready)
+		pressFeedback(zBtn, zBtn.Pressed())
+		if zBtn.Children(func() { ui.Text(c, "Z · 微退 1.5s").FontSize(12).Bold().TextColor(ui.Hex("#FFFFFF")).SingleLine() }).Clicked() {
+			a.rewindInSentence(false)
+		}
+
+		xBtn := ui.ButtonBase(c.Key("quick-x")).Label("0.75× 慢听").Height(32).Padding(0, 14).Radius(999).
+			LinearGradient(ui.LinearGradient{Angle: 135, Stops: []ui.GradientStop{{Color: ui.Hex("#FF9F43"), At: 0}, {Color: ui.Hex("#EA580C"), At: 1}}}).
+			TextColor(ui.Hex("#FFFFFF")).Shadow(0, 4, 12, 0, withAlpha(ui.Hex("#EA580C"), .28)).Disabled(!ready)
+		pressFeedback(xBtn, xBtn.Pressed())
+		if xBtn.Children(func() { ui.Text(c, "X · 0.75× 慢听").FontSize(12).Bold().TextColor(ui.Hex("#FFFFFF")).SingleLine() }).Clicked() {
+			a.rewindInSentence(true)
+		}
+
+		loopOn := item.Session.Loop
+		loopLabel := "单句循环"
+		if loopOn {
+			loopLabel = "单句循环开"
+		}
+		lBtn := ui.ButtonBase(c.Key("quick-loop")).Label(loopLabel).Height(32).Padding(0, 14).Gap(6).Radius(999)
+		if loopOn {
+			lBtn.LinearGradient(ui.LinearGradient{
+				Angle: 135,
+				Stops: []ui.GradientStop{{Color: ui.Hex("#10B981"), At: 0}, {Color: ui.Hex("#059669"), At: 1}},
+			}).TextColor(ui.Hex("#FFFFFF")).Shadow(0, 4, 12, 0, withAlpha(ui.Hex("#059669"), .30))
+		} else {
+			applyVibrantSecondary(lBtn, lBtn.Hovered(), lBtn.Pressed())
+		}
+		pressFeedback(lBtn, lBtn.Pressed())
+		if lBtn.Children(func() {
+			icon(c, "repeat-one", 14)
+			ui.Text(c, loopLabel).FontSize(12).Bold().SingleLine()
+		}).Clicked() {
+			a.toggleLoop()
+		}
+
+		if item.Session.Mode == study.Watch {
+			a.practiceMethodMenu(c, secondaryButton, 32)
+		}
+
+		ui.Box(c).Grow(1)
+
+		// Right group: vibrant tactile lavender pills for 难点 / 倍速 / 双语
+		if !a.audioFoldedPlayback() {
+			pillWrap := func(body func()) {
+				bg := ui.Hex("#F5F1FF")
+				bd := ui.Hex("#DDD6FE")
+				if appDark {
+					bg = withAlpha(ui.Hex("#FFFFFF"), .08)
+					bd = withAlpha(ui.Hex("#FFFFFF"), .16)
+				}
+				ui.Row(c).Height(32).Padding(0, 4).Radius(999).Background(bg).Border(1, bd).AlignItems(ui.Center).Children(body)
+			}
+			if item.Session.Mode == study.Watch && !a.blindListeningActive() && a.rng.state != rangeOff {
+				pillWrap(func() { a.rangeButton(c) })
+			}
+			if item.Session.Mode == study.Watch {
+				pillWrap(func() { a.difficultyButton(c, item.Episode) })
+			}
+			pillWrap(func() { a.speedMenuButton(c) })
+			if !a.concealsPracticeAnswer() && item.Session.Mode != study.Dictation {
+				pillWrap(func() { a.subtitleDisplayMenu(c) })
+			}
+		}
+	})
 }
 
 type audioSeekDrag struct {

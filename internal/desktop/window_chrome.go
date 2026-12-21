@@ -13,9 +13,10 @@ import (
 // the sidebar actions and a page header share one centre line.
 const topBarHeight = heightLarge + space2
 
-// trafficLights puts the macOS window controls on the band's centre line
-// (a control is about 12 DIPs tall) and clear of the folded sidebar's edge.
-var trafficLights = &mygo.Point{X: 12, Y: int(topBarHeight/2) - 6}
+// trafficLights puts the macOS window controls dead-center vertically inside
+// the floating top navigation island (topPad=14, islandHeight=62 -> vertical
+// centre Y=45, 12px buttons -> Y=39; X=46).
+var trafficLights = &mygo.Point{X: 46, Y: 39}
 
 // windowOptions is the main window: native UI, hidden title bar.
 func windowOptions(content mygo.Content) mygo.WindowOptions {

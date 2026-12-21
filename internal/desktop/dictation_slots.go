@@ -86,16 +86,54 @@ func (b slotBoxes) draw(c *ui.Context) {
 		if i < len(targets) {
 			target = targets[i]
 		}
-		widths[i] = slotWidth(target, word)
+		w := slotWidth(target, word)
+		if vibrantOn {
+			w = max(w+18, 64)
+		}
+		widths[i] = w
 		total += widths[i]
 	}
 	// Centre a short answer as a unit; wrapped rows share the editor's left edge.
-	ui.Row(c.Key("dictation-answer-" + b.key)).FillWidth().MaxWidth(total).AlignSelf(ui.Center).Wrap().Justify(ui.Start).GapX(space2).GapY(space3).AlignItems(ui.Start).Children(func() {
+	row := ui.Row(c.Key("dictation-answer-" + b.key)).FillWidth().Wrap().Justify(ui.Start).GapX(space2).GapY(space3).AlignItems(ui.Start)
+	if vibrantOn {
+		trayBg := ui.Hex("#F8F6FF")
+		if appDark {
+			trayBg = withAlpha(ui.Hex("#FFFFFF"), .05)
+		}
+		row.Padding(16).Radius(18).Background(trayBg).Border(1, vibrantBorder())
+	} else {
+		row.MaxWidth(total).AlignSelf(ui.Center)
+	}
+	row.Children(func() {
 		for i, width := range widths {
 			ui.Column(c.Key(fmt.Sprintf("dictation-slot-%d", i))).Width(width).Shrink(0).Children(func() {
 				input := ui.TextInput(c.Key(fmt.Sprintf("dictation-word-%d", i)), &words[i]).Label(fmt.Sprintf("第 %d 个词", i+1)).
-					FillWidth().Height(heightLarge).Padding(0, space1).Background(ui.Transparent).Border(0, ui.Transparent).
-					FontSize(fontTitle).TextAlign(ui.Center).MaxLength(2500)
+					FillWidth().FontSize(fontTitle).TextAlign(ui.Center).MaxLength(2500)
+				if vibrantOn {
+					bg := surface
+					borderCol := vibrantBorder()
+					borderW := float32(1.5)
+					switch {
+					case states != nil && words[i] != "" && states[i] == study.WordMissed:
+						bg = ui.Hex("#FFF1F2")
+						borderCol = ui.Hex("#E11D48")
+						if appDark {
+							bg = withAlpha(ui.Hex("#E11D48"), .18)
+						}
+					case states != nil && words[i] != "":
+						bg = ui.Hex("#ECFDF5")
+						borderCol = ui.Hex("#10B981")
+						if appDark {
+							bg = withAlpha(ui.Hex("#10B981"), .18)
+						}
+					case input.Focused():
+						borderCol = accent
+						borderW = 2
+					}
+					input.Height(44).Padding(0, 10).Radius(12).Background(bg).Border(borderW, borderCol).Bold()
+				} else {
+					input.Height(heightLarge).Padding(0, space1).Background(ui.Transparent).Border(0, ui.Transparent)
+				}
 				if states != nil && words[i] != "" {
 					if states[i] == study.WordMissed {
 						input.TextColor(bad)
@@ -134,16 +172,18 @@ func (b slotBoxes) draw(c *ui.Context) {
 					b.change(prev)
 					return true
 				})
-				underline := withAlpha(muted, .55)
-				switch {
-				case states != nil && words[i] != "" && states[i] == study.WordMissed:
-					underline = bad
-				case states != nil && words[i] != "":
-					underline = good
-				case input.Focused():
-					underline = accent
+				if !vibrantOn {
+					underline := withAlpha(muted, .55)
+					switch {
+					case states != nil && words[i] != "" && states[i] == study.WordMissed:
+						underline = bad
+					case states != nil && words[i] != "":
+						underline = good
+					case input.Focused():
+						underline = accent
+					}
+					ui.Box(c.Key(fmt.Sprintf("dictation-line-%d", i))).FillWidth().Height(2).Radius(1).Background(underline).Transition(colorTransition)
 				}
-				ui.Box(c.Key(fmt.Sprintf("dictation-line-%d", i))).FillWidth().Height(2).Radius(1).Background(underline).Transition(colorTransition)
 			})
 		}
 	})

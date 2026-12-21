@@ -182,6 +182,9 @@ func softCard(b ui.Element) ui.Element {
 	if appDark {
 		return b.Background(surface).Border(1, line)
 	}
+	if vibrantOn {
+		return b.Background(surface).Border(1, vibrantLightBorder).Shadow(0, 10, 28, 0, withAlpha(ui.Hex("#4C1D95"), .07))
+	}
 	return b.Background(surface).Shadow(0, 1, 2, 0, shadowOf(.05)).Shadow(0, 8, 24, 0, shadowOf(.05))
 }
 
