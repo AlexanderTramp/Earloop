@@ -113,9 +113,27 @@ func (a *app) saveDocumentPosition() {
 	r.saved = id
 }
 
-// documentFrame keeps the back button, page header and reading body on one
-// centred reading column.
+// documentFrame keeps narration beside the text when a document is ready.
 func (a *app) documentFrame(c *ui.Context, body func()) {
+	if vibrantOn && !a.reader.loading && a.reader.id != "" && len(a.reader.doc.Sentences) > 0 {
+		width, _ := c.Size()
+		ui.Row(c.Key("reading-toolbar")).FillWidth().AlignItems(ui.Center).Gap(space3).Children(func() {
+			backButton(c, "document-back", "返回素材库").OnClick(a.leaveDocument)
+			ui.Text(c, a.reader.doc.Title).FontSize(17).Bold().SingleLine().Grow(1).MinWidth(0)
+		})
+		ui.Row(c.Key("document-reading")).Grow(1).FillWidth().Gap(20).Children(func() {
+			ui.Column(c).Grow(1).FillHeight().MinWidth(0).Children(body)
+			softCard(ui.Column(c.Key("reader-controls")).Width(min(400, width*.30)).FillHeight().Padding(24).Gap(18).Radius(26)).Children(func() {
+				ui.Text(c, "离线合成朗读控制").FontSize(19).Bold()
+				r := &a.reader
+				progressBar(c, float32(r.current+1)/float32(len(r.doc.Sentences)))
+				caption(c, fmt.Sprintf("第 %d / %d 句", r.current+1, len(r.doc.Sentences)))
+				ui.Box(c).Grow(1)
+				a.documentSpeechAction(c)
+			})
+		})
+		return
+	}
 	ui.Row(c.Key("document-reading")).Grow(1).FillWidth().Justify(ui.Center).Children(func() {
 		ui.Column(c.Key("document-column")).Width(formContentWidth).FillHeight().Gap(space4).Children(func() {
 			backButton(c, "document-back", "返回素材库").AlignSelf(ui.Start).OnClick(a.leaveDocument)
@@ -124,10 +142,7 @@ func (a *app) documentFrame(c *ui.Context, body func()) {
 	})
 }
 
-// documentPage is a borderless reading column: the shared page header with the
-// title and sentence progress, the way back to the material library, and one
-// wrappable row per sentence. A click or the keyboard chooses the sentence
-// whose position is saved.
+// documentPage restores the selected sentence and saves mouse or keyboard changes.
 func (a *app) documentPage(c *ui.Context) {
 	if a.store == nil {
 		return
@@ -148,12 +163,14 @@ func (a *app) documentPage(c *ui.Context) {
 		return
 	}
 	a.documentFrame(c, func() {
-		ui.Row(c.Key("document-head")).FillWidth().Gap(space3).AlignItems(ui.Start).Children(func() {
-			ui.Column(c).Grow(1).MinWidth(0).Children(func() {
-				pageHeader(c, r.doc.Title, fmt.Sprintf("第 %d / %d 句", r.current+1, len(r.doc.Sentences)))
+		if !vibrantOn {
+			ui.Row(c.Key("document-head")).FillWidth().Gap(space3).AlignItems(ui.Start).Children(func() {
+				ui.Column(c).Grow(1).MinWidth(0).Children(func() {
+					pageHeader(c, r.doc.Title, fmt.Sprintf("第 %d / %d 句", r.current+1, len(r.doc.Sentences)))
+				})
+				a.documentSpeechAction(c)
 			})
-			a.documentSpeechAction(c)
-		})
+		}
 		r.list.Key = func(i int) any { return r.doc.Sentences[i].ID }
 		r.list.Label = func(i int) string { return r.doc.Sentences[i].Text }
 		r.list.Selected = &r.current
@@ -166,14 +183,21 @@ func (a *app) documentPage(c *ui.Context) {
 		el := ui.List(c.Key("document-sentences"), &r.list, len(r.doc.Sentences)).Grow(1).FillWidth().Gap(space1).
 			Label("文档正文").OnChange(a.saveDocumentPosition)
 		if vibrantOn {
-			el.Padding(16, 20).Radius(24)
+			el.Padding(32, 40).Radius(26).Gap(16)
 			softCard(el)
 		}
 		el.Rows(func(row ui.ListRow) {
 			ctx := row.Context
 			s := r.doc.Sentences[row.Index]
-			ui.Row(ctx).FillWidth().Padding(space3, space4).AlignItems(ui.Start).Children(func() {
+			line := ui.Row(ctx).FillWidth().Padding(space3, space4).AlignItems(ui.Start)
+			if vibrantOn {
+				line.Padding(18, 20).Radius(16).Background(well).Border(2, ui.Transparent)
 				if row.Selected() {
+					line.Background(accentSoft).Border(2, accent)
+				}
+			}
+			line.Children(func() {
+				if !vibrantOn && row.Selected() {
 					selectionEdge(ctx, true)
 				}
 				ui.Text(ctx, s.Text).FillWidth().Grow(1).MinWidth(0).FontSize(fontTitle).LineHeight(1.7).TextAlign(ui.Start)

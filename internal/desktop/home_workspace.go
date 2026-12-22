@@ -24,7 +24,7 @@ const (
 
 // homePage is layout 04 (and, with an empty library, 05). In the vibrant
 // theme it renders the full Figma 01C / 01B Learning Arena with the dual hero
-// cards and the four-column 3:4 colorful poster deck.
+// cards and the five-column 3:4 colorful poster deck.
 func (a *app) homePage(c *ui.Context) {
 	if vibrantOn {
 		a.vibrantHomePage(c)
@@ -54,12 +54,12 @@ func (a *app) homePage(c *ui.Context) {
 
 // vibrantHomePage implements Figma 01C (Light Default) / 01B (Dark):
 // Top 2-column Arena (White Hero Practice Card + Teal-Blue Review Challenge Card)
-// followed by a four-column colorful 3:4 poster deck.
+// followed by a five-column colorful 3:4 poster deck.
 func (a *app) vibrantHomePage(c *ui.Context) {
 	ui.Scroll(c.Key("home-scroll")).Grow(1).FillWidth().Children(func() {
 		ui.Row(c).FillWidth().Justify(ui.Center).Children(func() {
 			ui.Column(c.Key("home-content")).FillWidth().MaxWidth(1440).MinWidth(0).
-				Gap(space5).Padding(space2, 0, space5, 0).Children(func() {
+				Gap(space4).Padding(4, 0, space5, 0).Children(func() {
 				a.vibrantHomeArena(c)
 				if len(a.items) == 0 {
 					a.homeRecommendedSection(c)
@@ -72,6 +72,10 @@ func (a *app) vibrantHomePage(c *ui.Context) {
 			})
 		})
 	})
+}
+
+func homeHeroHeight(height float32) float32 {
+	return max(248, min(330, height*.55-165))
 }
 
 func (a *app) vibrantHomeArena(c *ui.Context) {
@@ -91,9 +95,10 @@ func (a *app) vibrantHomeArena(c *ui.Context) {
 		return
 	}
 	if wide {
-		ui.Row(c.Key("home-top")).FillWidth().Gap(20).AlignItems(ui.Stretch).Children(func() {
+		width, height := c.Size()
+		ui.Row(c.Key("home-top")).FillWidth().MinHeight(homeHeroHeight(height)).Gap(24).AlignItems(ui.Stretch).Children(func() {
 			ui.Column(c).Grow(1).Basis(0).MinWidth(0).Children(func() { a.vibrantPracticeCard(c, s, preparing) })
-			ui.Column(c).Width(360).Shrink(0).Children(func() { a.vibrantReviewChallengeCard(c, h, false) })
+			ui.Column(c).Width(min(416, width*.31)).Shrink(0).Children(func() { a.vibrantReviewChallengeCard(c, h, false) })
 		})
 		return
 	}
@@ -112,7 +117,7 @@ func (a *app) vibrantPracticeCard(c *ui.Context, s homePractice, preparing bool)
 	if appDark {
 		shadowCol = withAlpha(vibrantRose, .24)
 	}
-	ui.Row(c.Key("home-practice")).FillWidth().Grow(1).Padding(26).Gap(24).AlignItems(ui.Center).
+	ui.Row(c.Key("home-practice")).FillWidth().Grow(1).Padding(30, 34).Gap(20).AlignItems(ui.Start).Clip().
 		Radius(26).Background(bg).Border(2, border).Shadow(0, 16, 38, 0, shadowCol).Children(func() {
 		ui.Column(c).Grow(1).MinWidth(0).Gap(space3).Children(func() {
 			// Pill Badges Row
@@ -124,7 +129,8 @@ func (a *app) vibrantPracticeCard(c *ui.Context, s homePractice, preparing bool)
 					ui.Text(c, card.progress).FontSize(12).Bold().TextColor(vibrantViolet).SingleLine()
 				})
 			})
-			ui.Text(c, item.Episode.Title).FillWidth().FontSize(fontDisplay).Bold().MaxLines(2).Tooltip(item.Episode.Title)
+			width, _ := c.Size()
+			ui.Text(c, item.Episode.Title).FillWidth().FontSize(min(34, max(26, width*.025))).Bold().MaxLines(2).Tooltip(item.Episode.Title)
 			caption(c, card.source).FillWidth().MaxLines(1)
 			ui.Box(c.Key("home-progress")).FillWidth().MaxWidth(440).Children(func() { progressBar(c, card.fraction) })
 			ui.Row(c).Wrap().Gap(space2).Padding(space1, 0, 0, 0).Children(func() {
@@ -138,8 +144,15 @@ func (a *app) vibrantPracticeCard(c *ui.Context, s homePractice, preparing bool)
 				caption(c, "新素材仍在准备，可以先练习这份。")
 			}
 		})
-		ui.Box(c.Key("home-practice-cover")).Size(184, 184).Shrink(0).Radius(20).Clip().Label("练习素材封面").Children(func() {
-			a.thumb(c, a.episodeThumb(item.Episode), "headphones", 184, 184)
+		ui.Box(c.Key("home-practice-cover")).Size(184, 184).Shrink(0).Radius(20).Label("练习素材封面").Children(func() {
+			if addr := a.episodeThumb(item.Episode); addr != "" {
+				if bmp := a.thumbImageAt(addr, 368); bmp != nil {
+					ui.Box(c).Fill().Radius(20).Clip().Children(func() { ui.Image(c, bmp).Fill().Fit(ui.Cover) })
+					return
+				}
+			}
+			ui.Image(c, heroPlanet).Absolute().Left(-6).Top(3).Size(320, 320).IgnoreInput(true)
+			ui.Image(c, heroOrbit).Absolute().Left(-35).Top(166).Size(390, 98).Rotate(16).IgnoreInput(true)
 		})
 	})
 }
@@ -152,7 +165,23 @@ func (a *app) vibrantReviewChallengeCard(c *ui.Context, h homeReview, compact bo
 		card.Grow(0)
 	}
 	card.Children(func() {
-		ui.Text(c, "今日复习").FontSize(20).Bold().TextColor(ui.Hex("#FFFFFF"))
+		ui.Column(c).FillWidth().Gap(8).Children(func() {
+			ui.Text(c, "今日复习").FontSize(13).Bold().TextColor(ui.Hex("#FEF08A"))
+			if total := h.sentences + h.words; total > 0 {
+				ui.Text(c, stringNum(total)+" 项待复习").FontSize(28).Bold()
+				if len(h.wordIDs) > 0 {
+					ui.Row(c).FillWidth().Gap(8).Children(func() {
+						for _, id := range h.wordIDs[:min(3, len(h.wordIDs))] {
+							word := a.words().Words[id].Word
+							if word == "" {
+								continue
+							}
+							ui.Box(c).MinWidth(0).Padding(5, 9).Radius(999).Background(withAlpha(ui.Hex("#FFFFFF"), .22)).Children(func() { ui.Text(c, word).FontSize(12).Bold().SingleLine() })
+						}
+					})
+				}
+			}
+		})
 		row := func(key, count, action string, open func()) {
 			btn := ui.ButtonBase(c.Key(key)).Label(action).FillWidth().Height(44).Padding(0, 12).Radius(999).Background(ui.Hex("#FFFFFF")).TextColor(ui.Hex("#047857")).Shadow(0, 4, 0, 0, ui.Hex("#99F6E4"))
 			pressFeedback(btn, btn.Pressed())
@@ -214,7 +243,10 @@ func (a *app) vibrantPosterDeck(c *ui.Context) {
 			ui.Box(c).Grow(1)
 			homeTextLink(c, "open-library-all", "查看全部素材库", "打开素材库", func() { a.page = pageLibrary })
 		})
-		ui.Row(c).FillWidth().Gap(16).Children(func() {
+		// Leave the action visible above the persistent mini player.
+		_, height := c.Size()
+		posterHeight := min(344, max(210, height-homeHeroHeight(height)-playerBarHeight-222))
+		ui.Grid(c).Columns(5).FillWidth().Gap(16).Children(func() {
 			for slot, idx := range recent {
 				item := a.items[idx]
 				done, total := progressOf(item)
@@ -226,7 +258,7 @@ func (a *app) vibrantPosterDeck(c *ui.Context) {
 				grad := palettes[slot%len(palettes)]
 				epIdx := idx
 				card := ui.ButtonBase(c.Key("poster-"+item.Episode.ID)).Label("打开 "+item.Episode.Title).Tooltip(item.Episode.Title).
-					Grow(1).Basis(0).MinWidth(0).Height(336).Radius(22).Clip().
+					Grow(1).Basis(0).MinWidth(0).Height(posterHeight).Radius(22).Clip().
 					Background(surface).Border(1, vibrantBorder()).
 					Shadow(0, 14, 28, 0, withAlpha(ui.Hex("#171429"), .14))
 				if card.Hovered() {
@@ -234,9 +266,8 @@ func (a *app) vibrantPosterDeck(c *ui.Context) {
 				}
 				pressFeedback(card, card.Pressed())
 				if card.Children(func() {
-					ui.Column(c).Fill().Children(func() {
-						// Top clean visual window: real episode cover with zero bottom text collision
-						ui.Box(c).FillWidth().Height(176).Shrink(0).LinearGradient(grad).Clip().Children(func() {
+					ui.Column(c).Fill().LinearGradient(grad).Children(func() {
+						ui.Box(c).FillWidth().Height(posterHeight - 128).Shrink(0).Clip().Children(func() {
 							if addr := a.episodeThumb(item.Episode); addr != "" {
 								if bmp := a.thumbImageAt(addr, 640); bmp != nil {
 									ui.Image(c, bmp).Fill().Fit(ui.Cover)
@@ -259,8 +290,7 @@ func (a *app) vibrantPosterDeck(c *ui.Context) {
 								})
 							})
 						})
-						// Bottom vibrant gradient info footer: 100% legible title + chunky bar + CTA
-						ui.Column(c).FillWidth().Grow(1).Padding(14, 16).Justify(ui.SpaceBetween).LinearGradient(grad).Children(func() {
+						ui.Column(c).FillWidth().Grow(1).Padding(14, 16).Justify(ui.SpaceBetween).Children(func() {
 							ui.Text(c, item.Episode.Title).FillWidth().FontSize(14).Bold().LineHeight(1.35).TextColor(ui.Hex("#FFFFFF")).MaxLines(2).TextAlign(ui.Start).Tooltip(item.Episode.Title)
 							ui.Column(c).FillWidth().Gap(9).Children(func() {
 								ui.Row(c).FillWidth().Height(10).Radius(999).Background(withAlpha(ui.Hex("#FFFFFF"), .28)).Clip().Children(func() {
@@ -412,7 +442,8 @@ func (a *app) workspacePractice(c *ui.Context, s homePractice, preparing bool) {
 			a.thumb(c, a.episodeThumb(item.Episode), "headphones", side, side)
 		})
 		ui.Column(c).Grow(1).MinWidth(0).Gap(space3).Children(func() {
-			ui.Text(c, item.Episode.Title).FillWidth().FontSize(fontDisplay).LetterSpacing(trackingFor(fontDisplay, item.Episode.Title)).Bold().MaxLines(2).Tooltip(item.Episode.Title)
+			width, _ := c.Size()
+			ui.Text(c, item.Episode.Title).FillWidth().FontSize(min(34, max(26, width*.025))).LetterSpacing(trackingFor(fontDisplay, item.Episode.Title)).Bold().MaxLines(2).Tooltip(item.Episode.Title)
 			caption(c, card.source).FillWidth().MaxLines(2)
 			ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
 				ui.Icon(c, icons[modeIcons[item.Session.Mode]]).Size(14, 14).TextColor(muted)

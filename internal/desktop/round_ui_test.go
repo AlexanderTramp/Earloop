@@ -214,6 +214,7 @@ func TestRoundCompletionCenteredVisibleAndScrollable(t *testing.T) {
 	if !ok {
 		t.Fatal("missing 本轮完成")
 	}
+	assertNear(t, "result centered", title.X+title.W/2, 640)
 	if title.X < 0 || title.X+title.W > 1280 || title.Y < 0 || title.Y+title.H > 800 {
 		t.Fatalf("本轮完成 is outside the window: %+v", title)
 	}

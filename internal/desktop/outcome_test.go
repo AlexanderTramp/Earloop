@@ -244,10 +244,67 @@ func TestOutcomePageShowsMetricsCalendarDetailTrendAndStarModeGate(t *testing.T)
 			if a.shownMonth().Month() == month.Month() {
 				t.Fatal("month did not move back")
 			}
-			tt.Scroll(float32(size[0])/2, float32(size[1])/2, 0, 10000)
-			tt.Frame()
-			saveScreenshot(t, tt, "outcomes-trend", size)
+			saveScreenshot(t, tt, "outcomes-previous-month", size)
 		})
+	}
+}
+
+// March 2025 occupies six calendar rows. Even the final day and both
+// chart axes must be visible without a wheel gesture, above the player.
+func TestOutcomeDashboardFitsOneScreen(t *testing.T) {
+	for _, size := range homeSizes {
+		for _, stars := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%dx%d/stars=%t", size[0], size[1], stars), func(t *testing.T) {
+				a := learningApp(t)
+				a.prefs.StarMode = stars
+				a.page = pageProfile
+				a.profile.month = time.Date(2025, 3, 1, 0, 0, 0, 0, time.Local)
+				a.profile.day = "2025-03-31"
+				if stars {
+					if _, err := a.store.AwardStar("learn", study.Watch, todayOutcome()); err != nil {
+						t.Fatal(err)
+					}
+				}
+				for _, day := range []string{"2025-03-31", todayOutcome()} {
+					if _, err := a.store.RecordOutcome(outcomepkg.Event{Day: day, Kind: outcomepkg.KindDictation, EpisodeID: "learn", Version: "1", UnitID: "a", EpisodeTitle: "Practice", Independence: outcomepkg.IndependenceIndependent, Correct: true}); err != nil {
+						t.Fatal(err)
+					}
+				}
+				tt := newTester(a, size[0], size[1])
+				tt.Advance(time.Second)
+				play, ok := tt.AccessByRole(ui.RoleButton, "播放这一集")
+				if !ok {
+					t.Fatal("expected player below results")
+				}
+				bounds := map[string]ui.Rect{}
+				for _, label := range []string{"2025 年 3 月", "2025-03-31：学习 1 句，已选中", "学习天数", "掌握生词", "独立正确率", "练习句数", "相关素材", "近 30 天学习量", "近 30 天独立正确率"} {
+					r, ok := tt.Find(label)
+					if !ok || r.W <= 0 || r.H <= 0 || r.X < 0 || r.Y < 0 || r.X+r.W > float32(size[0])+1 || bottom(r) >= play.Bounds.Y {
+						t.Fatalf("missing or clipped %q: %v above player %v", label, r, play.Bounds)
+					}
+					bounds[label] = r
+				}
+				if bounds["2025-03-31：学习 1 句，已选中"].H < 36 || bounds["近 30 天学习量"].H < 80 || bounds["近 30 天独立正确率"].H < 80 {
+					t.Fatalf("calendar or chart clipped: %v", bounds)
+				}
+				tt.Scroll(float32(size[0])/2, float32(size[1])/2, 0, 10000)
+				tt.Advance(time.Second)
+				for label, before := range bounds {
+					if after, ok := tt.Find(label); !ok || before != after {
+						t.Fatalf("wheel moved %s from %v to %v", label, before, after)
+					}
+				}
+				saveScreenshot(t, tt, fmt.Sprintf("results-six-weeks-stars-%t", stars), size)
+				if stars {
+					studyClick(t, tt, "星星历史")
+					tt.Advance(time.Second)
+					if !a.profile.historyOpen || !tt.HasText(todayOutcome()) {
+						t.Fatal("star history should open without scrolling")
+					}
+					saveScreenshot(t, tt, "results-history", size)
+				}
+			})
+		}
 	}
 }
 

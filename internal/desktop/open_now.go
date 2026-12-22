@@ -107,15 +107,7 @@ func (a *app) openingPage(c *ui.Context) {
 	viewport, height := c.Size()
 	height -= studyHeaderInset(c) - studyTopInset
 	if vibrantOn {
-		bar := c.TitleBar()
-		leftPad := float32(space5)
-		if bar.Left > 0 {
-			leftPad = max(bar.Left+14, 110)
-		}
-		rightPad := space5 + bar.Right
-		ui.Row(c.Key("study-top-bar")).FillWidth().Height(62).Shrink(0).
-			Padding(0, rightPad, 0, leftPad).Margin(14, 0, space2, 0).Gap(space3).
-			AlignItems(ui.Center).DragWindow().Children(func() {
+		WindowChrome(c.Key("study-top-bar"), studyChrome, func() {
 			ui.Row(c.Key("opening-header")).Grow(1).MinWidth(0).Gap(space3).AlignItems(ui.Center).Children(func() {
 				bk := ui.ButtonBase(c.Key("back")).Label("返回").Height(34).Padding(0, 14).Gap(6).Radius(999).
 					Background(surface).Border(1, vibrantBorder()).TextColor(ink).Shrink(0).

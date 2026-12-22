@@ -215,7 +215,7 @@ func (a *app) vibrantOutcomesSidebarCard(c *ui.Context) {
 			}
 		}
 	}
-	card := ui.Column(c.Key("vibrant-outcomes-card")).Width(388).Shrink(0).FillHeight().
+	card := ui.Column(c.Key("vibrant-outcomes-card")).Width(416).Shrink(0).FillHeight().
 		Padding(24).Gap(18).Radius(26).Justify(ui.SpaceBetween)
 	softCard(card)
 	card.Children(func() {

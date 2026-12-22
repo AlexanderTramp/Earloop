@@ -57,6 +57,9 @@ func (a *app) suggestionCard(c *ui.Context) {
 	bottom := float32(playerBarHeight + space4)
 	if a.page == pageStudy && a.workbenchPracticeActive() {
 		bottom = playerBarHeight + 64
+		if vibrantOn {
+			bottom += space3 + 48
+		} // second row of practice actions
 	}
 	if a.err != "" || a.notice != "" {
 		bottom += 64 // clear of the toast

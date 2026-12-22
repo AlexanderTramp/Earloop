@@ -19,14 +19,14 @@ func (a *app) settingsNav(c *ui.Context) {
 	root.Children(func() {
 		list := tabs.List.FillWidth().Justify(ui.SpaceBetween).Gap(0)
 		if vibrantOn {
-			list.Padding(5).Gap(4).Radius(999).Background(surface).Border(1, vibrantBorder()).
+			list.Padding(6).Gap(4).Radius(999).Background(surface).Border(1, vibrantBorder()).
 				Shadow(0, 8, 22, 0, withAlpha(ui.Hex("#4C1D95"), .06))
 		}
 		list.Children(func() {
 			for i, item := range settingsTabs {
 				on := i == *idx
 				if vibrantOn {
-					tab := tabs.Tab(i).Height(34).Padding(0, 12).Radius(999).FocusRingOffset(2).TextColor(muted).Transition(colorTransition)
+					tab := tabs.Tab(i).AccessSelected(on).Height(34).Padding(0, 12).Radius(999).FocusRingOffset(2).TextColor(muted).Transition(colorTransition)
 					if on {
 						tab.LinearGradient(vibrantPrimaryGrad(90)).TextColor(ui.Hex("#FFFFFF"))
 					} else if tab.Hovered() {

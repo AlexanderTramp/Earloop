@@ -152,8 +152,15 @@ func TestStudyListeningPractice(t *testing.T) {
 			tt.Advance(200 * time.Millisecond)
 			studyReview, studyReviewOK := tt.Find("加入复习")
 			studyCheck, studyCheckOK := tt.Find("检查答案")
-			if !studyReviewOK || !studyCheckOK || studyReview.H != studyCheck.H {
-				t.Fatalf("review button must match the action row height: %+v / %+v", studyReview, studyCheck)
+			if !studyReviewOK || !studyCheckOK {
+				t.Fatal("missing dictation controls")
+			}
+			if vibrantOn && a.workbenchPracticeActive() {
+				if studyReview.Y < bottom(studyCheck) || studyCheck.W <= studyReview.W || bottom(studyReview) > float32(size[1]) {
+					t.Fatalf("review must stay visible below the primary action: %v / %v", studyReview, studyCheck)
+				}
+			} else if studyReview.H != studyCheck.H {
+				t.Fatal("inline actions should match heights")
 			}
 			chooseMethod(t, a, tt, "听音选词")
 			for _, blank := range study.FillBlanks(seg.Text) {

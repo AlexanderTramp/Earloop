@@ -122,7 +122,11 @@ func audioJourneyRun(t *testing.T, a *app, id string, doc document.Document, siz
 
 	// The reader action asks for confirmation and sends nothing before it.
 	generate := audioJourneyButton(t, tt, "生成朗读")
-	if generate.W != documentSpeechActionWidth || generate.H != heightLarge {
+	wantW, wantH := documentSpeechActionWidth, float32(heightLarge)
+	if vibrantOn {
+		wantW, wantH = min(400, float32(size[0])*.30)-50, 44
+	}
+	if generate.W != wantW || generate.H != wantH {
 		t.Fatalf("%v: generate action is unstable: %+v", size, generate)
 	}
 	if err := tt.Click("生成朗读"); err != nil {
@@ -207,7 +211,7 @@ func audioJourneyRun(t *testing.T, a *app, id string, doc document.Document, siz
 
 	// Playing the narration opens the player with the original subtitles.
 	play := audioJourneyButton(t, tt, "播放朗读")
-	if play.W != generate.W || play.H != heightLarge {
+	if play.W != generate.W || play.H != generate.H {
 		t.Fatalf("%v: play action is unstable: %+v vs %+v", size, play, generate)
 	}
 	if err := tt.Click("播放朗读"); err != nil {

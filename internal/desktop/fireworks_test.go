@@ -88,14 +88,24 @@ func TestHighDictationScoreCelebrates(t *testing.T) {
 	}
 }
 
-func TestShadowStepsShareTheActionRow(t *testing.T) {
+func TestShadowStepsAndRecordingActionLayout(t *testing.T) {
 	a := studyApp(t)
 	a.listening.ShadowMethod = shadowRepeat
 	a.setMode(study.Shadow)
-	tt := ui.NewTester(a.view, 1120, 760)
-	step, stepOK := tt.Find("听原句")
-	action, actionOK := tt.Find("跟读本句")
-	if !stepOK || !actionOK || action.X <= step.X+step.W || action.Y >= step.Y+step.H || action.Y+action.H <= step.Y {
-		t.Fatalf("the steps and the main action must share one row: step %+v, action %+v", step, action)
+	for _, size := range homeSizes {
+		tt := newTester(a, size[0], size[1])
+		tt.Advance(time.Second)
+		step, stepOK := tt.Find("听原句")
+		action, actionOK := tt.Find("跟读本句")
+		if vibrantOn && a.workbenchPracticeActive() {
+			if !stepOK || !actionOK || action.Y < bottom(step) || action.W < 300 || action.H < 44 || bottom(action) > float32(size[1]) {
+				t.Fatalf("%v: recording control must sit below the instructions: %v %v", size, step, action)
+			}
+			saveScreenshot(t, tt, "shadow-actions", size)
+			continue
+		}
+		if !stepOK || !actionOK || action.X <= step.X+step.W || action.Y >= step.Y+step.H || action.Y+action.H <= step.Y {
+			t.Fatalf("the steps and the main action must share one row: step %+v, action %+v", step, action)
+		}
 	}
 }

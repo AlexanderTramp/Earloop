@@ -19,7 +19,7 @@ func (a *app) vibrantMediaShell(c *ui.Context, right func()) {
 }
 
 func (a *app) vibrantMediaRail(c *ui.Context) {
-	rail := ui.Column(c.Key("vibrant-media-rail")).Width(262).Shrink(0).FillHeight().
+	rail := ui.Column(c.Key("vibrant-media-rail")).Width(270).Shrink(0).FillHeight().
 		Padding(14, 10, 14, 12).Gap(space2).Radius(24)
 	softCard(rail)
 	rail.Children(func() {
@@ -344,7 +344,7 @@ func (a *app) vibrantLibraryPage(c *ui.Context) {
 		}
 
 		width, _ := c.Size()
-		room := width - 262 - 20 - 2*space5 - space4
+		room := width - 270 - 20 - 2*vibrantPageInset(c) - space4
 		cols := int((room + 16) / (210 + 16))
 		cols = min(max(cols, 2), 4)
 		grid := materialGridRows(rows, cols)

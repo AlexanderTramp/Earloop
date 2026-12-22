@@ -238,6 +238,10 @@ func TestSeekingAfterARoundRestoresPractice(t *testing.T) {
 				t.Fatalf("%s %s: no summary", mode, how)
 			}
 			if how == "字幕" {
+				if tt.HasText("查看字幕") {
+					studyClick(t, tt, "查看字幕")
+					settle(tt)
+				}
 				if _, ok := tt.AccessByRole(ui.RoleTab, "字幕"); ok {
 					clickPanelTab(t, tt, "字幕")
 				}

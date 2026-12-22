@@ -180,18 +180,26 @@ func TestImportPageLayout(t *testing.T) {
 	a.page = pageImport
 	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
 		tt := newTester(a, size[0], size[1])
-		wantTexts(t, tt, "添加素材", "在线添加", "从文件导入")
-		var right float32
-		for _, name := range []string{"搜索", "添加链接或 RSS", "添加本地文件", "添加 OPML 订阅列表"} {
-			r, ok := tt.Find(name)
-			if !ok || r.Y < 0 || r.Y+r.H > float32(size[1]) || r.X+r.W > float32(size[0]) || r.H != heightLarge {
-				t.Fatalf("%v: %s is outside the window or has the wrong height: %+v", size, name, r)
+		wantTexts(t, tt, "添加素材", "在线链接", "搜索节目", "本地音视频", "文档与离线朗读")
+		var last ui.Rect
+		for i, name := range []string{"添加本地文件", "添加 OPML 订阅列表", "选择封面图片", "选择本地文档"} {
+			info, ok := tt.AccessByRole(ui.RoleButton, name)
+			if !ok || info.Bounds.W <= 0 || bottom(info.Bounds) > float32(size[1]) || right(info.Bounds) > float32(size[0]) {
+				t.Fatalf("%v %s clipped: %v", size, name, info.Bounds)
 			}
-			if right != 0 && r.X+r.W != right {
-				t.Fatalf("%v: %s does not line up with the other actions: %+v", size, name, r)
+			if i > 0 {
+				assertNear(t, "source action row", bottom(info.Bounds), bottom(last))
+				if info.Bounds.X <= right(last) {
+					t.Fatal("source actions overlap")
+				}
 			}
-			right = r.X + r.W
+			last = info.Bounds
 		}
+		studyClick(t, tt, "搜索节目")
+		if _, ok := tt.AccessByRole(ui.RoleTextField, "搜索节目"); !ok {
+			t.Fatal("search field missing")
+		}
+		studyClick(t, tt, "在线链接")
 		saveScreenshot(t, tt, "import-settings-style", size)
 		if err := tt.Click("链接或 RSS 地址"); err != nil {
 			t.Fatal(err)

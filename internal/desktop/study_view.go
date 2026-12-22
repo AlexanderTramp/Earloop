@@ -170,11 +170,7 @@ func (a *app) studyPage(c *ui.Context) {
 // workbench toggle; when expanded it aligns with the media stage column.
 func (a *app) studyHeader(c *ui.Context) {
 	ep := a.item().Episode
-	leftPad := float32(0)
-	if vibrantOn && c.TitleBar().Left > 0 {
-		leftPad = max(0, c.TitleBar().Left-space4)
-	}
-	ui.Row(c.Key("study-header")).FillWidth().Height(topBarHeight).Shrink(0).Padding(0, 0, 0, leftPad).Gap(space2 + 2).AlignItems(ui.Center).DragWindow().Children(func() {
+	ui.Row(c.Key("study-header")).FillWidth().Height(topBarHeight).Shrink(0).Gap(space2 + 2).AlignItems(ui.Center).DragWindow().Children(func() {
 		if vibrantOn {
 			bk := ui.ButtonBase(c.Key("back")).Label("返回").Height(32).Padding(0, 14).Gap(6).Radius(999).
 				Background(surface).Border(1, vibrantBorder()).TextColor(ink).Shrink(0)
@@ -300,10 +296,6 @@ const studyTopInset float32 = 0
 func studyHeaderInset(c *ui.Context) float32 {
 	return studyTopInset
 }
-
-// foldedToolsClearance is the right-edge width reserved when checking title-bar
-// drag bands.
-const foldedToolsClearance float32 = 176
 
 // roundSegments is the round as one segment per sentence, those the learner
 // has reached filled with the accent, the rest on a quiet track.
@@ -569,7 +561,7 @@ func (a *app) studyLane(c *ui.Context, height float32, mode study.Mode, taskMinH
 					})
 				case study.Shadow:
 					a.captionArea(c)
-					a.shadowPanel(c)
+					a.shadowPanel(c, false)
 				default:
 					a.listeningPrompt(c, func() { a.captionArea(c) })
 				}
@@ -811,6 +803,10 @@ func (a *app) studyBody(c *ui.Context) {
 	body := ui.Column(c.Key("study-body")).Grow(1).FillWidth()
 	body.Children(func() {
 		if vibrantOn {
+			if a.practice.RoundEnd && a.item().Session.Round != nil {
+				a.vibrantRoundResult(c)
+				return
+			}
 			a.vibrantStudyTopBar(c)
 			if a.hideSidebar {
 				a.studyCard(c)
@@ -858,21 +854,10 @@ func (a *app) vibrantTaskPill(c *ui.Context) {
 	}
 }
 
-// vibrantStudyTopBar implements the Figma 01C · 02 study header: aligned with
-// the macOS traffic lights (topPad=14, height=62 -> Y=45), with "← 大厅" +
-// episode title on the left, floating pill mode switch centered, and mint
-// round status pill + workbench toggle on the right.
+// Keep the study header on the native window buttons’ centre line.
 func (a *app) vibrantStudyTopBar(c *ui.Context) {
 	ep := a.item().Episode
-	bar := c.TitleBar()
-	leftPad := float32(space5)
-	if bar.Left > 0 {
-		leftPad = max(bar.Left+14, 110)
-	}
-	rightPad := space5 + bar.Right
-	ui.Row(c.Key("study-top-bar")).FillWidth().Height(62).Shrink(0).
-		Padding(0, rightPad, 0, leftPad).Margin(14, 0, space2, 0).Gap(space3).
-		AlignItems(ui.Center).DragWindow().Children(func() {
+	WindowChrome(c.Key("study-top-bar"), studyChrome, func() {
 		// Left: Crisp white "← 大厅" pill + Bold Episode Title
 		ui.Row(c.Key("study-header")).Grow(1).Basis(0).MinWidth(0).Gap(space3).AlignItems(ui.Center).Children(func() {
 			bk := ui.ButtonBase(c.Key("back")).Label("返回").Height(34).Padding(0, 14).Gap(6).Radius(999).
@@ -999,7 +984,19 @@ func (a *app) stageControls(c *ui.Context) {
 		a.stepButton(c, true)
 		timecode(c, clock(max(0, pos))).Width(width)
 		ui.Box(c.Key("seek-box")).Grow(1).MinWidth(80).Children(func() {
-			slider := ui.Slider(c.Key("seek"), &pos, 0, max(dur, .001)).FillWidth().Label("播放位置").Disabled(!ready)
+			var slider ui.Element
+			if vibrantOn {
+				// The audio stage already owns the sentence envelope. Only video
+				// needs a full-length preview in the transport.
+				var peaks []float32
+				if ready && p.Video() != nil {
+					peaks = a.mediaPeaks(item.Episode, 0, dur, 256)
+				}
+				slider = stageSeek(c.Key("seek"), &pos, max(dur, .001), peaks)
+			} else {
+				slider = ui.Slider(c.Key("seek"), &pos, 0, max(dur, .001))
+			}
+			slider.FillWidth().Label("播放位置").Disabled(!ready)
 			changed := slider.Changed()
 			if ready && p.Video() == nil {
 				a.updateAudioSeek(c, slider, pos, changed)
@@ -1029,6 +1026,29 @@ func (a *app) stageControls(c *ui.Context) {
 				}
 			}
 		}
+	})
+}
+
+func stageSeek(c *ui.Context, pos *float64, duration float64, peaks []float32) ui.Element {
+	progress := float32(min(1, max(0, *pos/duration)))
+	return ui.SliderBase(c, pos, 0, duration).Height(32).PaddingX(6).Draw(func(p *ui.Painter, r ui.Rect) {
+		r.X += 6
+		r.W -= 12
+		if r.W <= 0 {
+			return
+		}
+		mid := r.Y + r.H/2
+		if len(peaks) > 0 {
+			paintWaveform(p, r, peaks, progress)
+		} else {
+			track := ui.Rect{X: r.X, Y: mid - 3, W: r.W, H: 6}
+			p.Fill(track, withAlpha(muted, .25), 3)
+			track.W *= progress
+			if track.W > 0 {
+				p.FillGradient(track, vibrantPrimaryGrad(90), 3)
+			}
+		}
+		p.Fill(ui.Rect{X: r.X + progress*r.W - 6, Y: mid - 6, W: 12, H: 12}, accent, 6)
 	})
 }
 

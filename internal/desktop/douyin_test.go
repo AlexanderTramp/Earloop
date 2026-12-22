@@ -137,8 +137,8 @@ func TestDouyinImportPreviewToggleAndSubscribeDirectly(t *testing.T) {
 	}
 }
 
-func TestDouyinCreatorProfileLayoutAndClickToStudy(t *testing.T) {
-	a, _ := newProviderApp(t)
+func setupDouyinProfile(t *testing.T, a *app) {
+	t.Helper()
 	secUID := "MS4wLjABAAAALSfR2uRhKs3_4BbUmrr_K4PL7n6eOJvlQ_s7oxBrT1U"
 	feedURL := "https://www.douyin.com/user/" + secUID
 	show := library.Show{
@@ -213,7 +213,10 @@ func TestDouyinCreatorProfileLayoutAndClickToStudy(t *testing.T) {
 	a.reloadShows()
 	a.page = pageShows
 	a.openShow(show.ID)
-
+}
+func TestDouyinCreatorProfileLayoutAndClickToStudy(t *testing.T) {
+	a, _ := newProviderApp(t)
+	setupDouyinProfile(t, a)
 	// Test default window (1340x900) and minimum window (1120x760).
 	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
 		tt := newTester(a, size[0], size[1])

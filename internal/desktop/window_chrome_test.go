@@ -9,8 +9,86 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// macBar is the room the traffic lights take at trafficLights.
-var macBar = ui.TitleBar{Height: topBarHeight, Left: 72, Bottom: topBarHeight/2 + 6}
+// AppKit places three native controls 23 points apart. MyGo reports
+// their right edge and the symmetric title bar that contains them.
+func macTitleBar(diameter float32) ui.TitleBar {
+	p := windowOptions(nil).TrafficLightPosition
+	return ui.TitleBar{Height: 2*float32(p.Y) + diameter, Left: float32(p.X) + 46 + diameter, Bottom: float32(p.Y) + diameter}
+}
+
+var macBar = macTitleBar(14)
+
+func TestMacWindowButtonPlacement(t *testing.T) {
+	a := studyApp(t)
+	a.page = pageHome
+	tt := newTester(a, 1340, 900)
+	p := windowOptions(nil).TrafficLightPosition
+	if p == nil || p.X != 60 || p.Y != 44 {
+		t.Fatalf("window control anchor changed: %+v", p)
+	}
+	for _, dark := range []bool{false, true} {
+		tt.SetDark(dark)
+		for _, width := range []int{1120, 1260, 1340, 1728} {
+			tt.SetSize(width, 760)
+			for _, diameter := range []float32{12, 14} {
+				bar := macTitleBar(diameter)
+				tt.SetTitleBar(bar)
+				settle(tt)
+				brand := homeAction(t, tt, "首页").Bounds
+				if gap := brand.X - bar.Left; gap < 12 || gap > 18 {
+					t.Fatalf("%d: native buttons to brand gap %v", width, gap)
+				}
+				assertNear(t, "native buttons and brand", centerY(brand), bar.Bottom-diameter/2)
+			}
+		}
+		tt.SetTitleBar(ui.TitleBar{})
+		settle(tt)
+		full := homeAction(t, tt, "首页").Bounds
+		tt.SetTitleBar(macBar)
+		settle(tt)
+		restored := homeAction(t, tt, "首页").Bounds
+		if full.X >= macBar.Left || restored.X < macBar.Left+14 {
+			t.Fatalf("stale title bar inset: %v -> %v", full, restored)
+		}
+	}
+}
+
+func TestWindowChromeSafeArea(t *testing.T) {
+	for _, kind := range []chromeKind{navigationChrome, studyChrome, resultChrome, grammarChrome, reviewChrome, wordReviewChrome, detailChrome} {
+		for _, bar := range []ui.TitleBar{macBar, macTitleBar(12), {Height: 106, Left: 152, Bottom: 61}, {Height: 32, Right: 138, Bottom: 32}, {}} {
+			below := kind == reviewChrome || kind == wordReviewChrome || kind == detailChrome
+			tt := ui.NewTester(func(c *ui.Context) {
+				outer := ui.Column(c).Fill()
+				if kind == grammarChrome {
+					outer.Padding(detailContentTop(c.TitleBar()), space5, 0, space5)
+				}
+				if below {
+					outer.Padding(detailContentTop(c.TitleBar())+detailHeaderInset(c, 66), space5, 0, space5)
+				}
+				outer.Children(func() {
+					WindowChrome(c.Key("test-chrome"), kind, func() {
+						ui.ButtonBase(c.Key("first")).Size(36, 36).Label("first")
+						ui.Box(c).Grow(1)
+						ui.ButtonBase(c.Key("last")).Size(36, 36).Label("last")
+					})
+				})
+			}, 1120, 760)
+			tt.SetTitleBar(bar)
+			tt.Frame()
+			first := homeAction(t, tt, "first").Bounds
+			last := homeAction(t, tt, "last").Bounds
+			if first.Y < bar.Bottom && (first.X < bar.Left+12 || right(last) > 1120-bar.Right-12) {
+				t.Fatalf("chrome %d overlaps native controls %+v: %v %v", kind, bar, first, last)
+			}
+			if bar.Left > 0 && !below {
+				assertNear(t, "toolbar centre", centerY(first), bar.Height/2)
+			}
+			if below && first.Y < bar.Bottom {
+				t.Fatalf("detail toolbar %d starts above native controls %v: %v", kind, bar, first)
+			}
+		}
+	}
+}
 
 func TestWideWindowsStudyAudioLaneGrowsWithFoldedPanel(t *testing.T) {
 	a := laneApp(t, study.Watch, audioLaneVariants["plain"])
@@ -188,7 +266,7 @@ func TestWindowControlsShareTheTopBandWithoutOverlap(t *testing.T) {
 				a := studyApp(t)
 				if vibrantOn {
 					a.page = pageHome
-					islandBar := ui.TitleBar{Height: 76, Left: 100, Bottom: 51}
+					islandBar := macBar
 					tt := ui.NewTester(a.view, size[0], size[1])
 					tt.SetTitleBar(islandBar)
 					tt.Frame()
@@ -201,7 +279,7 @@ func TestWindowControlsShareTheTopBandWithoutOverlap(t *testing.T) {
 							t.Fatalf("%q sits under the window controls: %+v", node.Name, b)
 						}
 					}
-					const islandCenterY float32 = 14 + 62/2
+					islandCenterY := islandBar.Height / 2
 					for _, label := range []string{"首页", "学习大厅", "设置", "添加素材"} {
 						btn, ok := tt.AccessByRole(ui.RoleButton, label)
 						if !ok {
@@ -252,7 +330,7 @@ func TestTopBandTipsOpenBelowTheWindowControls(t *testing.T) {
 			if vibrantOn {
 				a.page = pageHome
 				tt := ui.NewTester(a.view, 1340, 900)
-				tt.SetTitleBar(ui.TitleBar{Height: 76, Left: 100, Bottom: 51})
+				tt.SetTitleBar(macBar)
 				tt.Frame()
 				name := "设置"
 				if compact {

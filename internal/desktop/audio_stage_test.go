@@ -277,7 +277,11 @@ func TestAudioWaveformDecodesRealPeaks(t *testing.T) {
 		n := 0
 		for y := range int(audioWaveHeight) {
 			for x := range 240 {
-				if near(img.At(x, y), accent, 10) {
+				expected := accent
+				if vibrantOn && vibrantDefaultTheme {
+					expected = mix(vibrantCoral, vibrantViolet, float64(x)/240)
+				}
+				if near(img.At(x, y), expected, 10) {
 					n++
 				}
 			}

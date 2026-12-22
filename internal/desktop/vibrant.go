@@ -23,8 +23,8 @@ var (
 	vibrantViolet   = ui.Hex("#6D28D9")
 	vibrantLavender = ui.Hex("#EDE9FE")
 
-	vibrantLightCanvasStart = ui.Hex("#F5F2FF")
-	vibrantLightCanvasEnd   = ui.Hex("#FFF8F4")
+	vibrantLightCanvasStart = ui.Hex("#F6F4FF")
+	vibrantLightCanvasEnd   = ui.Hex("#FFF8F5")
 	vibrantLightBorder      = ui.Hex("#E6E1F7")
 	vibrantLightWell        = ui.Hex("#F1EEFA")
 

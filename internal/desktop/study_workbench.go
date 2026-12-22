@@ -81,8 +81,12 @@ func (a *app) practicePane(c *ui.Context) {
 							a.dictationPrompt(c)
 							a.dictationFeedback(c)
 						case study.Shadow:
-							a.captionArea(c)
-							a.shadowPanel(c)
+							if vibrantOn {
+								ui.Column(c).FillWidth().Padding(space3).Background(well).Radius(radiusControl).Children(func() { a.captionArea(c) })
+							} else {
+								a.captionArea(c)
+							}
+							a.shadowPanel(c, vibrantOn)
 						default:
 							a.listeningPrompt(c, func() { a.captionArea(c) })
 						}
@@ -90,12 +94,32 @@ func (a *app) practicePane(c *ui.Context) {
 				})
 			})
 
+			if vibrantOn && !roundEnd && !finished && mode == study.Shadow {
+				sh := a.shadowOf(a.segment())
+				ui.Column(c.Key("shadow-actions")).FillWidth().Shrink(0).AlignItems(ui.Center).Gap(space2).Children(func() {
+					a.shadowButtons(c, sh, true)
+					ui.Row(c).FillWidth().Justify(ui.Center).AlignItems(ui.Center).Wrap().Gap(space1).Children(func() {
+						a.shadowNext(c, sh, groupedButton)
+						a.studyReviewAction(c)
+					})
+				})
+			}
 			if !roundEnd && !finished && mode == study.Dictation {
-				ui.Row(c.Key("dictation-actions")).FillWidth().Shrink(0).Wrap().Justify(ui.Center).Gap(space1).AlignItems(ui.Center).Padding(space2, 0, 0, 0).Children(func() {
-					a.dictationPrimary(c)
+				secondary := func() {
 					a.dictationSecondary(c)
 					a.studyReviewAction(c)
-				})
+				}
+				if vibrantOn && !a.fillActive() {
+					ui.Column(c.Key("dictation-actions")).FillWidth().Shrink(0).Gap(space2).Padding(space2, 0, 0, 0).Children(func() {
+						a.dictationPrimary(c)
+						ui.Row(c).FillWidth().Justify(ui.Center).AlignItems(ui.Center).Wrap().Gap(space1).Background(withAlpha(accent, .07)).Radius(radiusControl).Children(secondary)
+					})
+				} else {
+					ui.Row(c.Key("dictation-actions")).FillWidth().Shrink(0).Wrap().Justify(ui.Center).Gap(space1).AlignItems(ui.Center).Padding(space2, 0, 0, 0).Children(func() {
+						a.dictationPrimary(c)
+						secondary()
+					})
+				}
 			}
 		})
 	})

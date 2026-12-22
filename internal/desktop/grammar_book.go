@@ -141,7 +141,7 @@ func (a *app) openGrammarDetail(e grammarEntry) {
 
 func (a *app) grammarDetailPage(c *ui.Context, e grammarEntry) {
 	m := a.detailMetrics(c)
-	a.detailPage(c, m, detailPageSpec{
+	spec := detailPageSpec{
 		key: "grammar-detail",
 		header: func(c *ui.Context) {
 			if detailBack(c, "grammar-detail-back", "语法列表", "返回收藏").Clicked() {
@@ -182,6 +182,45 @@ func (a *app) grammarDetailPage(c *ui.Context, e grammarEntry) {
 				a.grammarAnalysisBody(c, e.episode, e.segment, e.analysis, nil)
 			})
 		},
+	}
+	if !vibrantOn {
+		a.detailPage(c, m, spec)
+		return
+	}
+	width, _ := c.Size()
+	WindowChrome(c.Key("grammar-header"), grammarChrome, func() { spec.header(c) })
+	ui.Row(c.Key("grammar-body")).FillWidth().Grow(1).Gap(20).Children(func() {
+		softCard(ui.Column(c).FillHeight().Grow(1).MinWidth(0).Radius(26).Padding(24).Gap(space3)).Children(func() {
+			ui.Text(c, "句子成分分析").Bold().TextColor(accentText())
+			spec.right(c, 0)
+		})
+		softCard(ui.Column(c).Width(min(width*.34, 458)).FillHeight().Padding(24).Gap(space3).Radius(26)).Children(func() {
+			ui.Text(c, "本句语法结构").Bold().FontSize(fontHeading)
+			grammarScroll(c, "sentence-structure", func() {
+				counts := map[string]int{}
+				var order []string
+				for _, mark := range e.analysis.Annotations {
+					label := mark.Label()
+					if counts[label] == 0 {
+						order = append(order, label)
+					}
+					counts[label]++
+				}
+				if len(order) == 0 {
+					caption(c, "暂无成分标注")
+				}
+				for _, label := range order {
+					ui.Row(c).FillWidth().Padding(14).Radius(14).Background(well).AlignItems(ui.Center).Children(func() {
+						ui.Text(c, label).Bold().Grow(1)
+						ui.Text(c, fmt.Sprintf("%d 处", counts[label])).Bold().TextColor(accentText())
+					})
+				}
+			})
+			ui.Text(c, e.episode.Title).Bold().MaxLines(2)
+			caption(c, a.detailSource(e.episode)).SingleLine()
+			caption(c, detailClockRange(e.segment.Start, e.segment.End))
+			a.grammarSentenceButton(c, e)
+		})
 	})
 }
 

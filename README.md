@@ -17,11 +17,11 @@
     <a href="https://github.com/AlexanderTramp/Earloop/releases/latest"><img src="https://img.shields.io/github/v/release/AlexanderTramp/Earloop?style=flat&label=%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC" alt="最新版本"></a>
   </p>
   <p align="center" style="text-align: center;">
-    <img src="docs/screenshots/study-workbench.png" width="900" alt="学习页左右双栏工作台：左侧视频与双语字幕，右侧下划线听写、字幕与总结">
+    <img src="docs/screenshots/study-workbench.png" width="900" alt="双栏学习工作台，左侧播放课程，右侧逐词听写并检查答案">
   </p>
 </div>
 
-> 界面图来自 Figma 设计稿，素材与学习进度为示例。
+> 界面截图由 Earloop 桌面端在无窗口测试中生成，素材与学习进度均为示例。
 
 ## 抖音博主变成你的英语听力库
 
@@ -47,7 +47,7 @@
 - **本地音视频与文档**：导入本地音视频（自动匹配同名字幕）或 TXT、DOCX、文字型 PDF，支持本机离线朗读、自定义分组与封面。
 
 <p align="center">
-  <img src="docs/screenshots/home.png" width="900" alt="工作台中的本轮进度、今日复习、最近学习和订阅更新">
+  <img src="docs/screenshots/home.png" width="900" alt="学习大厅中的本轮进度、今日复习和最近学习">
 </p>
 
 ## 由易到难练透每一句
@@ -64,11 +64,11 @@
 <table>
   <tr>
     <th width="50%">左右工作台 · 听写与字幕分区</th>
-    <th width="50%">极简沉浸态 · 收起工作台专注看片</th>
+    <th width="50%">沉浸模式 · 收起右栏专注听读</th>
   </tr>
   <tr>
-    <td><a href="docs/screenshots/study-workbench.png"><img src="docs/screenshots/study-workbench.png" width="100%" alt="左右双栏学习工作台，右侧展示逐词下划线听写"></a></td>
-    <td><a href="docs/screenshots/study-cinema.png"><img src="docs/screenshots/study-cinema.png" width="100%" alt="收起右栏后的极简沉浸态与底部悬浮模式胶囊"></a></td>
+    <td><a href="docs/screenshots/study-workbench.png"><img src="docs/screenshots/study-workbench.png" width="100%" alt="左右双栏学习工作台，右侧展示逐词听写输入框"></a></td>
+    <td><a href="docs/screenshots/study-cinema.png"><img src="docs/screenshots/study-cinema.png" width="100%" alt="收起右栏后的沉浸模式，画面下方显示播放控制和双语字幕"></a></td>
   </tr>
 </table>
 

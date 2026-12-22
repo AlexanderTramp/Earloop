@@ -66,6 +66,11 @@ func TestHomeActionCoverAndFallbackKeepPracticeAvailable(t *testing.T) {
 					if pixel.R > 160 || fetched != 1 {
 						t.Fatalf("cover was fetched but not displayed: pixel=%v fetched=%d", pixel, fetched)
 					}
+				} else if vibrantOn {
+					p := tt.Image().RGBAAt(int(picture.X+picture.W*.8), int(picture.Y+picture.H*.55))
+					if int(p.B)-int(p.R) < 70 {
+						t.Fatalf("missing gradient planet: %v", p)
+					}
 				} else if pixel.R < 200 {
 					t.Fatal("missing/failed cover did not retain neutral placeholder")
 				}

@@ -33,7 +33,7 @@ func TestSidebarHeaderAndFooterStayAvailableWhileSourcesScroll(t *testing.T) {
 			tt := newTester(a, size[0], size[1])
 			add, addOK := tt.AccessByRole(ui.RoleButton, "添加素材")
 			settings, settingsOK := tt.AccessByRole(ui.RoleButton, "设置")
-			if !addOK || !settingsOK || add.Bounds.Y+add.Bounds.H > topBarHeight+20 || settings.Bounds.Y+settings.Bounds.H > topBarHeight+20 {
+			if !addOK || !settingsOK || add.Bounds.Y+add.Bounds.H > 82 || settings.Bounds.Y+settings.Bounds.H > 82 {
 				t.Fatal("top island actions are not anchored")
 			}
 			if !tt.HasText("实时新闻") || !tt.HasText("其他") || !tt.HasText("20 个频道") {

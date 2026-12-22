@@ -32,6 +32,10 @@ func (a *app) view(c *ui.Context) {
 		rootCol.LinearGradient(vibrantCanvasGrad())
 	}
 	rootCol.Children(func() {
+		if vibrantOn && vibrantDefaultTheme && !appDark && (a.page == pageHome || a.page == pageImport) && !a.review.open {
+			ui.Box(c).RadialGradient(canvasGlow(vibrantCoral)).Size(740, 680).Absolute().Left(-210).Top(-250).IgnoreInput(true)
+			ui.Box(c).RadialGradient(canvasGlow(vibrantSky)).Size(760, 680).Absolute().Right(-190).Top(-210).IgnoreInput(true)
+		}
 		if rainbowOn {
 			ui.Box(c.Key("rainbow-bar")).FillWidth().Height(4).LinearGradient(rainbowGradient(90))
 		}
@@ -75,7 +79,7 @@ func (a *app) windowBody(c *ui.Context) {
 			}
 			page := ui.Column(c.Key(a.pageSwapKey())).Grow(1).FillWidth()
 			if useIsland {
-				page.Padding(space3, space5, space4, space5).Gap(space4)
+				page.Padding(14, vibrantPageInset(c), space4, vibrantPageInset(c)).Gap(space4)
 			} else if !(a.page == pageStudy && !a.review.open) {
 				page.Padding(0, space5, space5, space5).Gap(space4)
 			}
@@ -161,11 +165,7 @@ func (a *app) content(c *ui.Context) {
 	case pageDocument:
 		a.documentPage(c)
 	case pageHistory:
-		if vibrantOn {
-			a.vibrantMediaShell(c, func() { a.historyPage(c) })
-		} else {
-			a.historyPage(c)
-		}
+		a.historyPage(c)
 	case pageReviews:
 		a.reviewList(c)
 	case pageSettings:
@@ -173,7 +173,15 @@ func (a *app) content(c *ui.Context) {
 	case pageImport:
 		a.importPage(c)
 	case pageShows:
-		if vibrantOn {
+		if show := a.currentShow(); vibrantOn && show != nil && channelOf(*show) == channelPodcast && !isNCE(*show) {
+			ui.Row(c).FillWidth().Gap(space3).AlignItems(ui.Center).Children(func() {
+				if backButton(c, "podcast-back", "返回订阅").Clicked() {
+					a.showID = ""
+				}
+				ui.Text(c, show.Title).Bold().SingleLine().Grow(1).MinWidth(0)
+			})
+			a.showDetail(c, *show)
+		} else if vibrantOn {
 			a.vibrantMediaShell(c, func() { a.showsPage(c) })
 		} else {
 			a.showsPage(c)

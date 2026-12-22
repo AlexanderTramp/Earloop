@@ -31,19 +31,24 @@ func (st shadowStage) step() int {
 
 // shadowPanel is what shadowing adds under the sentence: the steps, the
 // button that runs them, and the result of the last try.
-func (a *app) shadowPanel(c *ui.Context) {
+func (a *app) shadowPanel(c *ui.Context, pinned bool) {
 	s := a.segment()
 	sh := a.shadowOf(s)
 	ui.Column(c.Key("shadow-panel")).FillWidth().Gap(space3).AlignItems(ui.Center).Padding(space2, 0, 0, 0).Children(func() {
-		// The steps and the button that runs them stay at the foot of the
-		// visible task while the result under them scrolls.
-		ui.Row(c.Key("shadow-actions")).FillWidth().Gap(space3).AlignItems(ui.Center).Wrap().Justify(ui.Center).Padding(space2, 0).Background(canvas).Sticky().Bottom(0).Children(func() {
+		// The expanded workbench keeps the controls outside its scroll view.
+		actions := ui.Row(c.Key("shadow-steps-row")).FillWidth().Gap(space3).AlignItems(ui.Center).Wrap().Justify(ui.Center).Padding(space2, 0)
+		if !pinned {
+			actions.Background(canvas).Sticky().Bottom(0)
+		}
+		actions.Children(func() {
 			if a.listening.ShadowMethod == shadowRepeat {
 				a.shadowStepLine(c, sh.stage)
 			} else if p := sh.passage; p != nil {
 				caption(c, fmt.Sprintf("第 %d / %d 句", p.cursor+1, len(p.units)))
 			}
-			a.shadowButtons(c, sh)
+			if !pinned {
+				a.shadowButtons(c, sh, false)
+			}
 		})
 		if sh.stage == shadowRecording {
 			shadowRecordingStatus(c, sh)
@@ -160,16 +165,23 @@ func (a *app) shadowStepLine(c *ui.Context, stage shadowStage) {
 	})
 }
 
-func (a *app) shadowButtons(c *ui.Context, sh *shadow) {
+func (a *app) shadowButtons(c *ui.Context, sh *shadow, pinned bool) {
+	primary := func(key, label, glyph string) ui.Element {
+		b := button(c, key, label, glyph, primaryButton)
+		if pinned {
+			b.FillWidth().Height(48)
+		}
+		return b
+	}
 	switch sh.stage {
 	case shadowRecording:
-		stop := button(c, "shadow-stop", "停止录音", "stop", primaryButton).KeyShortcuts(0, ui.KeyR).Tooltip("停止录音 · R")
+		stop := primary("shadow-stop", "停止录音", "stop").KeyShortcuts(0, ui.KeyR).Tooltip("停止录音 · R")
 		if stop.Clicked() || shadowKey(c, ui.KeyR, true) {
 			a.finishRecording()
 		}
 	case shadowListening, shadowStarting, shadowScoring, shadowComparing:
 		busy := map[shadowStage]string{shadowListening: "正在播放原句…", shadowStarting: "正在打开麦克风…", shadowScoring: "正在评分…", shadowComparing: "对比播放中…"}[sh.stage]
-		button(c, "shadow-busy", busy, "", primaryButton).Disabled(true)
+		primary("shadow-busy", busy, "").Disabled(true)
 	default:
 		label := "跟读本句"
 		if a.listening.ShadowMethod == shadowContinuous {
@@ -179,7 +191,7 @@ func (a *app) shadowButtons(c *ui.Context, sh *shadow) {
 			label = "再读一遍"
 		}
 		ready := a.player != nil && (a.listening.ShadowMethod == shadowRepeat || a.player.Ready() && a.media == mediaUsable)
-		start := button(c, "shadow-start", label, "mic", primaryButton).Disabled(!ready).KeyShortcuts(0, ui.KeyR).Tooltip(label + " · R")
+		start := primary("shadow-start", label, "mic").Disabled(!ready).KeyShortcuts(0, ui.KeyR).Tooltip(label + " · R")
 		if start.Clicked() || shadowKey(c, ui.KeyR, ready) {
 			if a.listening.ShadowMethod == shadowContinuous {
 				a.startContinuousShadow()
@@ -188,7 +200,9 @@ func (a *app) shadowButtons(c *ui.Context, sh *shadow) {
 			}
 		}
 	}
-	a.shadowNext(c, sh, groupedButton)
+	if !pinned {
+		a.shadowNext(c, sh, groupedButton)
+	}
 }
 
 func (a *app) shadowNext(c *ui.Context, sh *shadow, style buttonStyle) {
@@ -243,6 +257,24 @@ func shadowLegend(sp *study.Speech) string {
 }
 
 func scoreTile(c *ui.Context, name string, value int) {
+	if vibrantOn {
+		tone := accentText()
+		if vibrantDefaultTheme && !appDark {
+			switch name {
+			case "准确度":
+				tone = vibrantMintLip
+			case "流利度":
+				tone = ui.Hex("#0369A1")
+			case "完整度":
+				tone = vibrantViolet
+			}
+		}
+		ui.Column(c.Key("score-"+name)).Grow(1).Basis(0).Padding(space2, 0).Gap(2).AlignItems(ui.Center).Background(withAlpha(tone, .08)).Radius(radiusControl).Children(func() {
+			ui.Text(c, strconv.Itoa(value)+"%").FontSize(fontHeading).Bold().TextColor(tone)
+			ui.Text(c, name).FontSize(fontCaption).TextColor(muted)
+		})
+		return
+	}
 	ui.Row(c.Key("score-"+name)).Grow(1).Gap(space2).AlignItems(ui.Center).Padding(space2, space2).Background(well).Radius(radiusControl).Children(func() {
 		ui.Text(c, name).FontSize(fontCaption).TextColor(muted).SingleLine()
 		ui.Text(c, strconv.Itoa(value)).FontSize(fontTitle).Bold()

@@ -309,12 +309,19 @@ func freshness(l latestEpisode, now time.Time) string {
 const (
 	// discoverCoverSize is the square picture of a show row.
 	discoverCoverSize float32 = 96
-	// discoverColumns is the two-column grid of show rows in both window sizes.
-	discoverColumns = 2
+	discoverColumns           = 2
 )
 
 func (a *app) discoverPage(c *ui.Context) {
-	listPageColumn(c, "discover-page", func() {
+	layout := listPageColumn
+	cols, gap := discoverColumns, float32(space5)
+	if vibrantOn {
+		cols, gap = 4, 20
+		layout = func(c *ui.Context, key string, body func()) {
+			ui.Column(c.Key(key)).FillWidth().Grow(1).Gap(space2).Children(body)
+		}
+	}
+	layout(c, "discover-page", func() {
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(space3).Margin(0, 0, space2, 0).Children(func() {
 			heading := "推荐订阅"
 			if vibrantOn {
@@ -356,7 +363,7 @@ func (a *app) discoverPage(c *ui.Context) {
 				continue
 			}
 			rows = append(rows, discoverRow{heading: g.name})
-			for _, span := range cardRows(len(group), discoverColumns) {
+			for _, span := range cardRows(len(group), cols) {
 				rows = append(rows, discoverRow{cards: group[span[0]:span[1]]})
 			}
 		}
@@ -373,7 +380,7 @@ func (a *app) discoverPage(c *ui.Context) {
 				})
 				return
 			}
-			ui.Grid(c.Key(row.key())).Columns(discoverColumns).Gap(space5).
+			ui.Grid(c.Key(row.key())).Columns(cols).Gap(gap).
 				FillWidth().Margin(0, 0, space4, 0).Children(func() {
 				for _, r := range row.cards {
 					a.discoverRow(c, r)
@@ -401,7 +408,7 @@ func (r discoverRow) key() string {
 }
 
 // vibrantNCEShowcase renders the 4 colorful hardcover New Concept English cards
-// at the top of 发现广场, matching Figma 01C · 07 1:1.
+// at the top of 发现广场 when the course is installed.
 func (a *app) vibrantNCEShowcase(c *ui.Context) {
 	books := []struct {
 		book        int
@@ -424,7 +431,7 @@ func (a *app) vibrantNCEShowcase(c *ui.Context) {
 			for _, bk := range books {
 				bookNum := bk.book
 				card := ui.ButtonBase(c.Key(fmt.Sprintf("discover-nce-book-%d", bookNum))).Label(bk.name).
-					FillWidth().Height(148).Padding(18).Radius(22).LinearGradient(bk.grad).
+					FillWidth().Height(210).Padding(18).Radius(22).LinearGradient(bk.grad).
 					TextColor(ui.Hex("#FFFFFF")).Shadow(0, 12, 26, 0, withAlpha(ui.Hex("#171429"), .16))
 				pressFeedback(card, card.Pressed())
 				if card.Children(func() {
@@ -475,44 +482,7 @@ func (a *app) discoverRow(c *ui.Context, r recommendation) {
 		cover = latest.cover
 	}
 	subscribed := a.subscribedTo(r)
-	row := ui.Row(c.Key("discover-row-" + r.Link)).FillWidth().Gap(space4).AlignItems(ui.Center)
-	if vibrantOn {
-		row.Padding(16).Radius(22)
-		softCard(row)
-	}
-	row.Children(func() {
-		if vibrantOn {
-			ui.Box(c).Size(discoverCoverSize, discoverCoverSize).Shrink(0).Radius(16).Clip().Children(func() {
-				a.thumb(c, cover, "rss", discoverCoverSize, discoverCoverSize)
-			})
-		} else {
-			a.thumb(c, cover, "rss", discoverCoverSize, discoverCoverSize)
-		}
-		ui.Column(c).Grow(1).MinWidth(0).Gap(space1).Children(func() {
-			if vibrantOn && r.CEFR != "" {
-				pillBg, pillFg := ui.Hex("#EFF6FF"), ui.Hex("#0284C7")
-				switch r.CEFR {
-				case "A1", "A2":
-					pillBg, pillFg = ui.Hex("#ECFDF5"), ui.Hex("#047857")
-				case "C1", "C2":
-					pillBg, pillFg = vibrantLavender, vibrantViolet
-				}
-				if appDark {
-					pillBg = withAlpha(pillFg, .18)
-					pillFg = mix(pillFg, ui.Hex("#FFFFFF"), .45)
-				}
-				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-					ui.Row(c).Padding(2, 8).Radius(999).Background(pillBg).Children(func() {
-						ui.Text(c, r.CEFR).FontSize(11).Bold().TextColor(pillFg).SingleLine()
-					})
-					caption(c, recommendationSource(r)).SingleLine().TextAlign(ui.Start)
-				})
-			}
-			ui.Text(c, r.Name).FontSize(fontTitle).Bold().LineHeight(lineHeight).MaxLines(2).TextAlign(ui.Start)
-			if !vibrantOn || r.CEFR == "" {
-				caption(c, recommendationSource(r)).SingleLine().TextAlign(ui.Start)
-			}
-		})
+	info := func() {
 		open := a.discoverDetails(r.Link)
 		info := iconAction(c, "discover-info-"+r.Link, "节目详情 "+r.Name, "info")
 		if info.Clicked() {
@@ -525,6 +495,8 @@ func (a *app) discoverRow(c *ui.Context, r recommendation) {
 				Background(canvas).Border(1, line).Radius(radiusCard).Shadow(0, 8, 24, 0, shadowOf(.12))
 			a.discoverInfo(c, r, latest, read)
 		})
+	}
+	subscribe := func() {
 		if subscribed {
 			badge := ui.Row(c.Key("discover-subscribed-"+r.Link)).Height(heightLarge).MinWidth(76).Shrink(0).
 				Padding(0, 12).Gap(space1).AlignItems(ui.Center).Justify(ui.Center).Label("已订阅 " + r.Name)
@@ -533,7 +505,7 @@ func (a *app) discoverRow(c *ui.Context, r recommendation) {
 				if appDark {
 					bg, fg = withAlpha(vibrantMint, .16), vibrantMint
 				}
-				badge.Radius(999).Background(bg).TextColor(fg)
+				badge.FillWidth().Radius(999).Background(bg).TextColor(fg)
 				badge.Children(func() {
 					ui.Icon(c, icons["check"]).Size(14, 14).TextColor(fg)
 					ui.Text(c, "已订阅").FontSize(fontSmall).Bold().TextColor(fg).SingleLine()
@@ -550,8 +522,38 @@ func (a *app) discoverRow(c *ui.Context, r recommendation) {
 		if vibrantOn {
 			btnStyle = primaryButton
 		}
-		button(c, "discover-subscribe-"+r.Link, "订阅", "", btnStyle).
+		btn := button(c, "discover-subscribe-"+r.Link, "订阅", "", btnStyle).
 			Height(heightLarge).MinWidth(74).Shrink(0).Disabled(a.importing).OnClick(func() { a.subscribe(r.Link) })
+		if vibrantOn {
+			btn.FillWidth()
+		}
+	}
+	key := c.Key("discover-row-" + r.Link)
+	if vibrantOn {
+		softCard(ui.Column(key).FillWidth().Height(206).Padding(18).Gap(8).Radius(22)).Children(func() {
+			ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(6).Children(func() {
+				ui.Box(c).Size(28, 28).Radius(8).Clip().Shrink(0).Children(func() { a.thumb(c, cover, "rss", 28, 28) })
+				if r.CEFR != "" {
+					ui.Text(c, r.CEFR).FontSize(11).Bold().TextColor(accentText())
+				}
+				caption(c, recommendationSource(r)).Grow(1).MinWidth(0).SingleLine()
+				info()
+			})
+			ui.Text(c, r.Name).FontSize(fontTitle).Bold().MaxLines(2)
+			caption(c, r.About).MaxLines(2)
+			ui.Box(c).Grow(1)
+			subscribe()
+		})
+		return
+	}
+	ui.Row(key).FillWidth().Gap(space4).AlignItems(ui.Center).Children(func() {
+		a.thumb(c, cover, "rss", discoverCoverSize, discoverCoverSize)
+		ui.Column(c).Grow(1).MinWidth(0).Gap(space1).Children(func() {
+			ui.Text(c, r.Name).FontSize(fontTitle).Bold().LineHeight(lineHeight).MaxLines(2).TextAlign(ui.Start)
+			caption(c, recommendationSource(r)).SingleLine().TextAlign(ui.Start)
+		})
+		info()
+		subscribe()
 	})
 }
 

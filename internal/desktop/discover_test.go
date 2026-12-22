@@ -172,7 +172,7 @@ func TestDiscoverPageListsShowsWithTheirNewestEpisode(t *testing.T) {
 	}
 }
 
-func TestDiscoverRowsUseTwoColumnsAndMarkSubscribedShows(t *testing.T) {
+func TestDiscoverRowsAlignAndMarkSubscribedShows(t *testing.T) {
 	a, _ := newProviderApp(t)
 	a.prefs.Region = regionGlobal
 	a.thumbs.fetch = func(string) ([]byte, error) { return solidPNG(t, 120), nil }
@@ -188,7 +188,13 @@ func TestDiscoverRowsUseTwoColumnsAndMarkSubscribedShows(t *testing.T) {
 		left, lok := tt.Find("FT News Briefing")
 		right, rok := tt.Find("CNN 10")
 		if !lok || !rok || right.X <= left.X || right.Y-left.Y > 2 || left.Y-right.Y > 2 {
-			t.Fatalf("%v: first group should be a two-column row: %+v / %+v", size, left, right)
+			t.Fatalf("%v: first group should align its titles: %+v / %+v", size, left, right)
+		}
+		if vibrantOn {
+			fourth, ok := tt.Find("BBC Business Daily")
+			if !ok || fourth.X < .70*float32(size[0]) || fourth.Y != left.Y {
+				t.Fatalf("expected four aligned recommendations: %v %v", left, fourth)
+			}
 		}
 		if !tt.HasText("Up First") || !tt.HasText("已订阅") {
 			t.Fatalf("%v: subscribed show should stay listed with its state: %v", size, tt.Texts())

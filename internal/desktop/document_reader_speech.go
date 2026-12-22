@@ -105,23 +105,35 @@ func (a *app) playDocumentSpeech() {
 func (a *app) documentSpeechAction(c *ui.Context) {
 	r := &a.reader
 	column := func(body func()) {
-		ui.Column(c.Key("document-speech")).Width(documentSpeechActionWidth).Shrink(0).AlignItems(ui.End).Gap(space1).Children(body)
+		col := ui.Column(c.Key("document-speech")).Width(documentSpeechActionWidth).Shrink(0).AlignItems(ui.End).Gap(space1)
+		if vibrantOn {
+			col.FillWidth().AlignItems(ui.Stretch)
+		}
+		col.Children(body)
+	}
+	action := func(key, label, glyph string) ui.Element {
+		if vibrantOn {
+			return button(c, key, label, glyph, primaryButton).FillWidth().Height(44)
+		}
+		return button(c, key, label, glyph, secondaryButton).Width(documentSpeechActionWidth).Height(heightLarge)
 	}
 	if a.documentSpeechEpisodeIndex(r.id) >= 0 {
 		column(func() {
-			button(c, "document-speech-play", "播放朗读", "play", secondaryButton).
-				Width(documentSpeechActionWidth).Height(heightLarge).OnClick(a.playDocumentSpeech)
+			action("document-speech-play", "播放朗读", "play").OnClick(a.playDocumentSpeech)
 			caption(c, "合成音").SingleLine().TextAlign(ui.End)
 		})
 		return
 	}
 	entry := a.narration.entries[r.id]
 	done, total, running, failure := a.narrationStatus(r.id)
+	actionHeight := float32(heightLarge)
+	if vibrantOn {
+		actionHeight = 44
+	}
 	switch {
 	case running:
 		column(func() {
-			button(c, "document-speech-cancel", "取消", "", secondaryButton).
-				Width(documentSpeechActionWidth).Height(heightLarge).Label("取消生成朗读").OnClick(func() { a.cancelNarration(r.id) })
+			action("document-speech-cancel", "取消", "").Label("取消生成朗读").OnClick(func() { a.cancelNarration(r.id) })
 			status := fmt.Sprintf("正在生成 %d / %d", done, total)
 			if entry != nil && entry.status != "" {
 				status = entry.status
@@ -132,16 +144,15 @@ func (a *app) documentSpeechAction(c *ui.Context) {
 		column(func() {
 			ui.Row(c.Key("document-speech-failure-actions")).FillWidth().Gap(space1).Children(func() {
 				button(c, "document-speech-retry", "重试", "", secondaryButton).
-					Grow(1).Basis(0).Height(heightLarge).Label("重试生成朗读").OnClick(func() { a.retryNarration(r.id) })
+					Grow(1).Basis(0).Height(actionHeight).Label("重试生成朗读").OnClick(func() { a.retryNarration(r.id) })
 				button(c, "document-speech-choose", "换音色", "", secondaryButton).
-					Grow(1).Basis(0).Height(heightLarge).Label("更换朗读音色").OnClick(a.chooseDocumentSpeechVoice)
+					Grow(1).Basis(0).Height(actionHeight).Label("更换朗读音色").OnClick(a.chooseDocumentSpeechVoice)
 			})
 			caption(c, "生成失败").SingleLine().TextAlign(ui.End).Tooltip(failure)
 		})
 	default:
 		column(func() {
-			button(c, "document-speech-generate", "生成朗读", "wave", secondaryButton).
-				Width(documentSpeechActionWidth).Height(heightLarge).OnClick(func() { a.reader.speech.confirm = true })
+			action("document-speech-generate", "生成朗读", "wave").OnClick(func() { a.reader.speech.confirm = true })
 			caption(c, "合成音").SingleLine().TextAlign(ui.End)
 		})
 	}

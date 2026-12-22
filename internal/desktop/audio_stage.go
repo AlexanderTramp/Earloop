@@ -192,6 +192,9 @@ func paintWaveform(p *ui.Painter, r ui.Rect, peaks []float32, progress float32) 
 		tone := withAlpha(muted, .38)
 		if progress > 0 && (float32(i)+.5)/float32(bars) <= progress {
 			tone = accent
+			if vibrantOn && vibrantDefaultTheme {
+				tone = mix(vibrantCoral, vibrantViolet, float64(i)/float64(bars))
+			}
 		}
 		p.Fill(ui.Rect{X: x, Y: r.Y + (r.H-h)/2, W: barWidth, H: h}, tone, barWidth/2)
 	}

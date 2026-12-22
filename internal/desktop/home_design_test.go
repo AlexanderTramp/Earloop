@@ -358,28 +358,31 @@ func recentFixture(t *testing.T, a *app, n int) {
 	}
 }
 
-// Recent learning shows up to four other practised episodes in one poster row.
+// Recent learning shows up to five other practised episodes in one poster row.
 func TestHomeRecentRowsStayCompactInsideTheWindow(t *testing.T) {
 	for _, size := range homeSizes {
 		a := homeActionApp(t)
-		recentFixture(t, a, 5)
+		recentFixture(t, a, 6)
 		tt := ui.NewTester(a.view, size[0], size[1])
 		tt.Frame()
 		ys := map[int]int{}
 		var right float32
-		for i := 1; i <= 4; i++ {
+		for i := 1; i <= 5; i++ {
 			card, ok := tt.AccessByRole(ui.RoleButton, fmt.Sprintf("打开 Another practised episode number %d", i))
 			if !ok {
 				t.Fatalf("%v: recent row %d is missing", size, i)
+			}
+			if card.Bounds.H < 208 || bottom(card.Bounds) > float32(size[1])-playerBarHeight {
+				t.Fatalf("%v: poster clipped above mini player: %v", size, card.Bounds)
 			}
 			ys[int(card.Bounds.Y)]++
 			right = max(right, card.Bounds.X+card.Bounds.W)
 		}
 		if len(ys) != 1 {
-			t.Fatalf("%v: the four recent rows must be in one poster row: %v", size, ys)
+			t.Fatalf("%v: the five recent rows must be in one poster row: %v", size, ys)
 		}
-		if _, ok := tt.AccessByRole(ui.RoleButton, "打开 Another practised episode number 5"); ok {
-			t.Fatalf("%v: the recent list must stop at four", size)
+		if _, ok := tt.AccessByRole(ui.RoleButton, "打开 Another practised episode number 6"); ok {
+			t.Fatalf("%v: the recent list must stop at five", size)
 		}
 		if right > float32(size[0]) {
 			t.Fatalf("%v: the recent rows run out of the window: %v", size, right)

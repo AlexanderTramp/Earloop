@@ -189,6 +189,12 @@ func TestStudyWorkbenchAndFoldedCinemaLayout(t *testing.T) {
 	if !ok {
 		t.Fatal("missing underline dictation slot in right workbench")
 	}
+	if vibrantOn {
+		primary, ok := tt.Find("检查答案")
+		if !ok || primary.W < 300 || primary.H < 44 || primary.Y < bottom(slot) || seek.H < 30 {
+			t.Fatalf("expected large primary action below slots and a usable seek target: %v %v %v", primary, slot, seek)
+		}
+	}
 	if slot.X <= seek.X+seek.W {
 		t.Fatalf("dictation slot (%+v) must sit in the right workbench beside seek bar (%+v)", slot, seek)
 	}

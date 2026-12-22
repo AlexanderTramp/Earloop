@@ -61,7 +61,7 @@ func TestSettingsTabsAreOneBandAboveTheForm(t *testing.T) {
 		a.openSettings(settingsAppearance)
 		tt := newTester(a, size[0], size[1])
 		tt.Frame()
-		var bandBottom, railRight float32
+		var bandBottom float32
 		for _, name := range []string{"外观", "学习与生词", "快捷键", "订阅更新", "AI 服务", "转写与工具", "数据与缓存", "关于"} {
 			tab, ok := tt.Find(name)
 			if !ok {
@@ -71,20 +71,14 @@ func TestSettingsTabsAreOneBandAboveTheForm(t *testing.T) {
 				t.Errorf("%v: tab %q leaves the window: %+v", size, name, tab)
 			}
 			bandBottom = max(bandBottom, tab.Y+tab.H)
-			railRight = max(railRight, tab.X+tab.W)
+
 		}
 		section, ok := tt.Find("颜色主题")
 		if !ok {
 			section, ok = tt.Find("外观模式")
 		}
-		if ok {
-			if vibrantOn {
-				if section.X < railRight {
-					t.Errorf("%v: the form starts at %.0f, inside the left rail that ends at %.0f", size, section.X, railRight)
-				}
-			} else if section.Y < bandBottom {
-				t.Errorf("%v: the form starts at %.0f, inside the tab band that ends at %.0f", size, section.Y, bandBottom)
-			}
+		if !ok || section.Y < bandBottom {
+			t.Fatalf("%v: section missing or beneath tabs: %v, %v", size, section, bandBottom)
 		}
 		if err := tt.Click("关于"); err != nil {
 			t.Fatal(err)

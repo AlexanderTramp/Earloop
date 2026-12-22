@@ -99,7 +99,7 @@ func (a *app) reviewHeader(c *ui.Context, spec reviewHeaderSpec) {
 	if spec.total > 0 {
 		progress = math.Min(math.Max(float64(spec.done)/float64(spec.total), 0), 1)
 	}
-	ui.Row(c.Key("review-header")).FillWidth().Height(topBarHeight).Shrink(0).Gap(space3).AlignItems(ui.Center).Children(func() {
+	WindowChrome(c.Key("review-header"), reviewChrome, func() {
 		backKey := "review-leave"
 		if spec.autoFocusBack {
 			// A new identity on the result screen, so the back action gets

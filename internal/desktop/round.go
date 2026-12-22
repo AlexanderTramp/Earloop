@@ -461,12 +461,39 @@ func (a *app) roundCompletion(c *ui.Context) {
 		return
 	}
 	_, span, ok := a.roundSpanOf(r)
-	completionCard(c, func() {
+	render := completionCard
+	if vibrantOn && a.practice.RoundEnd {
+		render = roundResultCard
+	}
+	render(c, func() {
 		ui.Text(c, r.Summary().Text(r.Size)).FillWidth().FontSize(fontBody).TextAlign(ui.Center)
 		if !ok {
 			return
 		}
-		roundMarks(c, r.Size+1, r.Size) // all marks filled
+		if vibrantOn && a.practice.RoundEnd {
+			summary := r.Summary()
+			ui.Box(c).FillWidth().MaxWidth(460).Height(20).Radius(999).LinearGradient(vibrantTealBlueGrad(180))
+			ui.Row(c).Gap(12).Children(func() {
+				for _, stat := range []struct {
+					label string
+					value int
+					color ui.Color
+				}{
+					{"本轮句子", r.Size, ui.Hex("#047857")}, {"独立写对", summary.Independent, ui.Hex("#AD460A")}, {"加入复习", summary.Added, accentFg},
+				} {
+					fg := stat.color
+					if appDark {
+						fg = ink
+					}
+					ui.Column(c).Width(108).Height(72).Gap(4).Radius(16).Center().Background(withAlpha(stat.color, .13)).Children(func() {
+						ui.Text(c, fmt.Sprint(stat.value)).FontSize(22).Bold().TextColor(fg)
+						ui.Text(c, stat.label).FontSize(12).Bold()
+					})
+				}
+			})
+		} else {
+			roundMarks(c, r.Size+1, r.Size)
+		}
 		next := a.roundNextOf(r, span)
 		caption(c, fmt.Sprintf("本轮第 %d–%d 句 · %s", span.first+1, span.last+1, next.line)).FillWidth().TextAlign(ui.Center)
 		completionActions(c, func() {
@@ -513,4 +540,27 @@ func (a *app) atEpisodeEnd() bool {
 	_, last := a.sentenceBounds()
 	units := a.practiceUnits()
 	return len(units) > 0 && units[len(units)-1].Last <= last
+}
+
+// vibrantRoundResult keeps the completion actions available even on short windows.
+func (a *app) vibrantRoundResult(c *ui.Context) {
+	_, height := c.Size()
+	WindowChrome(c.Key("round-result-toolbar"), resultChrome, func() {
+		backButton(c, "round-back", "返回").OnClick(a.leaveStudy)
+		ui.Text(c, "本轮练习结算").FontSize(16).Bold()
+		ui.Box(c).Grow(1)
+		button(c, "result-subtitles", "查看字幕", "captions", secondaryButton).OnClick(func() { a.practice.RoundEnd = false; a.hideSidebar = false; a.sidebarTab = tabSentences })
+		button(c, "result-done", "本轮已完成", "check", secondaryButton).Disabled(true)
+	})
+	ui.Scroll(c.Key("round-result-scroll")).Grow(1).FillWidth().Children(func() {
+		ui.Column(c).FillWidth().Padding(max(24, (height-696)/2), space5, space5, space5).AlignItems(ui.Center).Children(func() { a.roundCompletion(c) })
+	})
+}
+
+func roundResultCard(c *ui.Context, body func()) {
+	ui.Column(c.Key("round-complete")).FillWidth().MaxWidth(680).MinHeight(520).Padding(48, 60).Gap(20).AlignItems(ui.Center).Justify(ui.Center).Background(surface).Radius(28).Border(2, accent).Shadow(0, 18, 38, 0, withAlpha(vibrantRose, .15)).Children(func() {
+		ui.Box(c).Size(76, 76).Radius(38).LinearGradient(vibrantMintGrad(135)).Center().Children(func() { ui.Icon(c, icons["check"]).Size(34, 34).TextColor(ui.Hex("#FFFFFF")) })
+		ui.Text(c, "本轮完成").FontSize(32).Bold()
+		body()
+	})
 }

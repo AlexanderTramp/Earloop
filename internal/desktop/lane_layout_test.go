@@ -389,7 +389,7 @@ func TestStudyTitleBandHasRoomAboveIt(t *testing.T) {
 			t.Fatalf("%v: the band is incomplete: %v", size, tt.Texts())
 		}
 		centre := func(r ui.Rect) float32 { return r.Y + r.H/2 }
-		want := float32(14 + 62/2)
+		want := macBar.Height / 2
 		assertNear(t, "fold toggle", centre(fold), want)
 		if math.Abs(float64(centre(back)-want)) > 2 {
 			t.Fatalf("%v: the back button is centred at %.1f, want %.1f", size, centre(back), want)

@@ -234,7 +234,24 @@ func (a *app) grammarAnalysisBody(c *ui.Context, ep study.Episode, s study.Segme
 	} else {
 		a.grammarExpressions(c, s, analysis.Expressions)
 	}
-	if a.grammar.details && len(marks) > 0 {
+	if vibrantOn && a.grammar.detail != nil && a.page == pageCollection && len(marks) > 0 {
+		for i, mark := range marks {
+			tone := grammarGreen
+			switch mark.Type {
+			case "subject":
+				tone = grammarSubject
+			case "predicate":
+				tone = grammarPredicate
+			}
+			ui.Column(c.Key(i)).FillWidth().Radius(14).Padding(14).Gap(space1).Background(withAlpha(tone, .08)).Children(func() {
+				if a.grammar.details {
+					a.grammarRow(c, i, mark, true)
+				} else {
+					ui.Text(c, mark.Label()+" · "+mark.Text).Bold().LineHeight(lineHeight)
+				}
+			})
+		}
+	} else if a.grammar.details && len(marks) > 0 {
 		ui.Column(c.Key("grammar-details")).FillWidth().Gap(space2).Children(func() {
 			for i, m := range marks {
 				a.grammarRow(c, i, m, false)

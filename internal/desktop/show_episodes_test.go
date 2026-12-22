@@ -168,6 +168,9 @@ func TestEpisodeListRowsAreCardsWithRoomBetweenThem(t *testing.T) {
 			t.Fatalf("%v: episode cards are missing: %v", size, tt.Texts())
 		}
 		one, two := first.Bounds, second.Bounds
+		if vibrantOn && (one.W < float32(size[0])*.88 || !tt.HasText("返回订阅")) {
+			t.Fatalf("podcast list should span the page below its back action: %+v", one)
+		}
 		if gap := two.Y - (one.Y + one.H); gap < space3-2 {
 			t.Fatalf("%v: episode cards touch: gap %.0f between %.0f and %.0f", size, gap, one.Y+one.H, two.Y)
 		}

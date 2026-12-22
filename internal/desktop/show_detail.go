@@ -58,7 +58,11 @@ func (a *app) showDetail(c *ui.Context, show library.Show) {
 				emptyListRow(c, "rss", rows[i].text)
 				return
 			}
-			ui.Column(c).FillWidth().MaxWidth(showPageWidth).Children(func() {
+			column := ui.Column(c).FillWidth()
+			if !vibrantOn || channelOf(show) != channelPodcast || isNCE(show) {
+				column.MaxWidth(showPageWidth)
+			}
+			column.Children(func() {
 				a.showRow(c, show, rows[i], now, columns, entry, i)
 			})
 		})
@@ -147,7 +151,12 @@ func (a *app) showHead(c *ui.Context, show library.Show) {
 			})
 		}
 		ui.Row(c).FillWidth().Gap(space5).AlignItems(ui.Center).Children(func() {
-			a.avatar(c, show.Cover, "rss", showAvatar)
+			podcast := vibrantOn && channelOf(show) == channelPodcast && !isNCE(show)
+			if podcast {
+				ui.Box(c).Size(112, 112).Radius(22).Clip().Shrink(0).Children(func() { a.thumb(c, show.Cover, "rss", 112, 112) })
+			} else {
+				a.avatar(c, show.Cover, "rss", showAvatar)
+			}
 			ui.Column(c).Grow(1).Gap(space2).Children(func() {
 				ui.Text(c, show.Title).FontSize(fontDisplay).LetterSpacing(trackingFor(fontDisplay, show.Title)).Bold().LineHeight(1.2).MaxLines(2)
 				if meta := showMeta(show); meta != "" {
@@ -161,12 +170,15 @@ func (a *app) showHead(c *ui.Context, show library.Show) {
 					ui.Text(c, "上次更新失败："+show.Error).FontSize(fontSmall).Bold()
 				}
 				// The course has nothing to refresh or to unsubscribe from.
-				if !isNCE(show) {
+				if !isNCE(show) && !podcast {
 					ui.Row(c).Gap(space2).Padding(space1, 0, 0, 0).AlignItems(ui.Center).Children(func() {
 						a.showActions(c, show)
 					})
 				}
 			})
+			if podcast {
+				ui.Row(c).Gap(space2).AlignItems(ui.Center).Shrink(0).Children(func() { a.showActions(c, show) })
+			}
 		})
 	})
 }

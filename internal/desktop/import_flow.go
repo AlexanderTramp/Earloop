@@ -399,11 +399,19 @@ func expandDirectories(paths []string) []string {
 	return files
 }
 
-func (a *app) pickFiles() {
+func (a *app) pickFiles()     { a.pickImportFiles(false) }
+func (a *app) pickDocuments() { a.pickImportFiles(true) }
+func (a *app) pickImportFiles(documentsOnly bool) {
 	cover := a.importCoverFile
 	a.runImport("等待选择文件…", func(ctx context.Context, report func(string)) (outcome, error) {
-		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Parent: a.win, Title: "选择媒体、字幕和文档（可多选）", Message: "同名的 SRT / VTT 会自动配对", Multiple: true,
-			Filters: []mygo.FileFilter{{Name: "媒体、字幕和文档", Extensions: []string{"mp4", "m4v", "mov", "mp3", "m4a", "wav", "aac", "srt", "vtt", "txt", "docx", "pdf"}}}})
+		options := mygo.OpenDialogOptions{Parent: a.win, Title: "选择媒体、字幕和文档（可多选）", Message: "同名的 SRT / VTT 会自动配对", Multiple: true,
+			Filters: []mygo.FileFilter{{Name: "媒体、字幕和文档", Extensions: []string{"mp4", "m4v", "mov", "mp3", "m4a", "wav", "aac", "srt", "vtt", "txt", "docx", "pdf"}}}}
+		if documentsOnly {
+			options.Title = "选择文档（可多选）"
+			options.Message = ""
+			options.Filters = []mygo.FileFilter{{Name: "文档", Extensions: []string{"txt", "docx", "pdf"}}}
+		}
+		paths, err := mygo.Dialog.Open(options)
 		if err != nil {
 			return outcome{}, err
 		}

@@ -155,14 +155,16 @@ func TestSettingsCaptureShortcut(t *testing.T) {
 		initial := newTester(a, size[0], size[1])
 		initial.Frame()
 		saveScreenshot(t, initial, "shortcuts-initial", size)
-		heading := "设置"
-		if vibrantOn {
-			heading = "系统设置"
+		top, ok := initial.AccessByRole(ui.RoleTab, "快捷键")
+		if !ok || !top.Selected {
+			t.Fatal("shortcut tab not selected")
 		}
-		top := textNode(t, initial, heading)
 		initial.Scroll(800, 450, 0, 1000)
 		initial.Frame()
-		assertNear(t, "settings header stays visible", textNode(t, initial, heading).Y, top.Y)
+		after, ok := initial.AccessByRole(ui.RoleTab, "快捷键")
+		if !ok || top.Bounds != after.Bounds {
+			t.Fatal("settings tabs scrolled with form")
+		}
 		saveScreenshot(t, initial, "shortcuts-learning", size)
 	}
 	tt := newTester(a, 1340, 900)

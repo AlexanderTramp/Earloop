@@ -237,7 +237,7 @@ func (a *app) wordPanel(c *ui.Context, r *wordRound) {
 
 // vibrantWordReviewPage implements Figma 01C · 03 1:1:
 // Top bar (aligned with detailPage below macOS traffic lights) with chunky
-// glossy teal-blue progress bar, centered 760px Hero Flashcard with 2px rose
+// glossy teal-blue progress bar, centered 780px Hero Flashcard with 2px rose
 // border, context audio box, and colorful 3D tactile action buttons below.
 func (a *app) vibrantWordReviewPage(c *ui.Context, r *wordRound, w wordbook.Word, ok bool, done int) {
 	topPad := a.detailMetrics(c).topPad
@@ -259,15 +259,15 @@ func (a *app) vibrantWordReviewPage(c *ui.Context, r *wordRound, w wordbook.Word
 	}
 	ui.Column(c.Key("vibrant-word-review")).Grow(1).FillWidth().Padding(topPad, space5, space5, space5).Gap(28).AlignItems(ui.Center).Children(func() {
 		// Top Bar: ← 结束复习 | Chunky 14px Teal-Blue Progress Bar + N/M | Coral-Rose Status Pill
-		ui.Row(c.Key("review-header")).FillWidth().MaxWidth(1140).Height(topBarHeight).AlignItems(ui.Center).Gap(space4).Children(func() {
+		WindowChrome(c.Key("review-header"), wordReviewChrome, func() {
 			reviewBackButton(c, "review-leave", "结束复习").OnClick(a.closeReview)
 			ui.Box(c).Grow(1)
-			ui.Row(c.Key("review-progress")).Width(420).Gap(12).AlignItems(ui.Center).Children(func() {
+			ui.Row(c.Key("review-progress")).Width(545).Gap(12).AlignItems(ui.Center).Children(func() {
 				trackBg := vibrantLightWell
 				if appDark {
 					trackBg = withAlpha(ui.Hex("#FFFFFF"), .10)
 				}
-				ui.Row(c).Grow(1).Height(14).Radius(999).Background(trackBg).Clip().Children(func() {
+				ui.Row(c).Grow(1).Height(20).Radius(999).Background(trackBg).Clip().Children(func() {
 					if frac > 0 {
 						ui.Box(c).Grow(frac).FillHeight().Radius(999).LinearGradient(vibrantTealBlueGrad(90))
 					}
@@ -289,7 +289,7 @@ func (a *app) vibrantWordReviewPage(c *ui.Context, r *wordRound, w wordbook.Word
 		if appDark {
 			cardShadow = withAlpha(vibrantRose, .24)
 		}
-		card := ui.Column(c.Key("word-review-hero-card")).FillWidth().MaxWidth(760).Padding(28, 32).Gap(20).
+		card := ui.Column(c.Key("word-review-hero-card")).FillWidth().MaxWidth(780).Padding(30, 38).Gap(20).
 			AlignItems(ui.Center).Radius(26).Background(cardBg).Border(2, accent).Shadow(0, 18, 42, 0, cardShadow)
 		card.Children(func() {
 			if !ok {
@@ -407,7 +407,7 @@ func (a *app) vibrantWordReviewPage(c *ui.Context, r *wordRound, w wordbook.Word
 						wordComparison(c, res, spans)
 					})
 				} else {
-					wordCol := ui.Text(c, w.ID).FontSize(42).Bold().SingleLine()
+					wordCol := ui.Text(c, w.ID).FontSize(42).Bold().MaxLines(2).TextAlign(ui.Center)
 					if r.correct {
 						wordCol.TextColor(good)
 					}
@@ -442,7 +442,7 @@ func (a *app) vibrantWordReviewPage(c *ui.Context, r *wordRound, w wordbook.Word
 		})
 
 		// Bottom Colorful 3D Tactile Actions (below card, matching Figma 01C · 03)
-		ui.Row(c.Key("review-actions")).FillWidth().MaxWidth(760).Gap(14).Justify(ui.Center).AlignItems(ui.Center).Children(func() {
+		ui.Row(c.Key("review-actions")).FillWidth().MaxWidth(900).Gap(16).Justify(ui.Center).AlignItems(ui.Center).Children(func() {
 			if !ok {
 				button(c, "word-review-skip", "下一个", "next", primaryButton).Height(44).OnClick(func() { a.nextWord(r) })
 				return

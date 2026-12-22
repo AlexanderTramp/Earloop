@@ -136,15 +136,22 @@ func (a *app) dictationFeedback(c *ui.Context) {
 // answer, then, once it is checked, going on after a right one and writing it
 // again after a missed one.
 func (a *app) dictationPrimary(c *ui.Context) {
+	primary := func(key, label, glyph string) ui.Element {
+		btn := button(c, key, label, glyph, primaryButton).MinWidth(96).FontSize(fontBody)
+		if vibrantOn && a.workbenchPracticeActive() {
+			btn.FillWidth().Height(46)
+		}
+		return btn
+	}
 	switch {
 	case a.fillActive():
 		a.fillAction(c)
 	case a.dictationHasNextAction():
-		button(c, "dictation-next", a.nextLabel("通过了，听下一句"), a.nextIcon(), primaryButton).MinWidth(96).FontSize(fontBody).AutoFocus().OnClick(a.dictationEnter)
+		primary("dictation-next", a.nextLabel("通过了，听下一句"), a.nextIcon()).AutoFocus().OnClick(a.dictationEnter)
 	case a.grade != nil:
-		button(c, "dictation-redo", "重新听写", "replay", primaryButton).MinWidth(96).FontSize(fontBody).AutoFocus().OnClick(a.dictationEnter)
+		primary("dictation-redo", "重新听写", "replay").AutoFocus().OnClick(a.dictationEnter)
 	default:
-		button(c, "dictation-check", "检查答案", "check", primaryButton).MinWidth(96).FontSize(fontBody).Disabled(strings.TrimSpace(a.answer) == "").OnClick(a.dictationEnter)
+		primary("dictation-check", "检查答案", "check").Disabled(strings.TrimSpace(a.answer) == "").OnClick(a.dictationEnter)
 	}
 }
 

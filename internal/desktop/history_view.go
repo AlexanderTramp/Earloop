@@ -70,9 +70,7 @@ func (a *app) historyRows(items []int, now time.Time) []historyRow {
 func (a *app) historyPage(c *ui.Context) {
 	items := a.historyItems()
 	body := func() {
-		if vibrantOn {
-			a.vibrantTaskCenterCard(c)
-		}
+
 		ui.Column(c).FillWidth().Gap(space1).Children(func() {
 			ui.Text(c, "播放记录").FontSize(fontHeading).LetterSpacing(trackingFor(fontHeading, "播放记录")).Bold().SingleLine()
 			if !vibrantOn {
@@ -112,7 +110,11 @@ func (a *app) historyPage(c *ui.Context) {
 		}).Grow(1).FillWidth()
 	}
 	if vibrantOn {
-		ui.Column(c.Key("history-page")).Grow(1).FillWidth().Gap(space4).Children(body)
+		width, _ := c.Size()
+		ui.Row(c.Key("history-page")).Grow(1).FillWidth().Gap(20).Children(func() {
+			ui.Column(c).Grow(1).MinWidth(0).FillHeight().Gap(space3).Children(body)
+			ui.Scroll(c.Key("history-tasks")).Width(min(450, width*.34)).FillHeight().Children(func() { a.vibrantTaskCenterCard(c) })
+		})
 		return
 	}
 	listPageColumn(c, "history-page", body)
@@ -120,8 +122,8 @@ func (a *app) historyPage(c *ui.Context) {
 
 func (a *app) vibrantTaskCenterCard(c *ui.Context) {
 	groups := a.taskGroups()
-	card := ui.Column(c.Key("vibrant-task-center")).FillWidth().Padding(18, 22).Gap(space3).Radius(22)
-	softCard(card)
+	card := ui.Column(c.Key("vibrant-task-center")).FillWidth().MinHeight(440).Padding(28).Gap(space4).Radius(26)
+	softCard(card).Border(2, accent)
 	card.Children(func() {
 		ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
 			ui.Box(c).Size(34, 34).Radius(10).LinearGradient(vibrantTealBlueGrad(135)).Center().Shrink(0).Children(func() {

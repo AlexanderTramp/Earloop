@@ -16,6 +16,7 @@ import (
 	"earloop/internal/library"
 	"earloop/internal/playback"
 	"earloop/internal/providers"
+	"earloop/internal/source"
 	"earloop/internal/study"
 	"earloop/internal/wordbook"
 	"earloop/internal/worksheet"
@@ -60,7 +61,7 @@ func docsApp(t *testing.T) *app {
 	wav.WriteString("data")
 	binary.Write(&wav, binary.LittleEndian, uint32(432000))
 	wav.Write(make([]byte, 432000))
-	media := filepath.Join(t.TempDir(), "fixture.wav")
+	media := filepath.Join(a.dataDir, "fixture.wav")
 	if err = os.WriteFile(media, wav.Bytes(), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -219,10 +220,18 @@ func TestReadmeScreenshots(t *testing.T) {
 			a.egg.start = time.Now().Add(-3 * time.Second)
 		}},
 		{"settings-learn", func(a *app, tt func() *ui.Tester) { a.openSettings(settingsLearn) }},
-		{"home", func(a *app, tt func() *ui.Tester) {
-			subscribeDefaults(t, a)
-			a.page = pageHome
+		{"home", func(a *app, _ func() *ui.Tester) { docsHome(t, a) }},
+		{"study-workbench", func(a *app, _ func() *ui.Tester) { docsLesson(t, a, study.Dictation) }},
+		{"study-cinema", func(a *app, _ func() *ui.Tester) { docsLesson(t, a, study.Watch) }},
+		{"douyin-import", func(a *app, _ func() *ui.Tester) {
+			a.page = pageImport
+			a.items = nil
+			a.current = -1
+			a.importURL = "https://www.douyin.com/video/7703083027433510137"
+			docsTravelCovers(a)
+			a.douyinDraft = &douyinImportDraft{thumb: "Hotel check-in", rawURL: a.importURL, videoURL: a.importURL, videoID: "7703083027433510137", title: "沉浸式在新加坡樟宜机场入住酒店", duration: 93, resolution: "1080P", author: "Ben叔学习笔记", authorURL: "https://www.douyin.com/user/MS4wLjABAAAALSfR2uRhKs3_4BbUmrr_K4PL7n6eOJvlQ_s7oxBrT1U", authorWorks: 5, subscribeAlso: true}
 		}},
+		{"douyin-profile", func(a *app, _ func() *ui.Tester) { setupDouyinProfile(t, a); a.current = -1; docsTravelCovers(a) }},
 		{"import", func(a *app, tt func() *ui.Tester) { subscribeDefaults(t, a); a.page = pageImport }},
 		{"settings-ai", func(a *app, tt func() *ui.Tester) { a.openSettings(settingsAI) }},
 		{"settings-ai-add", func(a *app, tt func() *ui.Tester) { a.openSettings(settingsAI); a.prov.adding = true }},
@@ -260,6 +269,23 @@ func TestReadmeScreenshots(t *testing.T) {
 			for range 3 {
 				tester.Frame()
 			}
+			switch scene.name {
+			case "study-workbench", "study-cinema", "home", "douyin-import", "douyin-profile":
+				tester.Advance(time.Second)
+				tester.Frame()
+				switch scene.name {
+				case "study-workbench":
+					wantTexts(t, tester, "检查答案", "听写练习")
+				case "study-cinema":
+					wantTexts(t, tester, "Saturn is famous for its beautiful rings.", "土星以美丽的光环闻名。")
+				case "home":
+					wantTexts(t, tester, "最近学习", "今日复习", "Making plans with friends")
+				case "douyin-import":
+					wantTexts(t, tester, "订阅并开始学习")
+				case "douyin-profile":
+					wantTexts(t, tester, "3/5 句", "已完成")
+				}
+			}
 			f, err := os.Create(filepath.Join(dir, scene.name+".png"))
 			if err != nil {
 				t.Fatal(err)
@@ -269,5 +295,113 @@ func TestReadmeScreenshots(t *testing.T) {
 			}
 			f.Close()
 		})
+	}
+}
+
+// Render the sample lesson cover locally so the stage has artwork even offline.
+func docsLesson(t *testing.T, a *app, mode study.Mode) {
+	t.Helper()
+	cover := ui.NewTester(func(c *ui.Context) {
+		ui.Box(c).Fill().Clip().LinearGradient(ui.LinearGradient{Angle: 145, Stops: []ui.GradientStop{{Color: ui.Hex("#120E40")}, {At: 1, Color: ui.Hex("#153D79")}}}).Children(func() {
+			for i := 1; i <= 96; i++ {
+				size := float32(1 + i%4)
+				ui.Box(c).Absolute().Left(float32((i*389)%1280)).Top(float32((i*i*31+i*5)%720)).Size(size, size).Radius(4).Background(ui.RGBA(255, 255, 255, .62))
+			}
+			ui.Image(c, heroPlanet).Absolute().Left(690).Top(116).Size(492, 492)
+			ui.Image(c, heroOrbit).Absolute().Left(607).Top(290).Size(665, 162).Rotate(16)
+			ui.Column(c).Absolute().Left(94).Top(205).Gap(12).Children(func() {
+				ui.Text(c, "EARLOOP    /    SCIENCE    01").FontSize(24).Bold().TextColor(ui.Hex("#7DFFE1"))
+				ui.Text(c, "Beyond").FontSize(105).Bold().TextColor(ui.Hex("#FFFFFF"))
+				ui.Text(c, "our skies").FontSize(105).Bold().TextColor(ui.Hex("#FFBE82"))
+			})
+		})
+	}, 1280, 720)
+	cover.Frame()
+	// Reuse the illustrated lesson path with our own offline sample artwork.
+	guid := source.NCEFeed().Items[0].GUID
+	a.imported = map[string]library.RecentItem{a.item().Episode.ID: {Item: library.ShowItem{GUID: guid}}}
+	bmp := ui.NewBitmap(cover.Image())
+	a.thumbs.images = map[string]*ui.Bitmap{}
+	for _, scene := range source.NCEScenes(guid) {
+		a.thumbs.images[scene.URL] = bmp
+	}
+	a.thumbs.requested = map[string]bool{}
+	a.thumbs.slots = make(chan struct{}, thumbWorkers)
+	ep := &a.item().Episode
+	ep.Title = "Beyond our skies · 探索太阳系"
+	ep.Source = "Earloop · 科普英语"
+
+	ep.Segments[1].Text = "Saturn is famous for its beautiful rings."
+	ep.Segments[1].Translation = "土星以美丽的光环闻名。"
+	a.media = mediaUsable
+	unlockAll(t, a)
+	a.setMode(mode)
+	a.showStudy()
+	a.seek(1, false)
+	a.hideSidebar = mode == study.Watch
+	if mode == study.Dictation {
+		a.sidebarTab = tabPractice
+		a.answer = "Saturn is famous for"
+	}
+}
+
+func docsHome(t *testing.T, a *app) {
+	t.Helper()
+	a.page = pageHome
+	a.media = mediaUsable
+	a.item().Episode.MediaPath = filepath.Join(a.dataDir, "fixture.wav")
+	dueCards(t, a, 3)
+	for i, word := range []string{"orbit", "gravity", "planet"} {
+		a.words().Save(wordbook.Word{ID: word, Word: word, Due: study.ReviewDay(time.Now()) - 1}, time.Now().Add(-time.Duration(i+1)*24*time.Hour))
+	}
+	a.item().Episode.Title = "Beyond our skies · 探索太阳系"
+	a.item().Episode.Source = "Earloop · 科普英语"
+	a.item().Updated = time.Now().Unix()
+	recentFixture(t, a, 5)
+	a.imported = map[string]library.RecentItem{}
+	a.thumbs.images = map[string]*ui.Bitmap{}
+	a.thumbs.requested = map[string]bool{}
+	a.thumbs.slots = make(chan struct{}, thumbWorkers)
+	for i, v := range []struct{ file, title string }{
+		{"6-minute-english", "Embarrassing moments"},
+		{"ted-talks-daily", "How curiosity changes the brain"},
+		{"the-english-we-speak", "Take the plunge"},
+		{"ft-news-briefing", "Global markets this week"},
+		{"real-easy-english", "Making plans with friends"},
+	} {
+		item := &a.items[i+1]
+		item.Episode.Title = v.title
+		item.Session.SegmentID = fmt.Sprint(i%4 + 2)
+		item.Session.Mode = []study.Mode{study.Watch, study.Dictation, study.Shadow}[i%3]
+		b, err := os.ReadFile(filepath.Join("../../docs/show-covers", v.file+".jpg"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		bmp, err := ui.DecodeBitmapScaled(b, 640)
+		if err != nil {
+			t.Fatal(err)
+		}
+		a.thumbs.images[v.file] = bmp
+		a.imported[item.Episode.ID] = library.RecentItem{Item: library.ShowItem{Thumb: v.file}}
+	}
+}
+
+func docsTravelCovers(a *app) {
+	a.thumbs.images = map[string]*ui.Bitmap{}
+	a.thumbs.requested = map[string]bool{}
+	a.thumbs.slots = make(chan struct{}, thumbWorkers)
+	for i, title := range []string{"Hotel check-in", "A SIM card", "At the airport", "Buying shoes", "In Kyoto"} {
+		tone := []string{"#854091", "#2266AD", "#006F64", "#AD4D26", "#5039A6"}[i]
+		tt := ui.NewTester(func(c *ui.Context) {
+			ui.Column(c).Fill().Center().Gap(12).LinearGradient(ui.LinearGradient{Angle: 135, Stops: []ui.GradientStop{{Color: ui.Hex("#141431")}, {At: 1, Color: ui.Hex(tone)}}}).Children(func() {
+				ui.Text(c, fmt.Sprintf("TRAVEL    /    0%d", i+1)).FontSize(20).Bold().TextColor(ui.Hex("#FFD289"))
+				ui.Text(c, title).FontSize(42).Bold().TextColor(ui.Hex("#FFFFFF"))
+			})
+		}, 480, 480)
+		tt.Frame()
+		a.thumbs.images[title] = ui.NewBitmap(tt.Image())
+		if i < len(a.showItems) {
+			a.showItems[i].Thumb = title
+		}
 	}
 }

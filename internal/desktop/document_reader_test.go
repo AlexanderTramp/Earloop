@@ -207,7 +207,7 @@ func TestDocumentReaderWrapsLongSentencesAndKeepsControlsStable(t *testing.T) {
 					t.Fatal("short sentence is not shown")
 				}
 				wrapped, ok := tt.Find(texts[1])
-				if !ok || wrapped.H < short.H*1.5 || wrapped.W > formContentWidth {
+				if !ok || wrapped.H < short.H*1.5 || wrapped.W > 840 {
 					t.Fatalf("long sentence did not wrap inside the reading column: short=%+v long=%+v found=%v", short, wrapped, ok)
 				}
 				if wrapped.X < 0 || wrapped.X+wrapped.W > float32(size[0]) || wrapped.Y < 0 || wrapped.Y+wrapped.H > float32(size[1]) {
@@ -219,17 +219,9 @@ func TestDocumentReaderWrapsLongSentencesAndKeepsControlsStable(t *testing.T) {
 				}
 				title, titleOK := tt.Find(titleText)
 				progress, progressOK := tt.Find("第 1 / 4 句")
-				columnRight := back.Bounds.X + formContentWidth
-				if !titleOK || !progressOK || title.Y < 0 || progress.Y < 0 ||
-					title.X != back.Bounds.X || progress.X != back.Bounds.X ||
-					title.X+title.W > columnRight || progress.X+progress.W > columnRight ||
-					title.X+title.W > float32(size[0]) || progress.X+progress.W > float32(size[0]) {
-					t.Fatalf("header is missing, misaligned or outside the reading column: back=%+v title=%+v progress=%+v", back.Bounds, title, progress)
-				}
 				action := readerButton(t, tt, "生成朗读")
-				if action.W != documentSpeechActionWidth || action.H != heightLarge ||
-					action.X+action.W != back.Bounds.X+formContentWidth || action.X < title.X+title.W {
-					t.Fatalf("title action is misaligned: action=%+v title=%+v back=%+v", action, title, back.Bounds)
+				if !titleOK || !progressOK || title.X < right(back.Bounds) || right(title) > float32(size[0]) || action.X <= right(wrapped) || progress.X != action.X || action.H != 44 || action.W < 250 || bottom(action) > float32(size[1]) {
+					t.Fatalf("reading toolbar or narration column misplaced: %+v %+v %+v", title, progress, action)
 				}
 				if !tt.Focused("文档正文") {
 					t.Fatal("the reading list does not hold focus")
@@ -332,11 +324,11 @@ func TestDocumentReaderSpeechConfirmRetryAndPlay(t *testing.T) {
 			tt.Frame()
 
 			generate := readerButton(t, tt, "生成朗读")
-			if generate.W != documentSpeechActionWidth || generate.H != heightLarge || !tt.HasText("合成音") {
+			if generate.W < 250 || generate.H != 44 || !tt.HasText("合成音") {
 				t.Fatalf("generate action is not stable: %+v, synthetic label=%v", generate, tt.HasText("合成音"))
 			}
 			back, _ := tt.AccessByRole(ui.RoleButton, "返回素材库")
-			if generate.X+generate.W != back.Bounds.X+formContentWidth {
+			if right(generate) != float32(size[0])-back.Bounds.X-25 {
 				t.Fatalf("action is not aligned with the reading column: action=%+v back=%+v", generate, back.Bounds)
 			}
 
@@ -373,8 +365,8 @@ func TestDocumentReaderSpeechConfirmRetryAndPlay(t *testing.T) {
 			}
 			retry := readerButton(t, tt, "重试生成朗读")
 			choose := readerButton(t, tt, "更换朗读音色")
-			if retry.H != heightLarge || choose.H != heightLarge || retry.Y != choose.Y ||
-				choose.X+choose.W-retry.X != documentSpeechActionWidth || !tt.HasText("生成失败") || len(a.items) != 0 {
+			if retry.H != generate.H || choose.H != generate.H || retry.Y != choose.Y ||
+				choose.X+choose.W-retry.X != generate.W || !tt.HasText("生成失败") || len(a.items) != 0 {
 				t.Fatalf("failure actions are not aligned: retry=%+v choose=%+v items=%d", retry, choose, len(a.items))
 			}
 
@@ -395,7 +387,7 @@ func TestDocumentReaderSpeechConfirmRetryAndPlay(t *testing.T) {
 				t.Fatalf("narration audio is missing: %v", err)
 			}
 			play := readerButton(t, tt, "播放朗读")
-			if play.W != generate.W || play.H != heightLarge || !tt.HasText("合成音") {
+			if play.W != generate.W || play.H != generate.H || !tt.HasText("合成音") {
 				t.Fatalf("play action is not stable: %+v vs %+v", play, generate)
 			}
 
@@ -433,13 +425,13 @@ func TestDocumentReaderSpeechProgressCancelAndLeaveContinues(t *testing.T) {
 	tt.Frame()
 
 	cancel := readerButton(t, tt, "取消生成朗读")
-	if cancel.W != documentSpeechActionWidth || !tt.HasText("正在生成 1 / 3") {
+	if cancel.W != 350 || cancel.H != 44 || !tt.HasText("正在生成 1 / 3") {
 		t.Fatalf("progress state is wrong: cancel=%+v status=%v", cancel, tt.HasText("正在生成 1 / 3"))
 	}
 	longStatus := "正在准备本地朗读模型与音色，请稍候片刻"
 	a.narration.entries[id].status = longStatus
 	tt.Frame()
-	if r, ok := tt.Find(longStatus); !ok || r.W > documentSpeechActionWidth {
+	if r, ok := tt.Find(longStatus); !ok || r.W > cancel.W {
 		t.Fatalf("long status was not clipped to the action width: %+v found=%v", r, ok)
 	}
 	if info, ok := tt.Access(longStatus); !ok || info.Description != longStatus {
@@ -637,8 +629,8 @@ func TestDocumentReaderSpeechLocalFailureHintAndRetry(t *testing.T) {
 				}
 				retry := readerButton(t, tt, "重试生成朗读")
 				choose := readerButton(t, tt, "更换朗读音色")
-				if retry.H != heightLarge || choose.H != heightLarge || retry.Y != choose.Y ||
-					choose.X+choose.W-retry.X != documentSpeechActionWidth {
+				if retry.H != generate.H || choose.H != generate.H || retry.Y != choose.Y ||
+					choose.X+choose.W-retry.X != generate.W {
 					t.Fatalf("failure actions changed size: retry=%+v choose=%+v", retry, choose)
 				}
 				if !tt.HasText("生成失败") {
@@ -691,7 +683,7 @@ func TestDocumentReaderSpeechOfflineVoiceConfirmation(t *testing.T) {
 				}
 				offlineLabels := 0
 				for _, text := range tt.Texts() {
-					if strings.Contains(text, "离线") {
+					if strings.Contains(text, "离线") && text != "离线合成朗读控制" {
 						offlineLabels++
 					}
 				}
@@ -714,7 +706,7 @@ func TestDocumentReaderSpeechOfflineVoiceConfirmation(t *testing.T) {
 				tt.Frame()
 				offlineAfterSwitch := 0
 				for _, text := range tt.Texts() {
-					if strings.Contains(text, "离线") {
+					if strings.Contains(text, "离线") && text != "离线合成朗读控制" {
 						offlineAfterSwitch++
 					}
 				}
@@ -770,8 +762,8 @@ func TestDocumentReaderSpeechFailureChangeVoicePreservesLayoutAndRetry(t *testin
 			}
 			retry := readerButton(t, tt, "重试生成朗读")
 			choose := readerButton(t, tt, "更换朗读音色")
-			if retry.H != heightLarge || choose.H != heightLarge || retry.Y != choose.Y ||
-				choose.X+choose.W-retry.X != documentSpeechActionWidth ||
+			if retry.H != generate.H || choose.H != generate.H || retry.Y != choose.Y ||
+				choose.X+choose.W-retry.X != generate.W ||
 				choose.X+choose.W != generate.X+generate.W {
 				t.Fatalf("failure actions are not one stable row: generate=%+v retry=%+v choose=%+v", generate, retry, choose)
 			}

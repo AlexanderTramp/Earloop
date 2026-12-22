@@ -12,14 +12,14 @@ import (
 const (
 	detailCardRadius float32 = 20
 
-	detailWorkspaceMax   float32 = 1116
-	detailCardWidthMax   float32 = 434
-	detailCardWidthMin   float32 = 360
-	detailCardHeightMax  float32 = 538
-	detailCardHeightMin  float32 = 454
-	detailColumnGapMax   float32 = 68
-	detailColumnGapMin   float32 = 48
-	detailHeaderHeight   float32 = 44
+	detailWorkspaceMax  float32 = 1116
+	detailCardWidthMax  float32 = 434
+	detailCardWidthMin  float32 = 360
+	detailCardHeightMax float32 = 538
+	detailCardHeightMin float32 = 454
+	detailColumnGapMax  float32 = 68
+	detailColumnGapMin  float32 = 48
+
 	detailRuleGapMax     float32 = 28
 	detailRuleGapMin     float32 = 24
 	detailBodyGapMax     float32 = 55
@@ -120,11 +120,7 @@ func (a *app) detailMetrics(c *ui.Context) detailMetrics {
 		t := (height - 760) / 140
 		targetTop = detailTopCompact + t*(detailTopDefault-detailTopCompact)
 	}
-	contentTop := space5
-	if bar := c.TitleBar(); bar.Right > 0 {
-		contentTop = max(contentTop, bar.Height)
-	}
-	m.topPad = max(targetTop-contentTop, 0)
+	m.topPad = detailHeaderInset(c, targetTop)
 	return m
 }
 
@@ -140,7 +136,7 @@ type detailPageSpec struct {
 func (a *app) detailPage(c *ui.Context, m detailMetrics, spec detailPageSpec) {
 	ui.Row(c.Key(spec.key + "-frame")).FillWidth().Grow(1).AlignItems(ui.Start).Justify(ui.Center).Children(func() {
 		ui.Column(c.Key(spec.key)).Width(m.workspace).Padding(m.topPad, 0, 0, 0).Children(func() {
-			ui.Row(c.Key(spec.key + "-header")).FillWidth().Height(detailHeaderHeight).AlignItems(ui.Center).Gap(space3).Children(func() {
+			WindowChrome(c.Key(spec.key+"-header"), detailChrome, func() {
 				spec.header(c)
 			})
 			ui.Box(c.Key(spec.key+"-rule")).FillWidth().Height(1).Background(line).Margin(m.ruleGap, 0, 0, 0)

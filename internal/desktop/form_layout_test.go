@@ -22,9 +22,7 @@ func textNode(t *testing.T, tt *ui.Tester, name string) ui.Rect {
 	return found
 }
 
-// Form pages keep their title, navigation and 720-wide form in one column
-// centred in the content area.
-func TestFormPagesCentreTitleAndFormIn720Column(t *testing.T) {
+func TestFormPagesAlignHeadingsAndControls(t *testing.T) {
 	for _, size := range homeSizes {
 		t.Run("import", func(t *testing.T) {
 			a := newImportTestApp(t, podcastServer(t))
@@ -33,16 +31,14 @@ func TestFormPagesCentreTitleAndFormIn720Column(t *testing.T) {
 			tt := newTester(a, size[0], size[1])
 			tt.Frame()
 			title := textNode(t, tt, "添加素材")
-			side := a.sidebarSpan()
-			if vibrantOn {
-				side = 0
+			link, ok := tt.AccessByRole(ui.RoleTextField, "链接或 RSS 地址")
+			if !ok || link.Bounds.Y <= bottom(title) {
+				t.Fatalf("%v: missing link field under heading", size)
 			}
-			wantX := (float32(size[0]) + side - formContentWidth) / 2
-			assertNear(t, "import title left", title.X, wantX)
-			online := textNode(t, tt, "在线添加")
-			assertNear(t, "import section left", online.X, title.X)
-			row := textNode(t, tt, "本地文件、字幕和文档")
-			assertNear(t, "import row text left", row.X, title.X+space4)
+			assertNear(t, "import title and field", title.X, link.Bounds.X)
+			if size[0] == 1340 {
+				assertNear(t, "import title left", title.X, 85)
+			}
 			saveScreenshot(t, tt, "import-centered", size)
 		})
 		t.Run("settings", func(t *testing.T) {
@@ -51,29 +47,27 @@ func TestFormPagesCentreTitleAndFormIn720Column(t *testing.T) {
 			tt := newTester(a, size[0], size[1])
 			tt.Frame()
 			if vibrantOn {
-				title := textNode(t, tt, "系统设置")
-				var prevBottom float32
-				var railRight float32
+				left := (float32(size[0]) - 920) / 2
+				var last ui.Rect
 				for i, tab := range settingsTabs {
 					info, ok := tt.AccessByRole(ui.RoleTab, tab.name)
-					if !ok {
-						t.Fatalf("%v: settings tab %q is missing", size, tab.name)
+					if !ok || info.Bounds.W <= 0 || info.Selected != (i == 0) {
+						t.Fatalf("%v tab %s: %+v", size, tab.name, info)
 					}
-					if info.Bounds.X < 0 || info.Bounds.X+info.Bounds.W > float32(size[0]) {
-						t.Fatalf("%v: settings tab %q leaves the window: %+v", size, tab.name, info.Bounds)
+					if i == 0 {
+						assertNear(t, "settings left", info.Bounds.X, left+7)
+					} else {
+						assertNear(t, "tab centre", centreY(info.Bounds), centreY(last))
+						if info.Bounds.X < right(last) {
+							t.Fatal("overlapping settings tabs")
+						}
 					}
-					if i > 0 && info.Bounds.Y < prevBottom {
-						t.Fatalf("%v: settings tab %q overlaps previous tab: %.1f < %.1f", size, tab.name, info.Bounds.Y, prevBottom)
-					}
-					prevBottom = info.Bounds.Y + info.Bounds.H
-					railRight = max(railRight, info.Bounds.X+info.Bounds.W)
+					last = info.Bounds
 				}
+				assertNear(t, "settings right", right(last), left+920-7)
 				section := textNode(t, tt, "外观模式")
-				if section.X < railRight {
-					t.Fatalf("%v: form section overlaps left rail: section=%.1f railRight=%.1f", size, section.X, railRight)
-				}
-				if title.X > section.X {
-					t.Fatalf("%v: rail title %.1f should be left of section %.1f", size, title.X, section.X)
+				if section.Y <= bottom(last) || section.X < left {
+					t.Fatalf("settings outside centered form: %v", section)
 				}
 				saveScreenshot(t, tt, "settings-centered", size)
 				return

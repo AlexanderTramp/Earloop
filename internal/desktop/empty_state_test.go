@@ -25,7 +25,7 @@ func TestExpressionLinksEmptyState(t *testing.T) {
 			wantTexts(t, tt, "in the post", "暂无其他出处")
 			title, titleOK := tt.Find("in the post")
 			empty, emptyOK := tt.Find("暂无其他出处")
-			centerX := (title.X + float32(size[0]) - space5) / 2
+			centerX := title.X + title.W/2
 			if x := empty.X + empty.W/2; !titleOK || !emptyOK || x < centerX-1 || x > centerX+1 || empty.Y < float32(size[1])/3 {
 				t.Fatalf("empty state not centered in remaining content: title=%+v empty=%+v want x=%v", title, empty, centerX)
 			}

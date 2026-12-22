@@ -41,7 +41,7 @@ func (a *app) deleteControlFor(c *ui.Context, id, title string) {
 // deleteVeilFor is the confirmation veil over a material's card, asking the
 // question for an episode or a document with its own reassurance.
 func (a *app) deleteVeilFor(c *ui.Context, id, title, question, hint string) {
-	ui.ButtonBase(c.Key("delete-veil-" + id)).Label("删除《" + title + "》？").Absolute().Top(0).Right(0).Bottom(0).Left(0).Radius(radiusCard).Background(veil).Children(func() {
+	ui.ButtonBase(c.Key("delete-veil-" + id)).Label("删除《" + title + "》？").Absolute().Top(0).Right(0).Bottom(0).Left(0).Radius(radiusCard).Background(veil).AlignItems(ui.Start).Children(func() {
 		ui.Column(c).FillWidth().Padding(space3).Gap(space3).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, question).FontSize(fontTitle).Bold().SingleLine()
 			caption(c, hint).SingleLine()

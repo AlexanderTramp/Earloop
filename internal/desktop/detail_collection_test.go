@@ -102,9 +102,9 @@ func TestGrammarDetailTwoColumnLayoutAtBothSizes(t *testing.T) {
 				t.Fatal("sentence not found")
 			}
 			if vibrantOn {
-				assertNear(t, "card title aligns with back", title.X, back.Bounds.X+pad)
-				if line.X <= title.X+200 {
-					t.Fatalf("right column not beside left card: title=%+v line=%+v", title, line)
+				summary, found := tt.Find("本句语法结构")
+				if !found || summary.X < .55*float32(size[0]) || line.X >= summary.X || title.X < summary.X-2 || line.Y < bottom(back.Bounds) || !tt.HasText("1 处") {
+					t.Fatalf("expected sentence on left and structure with source on right: %v %v %v", line, summary, title)
 				}
 			} else {
 				wantBackX, wantCardX := float32(144), float32(144)

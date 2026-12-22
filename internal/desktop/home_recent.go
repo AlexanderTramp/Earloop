@@ -8,7 +8,7 @@ import (
 )
 
 // recentShown is how many episodes the recent list offers.
-const recentShown = 4
+const recentShown = 5
 
 // homeWidth is the width the browsing page gives its content: the window
 // without the sidebar, which folds into a rail, and the page's padding.
