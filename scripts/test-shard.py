@@ -78,10 +78,13 @@ def run(binary, shard, count):
         packages = subprocess.check_output(["go", "list", "./..."], cwd=ROOT, text=True).splitlines()
         others = [p for p in packages if not p.endswith("/internal/desktop")]
         jobs.append(subprocess.Popen(["go", "test", "-race", "-timeout", "20m", *others], cwd=ROOT))
+    # Go applies the timeout to the entire shard. Leave setup time within
+    # the native job's 30-minute budget for the macOS race build.
+    timeout = "26m" if shard == "native" else "20m"
     for group in groups:
         pattern = "^(" + "|".join(sorted(group)) + ")$"
         print(f"Running {len(group)} desktop tests", flush=True)
-        jobs.append(subprocess.Popen([binary, "-test.timeout", "20m", "-test.run", pattern], cwd=DESKTOP))
+        jobs.append(subprocess.Popen([binary, "-test.timeout", timeout, "-test.run", pattern], cwd=DESKTOP))
     results = [job.wait() for job in jobs]
     if any(results):
         raise SystemExit(f"Test processes exited with {results}")
