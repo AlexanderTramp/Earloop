@@ -889,19 +889,12 @@ func (a *app) cinemaCaptionSizes(text string, lane float32) (english, translated
 	return english, translated
 }
 
-// captionSize is the size of the English line under the picture: the line is
-// the point of watching, so a short one is large, and a long one steps down
-// until it fits the task area without crowding the picture. Shadowing shows
-// the line as the thing to say and the result under it, so it stays smaller.
-func captionSize(text string, shadow bool) float32 {
-	n := utf8.RuneCountInString(text)
-	switch {
-	case shadow:
-		return fontHeading
-	case n > 60:
-		return 22
-	}
-	return 24
+// captionSize is the size of the English line under the picture: the same in
+// watching and shadowing, so the sentence reads as one subtitle style in both
+// modes. The folded watching page scales it up to its lane in
+// cinemaCaptionSizes.
+func captionSize(string, bool) float32 {
+	return fontHeading
 }
 
 // studyCardMinWidth is the width the video, its controls and the task keep
