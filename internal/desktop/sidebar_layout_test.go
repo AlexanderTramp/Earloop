@@ -31,8 +31,18 @@ func TestSidebarHeaderAndFooterStayAvailableWhileSourcesScroll(t *testing.T) {
 			}
 			a.reloadShows()
 			tt := newTester(a, size[0], size[1])
-			add, addOK := tt.AccessByRole(ui.RoleButton, "添加素材")
-			settings, settingsOK := tt.AccessByRole(ui.RoleButton, "设置")
+			// The page may offer the same action in its own body: the island's
+			// actions are the ones in the band at the window's top.
+			topAction := func(name string) (ui.AccessInfo, bool) {
+				for _, n := range tt.AccessAll() {
+					if n.Role == ui.RoleButton && n.Name == name && n.Bounds.Y+n.Bounds.H <= 82 {
+						return n, true
+					}
+				}
+				return ui.AccessInfo{}, false
+			}
+			add, addOK := topAction("添加素材")
+			settings, settingsOK := topAction("设置")
 			if !addOK || !settingsOK || add.Bounds.Y+add.Bounds.H > 82 || settings.Bounds.Y+settings.Bounds.H > 82 {
 				t.Fatal("top island actions are not anchored")
 			}
@@ -51,7 +61,7 @@ func TestSidebarHeaderAndFooterStayAvailableWhileSourcesScroll(t *testing.T) {
 				label string
 				old   ui.Rect
 			}{{"添加素材", add.Bounds}, {"设置", settings.Bounds}} {
-				now, ok := tt.AccessByRole(ui.RoleButton, control.label)
+				now, ok := topAction(control.label)
 				if !ok || now.Bounds != control.old {
 					t.Fatalf("scrolling sources moved %q", control.label)
 				}

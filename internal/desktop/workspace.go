@@ -71,23 +71,40 @@ func (a *app) view(c *ui.Context) {
 // appearance ripple spreads (appearance_wave.go).
 func (a *app) windowBody(c *ui.Context) {
 	detail := a.review.open || a.collectionDetailActive()
-	useIsland := vibrantOn && !detail && a.page != pageStudy
+	useIsland := a.floatingChrome()
 	if vibrantOn {
+		if useIsland {
+			// The navigation island and the player bar float over the page: it fills
+			// the window, and a page that scrolls in one box keeps their room inside
+			// its content so it scrolls underneath them.
+			ui.Column(c.Key("vibrant-shell")).Grow(1).FillWidth().Children(func() {
+				// The bars come first in the tree (the navigation reads first) and sit
+				// on top of the page by their z-order.
+				ui.Column(c.Key("floating-nav")).Absolute().Left(0).Right(0).Top(0).Children(func() { a.topNavIsland(c) })
+				page := ui.Column(c.Key(a.pageSwapKey())).Grow(1).FillWidth()
+				if a.floatingScrolledPage() {
+					page.Padding(0, vibrantPageInset(c), 0, vibrantPageInset(c)).Gap(space4)
+				} else {
+					page.Padding(floatingNavClear(c), vibrantPageInset(c), floatingPlayerClear(), vibrantPageInset(c)).Gap(space4)
+				}
+				if a.pageSwapped {
+					page.Transition(studyPageSwap)
+				}
+				page.Children(func() { a.content(c) })
+				ui.Column(c.Key("floating-player")).Absolute().Left(0).Right(0).Bottom(0).Children(func() { a.playerBar(c) })
+			})
+			return
+		}
 		ui.Column(c.Key("vibrant-shell")).Grow(1).FillWidth().Children(func() {
-			if useIsland {
-				a.topNavIsland(c)
-			}
 			page := ui.Column(c.Key(a.pageSwapKey())).Grow(1).FillWidth()
-			if useIsland {
-				page.Padding(14, vibrantPageInset(c), space4, vibrantPageInset(c)).Gap(space4)
-			} else if !(a.page == pageStudy && !a.review.open) {
+			if !(a.page == pageStudy && !a.review.open) {
 				page.Padding(0, space5, space5, space5).Gap(space4)
 			}
 			if a.pageSwapped {
 				page.Transition(studyPageSwap)
 			}
 			page.Children(func() {
-				if !useIsland && !(a.page == pageStudy && !a.review.open) {
+				if !(a.page == pageStudy && !a.review.open) {
 					mainTopBand(c, space4)
 				}
 				a.content(c)
@@ -127,6 +144,45 @@ func (a *app) windowBody(c *ui.Context) {
 		return
 	}
 	a.playerBar(c)
+}
+
+// floatingChrome reports whether the browsing page shows under the floating
+// navigation island and player bar of the vibrant theme.
+func (a *app) floatingChrome() bool {
+	return vibrantOn && !a.review.open && !a.collectionDetailActive() && a.page != pageStudy
+}
+
+// floatingScrolledPage reports whether the page scrolls in one box that runs
+// under the floating navigation island and player bar; its content keeps their
+// room itself. The other pages keep their fixed headers between the two.
+func (a *app) floatingScrolledPage() bool {
+	switch a.page {
+	case pageHome, pageReviews, pageSettings, pageImport:
+		return true
+	}
+	return false
+}
+
+// navigationIslandHeight is the full height of the navigation island with its
+// padding, as WindowChrome lays it out.
+func navigationIslandHeight(c *ui.Context) float32 {
+	top := float32(20)
+	if bar := c.TitleBar(); bar.Left > 0 {
+		top = max(0, (bar.Height-62)/2)
+	}
+	return top + 62 + space2
+}
+
+// floatingNavClear is the room a page keeps at its top to start below the
+// floating navigation island.
+func floatingNavClear(c *ui.Context) float32 {
+	return navigationIslandHeight(c) + 14
+}
+
+// floatingPlayerClear is the room a page keeps at its foot so its last row can
+// scroll above the floating player bar.
+func floatingPlayerClear() float32 {
+	return playerBarHeight + space3 + space4
 }
 
 var studyPageSwap = ui.ElementTransition{

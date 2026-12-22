@@ -853,7 +853,7 @@ func (a *app) captionArea(c *ui.Context) {
 					}
 					line.LineHeight(1.4)
 				} else if cinema {
-					line.LineHeight(1.35).Balance()
+					line.LineHeight(1.35)
 				} else {
 					line.LineHeight(lineHeight).Balance()
 				}
@@ -881,11 +881,11 @@ func (a *app) captionArea(c *ui.Context) {
 // of folded Watch for a reading lane of the given width.
 func (a *app) cinemaCaptionSizes(text string, lane float32) (english, translated float32) {
 	english, translated = captionSize(text, false), fontTitle
-	english = min(30, max(english, lane/30))
+	english = min(36, max(english, lane/26))
 	if utf8.RuneCountInString(text) > 110 {
-		english = min(english, max(22, lane/36))
+		english = min(english, max(22, lane/32))
 	}
-	translated = min(18, max(fontTitle, lane/50))
+	translated = min(20, max(fontTitle, lane/46))
 	return english, translated
 }
 

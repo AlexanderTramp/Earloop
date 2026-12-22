@@ -116,9 +116,14 @@ func (a *app) vibrantImportPage(c *ui.Context) {
 		}
 		return 0
 	})
+	top, bottom := float32(4), float32(24)
+	if a.floatingChrome() {
+		top += floatingNavClear(c)
+		bottom += floatingPlayerClear()
+	}
 	scroll.Children(func() {
 		_, h := c.Size()
-		ui.Column(c).FillWidth().Gap(24).Padding(4, 0, 24, 0).Children(func() {
+		ui.Column(c).FillWidth().Gap(24).Padding(top, 0, bottom, 0).Children(func() {
 			softCard(ui.Column(c.Key("import-main")).FillWidth().MinHeight(min(446, h*.46)).Gap(22).Padding(36, 44).Radius(26)).Children(func() {
 				ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(16).Children(func() {
 					ui.Column(c).Grow(1).MinWidth(0).Gap(6).Children(func() {

@@ -101,9 +101,14 @@ func (a *app) reviewList(c *ui.Context) {
 		return
 	}
 	if vibrantOn {
+		top, bottom := space1, space5
+		if a.floatingChrome() {
+			top += floatingNavClear(c)
+			bottom += floatingPlayerClear()
+		}
 		ui.Scroll(c.Key("review-hub-scroll")).Grow(1).FillWidth().Children(func() {
 			ui.Row(c).FillWidth().Justify(ui.Center).Children(func() {
-				ui.Column(c.Key("review-hub-page")).FillWidth().MaxWidth(1140).MinWidth(0).Gap(space5).Padding(space1, 0, space5, 0).Children(func() {
+				ui.Column(c.Key("review-hub-page")).FillWidth().MaxWidth(1140).MinWidth(0).Gap(space5).Padding(top, 0, bottom, 0).Children(func() {
 					ui.Row(c).FillWidth().Gap(space3).AlignItems(ui.Center).Children(func() {
 						ui.Text(c, "复习清单").FontSize(fontHeading).Bold().Grow(1)
 						button(c, "review-import", "从过去的听写找错句", "", secondaryButton).Height(36).

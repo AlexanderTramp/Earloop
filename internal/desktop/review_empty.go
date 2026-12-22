@@ -52,9 +52,14 @@ func (a *app) reviewEmptyList(c *ui.Context) {
 	if w, _ := c.Size(); w > 0 {
 		room = w - a.sidebarSpan() - 2*space5
 	}
+	top, bottom := space2, space5
+	if a.floatingChrome() {
+		top += floatingNavClear(c)
+		bottom += floatingPlayerClear()
+	}
 	ui.Scroll(c.Key("review-empty-scroll")).Grow(1).FillWidth().Children(func() {
 		ui.Row(c).FillWidth().Justify(ui.Center).Children(func() {
-			ui.Column(c.Key("review-empty-page")).FillWidth().MaxWidth(952).Padding(space2, 0, space5, 0).Gap(space5).Children(func() {
+			ui.Column(c.Key("review-empty-page")).FillWidth().MaxWidth(952).Padding(top, 0, bottom, 0).Gap(space5).Children(func() {
 				ui.Text(c, "复习清单").FontSize(fontHeading).LetterSpacing(trackingFor(fontHeading, "复习清单")).Bold().SingleLine()
 				ui.Row(c.Key("review-empty-hero")).FillWidth().Gap(space5 + space4).AlignItems(ui.Center).Children(func() {
 					ui.Box(c.Key("review-empty-art")).Size(220, 190).Shrink(0).AccessHidden(true).

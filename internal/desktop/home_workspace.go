@@ -56,10 +56,15 @@ func (a *app) homePage(c *ui.Context) {
 // Top 2-column Arena (White Hero Practice Card + Teal-Blue Review Challenge Card)
 // followed by a five-column colorful 3:4 poster deck.
 func (a *app) vibrantHomePage(c *ui.Context) {
+	top, bottom := space1, space5
+	if a.floatingChrome() {
+		top += floatingNavClear(c)
+		bottom += floatingPlayerClear()
+	}
 	ui.Scroll(c.Key("home-scroll")).Grow(1).FillWidth().Children(func() {
 		ui.Row(c).FillWidth().Justify(ui.Center).Children(func() {
 			ui.Column(c.Key("home-content")).FillWidth().MaxWidth(1440).MinWidth(0).
-				Gap(space4).Padding(4, 0, space5, 0).Children(func() {
+				Gap(space4).Padding(top, 0, bottom, 0).Children(func() {
 				a.vibrantHomeArena(c)
 				if len(a.items) == 0 {
 					a.homeRecommendedSection(c)

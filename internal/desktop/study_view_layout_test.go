@@ -234,7 +234,7 @@ func TestFoldedWatchPictureAndBilingualCaption(t *testing.T) {
 		if !found || !ok || english.W < rows.task.W-2*space2-1 || tr.Y < bottom(english) || bottom(tr) > bottom(rows.task)+1 {
 			t.Fatalf("%v: caption %v and translation %v should fit %v", size, english, tr, rows.task)
 		}
-		if size[0] == 1340 && (english.H < 76 || english.H > 82 || tr.H < 25) {
+		if size[0] == 1340 && (english.H < 82 || english.H > 96 || tr.H < 26) {
 			t.Fatalf("wide captions should scale up and keep two English lines: %v %v", english, tr)
 		}
 		if bottom(tr)+space3 > bottom(rows.task)+0.5 {

@@ -58,12 +58,17 @@ func (a *app) settingsPage(c *ui.Context) {
 		}
 	}
 	if vibrantOn {
-		ui.Row(c).FillWidth().Shrink(0).Justify(ui.Center).Children(func() {
+		top, bottom := float32(0), space5
+		if a.floatingChrome() {
+			top = floatingNavClear(c)
+			bottom += floatingPlayerClear()
+		}
+		ui.Row(c).FillWidth().Shrink(0).Justify(ui.Center).Padding(top, 0, 0, 0).Children(func() {
 			ui.Column(c.Key("settings-header")).Width(920).MaxWidth(920).MinWidth(0).Children(func() { a.settingsNav(c) })
 		})
 		ui.Scroll(c.Key(key)).Grow(1).FillWidth().Children(func() {
 			ui.Row(c).FillWidth().Justify(ui.Center).Children(func() {
-				ui.Column(c).Width(920).MinWidth(0).Gap(space5).Padding(6, 0, space5, 0).Children(body)
+				ui.Column(c).Width(920).MinWidth(0).Gap(space5).Padding(6, 0, bottom, 0).Children(body)
 			})
 		})
 		return

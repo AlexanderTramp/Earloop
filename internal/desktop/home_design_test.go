@@ -136,6 +136,59 @@ func TestHomeCardCountsWholeSentencesLikeTheStudyPage(t *testing.T) {
 	}
 }
 
+// The navigation island and the player bar float over the home page: the
+// page fills the window, its content scrolls underneath both bars, and its
+// end comes to rest above the player bar.
+func TestHomeScrollsUnderFloatingChrome(t *testing.T) {
+	a := studyApp(t)
+	base := a.items[0]
+	for i := 1; i < 5; i++ {
+		it := base
+		it.Episode.ID = fmt.Sprint("home-float-", i)
+		it.Episode.Title = fmt.Sprintf("Floating poster %d", i)
+		it.Session.SegmentID = it.Episode.Segments[0].ID
+		it.Session.Position = 1
+		it.Updated = base.Updated + int64(i)
+		a.items = append(a.items, it)
+	}
+	a.page = pageHome
+	const width, height = 1120, 560
+	tt := newTester(a, width, height)
+	settle(tt)
+	var scroll ui.Rect
+	for _, n := range tt.AccessAll() {
+		if n.Role == ui.RoleScroll && n.Bounds.H > height-2 && n.Bounds.W > 600 {
+			scroll = n.Bounds
+		}
+	}
+	if scroll.H == 0 {
+		t.Fatalf("the home scroll should fill the window under the floating bars: %v", scroll)
+	}
+	playlist, ok := tt.AccessByRole(ui.RoleButton, "播放列表")
+	if !ok {
+		t.Fatal("the floating player bar is missing")
+	}
+	barTop := centerY(playlist.Bounds) - playerBarHeight/2
+	if playlist.Bounds.Y < height-playerBarHeight-space3 {
+		t.Fatalf("the player bar must sit at the window's foot: %v", playlist.Bounds)
+	}
+	// Scroll to the end: the last poster comes to rest above the player bar,
+	// while the content above has moved under the floating navigation island.
+	tt.Scroll(width/2, height/2, 0, 2000)
+	settle(tt)
+	last, ok := tt.Find("Floating poster 1")
+	if !ok || bottom(last) > barTop-space4+1 {
+		t.Fatalf("the last poster must end above the player bar: %v, bar %.0f", last, barTop)
+	}
+	hero, ok := tt.Find("Floating poster 4")
+	if ok && hero.Y > 90 {
+		t.Fatalf("the scrolled content should pass under the navigation island: %v", hero)
+	}
+	if _, ok := tt.AccessByRole(ui.RoleButton, "首页"); !ok {
+		t.Fatal("the navigation island must stay over the scrolled page")
+	}
+}
+
 // dueCards puts n sentences of the open episode into review, due today.
 func dueCards(t *testing.T, a *app, n int) []study.ReviewKey {
 	t.Helper()
