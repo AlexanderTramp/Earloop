@@ -49,21 +49,73 @@ func (a *app) taskEntry(c *ui.Context, rail bool) {
 // taskPanel lists the materials with something in the background, each with
 // its stages: what the stage is, where it stands, and the actions that apply.
 func (a *app) taskPanel(c *ui.Context, groups []taskGroup) {
-	ui.Scroll(c.Key("tasks-scroll")).Width(taskPanelWidth).MaxHeight(420).Children(func() {
-		ui.Column(c.Key("tasks")).FillWidth().Children(func() {
-			for i, g := range groups {
-				if i > 0 {
-					divider(c)
+	ui.Column(c.Key("tasks-panel")).Width(taskPanelWidth).Children(func() {
+		a.taskPanelHeader(c, groups)
+		if len(groups) == 0 {
+			divider(c)
+			ui.Column(c).FillWidth().Padding(space5).Gap(space2).AlignItems(ui.Center).Children(func() {
+				ui.Box(c).Size(42, 42).Radius(14).Background(well).Center().Children(func() {
+					ui.Icon(c, icons["tasks"]).Size(20, 20).TextColor(muted)
+				})
+				ui.Text(c, "没有后台任务。").FontSize(fontBody).TextColor(muted)
+			})
+			return
+		}
+		divider(c)
+		ui.Scroll(c.Key("tasks-scroll")).Width(taskPanelWidth).MaxHeight(360).Children(func() {
+			ui.Column(c.Key("tasks")).FillWidth().Children(func() {
+				for i, g := range groups {
+					if i > 0 {
+						insetDivider(c)
+					}
+					a.taskGroupView(c, g)
 				}
-				a.taskGroupView(c, g)
-			}
+			})
 		})
 	})
 }
 
-// taskGroupView is one material of the task centre.
+// taskPanelHeader is the head of the task centre: its mark, its name and how
+// the stages in it stand.
+func (a *app) taskPanelHeader(c *ui.Context, groups []taskGroup) {
+	failed, active := 0, 0
+	for _, g := range groups {
+		if g.failed() {
+			failed++
+		} else {
+			active++
+		}
+	}
+	ui.Row(c.Key("tasks-head")).FillWidth().Padding(space4, space4, space3, space4).Gap(space3).AlignItems(ui.Center).Children(func() {
+		tile := ui.Box(c).Size(34, 34).Radius(11).Center().Shrink(0)
+		if vibrantOn {
+			tile.LinearGradient(vibrantPrimaryGrad(135))
+		} else {
+			tile.Background(accent)
+		}
+		tile.Children(func() { ui.Icon(c, icons["tasks"]).Size(17, 17).TextColor(onAccent) })
+		ui.Text(c, "后台任务中心").FontSize(fontTitle).Bold().SingleLine().Grow(1).MinWidth(0)
+		switch {
+		case failed > 0:
+			ui.Row(c).Padding(4, 10).Radius(999).Background(badSoft).Children(func() {
+				ui.Text(c, fmt.Sprintf("%d 项失败", failed)).FontSize(fontCaption).Bold().TextColor(bad).SingleLine()
+			})
+		case active > 0:
+			ui.Row(c).Padding(4, 10).Radius(999).Background(accentSoft).Children(func() {
+				ui.Text(c, fmt.Sprintf("%d 项进行中", active)).FontSize(fontCaption).Bold().TextColor(accentFg).SingleLine()
+			})
+		default:
+			ui.Row(c).Padding(4, 10).Radius(999).Background(well).Children(func() {
+				ui.Text(c, "空闲").FontSize(fontCaption).Bold().TextColor(muted).SingleLine()
+			})
+		}
+	})
+}
+
+// taskGroupView is one material of the task centre: its name and the stages
+// that are still going on for it.
 func (a *app) taskGroupView(c *ui.Context, g taskGroup) {
-	ui.Column(c.Key("task-group-" + g.key)).FillWidth().Padding(space3).Gap(space2).Children(func() {
+	ui.Column(c.Key("task-group-"+g.key)).FillWidth().Padding(space3+2, space4).Gap(space3).Children(func() {
 		ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
 			ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
 				ui.Text(c, g.title).FontSize(fontBody).Bold().SingleLine().Tooltip(g.title)
@@ -72,7 +124,7 @@ func (a *app) taskGroupView(c *ui.Context, g taskGroup) {
 				}
 			})
 			if g.enter != nil && !a.studyOpenOn(g.key) {
-				button(c, "task-enter-"+g.key, "进入学习", "", groupedButton).Height(28).Padding(0, space2).OnClick(func() {
+				button(c, "task-enter-"+g.key, "进入学习", "", groupedButton).Height(26).Padding(0, space2).OnClick(func() {
 					a.tasksOpen = false
 					g.enter()
 				})
@@ -88,10 +140,20 @@ func (a *app) taskGroupView(c *ui.Context, g taskGroup) {
 // stands, a thin line of progress when the progress is known, and its actions.
 func (a *app) taskStageView(c *ui.Context, g taskGroup, s taskStage) {
 	key := fmt.Sprintf("task-%s-%d", g.key, s.kind)
+	stateColor, dotColor := muted, line
+	switch s.state {
+	case taskRunning:
+		stateColor, dotColor = accent, accent
+	case taskFailed:
+		stateColor, dotColor = bad, bad
+	case taskPaused:
+		dotColor = muted
+	}
 	ui.Column(c.Key(key)).FillWidth().Gap(space1).Children(func() {
 		ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
+			ui.Box(c).Size(7, 7).Radius(3.5).Background(dotColor).Shrink(0)
 			ui.Text(c, s.kind.label()).FontSize(fontSmall).Bold().SingleLine()
-			caption(c, s.state.label()).SingleLine().Grow(1)
+			ui.Text(c, s.state.label()).FontSize(fontSmall).TextColor(stateColor).SingleLine().Grow(1)
 			a.taskActions(c, key, g.title, s)
 		})
 		if s.detail != "" {

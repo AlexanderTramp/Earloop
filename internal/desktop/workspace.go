@@ -221,7 +221,11 @@ func (a *app) content(c *ui.Context) {
 	case pageDocument:
 		a.documentPage(c)
 	case pageHistory:
-		a.historyPage(c)
+		if vibrantOn {
+			a.vibrantMediaShell(c, func() { a.historyPage(c) })
+		} else {
+			a.historyPage(c)
+		}
 	case pageReviews:
 		a.reviewList(c)
 	case pageSettings:

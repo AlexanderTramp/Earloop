@@ -110,48 +110,10 @@ func (a *app) historyPage(c *ui.Context) {
 		}).Grow(1).FillWidth()
 	}
 	if vibrantOn {
-		width, _ := c.Size()
-		ui.Row(c.Key("history-page")).Grow(1).FillWidth().Gap(20).Children(func() {
-			ui.Column(c).Grow(1).MinWidth(0).FillHeight().Gap(space3).Children(body)
-			ui.Scroll(c.Key("history-tasks")).Width(min(450, width*.34)).FillHeight().Children(func() { a.vibrantTaskCenterCard(c) })
-		})
+		ui.Column(c.Key("history-page")).Grow(1).FillWidth().MinHeight(0).Gap(space3).Children(body)
 		return
 	}
 	listPageColumn(c, "history-page", body)
-}
-
-func (a *app) vibrantTaskCenterCard(c *ui.Context) {
-	groups := a.taskGroups()
-	card := ui.Column(c.Key("vibrant-task-center")).FillWidth().MinHeight(440).Padding(28).Gap(space4).Radius(26)
-	softCard(card).Border(2, accent)
-	card.Children(func() {
-		ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
-			ui.Box(c).Size(34, 34).Radius(10).LinearGradient(vibrantTealBlueGrad(135)).Center().Shrink(0).Children(func() {
-				ui.Icon(c, icons["tasks"]).Size(17, 17).TextColor(ui.Hex("#FFFFFF"))
-			})
-			ui.Text(c, "后台任务中心").FontSize(16).Bold().SingleLine()
-			ui.Box(c).Grow(1)
-			if len(groups) == 0 {
-				bg, fg := ui.Hex("#ECFDF5"), ui.Hex("#047857")
-				if appDark {
-					bg, fg = withAlpha(vibrantMint, .16), vibrantMint
-				}
-				ui.Row(c).Padding(4, 12).Radius(999).Background(bg).Children(func() {
-					ui.Text(c, "系统就绪 · 无排队任务").FontSize(12).Bold().TextColor(fg).SingleLine()
-				})
-			} else {
-				ui.Row(c).Padding(4, 12).Radius(999).LinearGradient(vibrantPrimaryGrad(90)).Children(func() {
-					ui.Text(c, fmt.Sprintf("%d 项进行中", len(groups))).FontSize(12).Bold().TextColor(ui.Hex("#FFFFFF")).SingleLine()
-				})
-			}
-		})
-		for i, g := range groups {
-			if i > 0 {
-				insetDivider(c)
-			}
-			a.taskGroupView(c, g)
-		}
-	})
 }
 
 // historySource names where a played episode came from, without the kind

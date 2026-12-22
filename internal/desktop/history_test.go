@@ -127,3 +127,25 @@ func TestEpisodeResumesAtTheSavedPosition(t *testing.T) {
 		t.Fatalf("resumed at %.3f, want .5", pos)
 	}
 }
+
+// Playback records sit inside the media shell like the local library and the
+// courses, and the background task centre is not part of them: it opens from
+// the tasks entry at the top of the window.
+func TestHistoryKeepsTheMediaRailAndLeavesTasksToTheTaskCentre(t *testing.T) {
+	a, show, item := episodeApp(t)
+	a.jobs = []*importJob{{show: show, item: item, running: true, status: "正在下载音频 3.0 / 9.0 MB", fraction: .3, known: true, cancel: func() {}}}
+	a.page = pageHistory
+	tt := newTester(a, 1340, 900)
+	tt.SetTitleBar(macBar)
+	settle(tt)
+	if !tt.HasText("全部本地素材") || !tt.HasText("播放记录") {
+		t.Fatalf("playback records must keep the media rail: %v", tt.Texts())
+	}
+	if tt.HasText("后台任务中心") {
+		t.Fatalf("the task centre must not sit in playback records: %v", tt.Texts())
+	}
+	studyClick(t, tt, "后台任务，1 项")
+	if !tt.HasText("后台任务中心") || !tt.HasText("正在下载音频 3.0 / 9.0 MB") {
+		t.Fatalf("the task centre opens from its own entry: %v", tt.Texts())
+	}
+}

@@ -64,7 +64,7 @@ func (a *app) vibrantHomePage(c *ui.Context) {
 	ui.Scroll(c.Key("home-scroll")).Grow(1).FillWidth().Children(func() {
 		ui.Row(c).FillWidth().Justify(ui.Center).Children(func() {
 			ui.Column(c.Key("home-content")).FillWidth().MaxWidth(1440).MinWidth(0).
-				Gap(space4).Padding(top, 0, bottom, 0).Children(func() {
+				Gap(space5).Padding(top, 0, bottom, 0).Children(func() {
 				a.vibrantHomeArena(c)
 				if len(a.items) == 0 {
 					a.homeRecommendedSection(c)
@@ -80,7 +80,7 @@ func (a *app) vibrantHomePage(c *ui.Context) {
 }
 
 func homeHeroHeight(height float32) float32 {
-	return max(248, min(330, height*.55-165))
+	return max(230, min(268, height*.5-190))
 }
 
 func (a *app) vibrantHomeArena(c *ui.Context) {
@@ -116,26 +116,18 @@ func (a *app) vibrantHomeArena(c *ui.Context) {
 func (a *app) vibrantPracticeCard(c *ui.Context, s homePractice, preparing bool) {
 	item := a.items[s.index]
 	card := a.homeCardOf(s)
-	bg := surface
-	border := accent
-	shadowCol := withAlpha(ui.Hex("#4C1D95"), .09)
-	if appDark {
-		shadowCol = withAlpha(vibrantRose, .24)
-	}
-	ui.Row(c.Key("home-practice")).FillWidth().Grow(1).Padding(30, 34).Gap(20).AlignItems(ui.Start).Clip().
-		Radius(26).Background(bg).Border(2, border).Shadow(0, 16, 38, 0, shadowCol).Children(func() {
+	row := ui.Row(c.Key("home-practice")).FillWidth().Grow(1).Padding(28, 32).Gap(20).AlignItems(ui.Start).Clip().Radius(26)
+	softCard(row)
+	row.Children(func() {
 		ui.Column(c).Grow(1).MinWidth(0).Gap(space3).Children(func() {
-			// Pill Badges Row
 			ui.Row(c).Gap(space2).AlignItems(ui.Center).Wrap().Children(func() {
 				ui.Row(c).Padding(4, 12).Radius(999).Background(accentSoft).Children(func() {
-					ui.Text(c, "本轮冲刺中 · "+a.workspaceModeLabel(item)).FontSize(12).Bold().TextColor(accentFg).SingleLine()
+					ui.Text(c, a.workspaceModeLabel(item)).FontSize(12).Bold().TextColor(accentFg).SingleLine()
 				})
-				ui.Row(c).Padding(4, 12).Radius(999).Background(vibrantLavender).Children(func() {
-					ui.Text(c, card.progress).FontSize(12).Bold().TextColor(vibrantViolet).SingleLine()
-				})
+				ui.Text(c, card.progress).FontSize(12).TextColor(muted).SingleLine()
 			})
 			width, _ := c.Size()
-			ui.Text(c, item.Episode.Title).FillWidth().FontSize(min(34, max(26, width*.025))).Bold().MaxLines(2).Tooltip(item.Episode.Title)
+			ui.Text(c, item.Episode.Title).FillWidth().FontSize(min(32, max(26, width*.024))).Bold().MaxLines(2).Tooltip(item.Episode.Title)
 			caption(c, card.source).FillWidth().MaxLines(1)
 			ui.Box(c.Key("home-progress")).FillWidth().MaxWidth(440).Children(func() { progressBar(c, card.fraction) })
 			ui.Row(c).Wrap().Gap(space2).Padding(space1, 0, 0, 0).Children(func() {
@@ -149,72 +141,68 @@ func (a *app) vibrantPracticeCard(c *ui.Context, s homePractice, preparing bool)
 				caption(c, "新素材仍在准备，可以先练习这份。")
 			}
 		})
-		ui.Box(c.Key("home-practice-cover")).Size(184, 184).Shrink(0).Radius(20).Label("练习素材封面").Children(func() {
+		ui.Box(c.Key("home-practice-cover")).Size(168, 168).Shrink(0).Radius(20).Label("练习素材封面").Children(func() {
 			if addr := a.episodeThumb(item.Episode); addr != "" {
-				if bmp := a.thumbImageAt(addr, 368); bmp != nil {
+				if bmp := a.thumbImageAt(addr, 336); bmp != nil {
 					ui.Box(c).Fill().Radius(20).Clip().Children(func() { ui.Image(c, bmp).Fill().Fit(ui.Cover) })
 					return
 				}
 			}
-			ui.Image(c, heroPlanet).Absolute().Left(-6).Top(3).Size(320, 320).IgnoreInput(true)
-			ui.Image(c, heroOrbit).Absolute().Left(-35).Top(166).Size(390, 98).Rotate(16).IgnoreInput(true)
+			ui.Image(c, heroPlanet).Absolute().Left(-6).Top(3).Size(300, 300).IgnoreInput(true)
+			ui.Image(c, heroOrbit).Absolute().Left(-35).Top(150).Size(360, 92).Rotate(16).IgnoreInput(true)
 		})
 	})
 }
 
 func (a *app) vibrantReviewChallengeCard(c *ui.Context, h homeReview, compact bool) {
-	card := ui.Column(c.Key("home-reviews")).FillWidth().Grow(1).Padding(26).Gap(space3).Justify(ui.SpaceBetween).
-		Radius(26).LinearGradient(vibrantTealBlueGrad(140)).TextColor(ui.Hex("#FFFFFF")).
-		Shadow(0, 16, 36, 0, withAlpha(vibrantBlue, .26))
+	card := ui.Column(c.Key("home-reviews")).FillWidth().Grow(1).Padding(24).Gap(space3).Radius(26)
+	softCard(card)
 	if compact {
 		card.Grow(0)
 	}
 	card.Children(func() {
-		ui.Column(c).FillWidth().Gap(8).Children(func() {
-			ui.Text(c, "今日复习").FontSize(13).Bold().TextColor(ui.Hex("#FEF08A"))
+		ui.Column(c).FillWidth().Gap(6).Children(func() {
+			ui.Text(c, "今日复习").FontSize(13).Bold().TextColor(muted)
 			if total := h.sentences + h.words; total > 0 {
 				ui.Text(c, stringNum(total)+" 项待复习").FontSize(28).Bold()
-				if len(h.wordIDs) > 0 {
-					ui.Row(c).FillWidth().Gap(8).Children(func() {
-						for _, id := range h.wordIDs[:min(3, len(h.wordIDs))] {
-							word := a.words().Words[id].Word
-							if word == "" {
-								continue
-							}
-							ui.Box(c).MinWidth(0).Padding(5, 9).Radius(999).Background(withAlpha(ui.Hex("#FFFFFF"), .22)).Children(func() { ui.Text(c, word).FontSize(12).Bold().SingleLine() })
-						}
-					})
+			} else {
+				say := "今天没有到期的复习。"
+				if h.workedWords || h.workedSentences {
+					say = "今天的复习已完成。"
 				}
+				ui.Text(c, say).FontSize(16).Bold()
 			}
 		})
-		row := func(key, count, action string, open func()) {
-			btn := ui.ButtonBase(c.Key(key)).Label(action).FillWidth().Height(44).Padding(0, 12).Radius(999).Background(ui.Hex("#FFFFFF")).TextColor(ui.Hex("#047857")).Shadow(0, 4, 0, 0, ui.Hex("#99F6E4"))
-			pressFeedback(btn, btn.Pressed())
-			btn.Children(func() {
-				ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(4).Children(func() {
-					if count != "" {
-						ui.Text(c, count).FontSize(12).SingleLine()
-					}
-					ui.Box(c).Grow(1)
-					ui.Text(c, action).FontSize(13).Bold().SingleLine()
-					icon(c, "chevron", 14)
-				})
-			}).OnClick(open)
-		}
-		if h.sentences > 0 {
-			row("home-review-sentences", reviewDueText(h.sentences, "句", h.workedSentences), reviewAction("句", len(h.keys), h.sentences, h.resumeSentences), func() { a.startReview(h.keys, true, false) })
-		}
-		if h.words > 0 {
-			row("home-review-words", reviewDueText(h.words, "个生词", h.workedWords), reviewAction("个生词", len(h.wordIDs), h.words, h.resumeWords), func() { a.startWordReview(h.wordIDs) })
-		}
-		if h.sentences+h.words == 0 {
-			say := "今天没有到期的复习。"
-			if h.workedWords || h.workedSentences {
-				say = "今天的复习已完成。"
+		ui.Box(c).Grow(1).MinHeight(space2)
+		rows := ui.Column(c).FillWidth().Gap(space2)
+		rows.Children(func() {
+			row := func(key, count, action string, open func()) {
+				btn := ui.ButtonBase(c.Key(key)).Label(action).FillWidth().Height(40).Padding(0, 14).Radius(14).Background(well).TextColor(ink).Transition(colorTransition)
+				if btn.Hovered() {
+					btn.Background(pressed)
+				}
+				pressFeedback(btn, btn.Pressed())
+				btn.Children(func() {
+					ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(4).Children(func() {
+						if count != "" {
+							ui.Text(c, count).FontSize(12).TextColor(muted).SingleLine()
+						}
+						ui.Box(c).Grow(1)
+						ui.Text(c, action).FontSize(13).Bold().TextColor(accent).SingleLine()
+						icon(c, "chevron", 14)
+					})
+				}).OnClick(open)
 			}
-			ui.Text(c, say).FontSize(16).Bold()
-			row("home-review-cta", "", "去复习清单", func() { a.page = pageReviews })
-		}
+			if h.sentences > 0 {
+				row("home-review-sentences", reviewDueText(h.sentences, "句", h.workedSentences), reviewAction("句", len(h.keys), h.sentences, h.resumeSentences), func() { a.startReview(h.keys, true, false) })
+			}
+			if h.words > 0 {
+				row("home-review-words", reviewDueText(h.words, "个生词", h.workedWords), reviewAction("个生词", len(h.wordIDs), h.words, h.resumeWords), func() { a.startWordReview(h.wordIDs) })
+			}
+			if h.sentences+h.words == 0 {
+				row("home-review-cta", "", "去复习清单", func() { a.page = pageReviews })
+			}
+		})
 	})
 }
 
@@ -235,13 +223,6 @@ func (a *app) vibrantPosterDeck(c *ui.Context) {
 	if len(recent) == 0 {
 		return
 	}
-	palettes := []ui.LinearGradient{
-		{Angle: 155, Stops: []ui.GradientStop{{Color: ui.Hex("#FF5C93"), At: 0}, {Color: ui.Hex("#7C3AED"), At: 1}}},
-		{Angle: 155, Stops: []ui.GradientStop{{Color: ui.Hex("#38BDF8"), At: 0}, {Color: ui.Hex("#2563EB"), At: 1}}},
-		{Angle: 155, Stops: []ui.GradientStop{{Color: ui.Hex("#10B981"), At: 0}, {Color: ui.Hex("#047857"), At: 1}}},
-		{Angle: 155, Stops: []ui.GradientStop{{Color: ui.Hex("#FF9F43"), At: 0}, {Color: ui.Hex("#EA580C"), At: 1}}},
-		{Angle: 155, Stops: []ui.GradientStop{{Color: ui.Hex("#A855F7"), At: 0}, {Color: ui.Hex("#4F46E5"), At: 1}}},
-	}
 	ui.Column(c.Key("vibrant-posters")).FillWidth().Gap(space3).Children(func() {
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
 			ui.Text(c, "最近学习").FontSize(18).Bold()
@@ -252,7 +233,7 @@ func (a *app) vibrantPosterDeck(c *ui.Context) {
 		_, height := c.Size()
 		posterHeight := min(344, max(210, height-homeHeroHeight(height)-playerBarHeight-222))
 		ui.Grid(c).Columns(5).FillWidth().Gap(16).Children(func() {
-			for slot, idx := range recent {
+			for _, idx := range recent {
 				item := a.items[idx]
 				done, total := progressOf(item)
 				frac := float32(0)
@@ -260,54 +241,39 @@ func (a *app) vibrantPosterDeck(c *ui.Context) {
 					frac = float32(done) / float32(total)
 				}
 				pctText := stringNum(percent(done, total)) + "%"
-				grad := palettes[slot%len(palettes)]
 				epIdx := idx
 				card := ui.ButtonBase(c.Key("poster-"+item.Episode.ID)).Label("打开 "+item.Episode.Title).Tooltip(item.Episode.Title).
 					Grow(1).Basis(0).MinWidth(0).Height(posterHeight).Radius(22).Clip().
-					Background(surface).Border(1, vibrantBorder()).
-					Shadow(0, 14, 28, 0, withAlpha(ui.Hex("#171429"), .14))
+					Background(surface).Border(1, vibrantBorder()).Shadow(0, 10, 22, 0, withAlpha(ui.Hex("#171429"), .10))
 				if card.Hovered() {
-					card.Border(2, accent).Shadow(0, 18, 34, 0, withAlpha(accent, .22))
+					card.Border(2, accent).Shadow(0, 14, 26, 0, withAlpha(accent, .18))
 				}
 				pressFeedback(card, card.Pressed())
 				if card.Children(func() {
-					ui.Column(c).Fill().LinearGradient(grad).Children(func() {
-						ui.Box(c).FillWidth().Height(posterHeight - 128).Shrink(0).Clip().Children(func() {
+					ui.Column(c).Fill().Children(func() {
+						ui.Box(c).FillWidth().Height(posterHeight - 92).Shrink(0).Clip().Background(well).Children(func() {
 							if addr := a.episodeThumb(item.Episode); addr != "" {
 								if bmp := a.thumbImageAt(addr, 640); bmp != nil {
 									ui.Image(c, bmp).Fill().Fit(ui.Cover)
+								} else {
+									ui.Box(c).Fill().Center().Children(func() { icon(c, "headphones", 26) })
 								}
+							} else {
+								ui.Box(c).Fill().Center().Children(func() { icon(c, "headphones", 26) })
 							}
-							ui.Box(c).Absolute().Left(0).Right(0).Top(0).Height(52).LinearGradient(ui.LinearGradient{
-								Angle: 180,
-								Stops: []ui.GradientStop{
-									{Color: withAlpha(ui.Hex("#0B071C"), .52), At: 0},
-									{Color: withAlpha(ui.Hex("#0B071C"), 0), At: 1},
-								},
-							})
-							ui.Row(c).Absolute().Left(12).Right(12).Top(12).AlignItems(ui.Center).Children(func() {
-								ui.Row(c).Padding(4, 10).Radius(999).Background(withAlpha(ui.Hex("#0B071C"), .56)).Children(func() {
-									ui.Text(c, modeName(item.Session.Mode)).FontSize(11).Bold().TextColor(ui.Hex("#FFFFFF")).SingleLine()
-								})
-								ui.Box(c).Grow(1)
+							ui.Row(c).Absolute().Left(10).Right(10).Top(10).Children(func() {
 								ui.Row(c).Padding(4, 9).Radius(999).Background(withAlpha(ui.Hex("#0B071C"), .56)).Children(func() {
-									ui.Text(c, pctText).FontSize(11).Bold().TextColor(ui.Hex("#FEF08A")).SingleLine()
+									ui.Text(c, modeName(item.Session.Mode)+" · "+pctText).FontSize(11).Bold().TextColor(ui.Hex("#FFFFFF")).SingleLine()
 								})
 							})
 						})
-						ui.Column(c).FillWidth().Grow(1).Padding(14, 16).Justify(ui.SpaceBetween).Children(func() {
-							ui.Text(c, item.Episode.Title).FillWidth().FontSize(14).Bold().LineHeight(1.35).TextColor(ui.Hex("#FFFFFF")).MaxLines(2).TextAlign(ui.Start).Tooltip(item.Episode.Title)
-							ui.Column(c).FillWidth().Gap(9).Children(func() {
-								ui.Row(c).FillWidth().Height(10).Radius(999).Background(withAlpha(ui.Hex("#FFFFFF"), .28)).Clip().Children(func() {
-									if frac > 0 {
-										ui.Box(c).Grow(frac).FillHeight().Radius(999).Background(ui.Hex("#FEF08A"))
-									}
-									ui.Box(c).Grow(max(1-frac, .001))
-								})
-								ui.Row(c).FillWidth().Height(32).Radius(999).Background(withAlpha(ui.Hex("#FFFFFF"), .24)).Justify(ui.Center).AlignItems(ui.Center).Gap(6).Children(func() {
-									ui.Icon(c, icons["play"]).Size(12, 12).TextColor(ui.Hex("#FFFFFF"))
-									ui.Text(c, "立即开练").FontSize(12).Bold().TextColor(ui.Hex("#FFFFFF")).SingleLine()
-								})
+						ui.Column(c).FillWidth().Grow(1).Padding(12, 14, 12, 14).Justify(ui.SpaceBetween).Gap(8).Children(func() {
+							ui.Text(c, item.Episode.Title).FillWidth().FontSize(14).Bold().LineHeight(1.35).TextColor(ink).MaxLines(2).TextAlign(ui.Start).Tooltip(item.Episode.Title)
+							ui.Row(c).FillWidth().Height(6).Radius(999).Background(withAlpha(ink, .08)).Clip().Children(func() {
+								if frac > 0 {
+									ui.Box(c).Grow(frac).FillHeight().Radius(999).Background(accent)
+								}
+								ui.Box(c).Grow(max(1-frac, .001))
 							})
 						})
 					})
