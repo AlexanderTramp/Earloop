@@ -264,11 +264,28 @@ func (a *app) difficultyButton(c *ui.Context, ep study.Episode) {
 	if !ok {
 		return
 	}
+	a.difficultyVerdictButton(c, ep, v)
+}
+
+func (a *app) difficultyVerdictButton(c *ui.Context, ep study.Episode, v difficultyVerdict) {
+	a.difficultyMenuButton(c, ep, v, groupedButton)
+}
+
+// difficultyMenuButton is the difficulty menu in the look of style: a
+// grouped button in the classic options row, a vibrant pill in the quick
+// controls row.
+func (a *app) difficultyMenuButton(c *ui.Context, ep study.Episode, v difficultyVerdict, style buttonStyle) {
 	tip := v.text()
 	if v.reason != "" {
 		tip += "。估计依据：" + v.reason
 	}
-	a.withShortcut(buttonFull(c, "difficulty", v.level.Label(), iconName(v.level), groupedButton, false, "chevron-down").Height(28).Padding(0, space2).Label(v.text()).Tooltip(tip), scDifficulty, "").PopoverMenuButton(a.difficultyMenu(ep, v), ui.PopoverMenuButtonOptions{Open: a.menuOpen("difficulty")})
+	b := buttonFull(c, "difficulty", v.level.Label(), iconName(v.level), style, false, "chevron-down").Label(v.text()).Tooltip(tip)
+	if style == groupedButton {
+		b.Height(28).Padding(0, space2)
+	} else {
+		b.Height(32)
+	}
+	a.withShortcut(b, scDifficulty, "").PopoverMenuButton(a.difficultyMenu(ep, v), ui.PopoverMenuButtonOptions{Open: a.menuOpen("difficulty")})
 }
 
 // showSuggestionFrom is how many episodes of one show the learner has to

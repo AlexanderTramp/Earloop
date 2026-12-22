@@ -19,6 +19,7 @@ type mediaEnvelope struct {
 	modified, size  int64
 	start, duration float64
 	peaks           []float32
+	decoded         bool
 	cancel          context.CancelFunc
 }
 
@@ -56,7 +57,10 @@ func (a *app) mediaPeaks(ep study.Episode, start, duration float64, n int) []flo
 	old := a.envelope
 	if old != nil {
 		if old.path == ep.MediaPath && old.modified == ep.MediaModified && old.size == ep.MediaSize && old.start == start && math.Abs(old.duration-duration) < .05 && len(old.peaks) == n {
-			return old.peaks
+			if old.decoded {
+				return old.peaks
+			}
+			return nil
 		}
 		old.cancel()
 	}
@@ -64,11 +68,13 @@ func (a *app) mediaPeaks(ep study.Episode, start, duration float64, n int) []flo
 	next := &mediaEnvelope{path: ep.MediaPath, modified: ep.MediaModified, size: ep.MediaSize, start: start, duration: duration, peaks: make([]float32, n), cancel: cancel}
 	a.envelope = next
 	peaks := make([]float32, n)
+	decoded := false
 	manager := a.toolbox()
 	a.background(func() {
 		defer cancel()
 		if native := decodeAudioPeaks(ctx, ep.MediaPath, start, start+duration, n); len(native) > 0 {
 			copy(peaks, native)
+			decoded = true
 			return
 		}
 		if ctx.Err() != nil {
@@ -82,13 +88,12 @@ func (a *app) mediaPeaks(ep study.Episode, start, duration float64, n int) []flo
 		cmd := subprocess.CommandContext(ctx, ffmpeg, "-nostdin", "-v", "error", "-protocol_whitelist", "file,pipe", "-ss", value(start), "-i", ep.MediaPath, "-t", value(duration), "-vn", "-ac", "1", "-ar", "8000", "-f", "u8", "pipe:1")
 		writer := &peakWriter{peaks: peaks, total: int64(duration * envelopeRate)}
 		cmd.Stdout = writer
-		if cmd.Run() != nil {
-			clear(peaks)
-		}
+		decoded = cmd.Run() == nil && writer.count > 0
 	}, func() {
 		if a.envelope == next {
 			next.peaks = peaks
+			next.decoded = decoded
 		}
 	})
-	return next.peaks
+	return nil
 }

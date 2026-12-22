@@ -201,7 +201,10 @@ func buttonFull(c *ui.Context, key, label, name string, style buttonStyle, spinn
 		}
 		ui.Text(c, label).SingleLine()
 		if trailing != "" {
-			ui.Icon(c, icons[trailing]).Size(13, 13).TextColor(muted)
+			chevron := ui.Icon(c, icons[trailing]).Size(13, 13)
+			if !(vibrantOn && style == secondaryButton) {
+				chevron.TextColor(muted)
+			}
 		}
 	})
 	return b

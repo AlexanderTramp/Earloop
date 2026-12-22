@@ -123,6 +123,26 @@ func (a *app) rangeButton(c *ui.Context) {
 	}
 }
 
+// rangePill is rangeButton as a vibrant pill of the quick controls row: a
+// lavender secondary pill, a deeper lavender while picking and the accent
+// while the range loops.
+func (a *app) rangePill(c *ui.Context) {
+	label := a.rangeLabel()
+	b := ui.ButtonBase(c.Key("range")).Label(label).Height(32).Padding(0, space3).Radius(999).FontSize(fontSmall).TextColor(ink).Transition(colorTransition)
+	switch a.rng.state {
+	case rangeOn:
+		applyVibrantPrimary(b, b.Hovered(), b.Pressed())
+	case rangeOff:
+		applyVibrantSecondary(b, b.Hovered(), b.Pressed())
+	default:
+		applyVibrantSecondary(b, b.Hovered(), b.Pressed())
+		b.Border(1.5, accent).TextColor(accent)
+	}
+	if a.withShortcut(b, scRange, label).Children(func() { ui.Text(c, label).SingleLine() }).Clicked() {
+		a.toggleRange()
+	}
+}
+
 // pickHint is the line above the sentence list while a range is picked.
 func pickHint(c *ui.Context) {
 	ui.Box(c).FillWidth().Padding(space2, space3).Background(well).Radius(radiusControl).Border(1, ink).Children(func() {

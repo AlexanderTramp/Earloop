@@ -15,10 +15,9 @@ import (
 // With the list folded the upper row is the player. All three modes
 // share the full lane below the toolbar for reading and answering.
 const (
-	audioDiscExpose  float32 = 0.27
-	audioCoverGap    float32 = space5 * 2
-	audioWaveHeight  float32 = 52
-	audioWaveBuckets         = 120
+	audioDiscExpose float32 = 0.27
+	audioCoverGap   float32 = space5 * 2
+	audioWaveHeight float32 = 52
 )
 
 func (a *app) audioFoldedPlayback() bool {
@@ -139,13 +138,14 @@ func paintVinylCrescent(p *ui.Painter, center ui.Point, d, angle float32) {
 }
 
 // audioWave draws the waveform of the current sentence with the played part
-// in the accent. The peaks come from the episode's audio, decoded once off the
-// UI thread for this sentence.
+// in the accent. The bars are the design's motif, not the sound: this is a
+// progress display.
 func (a *app) audioWave(c *ui.Context, key string) ui.Element {
-	peaks := a.sentencePeaks()
 	progress := a.sentenceProgress()
 	return ui.Box(c.Key(key)).FillWidth().Height(audioWaveHeight).Label("本句波形").IgnoreInput(true).
-		Draw(func(p *ui.Painter, r ui.Rect) { paintWaveform(p, r, peaks, progress) })
+		Draw(func(p *ui.Painter, r ui.Rect) {
+			paintWaveform(p, r, progress)
+		})
 }
 
 // sentenceProgress is how far playback is through the current sentence, from
@@ -163,50 +163,42 @@ func (a *app) sentenceProgress() float32 {
 	return min(max(f, 0), 1)
 }
 
-func paintWaveform(p *ui.Painter, r ui.Rect, peaks []float32, progress float32) {
-	if len(peaks) == 0 || r.W <= 0 || r.H <= 0 {
-		return
-	}
-	const pitch, barWidth float32 = 5, 2.4
-	bars := int(r.W / pitch)
-	if bars < 1 {
-		bars = 1
-	}
-	for i := range bars {
-		from := min(int(float32(i)*float32(len(peaks))/float32(bars)), len(peaks)-1)
-		to := min(int(float32(i+1)*float32(len(peaks))/float32(bars)), len(peaks))
-		if to <= from {
-			to = from + 1
-		}
-		var amp float32
-		for _, v := range peaks[from:to] {
-			if v > amp {
-				amp = v
-			}
-		}
-		h := max(float32(2), min(amp, 1)*r.H)
-		x := r.X + float32(i)*pitch + (pitch-barWidth)/2
-		if x+barWidth > r.X+r.W {
-			break
-		}
-		tone := withAlpha(muted, .38)
-		if progress > 0 && (float32(i)+.5)/float32(bars) <= progress {
-			tone = accent
-			if vibrantOn && vibrantDefaultTheme {
-				tone = mix(vibrantCoral, vibrantViolet, float64(i)/float64(bars))
-			}
-		}
-		p.Fill(ui.Rect{X: x, Y: r.Y + (r.H-h)/2, W: barWidth, H: h}, tone, barWidth/2)
-	}
+// transportWaveHeights is the design's waveform motif: the fixed bar heights
+// the transport and sentence wave draw, repeated across the width. The bars
+// only show progress and never follow the sound.
+var transportWaveHeights = [...]float32{
+	14, 26, 38, 22, 42, 30, 18, 36, 44, 28, 16, 32, 40, 24, 34, 20, 38,
+	26, 14, 28, 36, 22, 18, 30, 24, 16, 22, 14, 26, 18, 12, 20, 14, 18,
 }
 
-func (a *app) sentencePeaks() []float32 {
-	item := a.item()
-	if item == nil {
-		return nil
+func paintWaveform(p *ui.Painter, r ui.Rect, progress float32) {
+	const width, gap float32 = 7, 5
+	if r.W < width || r.H <= 0 {
+		return
 	}
-	s := a.segment()
-	return a.mediaPeaks(item.Episode, s.Start, s.End-s.Start, audioWaveBuckets)
+	bars := int((r.W + gap) / (width + gap))
+	left := r.X + (r.W-(float32(bars)*(width+gap)-gap))/2
+	unplayed := withAlpha(muted, .38)
+	played := vibrantPrimaryGrad(90)
+	if vibrantDefaultTheme {
+		played = ui.LinearGradient{Angle: 90, Stops: []ui.GradientStop{{Color: ui.Hex("#FF3B7F")}, {At: 1, Color: vibrantCoral}}}
+		if !appDark {
+			unplayed = ui.Hex("#E5E0F5")
+		}
+	}
+	for i := range bars {
+		h := min(transportWaveHeights[i%len(transportWaveHeights)], r.H)
+		bar := ui.Rect{X: left + float32(i)*(width+gap), Y: r.Y + (r.H-h)/2, W: width, H: h}
+		if (float32(i)+.5)/float32(bars) <= progress {
+			if vibrantOn {
+				p.FillGradient(bar, played, width/2)
+			} else {
+				p.Fill(bar, accent, width/2)
+			}
+		} else {
+			p.Fill(bar, unplayed, width/2)
+		}
+	}
 }
 
 // decodeSentencePeaks reads the frames of [start, end) from the audio file and

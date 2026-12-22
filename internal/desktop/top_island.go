@@ -73,9 +73,7 @@ func (a *app) topNavIsland(c *ui.Context) {
 				if tb.Children(func() {
 					ui.Text(c, tab.label).FontSize(13).Bold().SingleLine()
 					if tab.badge > 0 {
-						ui.Row(c).Padding(2, 6).Radius(999).Background(ui.Hex("#00D69F")).Children(func() {
-							ui.Text(c, fmt.Sprintf("%d", tab.badge)).FontSize(11).Bold().TextColor(ui.Hex("#052E20")).SingleLine()
-						})
+						reviewCountBadge(c, tab.badge, tab.active)
 					}
 				}).Clicked() {
 					tab.open()
@@ -259,5 +257,19 @@ func (a *app) floatingImportPill(c *ui.Context) {
 	}
 	ui.Box(c.Key("floating-import-wrap")).Absolute().Left(space5).Bottom(space5).Children(func() {
 		a.vibrantImportPill(c, "floating-import-progress")
+	})
+}
+
+func reviewCountBadge(c *ui.Context, count int, active bool) {
+	bg, fg := ui.Hex("#00D69F"), ui.Hex("#052E20")
+	if active {
+		bg, fg = ui.Hex("#FFFFFF"), vibrantRoseLip
+	}
+	badge := ui.Box(c.Key("review-count")).Height(20).MinWidth(20).Radius(10).Background(bg).Center().Shrink(0)
+	if count > 9 {
+		badge.Padding(0, 6)
+	}
+	badge.Children(func() {
+		ui.Text(c, fmt.Sprint(count)).FontSize(12).Bold().TextColor(fg).SingleLine()
 	})
 }

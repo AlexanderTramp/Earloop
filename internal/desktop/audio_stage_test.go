@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"fmt"
+	"image"
 	"math"
 	"os"
 	"path/filepath"
@@ -265,32 +266,32 @@ func TestAudioWaveformDecodesRealPeaks(t *testing.T) {
 		t.Fatalf("the louder half must make taller peaks: quiet %.2f, loud %.2f (%v)", quiet, loud, peaks)
 	}
 
-	// Progress moves the accent across the real waveform.
-	render := func(progress float32) int {
+	// Progress moves the accent across the waveform.
+	render := func(progress float32) *image.RGBA {
 		tt := ui.NewTester(func(c *ui.Context) {
 			ui.Box(c).Size(240, audioWaveHeight).Draw(func(p *ui.Painter, r ui.Rect) {
-				paintWaveform(p, r, peaks, progress)
+				paintWaveform(p, r, progress)
 			})
 		}, 240, int(audioWaveHeight))
 		tt.Frame()
-		img := tt.Image()
-		n := 0
+		return tt.Image()
+	}
+	start, middle, end := render(0), render(.5), render(1)
+	for x := range 240 {
 		for y := range int(audioWaveHeight) {
-			for x := range 240 {
-				expected := accent
-				if vibrantOn && vibrantDefaultTheme {
-					expected = mix(vibrantCoral, vibrantViolet, float64(x)/240)
-				}
-				if near(img.At(x, y), expected, 10) {
-					n++
-				}
+			want := start
+			if x < 120 {
+				want = end
+			}
+			if middle.RGBAAt(x, y) != want.RGBAAt(x, y) {
+				t.Fatalf("incorrect half-played waveform at %d,%d", x, y)
 			}
 		}
-		return n
 	}
-	start, middle := render(0), render(.5)
-	if middle <= start || middle >= render(1) {
-		t.Fatalf("accent pixels should grow with progress within the sentence: 0=%d .5=%d 1=%d", start, middle, render(1))
+	for _, x := range []int{6, 234} {
+		if start.RGBAAt(x, 26) == end.RGBAAt(x, 26) {
+			t.Fatalf("bar at x=%d did not change with playback", x)
+		}
 	}
 }
 
@@ -370,5 +371,42 @@ func TestFoldedAudioLongSentenceUsesWholeLane(t *testing.T) {
 			t.Fatalf("%v: long captions outside reading area: %v %v bar %v cover %v", size, en, zh, bar, cover)
 		}
 		saveScreenshot(t, tt, "audio-watch-long", size)
+	}
+}
+
+func TestStageSeekWaveform(t *testing.T) {
+	oldOn, oldTheme, oldDark := vibrantOn, vibrantDefaultTheme, appDark
+	defer func() { vibrantOn, vibrantDefaultTheme, appDark = oldOn, oldTheme, oldDark }()
+	vibrantOn, vibrantDefaultTheme, appDark = true, true, false
+	pos := 19.0
+	tt := ui.NewTester(func(c *ui.Context) {
+		ui.Box(c).Fill().Background(ui.Hex("#FFFFFF")).Children(func() {
+			stageSeek(c, &pos, 34).FillWidth()
+		})
+	}, 403, 48)
+	tt.Frame()
+	img := tt.Image()
+	white := ui.Hex("#FFFFFF")
+	for i, h := range []int{14, 26, 38, 22, 42, 30, 18, 36, 44, 28, 16, 32, 40, 24, 34, 20, 38, 26, 14, 28, 36, 22, 18, 30, 24, 16, 22, 14, 26, 18, 12, 20, 14, 18} {
+		x := i * 12
+		for y := range 48 {
+			inside := y >= 24-h/2 && y < 24+h/2
+			if near(img.At(x+3, y), white, 5) == inside {
+				t.Fatalf("bar %d height %d at y=%d: %v", i, h, y, img.At(x+3, y))
+			}
+		}
+		for dx := 0; dx < 12 && x+dx < 403; dx++ {
+			pixel := img.At(x+dx, 24)
+			want := white
+			if dx < 7 {
+				want = ui.Hex("#E5E0F5")
+				if i < 19 {
+					want = mix(ui.Hex("#FF3B7F"), ui.Hex("#FF8E42"), (float64(dx)+.5)/7)
+				}
+			}
+			if !near(pixel, want, 8) {
+				t.Fatalf("bar %d pixel %d: got %v want %v", i, dx, pixel, want)
+			}
+		}
 	}
 }

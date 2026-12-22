@@ -237,6 +237,7 @@ type app struct {
 	vinyl                  vinylSpin
 	studyTask              ui.Handle // the scrolling area of the study page task
 	studyTaskUsed          float32   // its height the task was last centred in
+	watchReserve           float32   // the room the folded Watch page keeps for its caption
 	sidePanel              sidePanelState
 	wave                   appearanceWave
 	subscriptionsCollapsed bool

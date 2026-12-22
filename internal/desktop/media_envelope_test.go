@@ -26,7 +26,13 @@ func TestEnvelopeFollowsMediaAndCancelsSupersededDecode(t *testing.T) {
 	defer cancel()
 	a.envelope = &mediaEnvelope{path: ep.MediaPath, modified: ep.MediaModified, size: ep.MediaSize, peaks: make([]float32, 8), start: 0, duration: 1, cancel: cancel}
 	old := a.envelope
-	a.mediaPeaks(ep, 0, 1, 8)
+	if got := a.mediaPeaks(ep, 0, 1, 8); got != nil {
+		t.Fatal("pending decode must not report silence")
+	}
+	old.decoded = true
+	if got := a.mediaPeaks(ep, 0, 1, 8); len(got) != 8 {
+		t.Fatal("decoded silence must retain its peaks")
+	}
 	if a.envelope != old || ctx.Err() != nil {
 		t.Fatal("repeat frame replaced the cached clip")
 	}

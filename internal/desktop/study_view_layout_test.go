@@ -193,10 +193,142 @@ func TestStudyControlsFollowThePictureWidthWhileTheListIsFolded(t *testing.T) {
 		if !playOK || !lastOK {
 			t.Fatalf("%v: missing controls: %v %v", size, playOK, lastOK)
 		}
-		limit := max(stageMaxHeight(float32(size[1]))*sceneRatio, studyControlsMinWidth)
+		limit := max(a.pictureHeightLimit(float32(size[1]))*sceneRatio, studyControlsMinWidth)
 		if width := last.Bounds.X + last.Bounds.W - play.Bounds.X; width > limit+2 {
 			t.Fatalf("%v: the controls are %.0f wide, the picture allows %.0f", size, width, limit)
 		}
 		saveScreenshot(t, tt, "study-folded", size)
+	}
+}
+
+func TestFoldedWatchPictureAndBilingualCaption(t *testing.T) {
+	for _, size := range laneSizes {
+		a := designApp(t, study.Watch)
+		a.hideSidebar = true
+		s := &a.item().Episode.Segments[a.index()]
+		s.Text = "And I can remember doing things like looking out the window on Christmas Eve and trying to see Santa, Father Christmas, arriving."
+		s.Translation = "我记得在圣诞夜时常常透过窗户看着外面，试图看到圣诞老人的到来。"
+		tt := newTester(a, size[0], size[1])
+		tt.SetTitleBar(macBar)
+		settle(tt)
+		picture, ok := tt.Find("点击播放")
+		if !ok || picture.H < float32(size[1])-440 || math.Abs(float64(picture.W-picture.H*stageRatio)) > 1 || math.Abs(float64(2*picture.X+picture.W)-float64(size[0])) > 1 {
+			t.Fatalf("%v: expected a large centred 16:9 picture, got %v", size, picture)
+		}
+		rows := readLane(t, tt, size)
+		checkLane(t, "folded watch", size, rows)
+		tr, ok := tt.Find(s.Translation)
+		if !ok || tr.H == 0 || bottom(tr) > bottom(rows.task)+1 || tr.Y < rows.task.Y || bottom(picture) > rows.seek.Y {
+			t.Fatalf("%v: picture %v, controls %v, translation %v in %v", size, picture, rows.seek, tr, rows.task)
+		}
+		// The caption and the task's padding fit the task area whole: no scroll bar.
+		if bottom(tr)+space3 > bottom(rows.task)+0.5 {
+			t.Fatalf("%v: caption overflows its area: translation %v in %v", size, tr, rows.task)
+		}
+		s.Text = "I was really lucky because when I was a kid, I lived in Canada and there was always a white Christmas."
+		s.Translation = "我真是太幸运了，因为小时候我住在加拿大，那里总是有着白色的圣诞节。"
+		settle(tt)
+		rows = readLane(t, tt, size)
+		english, found := tt.Find(s.Text)
+		tr, ok = tt.Find(s.Translation)
+		if !found || !ok || english.W < rows.task.W-2*space2-1 || tr.Y < bottom(english) || bottom(tr) > bottom(rows.task)+1 {
+			t.Fatalf("%v: caption %v and translation %v should fit %v", size, english, tr, rows.task)
+		}
+		if size[0] == 1340 && (english.H < 76 || english.H > 82 || tr.H < 25) {
+			t.Fatalf("wide captions should scale up and keep two English lines: %v %v", english, tr)
+		}
+		if bottom(tr)+space3 > bottom(rows.task)+0.5 {
+			t.Fatalf("%v: caption overflows its area: translation %v in %v", size, tr, rows.task)
+		}
+
+	}
+}
+
+// The aids at the end of the folded Watch quick row (range, difficulty,
+// speed, subtitles) are lavender vibrant pills like the loop and method
+// pills; hovering or opening one deepens the lavender, never a gray fill.
+func TestQuickRowAidsAreVibrantPills(t *testing.T) {
+	a := designApp(t, study.Watch)
+	a.hideSidebar = true
+	tt := newTester(a, 1340, 900)
+	tt.SetTitleBar(macBar)
+	settle(tt)
+	loop, ok := tt.Find("循环本句")
+	if !ok {
+		t.Fatal("the loop pill is missing")
+	}
+	var pills []ui.Rect
+	for _, n := range tt.AccessAll() {
+		if (n.Role == ui.RoleButton || n.Role == ui.RoleMenuButton) && n.Bounds.Y == loop.Y && n.Bounds.H == loop.H {
+			pills = append(pills, n.Bounds)
+		}
+	}
+	if len(pills) < 4 {
+		t.Fatalf("expected the loop, method and aid pills, found %v", pills)
+	}
+	img := tt.Image()
+	for _, r := range pills {
+		if got := img.At(int(r.X+r.W/2), int(r.Y+4)); !near(got, ui.Hex("#F5F1FF"), 6) {
+			t.Fatalf("pill %v at rest is %v, want the vibrant lavender", r, got)
+		}
+	}
+	tt.Move(loop.X+loop.W/2, loop.Y+loop.H/2)
+	tt.Frame()
+	tt.Advance(time.Second)
+	tt.Frame()
+	if got := tt.Image().At(int(loop.X+loop.W/2), int(loop.Y+4)); !near(got, ui.Hex("#EDE7FE"), 6) {
+		t.Fatalf("hovered pill is %v, want the deeper lavender", got)
+	}
+	speed, ok := tt.AccessByRole(ui.RoleMenuButton, "1×")
+	if !ok {
+		t.Fatal("the speed pill is missing")
+	}
+	if err := tt.Click("1×"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	tt.Advance(time.Second)
+	tt.Frame()
+	if got := tt.Image().At(int(speed.Bounds.X+speed.Bounds.W/2), int(speed.Bounds.Y+4)); near(got, ui.Hex("#F5F5F5"), 3) || !near(got, ui.Hex("#EDE7FE"), 6) {
+		t.Fatalf("the open speed pill is %v, want the deeper lavender", got)
+	}
+}
+
+func TestTopNavReviewCount(t *testing.T) {
+	a := docsApp(t)
+	ep := a.item().Episode
+	a.applySkin(false)
+	for _, n := range []int{0, 6, 28, 126} {
+		a.review.cards = make([]study.SentenceReview, n)
+		for i := range a.review.cards {
+			a.review.cards[i] = study.SentenceReview{ReviewKey: study.ReviewKey{EpisodeID: ep.ID, Version: ep.TranscriptVersion}, Status: study.ReviewPending, Manual: true}
+		}
+		tt := ui.NewTester(a.topNavIsland, 1120, 100)
+		tt.SetTitleBar(macBar)
+		settle(tt)
+		digits, ok := tt.Find(fmt.Sprint(n))
+		if n == 0 {
+			if ok {
+				t.Fatal("zero count must be hidden")
+			}
+			continue
+		}
+		tab, _ := tt.Find("复习")
+		if !ok || math.Abs(float64(digits.Y+digits.H/2-tab.Y-tab.H/2)) > 1 || right(digits) > right(tab)-16 {
+			t.Fatalf("%d: digits %v not centred inside %v", n, digits, tab)
+		}
+		img := tt.Image()
+		left, top, xmax, ymax := 1120, 100, 0, 0
+		for y := int(tab.Y); y < int(bottom(tab)); y++ {
+			for x := int(tab.X); x < int(right(tab)); x++ {
+				if near(img.At(x, y), ui.Hex("#00D69F"), 12) {
+					left, top, xmax, ymax = min(left, x), min(top, y), max(xmax, x), max(ymax, y)
+				}
+			}
+		}
+		w, h := xmax-left+1, ymax-top+1
+		if h < 18 || h > 21 || w < 18 || n < 10 && w > 21 || n >= 10 && float32(w) < digits.W+9 || math.Abs(float64(left+xmax+1)-float64(2*digits.X+digits.W)) > 2 {
+			t.Fatalf("%d: badge %dx%d at %d,%d around %v", n, w, h, left, top, digits)
+		}
 	}
 }

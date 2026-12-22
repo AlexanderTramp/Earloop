@@ -2,6 +2,7 @@ package desktop
 
 import (
 	"fmt"
+	"math"
 	"regexp"
 	"time"
 	"unicode/utf8"
@@ -391,6 +392,11 @@ func (a *app) studyLaneWidth(viewport, window float32) float32 {
 	if !ok {
 		ratio = stageRatio
 	}
+	if a.foldedWatchPicture() {
+		// In short windows allow the controls to extend past the picture
+		// to keep the quick actions on one line and the translation visible.
+		return max(a.pictureHeightLimit(window)*ratio, 640)
+	}
 	return pictureLaneWidth(window, ratio)
 }
 
@@ -407,6 +413,10 @@ func (a *app) studyCard(c *ui.Context) {
 	viewport, height := c.Size()
 	height -= studyHeaderInset(c) - studyTopInset
 	mode := a.item().Session.Mode
+	a.watchReserve = 0
+	if a.foldedWatchPicture() {
+		a.watchReserve = a.foldedWatchReserve(c, height)
+	}
 	// Keep the editor and its actions visible even when the controls use two rows.
 	taskMinHeight := float32(150)
 	if mode != study.Watch {
@@ -607,7 +617,7 @@ func (a *app) pictureStage(c *ui.Context, height float32) {
 	}
 	// The stage is the picture's own size, so no empty band is left above
 	// or below it.
-	stage.FillWidth().MaxWidth(videoStageMaxHeight(height) * ratio).AspectRatio(ratio).AlignSelf(ui.Center).MinHeight(0).Shrink(0).Background(fill)
+	stage.FillWidth().MaxWidth(a.pictureHeightLimit(height) * ratio).AspectRatio(ratio).AlignSelf(ui.Center).MinHeight(0).Shrink(0).Background(fill)
 	hovered := stage.Hovered()
 	stage.Children(func() {
 		a.mediaStage(c)
@@ -658,6 +668,88 @@ func stageMaxHeight(window float32) float32 {
 		reserve += 108
 	}
 	return max(window-reserve, 120)
+}
+
+func (a *app) foldedWatchPicture() bool {
+	return vibrantOn && a.hideSidebar && a.item().Session.Mode == study.Watch
+}
+
+// In folded Watch the caption replaces the editor and its feedback. The
+// picture gives the caption the room its words wrap to, so the task under it
+// never shows a scroll bar; the transport keeps the same width budget.
+func (a *app) pictureHeightLimit(window float32) float32 {
+	if !a.foldedWatchPicture() {
+		return videoStageMaxHeight(window)
+	}
+	reserve := a.watchReserve
+	if reserve == 0 {
+		reserve = foldedWatchChrome
+	}
+	return max(window-reserve, 120)
+}
+
+// foldedWatchChrome is the room the folded Watch page keeps outside the
+// caption and the picture: the header, the two control rows under the picture
+// and the gaps between them.
+const foldedWatchChrome float32 = 260
+
+// foldedWatchReserve is the height the picture and everything above and below
+// it outside the caption take, leaving the stacked bilingual caption exactly
+// the room it needs at the lane width that picture height gives.
+func (a *app) foldedWatchReserve(c *ui.Context, window float32) float32 {
+	ratio, ok := a.pictureRatio()
+	if !ok {
+		ratio = stageRatio
+	}
+	extra := float32(0)
+	if a.blindListeningActive() || recognitionLabel(a.item().Episode, a.recognizing(a.item().Episode.ID)) != "" {
+		extra = 28 + space2
+	}
+	room := float32(0)
+	for range 3 {
+		lane := max(max(window-(foldedWatchChrome+extra+room), 120)*ratio, 640)
+		next := a.foldedWatchCaptionRoom(c, lane)
+		if math.Abs(float64(next-room)) <= .5 {
+			room = next
+			break
+		}
+		room = next
+	}
+	return foldedWatchChrome + extra + room + 6
+}
+
+// foldedWatchCaptionRoom is the height the caption under the picture takes:
+// the English line, the Chinese line when shown, the gap between them and the
+// task's own padding.
+func (a *app) foldedWatchCaptionRoom(c *ui.Context, lane float32) float32 {
+	room := space4 + space3
+	if a.blindListeningActive() && !a.listening.BlindReveal {
+		return room + fontHeading*lineHeight
+	}
+	s := a.segment()
+	english, translated := a.cinemaCaptionSizes(s.Text, lane)
+	width := lane - 2*space2
+	room += textBlockHeight(c, s.Text, english, 500, 1.35, width)
+	if (a.subtitleView == 0 || a.subtitleView == 2) && s.Translation != "" {
+		room += space2 + textBlockHeight(c, s.Translation, translated, 400, lineHeight, width)
+	}
+	return room
+}
+
+// textBlockHeight is how tall a text of this size takes wrapped at width,
+// with the line height given.
+func textBlockHeight(c *ui.Context, text string, size float32, weight int, height, width float32) float32 {
+	if text == "" || width <= 0 {
+		return 0
+	}
+	span := ui.Span{Text: text, Size: size, Weight: weight}
+	_, single := c.MeasureText(0, span)
+	_, wrapped := c.MeasureText(width, span)
+	lines := float32(1)
+	if single > 0 {
+		lines = max(1, float32(math.Round(float64(wrapped/single))))
+	}
+	return lines * size * height
 }
 
 // Reserve space for compact answer feedback above the sticky actions in every
@@ -738,13 +830,19 @@ func (a *app) captionArea(c *ui.Context) {
 	showTranslation := a.subtitleView == 0 || a.subtitleView == 2 || shadow
 	translation := showTranslation && s.Translation != ""
 	align := ui.Center
+	cinema := a.foldedWatchPicture() && !a.vinylStage()
+	englishSize, translationSize := captionSize(s.Text, shadow), float32(fontTitle)
+	if cinema {
+		// Size against the actual reading lane, including narrow or tall video.
+		englishSize, translationSize = a.cinemaCaptionSizes(s.Text, a.studyTask.Bounds(c).W)
+	}
 	if a.audioFoldedPlayback() {
 		align = ui.Start
 	}
 	ui.Column(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
 		if original {
 			a.englishLine(c, "caption", s, func(line ui.Element) {
-				size := captionSize(s.Text, shadow)
+				size := englishSize
 				if a.audioFoldedPlayback() {
 					if !shadow {
 						_, h := c.Size()
@@ -754,6 +852,8 @@ func (a *app) captionArea(c *ui.Context) {
 						}
 					}
 					line.LineHeight(1.4)
+				} else if cinema {
+					line.LineHeight(1.35).Balance()
 				} else {
 					line.LineHeight(lineHeight).Balance()
 				}
@@ -765,7 +865,7 @@ func (a *app) captionArea(c *ui.Context) {
 			// The Chinese fades in where its state line was, so that the layout
 			// holds when it arrives.
 			ui.Box(c.Key("translation-" + s.ID)).FillWidth().MinHeight(translationLineHeight).Transition(practiceSwap).Children(func() {
-				ui.Text(c, s.Translation).FillWidth().FontSize(fontTitle).LineHeight(lineHeight).TextColor(muted).TextAlign(align)
+				ui.Text(c, s.Translation).FillWidth().FontSize(translationSize).LineHeight(lineHeight).TextColor(muted).TextAlign(align)
 			})
 		case showTranslation && needsTranslation(s) && !a.concealsPracticeAnswer():
 			a.translationStateLine(c, s)
@@ -775,6 +875,18 @@ func (a *app) captionArea(c *ui.Context) {
 		}
 		a.phraseLoopBar(c, s)
 	})
+}
+
+// cinemaCaptionSizes are the English and Chinese sizes of the stacked caption
+// of folded Watch for a reading lane of the given width.
+func (a *app) cinemaCaptionSizes(text string, lane float32) (english, translated float32) {
+	english, translated = captionSize(text, false), fontTitle
+	english = min(30, max(english, lane/30))
+	if utf8.RuneCountInString(text) > 110 {
+		english = min(english, max(22, lane/36))
+	}
+	translated = min(18, max(fontTitle, lane/50))
+	return english, translated
 }
 
 // captionSize is the size of the English line under the picture: the line is
@@ -986,13 +1098,7 @@ func (a *app) stageControls(c *ui.Context) {
 		ui.Box(c.Key("seek-box")).Grow(1).MinWidth(80).Children(func() {
 			var slider ui.Element
 			if vibrantOn {
-				// The audio stage already owns the sentence envelope. Only video
-				// needs a full-length preview in the transport.
-				var peaks []float32
-				if ready && p.Video() != nil {
-					peaks = a.mediaPeaks(item.Episode, 0, dur, 256)
-				}
-				slider = stageSeek(c.Key("seek"), &pos, max(dur, .001), peaks)
+				slider = stageSeek(c.Key("seek"), &pos, max(dur, .001))
 			} else {
 				slider = ui.Slider(c.Key("seek"), &pos, 0, max(dur, .001))
 			}
@@ -1029,26 +1135,10 @@ func (a *app) stageControls(c *ui.Context) {
 	})
 }
 
-func stageSeek(c *ui.Context, pos *float64, duration float64, peaks []float32) ui.Element {
+func stageSeek(c *ui.Context, pos *float64, duration float64) ui.Element {
 	progress := float32(min(1, max(0, *pos/duration)))
-	return ui.SliderBase(c, pos, 0, duration).Height(32).PaddingX(6).Draw(func(p *ui.Painter, r ui.Rect) {
-		r.X += 6
-		r.W -= 12
-		if r.W <= 0 {
-			return
-		}
-		mid := r.Y + r.H/2
-		if len(peaks) > 0 {
-			paintWaveform(p, r, peaks, progress)
-		} else {
-			track := ui.Rect{X: r.X, Y: mid - 3, W: r.W, H: 6}
-			p.Fill(track, withAlpha(muted, .25), 3)
-			track.W *= progress
-			if track.W > 0 {
-				p.FillGradient(track, vibrantPrimaryGrad(90), 3)
-			}
-		}
-		p.Fill(ui.Rect{X: r.X + progress*r.W - 6, Y: mid - 6, W: 12, H: 12}, accent, 6)
+	return ui.SliderBase(c, pos, 0, duration).Height(48).Draw(func(p *ui.Painter, r ui.Rect) {
+		paintWaveform(p, r, progress)
 	})
 }
 
@@ -1160,41 +1250,22 @@ func (a *app) stagePlayAction(c *ui.Context, ready bool) {
 }
 
 // vibrantQuickControls draws the second row of the Figma 01C / 01B Floating
-// Control Island: tactile sky-blue Z (-1.5s), coral-orange X (0.75x slow
-// replay), and mint-green Loop pill buttons.
+// Control Island: the mint-green Loop pill and the Watch method menu, with the
+// aids (range, difficulty, speed, subtitles) at the end.
 func (a *app) vibrantQuickControls(c *ui.Context) {
 	item := a.item()
 	if item == nil {
 		return
 	}
-	ready := a.player != nil && a.player.Ready() && a.media == mediaUsable
 	// Leave room for difficulty, speed and subtitles even with wider CJK fonts.
 	width, height := c.Size()
 	compact := min(width-a.listClearance(c), a.studyLaneWidth(width, height)) < 810
-	pad, gap, inset := float32(14), float32(space2), float32(4)
-	rewind, slow := "Z · 微退 1.5s", "X · 0.75× 慢听"
+	pad, gap := float32(14), float32(space2)
 	if compact {
-		pad, gap, inset = 7, 4, 0
-		rewind, slow = "Z 微退", "X 慢听"
+		pad, gap = 7, 4
 	}
 	ui.Row(c.Key("vibrant-quick-controls")).FillWidth().Padding(space1, space1, 0, space1).Gap(gap).AlignItems(ui.Center).Wrap().Children(func() {
-		// Left group: Z · 微退 1.5s, X · 0.75× 慢听, 单句循环, and Watch method menu
-		zBtn := ui.ButtonBase(c.Key("quick-z")).Label("微退 1.5s").Tooltip("Z · 微退 1.5s").Height(32).Padding(0, pad).Radius(999).
-			LinearGradient(ui.LinearGradient{Angle: 135, Stops: []ui.GradientStop{{Color: vibrantSky, At: 0}, {Color: vibrantBlue, At: 1}}}).
-			TextColor(ui.Hex("#FFFFFF")).Shadow(0, 4, 12, 0, withAlpha(vibrantBlue, .28)).Disabled(!ready)
-		pressFeedback(zBtn, zBtn.Pressed())
-		if zBtn.Children(func() { ui.Text(c, rewind).FontSize(12).Bold().TextColor(ui.Hex("#FFFFFF")).SingleLine() }).Clicked() {
-			a.rewindInSentence(false)
-		}
-
-		xBtn := ui.ButtonBase(c.Key("quick-x")).Label("慢速回听 1.5s").Tooltip("X · 0.75× 慢听 1.5s").Height(32).Padding(0, pad).Radius(999).
-			LinearGradient(ui.LinearGradient{Angle: 135, Stops: []ui.GradientStop{{Color: ui.Hex("#FF9F43"), At: 0}, {Color: ui.Hex("#EA580C"), At: 1}}}).
-			TextColor(ui.Hex("#FFFFFF")).Shadow(0, 4, 12, 0, withAlpha(ui.Hex("#EA580C"), .28)).Disabled(!ready)
-		pressFeedback(xBtn, xBtn.Pressed())
-		if xBtn.Children(func() { ui.Text(c, slow).FontSize(12).Bold().TextColor(ui.Hex("#FFFFFF")).SingleLine() }).Clicked() {
-			a.rewindInSentence(true)
-		}
-
+		// Left group: 单句循环 and the Watch method menu
 		loopOn := item.Session.Loop
 		loopLabel := "单句循环"
 		if loopOn {
@@ -1225,26 +1296,19 @@ func (a *app) vibrantQuickControls(c *ui.Context) {
 
 		ui.Box(c).Grow(1)
 
-		// Right group: vibrant tactile lavender pills for 难点 / 倍速 / 双语
+		// Right group: the aids as vibrant pills matching the loop and method pills
 		if !a.audioFoldedPlayback() {
-			pillWrap := func(body func()) {
-				bg := ui.Hex("#F5F1FF")
-				bd := ui.Hex("#DDD6FE")
-				if appDark {
-					bg = withAlpha(ui.Hex("#FFFFFF"), .08)
-					bd = withAlpha(ui.Hex("#FFFFFF"), .16)
-				}
-				ui.Row(c).Height(32).Padding(0, inset).Radius(999).Background(bg).Border(1, bd).AlignItems(ui.Center).Children(body)
-			}
 			if item.Session.Mode == study.Watch && !a.blindListeningActive() && a.rng.state != rangeOff {
-				pillWrap(func() { a.rangeButton(c) })
+				a.rangePill(c)
 			}
 			if item.Session.Mode == study.Watch {
-				pillWrap(func() { a.difficultyButton(c, item.Episode) })
+				if verdict, ok := a.difficultyOf(item.Episode); ok {
+					a.difficultyMenuButton(c, item.Episode, verdict, secondaryButton)
+				}
 			}
-			pillWrap(func() { a.speedMenuButton(c) })
+			a.speedMenuButtonIn(c, secondaryButton)
 			if !a.concealsPracticeAnswer() && item.Session.Mode != study.Dictation {
-				pillWrap(func() { a.subtitleDisplayMenu(c) })
+				a.subtitleDisplayMenuIn(c, secondaryButton)
 			}
 		}
 	})
@@ -1368,8 +1432,17 @@ func (a *app) togglePlay() {
 }
 
 func (a *app) speedMenuButton(c *ui.Context) {
+	a.speedMenuButtonIn(c, groupedButton)
+}
+
+func (a *app) speedMenuButtonIn(c *ui.Context, style buttonStyle) {
 	label := fmt.Sprintf("%g×", a.effectiveRate())
-	b := selectButtonIn(c, "speed", label, groupedButton).Height(28).Padding(0, space2).Disabled(a.player == nil)
+	b := selectButtonIn(c, "speed", label, style).Disabled(a.player == nil)
+	if style == groupedButton {
+		b.Height(28).Padding(0, space2)
+	} else {
+		b.Height(32)
+	}
 	if a.isTempSlowActive() {
 		b.Background(accentSoft).TextColor(accent)
 	}
@@ -1383,7 +1456,16 @@ var subtitleViews = []string{"双语", "原文", "译文", "隐藏"}
 // subtitleDisplayMenu is the menu of what the subtitles show, with the choice
 // made on its button.
 func (a *app) subtitleDisplayMenu(c *ui.Context) {
-	b := buttonFull(c, "subtitle-display", subtitleViews[a.subtitleView], "captions", groupedButton, false, "chevron-down").Height(28).Padding(0, space2)
+	a.subtitleDisplayMenuIn(c, groupedButton)
+}
+
+func (a *app) subtitleDisplayMenuIn(c *ui.Context, style buttonStyle) {
+	b := buttonFull(c, "subtitle-display", subtitleViews[a.subtitleView], "captions", style, false, "chevron-down")
+	if style == groupedButton {
+		b.Height(28).Padding(0, space2)
+	} else {
+		b.Height(32)
+	}
 	a.withShortcut(b, scSubtitles, "").PopoverMenuButton(func(m *ui.Menu) {
 		for i, view := range subtitleViews {
 			if m.Item(view).Radio(a.subtitleView == i).Chosen() {
