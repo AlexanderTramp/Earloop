@@ -212,7 +212,7 @@ func TestFoldedWatchPictureAndBilingualCaption(t *testing.T) {
 		tt.SetTitleBar(macBar)
 		settle(tt)
 		picture, ok := tt.Find("点击播放")
-		if !ok || picture.H < float32(size[1])-440 || math.Abs(float64(picture.W-picture.H*stageRatio)) > 1 || math.Abs(float64(2*picture.X+picture.W)-float64(size[0])) > 1 {
+		if !ok || picture.H < float32(size[1])-480 || math.Abs(float64(picture.W-picture.H*stageRatio)) > 1 || math.Abs(float64(2*picture.X+picture.W)-float64(size[0])) > 1 {
 			t.Fatalf("%v: expected a large centred 16:9 picture, got %v", size, picture)
 		}
 		rows := readLane(t, tt, size)
@@ -231,10 +231,10 @@ func TestFoldedWatchPictureAndBilingualCaption(t *testing.T) {
 		rows = readLane(t, tt, size)
 		english, found := tt.Find(s.Text)
 		tr, ok = tt.Find(s.Translation)
-		if !found || !ok || english.W < rows.task.W-2*space2-1 || tr.Y < bottom(english) || bottom(tr) > bottom(rows.task)+1 {
+		if !found || !ok || english.W < rows.task.W-2*space2-2*space5-1 || tr.Y < bottom(english) || bottom(tr) > bottom(rows.task)+1 {
 			t.Fatalf("%v: caption %v and translation %v should fit %v", size, english, tr, rows.task)
 		}
-		if size[0] == 1340 && (english.H < 82 || english.H > 96 || tr.H < 26) {
+		if size[0] == 1340 && (english.H < 76 || english.H > 96 || tr.H < 22) {
 			t.Fatalf("wide captions should scale up and keep two English lines: %v %v", english, tr)
 		}
 		if bottom(tr)+space3 > bottom(rows.task)+0.5 {
@@ -291,6 +291,39 @@ func TestQuickRowAidsAreVibrantPills(t *testing.T) {
 	tt.Frame()
 	if got := tt.Image().At(int(speed.Bounds.X+speed.Bounds.W/2), int(speed.Bounds.Y+4)); near(got, ui.Hex("#F5F5F5"), 3) || !near(got, ui.Hex("#EDE7FE"), 6) {
 		t.Fatalf("the open speed pill is %v, want the deeper lavender", got)
+	}
+}
+
+// Watching and shadowing show the sentence in the same reading zone: same
+// card, padding, width, size and line breaks.
+func TestWatchAndShadowCaptionsShareTheReadingZone(t *testing.T) {
+	const text = "And one Christmas when my sister and I were really little, we woke up in the middle of the night."
+	const translation = "有一次圣诞节，我和妹妹还很小的时候，我们在半夜突然醒了。"
+	var want [2]ui.Rect
+	for i, mode := range []study.Mode{study.Watch, study.Shadow} {
+		a := designApp(t, study.Watch)
+		s := &a.item().Episode.Segments[a.index()]
+		s.Text, s.Translation = text, translation
+		a.setMode(mode)
+		tt := newTester(a, 1291, 949)
+		tt.SetTitleBar(macBar)
+		settle(tt)
+		en, eok := tt.Find(text)
+		tr, tok := tt.Find(translation)
+		if !eok || !tok {
+			t.Fatalf("%s: the caption is missing", modeName(mode))
+		}
+		// The white reading zone holds the caption in both modes.
+		if got := tt.Image().At(int(en.X+4), int(en.Y-6)); !near(got, ui.Hex("#FFFFFF"), 3) {
+			t.Fatalf("%s: the caption is not in the reading zone card: %v", modeName(mode), got)
+		}
+		if i == 0 {
+			want = [2]ui.Rect{en, tr}
+			continue
+		}
+		if en.X != want[0].X || en.W != want[0].W || en.H != want[0].H || tr.W != want[1].W || tr.H != want[1].H {
+			t.Fatalf("%s caption %v/%v differs from watching %v/%v", modeName(mode), en, tr, want[0], want[1])
+		}
 	}
 }
 

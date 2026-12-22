@@ -531,9 +531,7 @@ func (a *app) studyLane(c *ui.Context, height float32, mode study.Mode, taskMinH
 				if a.concealsPracticeAnswer() || mode == study.Dictation {
 					a.blindReadingZone(c, mode)
 				} else {
-					ui.Column(c.Key("reading-zone")).FillWidth().Padding(space4, space5).Gap(space2).AlignItems(ui.Center).Radius(radiusCard).Background(sidebarBg).Transition(practiceSwap).Children(func() {
-						a.captionArea(c)
-					})
+					readingZone(c, func() { a.captionArea(c) })
 				}
 				return
 			}
@@ -570,10 +568,10 @@ func (a *app) studyLane(c *ui.Context, height float32, mode study.Mode, taskMinH
 						a.studyReviewAction(c)
 					})
 				case study.Shadow:
-					a.captionArea(c)
+					a.captionsWithZone(c, func() { a.captionArea(c) })
 					a.shadowPanel(c, false)
 				default:
-					a.listeningPrompt(c, func() { a.captionArea(c) })
+					a.captionsWithZone(c, func() { a.listeningPrompt(c, func() { a.captionArea(c) }) })
 				}
 			})
 		})
@@ -722,13 +720,13 @@ func (a *app) foldedWatchReserve(c *ui.Context, window float32) float32 {
 // the English line, the Chinese line when shown, the gap between them and the
 // task's own padding.
 func (a *app) foldedWatchCaptionRoom(c *ui.Context, lane float32) float32 {
-	room := space4 + space3
+	room := space4 + space3 + 2*space4
 	if a.blindListeningActive() && !a.listening.BlindReveal {
 		return room + fontHeading*lineHeight
 	}
 	s := a.segment()
-	english, translated := a.cinemaCaptionSizes(s.Text, lane)
-	width := lane - 2*space2
+	width := lane - 2*space5
+	english, translated := a.cinemaCaptionSizes(s.Text, width)
 	room += textBlockHeight(c, s.Text, english, 500, 1.35, width)
 	if (a.subtitleView == 0 || a.subtitleView == 2) && s.Translation != "" {
 		room += space2 + textBlockHeight(c, s.Translation, translated, 400, lineHeight, width)
@@ -791,6 +789,23 @@ func (a *app) collapseButton(c *ui.Context, show bool) {
 	}
 }
 
+// captionsWithZone puts the sentence in the reading zone card under a
+// picture; the folded audio stage keeps its captions on the lane itself.
+func (a *app) captionsWithZone(c *ui.Context, body func()) {
+	if a.audioFoldedPlayback() {
+		body()
+		return
+	}
+	readingZone(c, body)
+}
+
+// readingZone is the card under the picture that holds the sentence: the
+// same card, padding and rounded edge in watching and shadowing, whether the
+// page shows the workbench or a practice task.
+func readingZone(c *ui.Context, body func()) {
+	ui.Column(c.Key("reading-zone")).FillWidth().Padding(space4, space5).Gap(space2).AlignItems(ui.Center).Radius(radiusCard).Background(sidebarBg).Transition(practiceSwap).Children(body)
+}
+
 // blindReadingZone is the quiet masked card shown under the video while the
 // workbench hides the sentence (dictation or blind listening), so the layout
 // holds steady and fades smoothly into reading-zone when revealed.
@@ -833,8 +848,8 @@ func (a *app) captionArea(c *ui.Context) {
 	cinema := a.foldedWatchPicture() && !a.vinylStage()
 	englishSize, translationSize := captionSize(s.Text, shadow), float32(fontTitle)
 	if cinema {
-		// Size against the actual reading lane, including narrow or tall video.
-		englishSize, translationSize = a.cinemaCaptionSizes(s.Text, a.studyTask.Bounds(c).W)
+		// Size against the actual reading width inside the reading zone.
+		englishSize, translationSize = a.cinemaCaptionSizes(s.Text, a.studyTask.Bounds(c).W-2*space5)
 	}
 	if a.audioFoldedPlayback() {
 		align = ui.Start
