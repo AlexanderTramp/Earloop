@@ -104,7 +104,7 @@ func (a *app) sentenceEditModal(c *ui.Context) {
 	if !a.segEdit.open {
 		return
 	}
-	ui.Modal(c.Key("sentence-edit"), &a.segEdit.open, func() {
+	appDialog(c.Key("sentence-edit"), &a.segEdit.open, func() {
 		ui.Column(c).Width(520).Gap(space3).Children(func() {
 			ui.Text(c, "编辑本句").FontSize(fontHeading).Bold()
 			ui.Column(c).FillWidth().Gap(space1).Children(func() {

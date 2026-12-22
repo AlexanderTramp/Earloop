@@ -349,15 +349,6 @@ func (a *app) vibrantLibraryPage(c *ui.Context) {
 		cols = min(max(cols, 2), 4)
 		grid := materialGridRows(rows, cols)
 
-		palettes := []ui.LinearGradient{
-			{Angle: 155, Stops: []ui.GradientStop{{Color: ui.Hex("#FF5C93"), At: 0}, {Color: ui.Hex("#7C3AED"), At: 1}}},
-			{Angle: 155, Stops: []ui.GradientStop{{Color: ui.Hex("#38BDF8"), At: 0}, {Color: ui.Hex("#2563EB"), At: 1}}},
-			{Angle: 155, Stops: []ui.GradientStop{{Color: ui.Hex("#10B981"), At: 0}, {Color: ui.Hex("#047857"), At: 1}}},
-			{Angle: 155, Stops: []ui.GradientStop{{Color: ui.Hex("#FF9F43"), At: 0}, {Color: ui.Hex("#EA580C"), At: 1}}},
-			{Angle: 155, Stops: []ui.GradientStop{{Color: ui.Hex("#A855F7"), At: 0}, {Color: ui.Hex("#4F46E5"), At: 1}}},
-			{Angle: 155, Stops: []ui.GradientStop{{Color: ui.Hex("#06B6D4"), At: 0}, {Color: ui.Hex("#0284C7"), At: 1}}},
-		}
-
 		a.libraryList.Key = func(r int) any { return grid[r].key(materials) }
 		staggeredList(c, "library-list", &a.libraryList, len(grid), 0, func(row int, entry listEntry) {
 			gr := grid[row]
@@ -370,9 +361,8 @@ func (a *app) vibrantLibraryPage(c *ui.Context) {
 			ui.Grid(c.Key("library-poster-row-"+materials[gr.cards[0]].id)).Columns(cols).Gap(16).FillWidth().Margin(0, 0, 16, 0).Children(func() {
 				for col, idx := range gr.cards {
 					m := materials[idx]
-					grad := palettes[idx%len(palettes)]
 					el := entry.apply(ui.Box(c.Key("library-row-"+m.id)).FillWidth(), row, col, cols)
-					a.vibrantMaterialPoster(c, el, m, grad)
+					a.vibrantMaterialPoster(c, el, m)
 				}
 			})
 		}).Grow(1).FillWidth()
@@ -623,7 +613,7 @@ func (a *app) vibrantMoveButton(c *ui.Context, picked []string) {
 	})
 }
 
-func (a *app) vibrantMaterialPoster(c *ui.Context, el ui.Element, m materialItem, grad ui.LinearGradient) {
+func (a *app) vibrantMaterialPoster(c *ui.Context, el ui.Element, m materialItem) {
 	el.Children(func() {
 		var title, coverAddr, statusLabel, diffLabel, question, hint string
 		var frac float32
@@ -631,8 +621,9 @@ func (a *app) vibrantMaterialPoster(c *ui.Context, el ui.Element, m materialItem
 		var click func()
 		var item library.Item
 		var coverable bool
+		doc := m.doc
 		selected := a.pick.active && a.pick.ids[m.id]
-		if m.doc {
+		if doc {
 			d := a.documents[m.document]
 			title = d.Title
 			coverAddr = a.materialCoverAddress(d.ID)
@@ -683,37 +674,50 @@ func (a *app) vibrantMaterialPoster(c *ui.Context, el ui.Element, m materialItem
 		}
 
 		card := ui.ButtonBase(c.Key("library-card-"+m.id)).Label(title).FillWidth().Height(310).Radius(20).Clip().
-			Background(surface).Border(1, vibrantBorder()).Shadow(0, 12, 26, 0, withAlpha(ui.Hex("#171429"), .12))
+			Background(surface).Border(1, vibrantBorder()).Shadow(0, 10, 22, 0, withAlpha(ui.Hex("#171429"), .10))
 		if selected {
-			card.Border(2.5, accent).Shadow(0, 16, 32, 0, withAlpha(accent, .28))
+			card.Border(2.5, accent).Shadow(0, 14, 26, 0, withAlpha(accent, .26))
 		} else if card.Hovered() {
-			card.Border(2, accent).Shadow(0, 16, 32, 0, withAlpha(accent, .20))
+			card.Border(2, accent).Shadow(0, 14, 26, 0, withAlpha(accent, .18))
 		}
 		pressFeedback(card, card.Pressed())
 		card.Children(func() {
 			ui.Column(c).Fill().Children(func() {
-				// Top clean cover window
-				ui.Box(c).FillWidth().Height(176).Shrink(0).LinearGradient(grad).Clip().Children(func() {
+				// The cover keeps the colour; the card around it stays neutral.
+				ui.Box(c).FillWidth().Height(176).Shrink(0).Clip().Background(well).Children(func() {
 					if coverAddr != "" {
 						if bmp := a.thumbImageAt(coverAddr, 640); bmp != nil {
 							ui.Image(c, bmp).Fill().Fit(ui.Cover)
+						} else {
+							ui.Box(c).Fill().Center().Children(func() {
+								if doc {
+									icon(c, "book", 26)
+								} else {
+									icon(c, "headphones", 26)
+								}
+							})
 						}
+					} else {
+						ui.Box(c).Fill().Center().Children(func() {
+							if doc {
+								icon(c, "book", 26)
+							} else {
+								icon(c, "headphones", 26)
+							}
+						})
 					}
 					ui.Row(c).Absolute().Left(12).Right(12).Top(12).Gap(6).AlignItems(ui.Center).Children(func() {
-						pillBg := withAlpha(ui.Hex("#0B071C"), .58)
-						pillFg := ui.Hex("#FFFFFF")
+						pillBg, pillFg := withAlpha(ui.Hex("#0B071C"), .58), ui.Hex("#FFFFFF")
 						if statusLabel == "已通关" {
 							pillBg, pillFg = ui.Hex("#00D69F"), ui.Hex("#052E20")
 						}
 						ui.Row(c).Padding(4, 10).Radius(999).Background(pillBg).Children(func() {
 							ui.Text(c, statusLabel).FontSize(11).Bold().TextColor(pillFg).SingleLine()
+							if pct > 0 && !a.pick.active && statusLabel != "已通关" {
+								ui.Text(c, fmt.Sprintf(" · %d%%", pct)).FontSize(11).Bold().TextColor(pillFg).SingleLine()
+							}
 						})
 						ui.Box(c).Grow(1)
-						if pct > 0 && !a.pick.active {
-							ui.Row(c).Padding(4, 9).Radius(999).Background(withAlpha(ui.Hex("#0B071C"), .58)).Children(func() {
-								ui.Text(c, fmt.Sprintf("%d%%", pct)).FontSize(11).Bold().TextColor(ui.Hex("#FEF08A")).SingleLine()
-							})
-						}
 						if a.pick.active {
 							checkBg := withAlpha(ui.Hex("#0B071C"), .50)
 							checkBorder := withAlpha(ui.Hex("#FFFFFF"), .85)
@@ -732,9 +736,7 @@ func (a *app) vibrantMaterialPoster(c *ui.Context, el ui.Element, m materialItem
 							if more.Hovered() {
 								more.Background(withAlpha(ui.Hex("#0B071C"), .78))
 							}
-							more.Children(func() {
-								icon(c, "more", 14)
-							})
+							more.Children(func() { icon(c, "more", 14) })
 							more.PopoverMenuButton(func(menu *ui.Menu) {
 								if coverable && menu.Item("设置封面").Chosen() {
 									a.chooseMaterialCover(m.id, title)
@@ -754,16 +756,11 @@ func (a *app) vibrantMaterialPoster(c *ui.Context, el ui.Element, m materialItem
 						})
 					}
 				})
-				// Bottom vibrant gradient footer
-				ui.Column(c).FillWidth().Grow(1).Padding(14, 16).Justify(ui.SpaceBetween).LinearGradient(grad).Children(func() {
-					ui.Text(c, title).FillWidth().FontSize(14).Bold().LineHeight(1.35).TextColor(ui.Hex("#FFFFFF")).MaxLines(2).TextAlign(ui.Start).Tooltip(title)
-					ui.Row(c).FillWidth().Height(10).Radius(999).Background(withAlpha(ui.Hex("#FFFFFF"), .28)).Clip().Children(func() {
+				ui.Column(c).FillWidth().Grow(1).Padding(14, 16).Justify(ui.SpaceBetween).Gap(8).Children(func() {
+					ui.Text(c, title).FillWidth().FontSize(14).Bold().LineHeight(1.35).TextColor(ink).MaxLines(2).TextAlign(ui.Start).Tooltip(title)
+					ui.Row(c).FillWidth().Height(6).Radius(999).Background(withAlpha(ink, .08)).Clip().Children(func() {
 						if frac > 0 {
-							barCol := ui.Hex("#FEF08A")
-							if pct >= 100 {
-								barCol = vibrantMint
-							}
-							ui.Box(c).Grow(frac).FillHeight().Radius(999).Background(barCol)
+							ui.Box(c).Grow(frac).FillHeight().Radius(999).Background(accent)
 						}
 						ui.Box(c).Grow(max(1-frac, .001))
 					})
@@ -864,30 +861,20 @@ func (a *app) vibrantShowDetail(c *ui.Context, show library.Show) {
 	cols = min(max(cols, 2), 4)
 	spans := cardRows(len(items), cols)
 
-	palettes := []ui.LinearGradient{
-		{Angle: 155, Stops: []ui.GradientStop{{Color: ui.Hex("#FF5C93"), At: 0}, {Color: ui.Hex("#7C3AED"), At: 1}}},
-		{Angle: 155, Stops: []ui.GradientStop{{Color: ui.Hex("#38BDF8"), At: 0}, {Color: ui.Hex("#2563EB"), At: 1}}},
-		{Angle: 155, Stops: []ui.GradientStop{{Color: ui.Hex("#10B981"), At: 0}, {Color: ui.Hex("#047857"), At: 1}}},
-		{Angle: 155, Stops: []ui.GradientStop{{Color: ui.Hex("#FF9F43"), At: 0}, {Color: ui.Hex("#EA580C"), At: 1}}},
-		{Angle: 155, Stops: []ui.GradientStop{{Color: ui.Hex("#A855F7"), At: 0}, {Color: ui.Hex("#4F46E5"), At: 1}}},
-		{Angle: 155, Stops: []ui.GradientStop{{Color: ui.Hex("#06B6D4"), At: 0}, {Color: ui.Hex("#0284C7"), At: 1}}},
-	}
-
 	a.showList.Key = func(r int) any { return items[spans[r][0]].GUID }
 	staggeredList(c, "show-items-"+show.ID, a.showList, len(spans), 0, func(row int, entry listEntry) {
 		span := spans[row]
 		ui.Grid(c.Key("show-poster-row-"+items[span[0]].GUID)).Columns(cols).Gap(16).FillWidth().Margin(0, 0, 16, 0).Children(func() {
 			for col, pos := 0, span[0]; pos < span[1]; col, pos = col+1, pos+1 {
 				ep := items[pos]
-				grad := palettes[pos%len(palettes)]
 				el := entry.apply(ui.Box(c.Key("show-poster-"+ep.GUID)).FillWidth(), row, col, cols)
-				a.vibrantShowItemPoster(c, el, show, ep, grad)
+				a.vibrantShowItemPoster(c, el, show, ep)
 			}
 		})
 	}).Grow(1).FillWidth()
 }
 
-func (a *app) vibrantShowItemPoster(c *ui.Context, el ui.Element, show library.Show, ep library.ShowItem, grad ui.LinearGradient) {
+func (a *app) vibrantShowItemPoster(c *ui.Context, el ui.Element, show library.Show, ep library.ShowItem) {
 	el.Children(func() {
 		libIdx := a.libraryIndexOf(ep)
 		statusLabel := "按需下载"
@@ -914,18 +901,22 @@ func (a *app) vibrantShowItemPoster(c *ui.Context, el ui.Element, show library.S
 		}
 		coverAddr := itemThumb(&show, ep)
 		card := ui.ButtonBase(c.Key("show-ep-card-"+ep.GUID)).Label(ep.Title).FillWidth().Height(310).Radius(20).Clip().
-			Background(surface).Border(1, vibrantBorder()).Shadow(0, 12, 26, 0, withAlpha(ui.Hex("#171429"), .12))
+			Background(surface).Border(1, vibrantBorder()).Shadow(0, 10, 22, 0, withAlpha(ui.Hex("#171429"), .10))
 		if card.Hovered() {
-			card.Border(2, accent).Shadow(0, 16, 32, 0, withAlpha(accent, .20))
+			card.Border(2, accent).Shadow(0, 14, 26, 0, withAlpha(accent, .18))
 		}
 		pressFeedback(card, card.Pressed())
 		card.Children(func() {
 			ui.Column(c).Fill().Children(func() {
-				ui.Box(c).FillWidth().Height(176).Shrink(0).LinearGradient(grad).Clip().Children(func() {
+				ui.Box(c).FillWidth().Height(176).Shrink(0).Clip().Background(well).Children(func() {
 					if coverAddr != "" {
 						if bmp := a.thumbImageAt(coverAddr, 640); bmp != nil {
 							ui.Image(c, bmp).Fill().Fit(ui.Cover)
+						} else {
+							ui.Box(c).Fill().Center().Children(func() { icon(c, "headphones", 26) })
 						}
+					} else {
+						ui.Box(c).Fill().Center().Children(func() { icon(c, "headphones", 26) })
 					}
 					ui.Row(c).Absolute().Left(12).Right(12).Top(12).AlignItems(ui.Center).Children(func() {
 						pillBg, pillFg := withAlpha(ui.Hex("#0B071C"), .58), ui.Hex("#FFFFFF")
@@ -935,34 +926,26 @@ func (a *app) vibrantShowItemPoster(c *ui.Context, el ui.Element, show library.S
 						case "学习中":
 							pillBg, pillFg = accent, ui.Hex("#FFFFFF")
 						}
-						ui.Row(c).Padding(4, 10).Radius(999).Background(pillBg).Children(func() {
+						ui.Row(c).Padding(4, 10).Radius(999).Background(pillBg).Gap(4).Children(func() {
 							ui.Text(c, statusLabel).FontSize(11).Bold().TextColor(pillFg).SingleLine()
-						})
-						ui.Box(c).Grow(1)
-						ui.Row(c).Padding(4, 9).Radius(999).Background(withAlpha(ui.Hex("#0B071C"), .58)).Children(func() {
-							ui.Text(c, rightLabel).FontSize(11).Bold().TextColor(ui.Hex("#FEF08A")).SingleLine()
+							ui.Text(c, "·").FontSize(11).Bold().TextColor(pillFg).SingleLine()
+							ui.Text(c, rightLabel).FontSize(11).Bold().TextColor(pillFg).SingleLine()
 						})
 					})
 					if source.IsDouyinSpace(show.FeedURL) {
 						a.douyinProgressBadge(c, ep, libIdx)
 					}
 				})
-				ui.Column(c).FillWidth().Grow(1).Padding(14, 16).Justify(ui.SpaceBetween).LinearGradient(grad).Children(func() {
-					ui.Text(c, ep.Title).FillWidth().FontSize(14).Bold().LineHeight(1.35).TextColor(ui.Hex("#FFFFFF")).MaxLines(2).TextAlign(ui.Start).Tooltip(ep.Title)
-					ui.Row(c).FillWidth().Height(10).Radius(999).Background(withAlpha(ui.Hex("#FFFFFF"), .28)).Clip().Children(func() {
+				ui.Column(c).FillWidth().Grow(1).Padding(14, 16).Justify(ui.SpaceBetween).Gap(8).Children(func() {
+					ui.Text(c, ep.Title).FillWidth().FontSize(14).Bold().LineHeight(1.35).TextColor(ink).MaxLines(2).TextAlign(ui.Start).Tooltip(ep.Title)
+					ui.Row(c).FillWidth().Height(6).Radius(999).Background(withAlpha(ink, .08)).Clip().Children(func() {
 						if frac > 0 {
-							barCol := ui.Hex("#FEF08A")
-							if pct >= 100 {
-								barCol = vibrantMint
-							}
-							ui.Box(c).Grow(frac).FillHeight().Radius(999).Background(barCol)
+							ui.Box(c).Grow(frac).FillHeight().Radius(999).Background(accent)
 						}
 						ui.Box(c).Grow(max(1-frac, .001))
 					})
 				})
 			})
-		}).OnClick(func() {
-			a.studyNow(show, ep)
-		})
+		}).OnClick(func() { a.studyNow(show, ep) })
 	})
 }

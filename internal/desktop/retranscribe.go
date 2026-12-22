@@ -351,7 +351,7 @@ func (a *app) retranscribeModal(c *ui.Context) {
 	if a.retr.language == "" {
 		a.retr.language = a.defaultRetranscribeLanguage()
 	}
-	ui.Modal(c.Key("retranscribe"), &a.retr.open, func() {
+	appDialog(c.Key("retranscribe"), &a.retr.open, func() {
 		ui.Column(c).Width(560).Gap(space3).Children(func() {
 			ui.Text(c, "重新转写字幕").FontSize(fontHeading).Bold()
 			job := a.retr.job

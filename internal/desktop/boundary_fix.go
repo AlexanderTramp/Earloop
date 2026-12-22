@@ -72,7 +72,7 @@ func (a *app) boundaryFixModal(c *ui.Context) {
 	}
 	seg := item.Episode.Segments[fix.index]
 	words := boundarySplitPoints(seg.Text)
-	ui.Modal(c.Key("boundary-fix"), &fix.open, func() {
+	appDialog(c.Key("boundary-fix"), &fix.open, func() {
 		ui.Column(c).Width(700).Gap(space3).Children(func() {
 			ui.Text(c, "修正断句").FontSize(fontHeading).Bold()
 			ui.Text(c, seg.Text).FillWidth().FontSize(fontTitle).LineHeight(lineHeight)

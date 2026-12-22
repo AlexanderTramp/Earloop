@@ -189,7 +189,7 @@ func (a *app) componentAskModal(c *ui.Context) {
 		return
 	}
 	open := true
-	ui.Modal(c.Key("component-ask"), &open, func() {
+	appDialog(c.Key("component-ask"), &open, func() {
 		ui.Column(c).Width(380).Gap(space4).Children(func() {
 			ui.Text(c, "下载"+ask.label).FontSize(fontHeading).Bold()
 			ui.Text(c, "约 "+megabyteText(ask.size)).FontSize(fontTitle).TextColor(muted)

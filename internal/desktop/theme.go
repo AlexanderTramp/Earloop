@@ -155,6 +155,14 @@ func appTheme() *ui.Theme {
 	t.Radius = radiusControl
 	t.Spacing = space1
 	t.FontSize = fontBody
+	if vibrantOn {
+		// Tooltips wear the high-energy theme's deep violet instead of plain ink.
+		if appDark {
+			t.Inverse, t.InverseText = ui.Hex("#EDE9FE"), ui.Hex("#22153F")
+		} else {
+			t.Inverse, t.InverseText = ui.Hex("#2E1A55"), ui.Hex("#FFFFFF")
+		}
+	}
 	return t
 }
 

@@ -24,7 +24,7 @@ func (a *app) documentImportModal(c *ui.Context) {
 	s := &a.docImport
 	_, windowHeight := c.Size()
 	scrollHeight := min(documentImportScrollHeight, max(documentImportMinHeight, windowHeight-2*space5-documentImportModalChrome))
-	ui.Modal(c.Key("document-import"), &s.open, func() {
+	appDialog(c.Key("document-import"), &s.open, func() {
 		ui.Column(c).Width(formContentWidth).Gap(space4).Children(func() {
 			ui.Text(c, "导入文档").FontSize(fontHeading).Bold()
 			ui.Scroll(c.Key("document-import-scroll")).FillWidth().Height(scrollHeight).Children(func() {

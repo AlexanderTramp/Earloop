@@ -120,15 +120,19 @@ func (a *app) toastActions(c *ui.Context, text string) []toastAction {
 func (a *app) toastLink(c *ui.Context, text string, isError bool) {
 	for _, act := range a.toastActions(c, text) {
 		b := ui.ButtonBase(c.Key(act.key)).Label(act.label).Height(heightControl).Padding(0, space3).Radius(radiusControl).FontSize(fontSmall).Shrink(0)
-		hover := pressed
-		if isError {
+		switch {
+		case isError:
 			b.TextColor(onInk).Border(1, onInkMuted)
-			hover = inkHover
-		} else {
+			if b.Hovered() {
+				b.Background(inkHover)
+			}
+		case vibrantOn:
+			applyVibrantSecondary(b, b.Hovered(), b.Pressed())
+		default:
 			b.TextColor(ink).Background(well)
-		}
-		if b.Hovered() {
-			b.Background(hover)
+			if b.Hovered() {
+				b.Background(pressed)
+			}
 		}
 		if b.Children(func() { ui.Text(c, act.label).SingleLine() }).Clicked() {
 			act.do()
@@ -165,8 +169,17 @@ func (a *app) toastBox(c *ui.Context, text string, isError bool) {
 		fg, bg = onInk, ink
 		tone = iconTone{rest: onInk, hover: onInk, hoverFill: inkHover}
 	}
-	ui.Row(c.Key("toast")).Absolute().Right(space4).Bottom(a.toastBottom()).MinWidth(toastMinWidth).MaxWidth(toastMaxWidth).Padding(space2, space2, space2, space4).Gap(space3).
-		Background(bg).Border(1, line).Radius(radiusCard).Shadow(0, 8, 24, 0, shadowOf(.16)).AlignItems(ui.Center).Children(func() {
+	box := ui.Row(c.Key("toast")).Absolute().Right(space4).Bottom(a.toastBottom()).MinWidth(toastMinWidth).MaxWidth(toastMaxWidth).Padding(space2, space2, space2, space4).Gap(space3).
+		Background(bg).Border(1, line).Radius(radiusCard).Shadow(0, 8, 24, 0, shadowOf(.16)).AlignItems(ui.Center)
+	if vibrantOn {
+		box.Radius(22)
+		if isError {
+			box.Border(1, withAlpha(vibrantRose, .55)).Shadow(0, 12, 30, 0, withAlpha(ui.Hex("#2A1024"), .28))
+		} else {
+			box.Background(surface).Border(1, vibrantBorder()).Shadow(0, 12, 32, 0, withAlpha(ui.Hex("#4C1D95"), .16))
+		}
+	}
+	box.Children(func() {
 		ui.Text(c, toastText(text)).Grow(1).Basis(0).MinWidth(0).FontSize(fontSmall).LineHeight(lineHeight).TextColor(fg).MaxLines(toastMaxLines(text))
 		a.toastLink(c, text, isError)
 		label := "知道了"

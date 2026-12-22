@@ -122,7 +122,7 @@ func (a *app) microphoneDialog(c *ui.Context) {
 		msg = strings.ReplaceAll(msg, "跟读本句", "开始跟读")
 	}
 	open := true
-	ui.Modal(c.Key("microphone-dialog"), &open, func() {
+	appDialog(c.Key("microphone-dialog"), &open, func() {
 		ui.Column(c).Width(360).Gap(space3).Children(func() {
 			ui.Text(c, title).Bold()
 			note(c, msg).FillWidth()

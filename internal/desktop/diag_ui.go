@@ -894,7 +894,7 @@ func (a *app) diagPanelModal(c *ui.Context) {
 	if !s.uiTaskDone {
 		a.diagSelectTask(s.uiTask)
 	}
-	ui.Modal(c.Key("diagnosis"), &s.uiOpen, func() {
+	appDialog(c.Key("diagnosis"), &s.uiOpen, func() {
 		ui.Column(c).Width(760).Gap(space4).Children(func() {
 			ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
 				ui.Text(c, "问题诊断").FontSize(fontHeading).Bold()

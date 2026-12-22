@@ -173,7 +173,7 @@ func (a *app) documentSpeechModal(c *ui.Context) {
 	if !s.confirm {
 		return
 	}
-	ui.Modal(c.Key("document-speech-confirm"), &s.confirm, func() {
+	appDialog(c.Key("document-speech-confirm"), &s.confirm, func() {
 		ui.Column(c).Width(380).Gap(space4).Children(func() {
 			ui.Text(c, "生成朗读").FontSize(fontHeading).Bold()
 			ui.Row(c.Key("document-speech-voice-row")).FillWidth().Gap(space3).AlignItems(ui.Center).Children(func() {

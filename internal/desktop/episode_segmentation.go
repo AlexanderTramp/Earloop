@@ -49,7 +49,7 @@ func (a *app) subtitleFixModal(c *ui.Context) {
 	if !a.subtitleFixOpen {
 		return
 	}
-	ui.Modal(c.Key("subtitle-fix"), &a.subtitleFixOpen, func() {
+	appDialog(c.Key("subtitle-fix"), &a.subtitleFixOpen, func() {
 		ui.Column(c).Width(820).Gap(space3).Children(func() {
 			ui.Text(c, "纠正整集字幕断句").FontSize(fontHeading).Bold()
 			a.speechResegmentSection(c)

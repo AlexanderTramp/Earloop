@@ -133,6 +133,31 @@ func titleMenuButton(c *ui.Context, key, head, detail string) ui.Element {
 	return b
 }
 
+// appDialog shows a modal dialog in the app's own look. The high-energy theme
+// gets a rounded soft card on a violet-tinted veil; the other themes keep the
+// plain system dialog.
+func appDialog(c *ui.Context, open *bool, body func()) ui.Element {
+	if !vibrantOn {
+		return ui.Modal(c, open, body)
+	}
+	return ui.DialogBase(c, open, func(backdrop, panel ui.Element) {
+		veilColor := withAlpha(ui.Hex("#2A1745"), .42)
+		if appDark {
+			veilColor = withAlpha(ui.Hex("#07030F"), .62)
+		}
+		backdrop.Background(veilColor)
+		w, h := c.Size()
+		panel.Padding(space5).Gap(space3).Radius(26).Background(surface).Border(1, vibrantBorder()).
+			MaxWidth(max(w-2*space5, 0)).MaxHeight(max(h-2*space5, 0))
+		if appDark {
+			panel.Border(1, withAlpha(ui.Hex("#FFFFFF"), .16)).Shadow(0, 18, 42, 0, withAlpha(ui.Hex("#000000"), .5))
+		} else {
+			panel.Shadow(0, 18, 44, 0, withAlpha(ui.Hex("#4C1D95"), .22))
+		}
+		body()
+	})
+}
+
 // buttonWith draws a button; spinning puts a spinner where the icon goes.
 func buttonWith(c *ui.Context, key, label, name string, style buttonStyle, spinning bool) ui.Element {
 	return buttonFull(c, key, label, name, style, spinning, "")

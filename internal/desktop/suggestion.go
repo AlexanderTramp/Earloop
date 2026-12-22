@@ -64,8 +64,12 @@ func (a *app) suggestionCard(c *ui.Context) {
 	if a.err != "" || a.notice != "" {
 		bottom += 64 // clear of the toast
 	}
-	ui.Column(c.Key("suggestion")).Absolute().Right(space4).Bottom(bottom).MinWidth(toastMinWidth).MaxWidth(toastMaxWidth).Padding(space3, space3, space3, space4).Gap(space3).
-		Background(canvas).Border(1, line).Radius(radiusCard).Shadow(0, 8, 24, 0, shadowOf(.16)).Children(func() {
+	card := ui.Column(c.Key("suggestion")).Absolute().Right(space4).Bottom(bottom).MinWidth(toastMinWidth).MaxWidth(toastMaxWidth).Padding(space3, space3, space3, space4).Gap(space3).
+		Background(canvas).Border(1, line).Radius(radiusCard).Shadow(0, 8, 24, 0, shadowOf(.16))
+	if vibrantOn {
+		card.Background(surface).Border(1, vibrantBorder()).Radius(22).Shadow(0, 12, 32, 0, withAlpha(ui.Hex("#4C1D95"), .16))
+	}
+	card.Children(func() {
 		ui.Row(c).FillWidth().Gap(space3).AlignItems(ui.Start).Children(func() {
 			ui.Text(c, s.text).Grow(1).Basis(0).MinWidth(0).FontSize(fontSmall).LineHeight(lineHeight).MaxLines(4)
 			if toneIconAction(c, "suggestion-close", "知道了", "close", iconTone{rest: ink, hover: ink, hoverFill: pressed}).Clicked() {
