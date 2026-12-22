@@ -38,7 +38,10 @@ func (a *app) shadowPanel(c *ui.Context, pinned bool) {
 		// The expanded workbench keeps the controls outside its scroll view.
 		actions := ui.Row(c.Key("shadow-steps-row")).FillWidth().Gap(space3).AlignItems(ui.Center).Wrap().Justify(ui.Center).Padding(space2, 0)
 		if !pinned {
-			actions.Background(canvas).Sticky().Bottom(0)
+			actions.Sticky().Bottom(0)
+			if !vibrantOn {
+				actions.Background(canvas)
+			}
 		}
 		actions.Children(func() {
 			if a.listening.ShadowMethod == shadowRepeat {

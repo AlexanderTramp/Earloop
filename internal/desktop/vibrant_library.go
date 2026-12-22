@@ -145,18 +145,23 @@ func (a *app) vibrantMaterialGroupRail(c *ui.Context) {
 	}
 }
 
-func (a *app) vibrantCoreRailItem(c *ui.Context, key, label, glyph string, tint ui.Color, count string, active bool, click func()) {
-	b := ui.ButtonBase(c.Key(key)).Label(label).FillWidth().Height(38).Padding(0, 10).Gap(8).
-		Radius(12).Justify(ui.Start).Transition(colorTransition)
+// vibrantRailStyle gives a navigation row of the media rail its selected look
+// or its resting and hovered look.
+func vibrantRailStyle(b ui.Element, active bool, restFg ui.Color) ui.Element {
 	if active {
 		b.Current(ui.CurrentPage)
-		b.LinearGradient(vibrantPrimaryGrad(90)).TextColor(ui.Hex("#FFFFFF"))
-	} else {
-		if b.Hovered() {
-			b.Background(well)
-		}
-		b.TextColor(ink)
+		return b.LinearGradient(vibrantPrimaryGrad(90)).TextColor(ui.Hex("#FFFFFF"))
 	}
+	if b.Hovered() {
+		b.Background(well)
+		restFg = ink
+	}
+	return b.TextColor(restFg)
+}
+
+func (a *app) vibrantCoreRailItem(c *ui.Context, key, label, glyph string, tint ui.Color, count string, active bool, click func()) {
+	b := vibrantRailStyle(ui.ButtonBase(c.Key(key)).Label(label).FillWidth().Height(38).Padding(0, 10).Gap(8).
+		Radius(12).Justify(ui.Start).Transition(colorTransition), active, ink)
 	b.Children(func() {
 		iconCol := tint
 		if active {
@@ -179,22 +184,12 @@ func (a *app) vibrantCoreRailItem(c *ui.Context, key, label, glyph string, tint 
 }
 
 func (a *app) vibrantShowRailItem(c *ui.Context, s library.Show, active bool, fresh int) {
-	b := ui.ButtonBase(c.Key("rail-show-"+s.ID)).Label("打开订阅 "+s.Title).Tooltip(s.Title).FillWidth().Height(36).Padding(0, 8).Gap(8).
-		Radius(11).Justify(ui.Start).Transition(colorTransition)
-	if active {
-		b.Current(ui.CurrentPage)
-		b.LinearGradient(vibrantPrimaryGrad(90)).TextColor(ui.Hex("#FFFFFF"))
-	} else {
-		restFg := ui.Hex("#3A3456")
-		if appDark {
-			restFg = ui.Hex("#D6D1F0")
-		}
-		if b.Hovered() {
-			b.Background(well)
-			restFg = ink
-		}
-		b.TextColor(restFg)
+	restFg := ui.Hex("#3A3456")
+	if appDark {
+		restFg = ui.Hex("#D6D1F0")
 	}
+	b := vibrantRailStyle(ui.ButtonBase(c.Key("rail-show-"+s.ID)).Label("打开订阅 "+s.Title).Tooltip(s.Title).FillWidth().Height(36).Padding(0, 8).Gap(8).
+		Radius(11).Justify(ui.Start).Transition(colorTransition), active, restFg)
 	b.Children(func() {
 		ui.Box(c).Size(22, 22).Radius(6).Clip().Shrink(0).Children(func() {
 			a.thumb(c, s.Cover, "rss", 22, 22)
@@ -288,27 +283,24 @@ func (a *app) vibrantLibraryPage(c *ui.Context) {
 		visible := materialVisibleIDs(rows, materials)
 
 		// Top Hero Header Card matching Figma 01C · 05
-		header := ui.Row(c.Key("vibrant-library-hero")).FillWidth().Padding(18, 22).Gap(16).AlignItems(ui.Center).
-			Radius(22).Background(surface).Border(1.5, accent).
-			Shadow(0, 10, 26, 0, withAlpha(ui.Hex("#4C1D95"), .07))
-		header.Children(func() {
+		continueLatest := func() {}
+		if len(a.items) > 0 {
+			targetIdx := 0
+			if recent := a.recentItems(1); len(recent) > 0 {
+				targetIdx = recent[0]
+			}
+			continueLatest = func() {
+				a.selectEpisode(targetIdx)
+				a.showStudy()
+			}
+		}
+		vibrantMediaHero(c, "vibrant-library-hero", func() {
 			ui.Box(c).Size(46, 46).Radius(15).LinearGradient(vibrantPrimaryGrad(135)).Center().Shrink(0).Children(func() {
 				ui.Icon(c, icons["library"]).Size(22, 22).TextColor(ui.Hex("#FFFFFF"))
 			})
-			ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
-				ui.Text(c, "全部本地素材").FontSize(18).Bold().SingleLine()
-				caption(c, fmt.Sprintf("%d 份素材", len(materials))).SingleLine()
-			})
+		}, "全部本地素材", fmt.Sprintf("%d 份素材", len(materials)), func() {
 			if len(a.items) > 0 {
-				recent := a.recentItems(1)
-				targetIdx := 0
-				if len(recent) > 0 {
-					targetIdx = recent[0]
-				}
-				button(c, "library-continue-latest", "继续最近一条", "play", primaryButton).Height(38).OnClick(func() {
-					a.selectEpisode(targetIdx)
-					a.showStudy()
-				})
+				button(c, "library-continue-latest", "继续最近一条", "play", primaryButton).Height(38).OnClick(continueLatest)
 			}
 		})
 
@@ -400,7 +392,7 @@ func (a *app) vibrantLibraryToolbar(c *ui.Context, materials []materialItem) {
 		if a.groupUI.byGroup {
 			view = 1
 		}
-		if clicked := vibrantViewSwitch(c, "library-view", []string{"按来源", "按分组"}, view); clicked >= 0 {
+		if clicked := segmented(c, "library-view", []string{"按来源", "按分组"}, view); clicked >= 0 {
 			a.groupUI.byGroup = clicked == 1
 		}
 
@@ -449,40 +441,6 @@ func (a *app) vibrantLibraryToolbar(c *ui.Context, materials []materialItem) {
 			}
 		}
 	})
-}
-
-func vibrantViewSwitch(c *ui.Context, key string, labels []string, selected int) int {
-	clicked := -1
-	trackBg := ui.Hex("#F1EEFA")
-	if appDark {
-		trackBg = withAlpha(ui.Hex("#FFFFFF"), .08)
-	}
-	ui.Row(c.Key(key)).Height(heightLarge).Padding(3).Gap(2).AlignItems(ui.Center).
-		Radius(999).Background(trackBg).Border(1, vibrantBorder()).Shrink(0).Children(func() {
-		for i, label := range labels {
-			active := i == selected
-			b := ui.ButtonBase(c.Key(fmt.Sprintf("%s-%d", key, i))).Label(label).
-				Height(heightLarge-6).Padding(0, 12).Radius(999).Shrink(0).Transition(colorTransition)
-			if active {
-				b.Current(ui.CurrentItem)
-				b.LinearGradient(vibrantPrimaryGrad(90)).TextColor(ui.Hex("#FFFFFF")).
-					Shadow(0, 2, 6, 0, withAlpha(vibrantRose, .25))
-			} else {
-				fg := muted
-				if b.Hovered() {
-					b.Background(well)
-					fg = ink
-				}
-				b.TextColor(fg)
-			}
-			if b.Children(func() {
-				ui.Text(c, label).FontSize(13).Bold().SingleLine()
-			}).Clicked() {
-				clicked = i
-			}
-		}
-	})
-	return clicked
 }
 
 func (a *app) vibrantGroupFilterButton(c *ui.Context) {
@@ -672,101 +630,58 @@ func (a *app) vibrantMaterialPoster(c *ui.Context, el ui.Element, m materialItem
 				a.pick.set(id, !selected)
 			}
 		}
-
-		card := ui.ButtonBase(c.Key("library-card-"+m.id)).Label(title).FillWidth().Height(310).Radius(20).Clip().
-			Background(surface).Border(1, vibrantBorder()).Shadow(0, 10, 22, 0, withAlpha(ui.Hex("#171429"), .10))
-		if selected {
-			card.Border(2.5, accent).Shadow(0, 14, 26, 0, withAlpha(accent, .26))
-		} else if card.Hovered() {
-			card.Border(2, accent).Shadow(0, 14, 26, 0, withAlpha(accent, .18))
+		bg, fg := posterBadgeColors(statusLabel)
+		badge := []string{statusLabel}
+		if pct > 0 && !a.pick.active && statusLabel != "已通关" {
+			badge = append(badge, "·", fmt.Sprintf("%d%%", pct))
 		}
-		pressFeedback(card, card.Pressed())
-		card.Children(func() {
-			ui.Column(c).Fill().Children(func() {
-				// The cover keeps the colour; the card around it stays neutral.
-				ui.Box(c).FillWidth().Height(176).Shrink(0).Clip().Background(well).Children(func() {
-					if coverAddr != "" {
-						if bmp := a.thumbImageAt(coverAddr, 640); bmp != nil {
-							ui.Image(c, bmp).Fill().Fit(ui.Cover)
-						} else {
-							ui.Box(c).Fill().Center().Children(func() {
-								if doc {
-									icon(c, "book", 26)
-								} else {
-									icon(c, "headphones", 26)
-								}
-							})
-						}
-					} else {
-						ui.Box(c).Fill().Center().Children(func() {
-							if doc {
-								icon(c, "book", 26)
-							} else {
-								icon(c, "headphones", 26)
-							}
-						})
-					}
-					ui.Row(c).Absolute().Left(12).Right(12).Top(12).Gap(6).AlignItems(ui.Center).Children(func() {
-						pillBg, pillFg := withAlpha(ui.Hex("#0B071C"), .58), ui.Hex("#FFFFFF")
-						if statusLabel == "已通关" {
-							pillBg, pillFg = ui.Hex("#00D69F"), ui.Hex("#052E20")
-						}
-						ui.Row(c).Padding(4, 10).Radius(999).Background(pillBg).Children(func() {
-							ui.Text(c, statusLabel).FontSize(11).Bold().TextColor(pillFg).SingleLine()
-							if pct > 0 && !a.pick.active && statusLabel != "已通关" {
-								ui.Text(c, fmt.Sprintf(" · %d%%", pct)).FontSize(11).Bold().TextColor(pillFg).SingleLine()
-							}
-						})
-						ui.Box(c).Grow(1)
-						if a.pick.active {
-							checkBg := withAlpha(ui.Hex("#0B071C"), .50)
-							checkBorder := withAlpha(ui.Hex("#FFFFFF"), .85)
-							if selected {
-								checkBg = accent
-								checkBorder = ui.Hex("#FFFFFF")
-							}
-							ui.Box(c).Size(24, 24).Radius(999).Background(checkBg).Border(2, checkBorder).Center().Shrink(0).Children(func() {
-								if selected {
-									ui.Icon(c, icons["check"]).Size(13, 13).TextColor(ui.Hex("#FFFFFF"))
-								}
-							})
-						} else if a.confirmDelete != m.id {
-							more := ui.ButtonBase(c.Key("material-more-"+m.id)).Label("更多 "+title).Size(26, 26).Radius(999).
-								Background(withAlpha(ui.Hex("#0B071C"), .56)).TextColor(ui.Hex("#FFFFFF")).Shrink(0)
-							if more.Hovered() {
-								more.Background(withAlpha(ui.Hex("#0B071C"), .78))
-							}
-							more.Children(func() { icon(c, "more", 14) })
-							more.PopoverMenuButton(func(menu *ui.Menu) {
-								if coverable && menu.Item("设置封面").Chosen() {
-									a.chooseMaterialCover(m.id, title)
-								}
-								if coverable {
-									menu.Separator()
-								}
-								if menu.Item("删除").Chosen() {
-									a.confirmDelete = m.id
-								}
-							})
-						}
-					})
-					if diffLabel != "" {
-						ui.Row(c).Absolute().Left(12).Bottom(10).Padding(3, 9).Radius(999).Background(withAlpha(ui.Hex("#0B071C"), .58)).Children(func() {
-							ui.Text(c, diffLabel).FontSize(10).Bold().TextColor(ui.Hex("#FFFFFF")).SingleLine()
-						})
+		placeholder := "headphones"
+		if doc {
+			placeholder = "book"
+		}
+		topRight := func() {
+			if a.pick.active {
+				checkBg := withAlpha(ui.Hex("#0B071C"), .50)
+				checkBorder := withAlpha(ui.Hex("#FFFFFF"), .85)
+				if selected {
+					checkBg = accent
+					checkBorder = ui.Hex("#FFFFFF")
+				}
+				ui.Box(c).Size(24, 24).Radius(999).Background(checkBg).Border(2, checkBorder).Center().Shrink(0).Children(func() {
+					if selected {
+						ui.Icon(c, icons["check"]).Size(13, 13).TextColor(ui.Hex("#FFFFFF"))
 					}
 				})
-				ui.Column(c).FillWidth().Grow(1).Padding(14, 16).Justify(ui.SpaceBetween).Gap(8).Children(func() {
-					ui.Text(c, title).FillWidth().FontSize(14).Bold().LineHeight(1.35).TextColor(ink).MaxLines(2).TextAlign(ui.Start).Tooltip(title)
-					ui.Row(c).FillWidth().Height(6).Radius(999).Background(withAlpha(ink, .08)).Clip().Children(func() {
-						if frac > 0 {
-							ui.Box(c).Grow(frac).FillHeight().Radius(999).Background(accent)
-						}
-						ui.Box(c).Grow(max(1-frac, .001))
-					})
-				})
+				return
+			}
+			if a.confirmDelete == m.id {
+				return
+			}
+			more := ui.ButtonBase(c.Key("material-more-"+m.id)).Label("更多 "+title).Size(26, 26).Radius(999).
+				Background(withAlpha(ui.Hex("#0B071C"), .56)).TextColor(ui.Hex("#FFFFFF")).Shrink(0)
+			if more.Hovered() {
+				more.Background(withAlpha(ui.Hex("#0B071C"), .78))
+			}
+			more.Children(func() { icon(c, "more", 14) })
+			more.PopoverMenuButton(func(menu *ui.Menu) {
+				if coverable && menu.Item("设置封面").Chosen() {
+					a.chooseMaterialCover(m.id, title)
+				}
+				if coverable {
+					menu.Separator()
+				}
+				if menu.Item("删除").Chosen() {
+					a.confirmDelete = m.id
+				}
 			})
-		}).OnClick(click)
+		}
+		a.posterCard(c, posterCardSpec{
+			key: "library-card-" + m.id, label: title, title: title,
+			cover: coverAddr, placeholder: placeholder, height: 310,
+			badge: badge, badgeBg: bg, badgeFg: fg,
+			selected: selected, fraction: frac, bottomBadge: diffLabel,
+			topRight: topRight, click: click,
+		})
 		if a.confirmDelete == m.id {
 			a.deleteVeilFor(c, m.id, title, question, hint)
 			return
@@ -777,31 +692,38 @@ func (a *app) vibrantMaterialPoster(c *ui.Context, el ui.Element, m materialItem
 // vibrantShowDetail implements Figma 01C · 05 for any subscribed channel
 // (Douyin / YouTube / Podcast / Bilibili): Hero Channel Card with 3D sky-blue
 // "检查新作品" + coral-rose "继续最近一条", followed by a 4-column 3:4 poster grid.
+// vibrantMediaHero is the header card shared by the local library and every
+// subscribed channel: a leading mark, the title with its count or source, and
+// the actions at the end.
+func vibrantMediaHero(c *ui.Context, key string, lead func(), title, subtitle string, actions func()) {
+	ui.Row(c.Key(key)).FillWidth().Padding(18, 22).Gap(16).AlignItems(ui.Center).
+		Radius(22).Background(surface).Border(1.5, accent).
+		Shadow(0, 10, 26, 0, withAlpha(ui.Hex("#4C1D95"), .07)).Children(func() {
+		lead()
+		ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
+			ui.Text(c, title).FontSize(18).Bold().SingleLine()
+			caption(c, subtitle).SingleLine()
+		})
+		actions()
+	})
+}
+
 func (a *app) vibrantShowDetail(c *ui.Context, show library.Show) {
 	if a.showList == nil {
 		a.showList = &ui.ListState{}
 	}
 	// Hero Channel Card matching Figma 01C · 05
-	hero := ui.Row(c.Key("vibrant-show-hero-"+show.ID)).FillWidth().Padding(18, 22).Gap(16).AlignItems(ui.Center).
-		Radius(22).Background(surface).Border(1.5, accent).
-		Shadow(0, 10, 26, 0, withAlpha(ui.Hex("#4C1D95"), .07))
-	hero.Children(func() {
+	sub := fmt.Sprintf("已收录 %d 条作品 · 点击封面即开即练", len(a.showItems))
+	if source.IsDouyinSpace(show.FeedURL) {
+		sub = a.douyinCreatorMeta(show)
+	} else if meta := showMeta(show); meta != "" {
+		sub = fmt.Sprintf("已收录 %d 条作品 · %s", len(a.showItems), meta)
+	}
+	vibrantMediaHero(c, "vibrant-show-hero-"+show.ID, func() {
 		ui.Box(c).Size(52, 52).Radius(999).Clip().Shrink(0).Border(2, accentSoft).Children(func() {
 			a.thumb(c, show.Cover, "rss", 52, 52)
 		})
-		ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
-			ui.Text(c, subscriptionTitle(show)).FontSize(18).Bold().SingleLine()
-			var sub string
-			if source.IsDouyinSpace(show.FeedURL) {
-				sub = a.douyinCreatorMeta(show)
-			} else if meta := showMeta(show); meta != "" {
-				sub = fmt.Sprintf("已收录 %d 条作品 · %s", len(a.showItems), meta)
-			} else {
-				sub = fmt.Sprintf("已收录 %d 条作品 · 点击封面即开即练", len(a.showItems))
-			}
-			caption(c, sub).SingleLine()
-		})
-		// Sky-blue 3D "检查新作品" button
+	}, subscriptionTitle(show), sub, func() {
 		refreshLabel := "检查新作品"
 		if a.refreshing {
 			refreshLabel = "检查中…"
@@ -818,7 +740,6 @@ func (a *app) vibrantShowDetail(c *ui.Context, show library.Show) {
 		}).Clicked() {
 			a.refreshShow(show)
 		}
-		// Coral-rose 3D "继续最近一条" button
 		if len(a.showItems) > 0 {
 			latest := a.showItems[0]
 			button(c, "vibrant-show-continue-"+show.ID, "继续最近一条", "play", primaryButton).Height(38).OnClick(func() {
@@ -899,53 +820,18 @@ func (a *app) vibrantShowItemPoster(c *ui.Context, el ui.Element, show library.S
 				rightLabel = "已下载"
 			}
 		}
-		coverAddr := itemThumb(&show, ep)
-		card := ui.ButtonBase(c.Key("show-ep-card-"+ep.GUID)).Label(ep.Title).FillWidth().Height(310).Radius(20).Clip().
-			Background(surface).Border(1, vibrantBorder()).Shadow(0, 10, 22, 0, withAlpha(ui.Hex("#171429"), .10))
-		if card.Hovered() {
-			card.Border(2, accent).Shadow(0, 14, 26, 0, withAlpha(accent, .18))
+		bg, fg := posterBadgeColors(statusLabel)
+		coverExtra := func() {
+			if source.IsDouyinSpace(show.FeedURL) {
+				a.douyinProgressBadge(c, ep, libIdx)
+			}
 		}
-		pressFeedback(card, card.Pressed())
-		card.Children(func() {
-			ui.Column(c).Fill().Children(func() {
-				ui.Box(c).FillWidth().Height(176).Shrink(0).Clip().Background(well).Children(func() {
-					if coverAddr != "" {
-						if bmp := a.thumbImageAt(coverAddr, 640); bmp != nil {
-							ui.Image(c, bmp).Fill().Fit(ui.Cover)
-						} else {
-							ui.Box(c).Fill().Center().Children(func() { icon(c, "headphones", 26) })
-						}
-					} else {
-						ui.Box(c).Fill().Center().Children(func() { icon(c, "headphones", 26) })
-					}
-					ui.Row(c).Absolute().Left(12).Right(12).Top(12).AlignItems(ui.Center).Children(func() {
-						pillBg, pillFg := withAlpha(ui.Hex("#0B071C"), .58), ui.Hex("#FFFFFF")
-						switch statusLabel {
-						case "已通关":
-							pillBg, pillFg = ui.Hex("#00D69F"), ui.Hex("#052E20")
-						case "学习中":
-							pillBg, pillFg = accent, ui.Hex("#FFFFFF")
-						}
-						ui.Row(c).Padding(4, 10).Radius(999).Background(pillBg).Gap(4).Children(func() {
-							ui.Text(c, statusLabel).FontSize(11).Bold().TextColor(pillFg).SingleLine()
-							ui.Text(c, "·").FontSize(11).Bold().TextColor(pillFg).SingleLine()
-							ui.Text(c, rightLabel).FontSize(11).Bold().TextColor(pillFg).SingleLine()
-						})
-					})
-					if source.IsDouyinSpace(show.FeedURL) {
-						a.douyinProgressBadge(c, ep, libIdx)
-					}
-				})
-				ui.Column(c).FillWidth().Grow(1).Padding(14, 16).Justify(ui.SpaceBetween).Gap(8).Children(func() {
-					ui.Text(c, ep.Title).FillWidth().FontSize(14).Bold().LineHeight(1.35).TextColor(ink).MaxLines(2).TextAlign(ui.Start).Tooltip(ep.Title)
-					ui.Row(c).FillWidth().Height(6).Radius(999).Background(withAlpha(ink, .08)).Clip().Children(func() {
-						if frac > 0 {
-							ui.Box(c).Grow(frac).FillHeight().Radius(999).Background(accent)
-						}
-						ui.Box(c).Grow(max(1-frac, .001))
-					})
-				})
-			})
-		}).OnClick(func() { a.studyNow(show, ep) })
+		a.posterCard(c, posterCardSpec{
+			key: "show-ep-card-" + ep.GUID, label: ep.Title, title: ep.Title,
+			cover: itemThumb(&show, ep), placeholder: "headphones", height: 310,
+			badge: []string{statusLabel, "·", rightLabel}, badgeBg: bg, badgeFg: fg,
+			fraction: frac, coverExtra: coverExtra,
+			click: func() { a.studyNow(show, ep) },
+		})
 	})
 }

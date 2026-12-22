@@ -130,7 +130,7 @@ func (a *app) vibrantImportPage(c *ui.Context) {
 						ui.Text(c, "添加素材").FontSize(28).Bold()
 						caption(c, "粘贴链接、搜索节目，或从本地导入音视频与文档。").SingleLine()
 					})
-					switch vibrantViewSwitch(c, "import-source", []string{"在线链接", "搜索节目", "本地音视频", "导入文档"}, *mode) {
+					switch segmented(c, "import-source", []string{"在线链接", "搜索节目", "本地音视频", "导入文档"}, *mode) {
 					case 0:
 						*mode = 0
 					case 1:

@@ -100,30 +100,7 @@ func (a *app) topNavIsland(c *ui.Context) {
 				a.vibrantImportPill(c, "top-nav-import-progress")
 			}
 
-			if groups := a.taskGroups(); len(groups) > 0 {
-				tLabel := fmt.Sprintf("后台任务，%d 项", len(groups))
-				tb := ui.ButtonBase(c.Key("open-tasks")).Label(tLabel).Tooltip(tLabel).
-					Height(38).Padding(0, 12).Gap(6).Radius(999).
-					Background(pillBg).Border(1, pillBorder).TextColor(pillFg).
-					Shadow(0, 2, 0, 0, pillLip).Shrink(0).Transition(colorTransition)
-				if a.tasksOpen {
-					tb.LinearGradient(vibrantPrimaryGrad(135)).Border(0, ui.Transparent).TextColor(ui.Hex("#FFFFFF"))
-				} else if tb.Hovered() {
-					tb.Background(mix(pillBg, pillFg, .12))
-				}
-				pressFeedback(tb, tb.Pressed())
-				if tb.Children(func() {
-					icon(c, "tasks", 15)
-					countPill(c, len(groups))
-				}).Clicked() {
-					a.tasksOpen = !a.tasksOpen
-				}
-				ui.Popover(c.Key("tasks-popover"), tb, &a.tasksOpen, func() {
-					a.taskPanel(c, groups)
-				})
-			} else {
-				a.tasksOpen = false
-			}
+			a.vibrantTasksPill(c, 38)
 
 			// Quick Light / Dark appearance toggle
 			themeIcon := "palette"
@@ -271,5 +248,40 @@ func reviewCountBadge(c *ui.Context, count int, active bool) {
 	}
 	badge.Children(func() {
 		ui.Text(c, fmt.Sprint(count)).FontSize(12).Bold().TextColor(fg).SingleLine()
+	})
+}
+
+// vibrantTasksPill is the background tasks entry of the vibrant top bars: a
+// pill with the icon and the task count that opens the task centre. It shows
+// only while something is in the background.
+func (a *app) vibrantTasksPill(c *ui.Context, height float32) {
+	groups := a.taskGroups()
+	if len(groups) == 0 {
+		a.tasksOpen = false
+		return
+	}
+	tLabel := fmt.Sprintf("后台任务，%d 项", len(groups))
+	bg, bd, lip, fg := ui.Hex("#FAF8FF"), ui.Hex("#E2DCFA"), ui.Hex("#E4DDF9"), ui.Hex("#4F46E5")
+	if appDark {
+		bg, bd, lip, fg = withAlpha(ui.Hex("#FFFFFF"), .09), withAlpha(ui.Hex("#FFFFFF"), .16), withAlpha(ui.Hex("#000000"), .35), ui.Hex("#C4B5FD")
+	}
+	tb := ui.ButtonBase(c.Key("open-tasks")).Label(tLabel).Tooltip(tLabel).
+		Height(height).Padding(0, 12).Gap(6).Radius(999).
+		Background(bg).Border(1, bd).TextColor(fg).
+		Shadow(0, 2, 0, 0, lip).Shrink(0).Transition(colorTransition)
+	if a.tasksOpen {
+		tb.LinearGradient(vibrantPrimaryGrad(135)).Border(0, ui.Transparent).TextColor(ui.Hex("#FFFFFF"))
+	} else if tb.Hovered() {
+		tb.Background(mix(bg, fg, .12))
+	}
+	pressFeedback(tb, tb.Pressed())
+	if tb.Children(func() {
+		icon(c, "tasks", 15)
+		countPill(c, len(groups))
+	}).Clicked() {
+		a.tasksOpen = !a.tasksOpen
+	}
+	ui.Popover(c.Key("tasks-popover"), tb, &a.tasksOpen, func() {
+		a.taskPanel(c, groups)
 	})
 }

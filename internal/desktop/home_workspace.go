@@ -240,47 +240,23 @@ func (a *app) vibrantPosterDeck(c *ui.Context) {
 				if total > 0 {
 					frac = float32(done) / float32(total)
 				}
-				pctText := stringNum(percent(done, total)) + "%"
 				epIdx := idx
-				card := ui.ButtonBase(c.Key("poster-"+item.Episode.ID)).Label("打开 "+item.Episode.Title).Tooltip(item.Episode.Title).
-					Grow(1).Basis(0).MinWidth(0).Height(posterHeight).Radius(22).Clip().
-					Background(surface).Border(1, vibrantBorder()).Shadow(0, 10, 22, 0, withAlpha(ui.Hex("#171429"), .10))
-				if card.Hovered() {
-					card.Border(2, accent).Shadow(0, 14, 26, 0, withAlpha(accent, .18))
-				}
-				pressFeedback(card, card.Pressed())
-				if card.Children(func() {
-					ui.Column(c).Fill().Children(func() {
-						ui.Box(c).FillWidth().Height(posterHeight - 92).Shrink(0).Clip().Background(well).Children(func() {
-							if addr := a.episodeThumb(item.Episode); addr != "" {
-								if bmp := a.thumbImageAt(addr, 640); bmp != nil {
-									ui.Image(c, bmp).Fill().Fit(ui.Cover)
-								} else {
-									ui.Box(c).Fill().Center().Children(func() { icon(c, "headphones", 26) })
-								}
-							} else {
-								ui.Box(c).Fill().Center().Children(func() { icon(c, "headphones", 26) })
-							}
-							ui.Row(c).Absolute().Left(10).Right(10).Top(10).Children(func() {
-								ui.Row(c).Padding(4, 9).Radius(999).Background(withAlpha(ui.Hex("#0B071C"), .56)).Children(func() {
-									ui.Text(c, modeName(item.Session.Mode)+" · "+pctText).FontSize(11).Bold().TextColor(ui.Hex("#FFFFFF")).SingleLine()
-								})
-							})
-						})
-						ui.Column(c).FillWidth().Grow(1).Padding(12, 14, 12, 14).Justify(ui.SpaceBetween).Gap(8).Children(func() {
-							ui.Text(c, item.Episode.Title).FillWidth().FontSize(14).Bold().LineHeight(1.35).TextColor(ink).MaxLines(2).TextAlign(ui.Start).Tooltip(item.Episode.Title)
-							ui.Row(c).FillWidth().Height(6).Radius(999).Background(withAlpha(ink, .08)).Clip().Children(func() {
-								if frac > 0 {
-									ui.Box(c).Grow(frac).FillHeight().Radius(999).Background(accent)
-								}
-								ui.Box(c).Grow(max(1-frac, .001))
-							})
-						})
-					})
-				}).Clicked() {
-					a.selectEpisode(epIdx)
-					a.showStudy()
-				}
+				bg, fg := posterBadgeColors("")
+				a.posterCard(c, posterCardSpec{
+					key:         "poster-" + item.Episode.ID,
+					label:       "打开 " + item.Episode.Title,
+					title:       item.Episode.Title,
+					cover:       a.episodeThumb(item.Episode),
+					placeholder: "headphones",
+					height:      posterHeight,
+					badge:       []string{modeName(item.Session.Mode), "·", stringNum(percent(done, total)) + "%"},
+					badgeBg:     bg, badgeFg: fg,
+					fraction: frac,
+					click: func() {
+						a.selectEpisode(epIdx)
+						a.showStudy()
+					},
+				})
 			}
 		})
 	})

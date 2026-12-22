@@ -512,11 +512,13 @@ func (a *app) studyLane(c *ui.Context, height float32, mode study.Mode, taskMinH
 	}
 	workbench := a.workbenchPracticeActive()
 	justify, top, fit := ui.Center, float32(0), min(area, studyTaskStageMax)
+	sentenceMode := mode == study.Watch || mode == study.Shadow
 	if workbench {
 		justify, top, fit = ui.Start, space3, area
-	} else if mode == study.Watch && !a.practice.RoundEnd && !a.practiceFinished() {
-		// Anchor the current sentence comfortably below the controls instead
-		// of floating in the middle of empty bottom space.
+	}
+	if sentenceMode && !a.practice.RoundEnd && !a.practiceFinished() {
+		// Watching and shadowing share one place and height for the sentence
+		// card, whether the workbench or the subtitle list sits beside it.
 		if foldedAudio {
 			justify, top, fit = ui.Start, space5*2, area
 		} else {
@@ -527,19 +529,31 @@ func (a *app) studyLane(c *ui.Context, height float32, mode study.Mode, taskMinH
 	}
 	ui.Scroll(c.Key("study-task")).Bind(&a.studyTask).Grow(1).MinHeight(0).FillWidth().Children(func() {
 		ui.Column(c).FillWidth().MinHeight(fit).Padding(top, space2, space3, space2).Gap(space3).AlignItems(ui.Center).Justify(justify).Children(func() {
-			if workbench {
-				if a.concealsPracticeAnswer() || mode == study.Dictation {
+			if workbench && !sentenceMode {
+				a.blindReadingZone(c, mode)
+				return
+			}
+			roundEnd := a.practice.RoundEnd
+			finished := a.practiceFinished()
+			if sentenceMode && !roundEnd && !finished {
+				// One unkeyed card for both modes: switching between watching and
+				// shadowing must keep the sentence in place, not fade it in again.
+				if a.audioFoldedPlayback() {
+					a.listeningPrompt(c, func() { a.captionArea(c) })
+				} else if workbench && a.concealsPracticeAnswer() {
 					a.blindReadingZone(c, mode)
 				} else {
-					readingZone(c, func() { a.captionArea(c) })
+					readingZone(c, func() { a.listeningPrompt(c, func() { a.captionArea(c) }) })
+				}
+				if mode == study.Shadow && !workbench {
+					a.shadowPanel(c, false)
 				}
 				return
 			}
-			key, finished := "study-task-view-"+string(mode), a.practiceFinished()
+			key := "study-task-view-" + string(mode)
 			if mode == study.Shadow && a.listening.ShadowMethod == shadowRepeat {
 				key += "-repeat"
 			}
-			roundEnd := a.practice.RoundEnd
 			switch {
 			case roundEnd:
 				key = "study-task-round-end"
@@ -562,16 +576,15 @@ func (a *app) studyLane(c *ui.Context, height float32, mode study.Mode, taskMinH
 					a.dictationFeedback(c)
 					// The actions stay at the foot of the visible task while a long
 					// sentence scrolls under them.
-					ui.Row(c.Key("dictation-actions")).FillWidth().Wrap().Justify(ui.Center).Gap(space2).AlignItems(ui.Center).Padding(space2, 0).Background(canvas).Sticky().Bottom(0).Children(func() {
+					dictationActions := ui.Row(c.Key("dictation-actions")).FillWidth().Wrap().Justify(ui.Center).Gap(space2).AlignItems(ui.Center).Padding(space2, 0).Sticky().Bottom(0)
+					if !vibrantOn {
+						dictationActions.Background(canvas)
+					}
+					dictationActions.Children(func() {
 						a.dictationPrimary(c)
 						a.dictationSecondary(c)
 						a.studyReviewAction(c)
 					})
-				case study.Shadow:
-					a.captionsWithZone(c, func() { a.captionArea(c) })
-					a.shadowPanel(c, false)
-				default:
-					a.captionsWithZone(c, func() { a.listeningPrompt(c, func() { a.captionArea(c) }) })
 				}
 			})
 		})
@@ -789,16 +802,6 @@ func (a *app) collapseButton(c *ui.Context, show bool) {
 	}
 }
 
-// captionsWithZone puts the sentence in the reading zone card under a
-// picture; the folded audio stage keeps its captions on the lane itself.
-func (a *app) captionsWithZone(c *ui.Context, body func()) {
-	if a.audioFoldedPlayback() {
-		body()
-		return
-	}
-	readingZone(c, body)
-}
-
 // readingZone is the card under the picture that holds the sentence: the
 // same card, padding and rounded edge in watching and shadowing, whether the
 // page shows the workbench or a practice task.
@@ -947,31 +950,7 @@ func (a *app) studyBody(c *ui.Context) {
 // vibrantTaskPill renders the background tasks pill in the vibrant study top
 // bar (shared by the study page and the opening page).
 func (a *app) vibrantTaskPill(c *ui.Context) {
-	if groups := a.taskGroups(); len(groups) > 0 {
-		tLabel := fmt.Sprintf("后台任务，%d 项", len(groups))
-		bg, bd, lip, fg := ui.Hex("#FAF8FF"), ui.Hex("#E2DCFA"), ui.Hex("#E4DDF9"), ui.Hex("#4F46E5")
-		if appDark {
-			bg, bd, lip, fg = withAlpha(ui.Hex("#FFFFFF"), .09), withAlpha(ui.Hex("#FFFFFF"), .16), withAlpha(ui.Hex("#000000"), .35), ui.Hex("#C4B5FD")
-		}
-		tb := ui.ButtonBase(c.Key("open-tasks")).Label(tLabel).Tooltip(tLabel).
-			Height(36).Padding(0, 12).Gap(6).Radius(999).
-			Background(bg).Border(1, bd).TextColor(fg).Shadow(0, 2, 0, 0, lip).Shrink(0).Transition(colorTransition)
-		if a.tasksOpen {
-			tb.LinearGradient(vibrantPrimaryGrad(135)).Border(0, ui.Transparent).TextColor(ui.Hex("#FFFFFF"))
-		}
-		pressFeedback(tb, tb.Pressed())
-		if tb.Children(func() {
-			icon(c, "tasks", 15)
-			countPill(c, len(groups))
-		}).Clicked() {
-			a.tasksOpen = !a.tasksOpen
-		}
-		ui.Popover(c.Key("tasks-popover"), tb, &a.tasksOpen, func() {
-			a.taskPanel(c, groups)
-		})
-	} else {
-		a.tasksOpen = false
-	}
+	a.vibrantTasksPill(c, 36)
 }
 
 // Keep the study header on the native window buttons’ centre line.

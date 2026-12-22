@@ -295,34 +295,53 @@ func TestQuickRowAidsAreVibrantPills(t *testing.T) {
 }
 
 // Watching and shadowing show the sentence in the same reading zone: same
-// card, padding, width, size and line breaks.
+// card, padding, width, size and line breaks, and switching between them
+// keeps the sentence where it is instead of fading or lifting it.
 func TestWatchAndShadowCaptionsShareTheReadingZone(t *testing.T) {
 	const text = "And one Christmas when my sister and I were really little, we woke up in the middle of the night."
 	const translation = "有一次圣诞节，我和妹妹还很小的时候，我们在半夜突然醒了。"
-	var want [2]ui.Rect
-	for i, mode := range []study.Mode{study.Watch, study.Shadow} {
-		a := designApp(t, study.Watch)
-		s := &a.item().Episode.Segments[a.index()]
-		s.Text, s.Translation = text, translation
-		a.setMode(mode)
-		tt := newTester(a, 1291, 949)
-		tt.SetTitleBar(macBar)
-		settle(tt)
-		en, eok := tt.Find(text)
-		tr, tok := tt.Find(translation)
-		if !eok || !tok {
-			t.Fatalf("%s: the caption is missing", modeName(mode))
+	a := designApp(t, study.Watch)
+	s := &a.item().Episode.Segments[a.index()]
+	s.Text, s.Translation = text, translation
+	tt := newTester(a, 1291, 949)
+	tt.SetTitleBar(macBar)
+	settle(tt)
+	en, eok := tt.Find(text)
+	tr, tok := tt.Find(translation)
+	if !eok || !tok {
+		t.Fatal("the watching caption is missing")
+	}
+	if got := tt.Image().At(int(en.X+4), int(en.Y-6)); !near(got, ui.Hex("#FFFFFF"), 3) {
+		t.Fatalf("the caption is not in the reading zone card: %v", got)
+	}
+	type px struct{ r, g, b, a uint8 }
+	x0, y0, x1, y1 := int(en.X)-4, int(en.Y)-4, int(en.X+en.W)+4, int(en.Y+en.H+tr.H+20)
+	before := make([]px, 0, (x1-x0)*(y1-y0))
+	first := tt.Image()
+	for y := y0; y < y1; y++ {
+		for x := x0; x < x1; x++ {
+			c := first.RGBAAt(x, y)
+			before = append(before, px{c.R, c.G, c.B, c.A})
 		}
-		// The white reading zone holds the caption in both modes.
-		if got := tt.Image().At(int(en.X+4), int(en.Y-6)); !near(got, ui.Hex("#FFFFFF"), 3) {
-			t.Fatalf("%s: the caption is not in the reading zone card: %v", modeName(mode), got)
-		}
-		if i == 0 {
-			want = [2]ui.Rect{en, tr}
-			continue
-		}
-		if en.X != want[0].X || en.W != want[0].W || en.H != want[0].H || tr.W != want[1].W || tr.H != want[1].H {
-			t.Fatalf("%s caption %v/%v differs from watching %v/%v", modeName(mode), en, tr, want[0], want[1])
+	}
+	studyClick(t, tt, "口语跟读")
+	// The first frame in the other mode already shows the same caption, in the
+	// same place: no entrance transition is played on it.
+	tt.Frame()
+	en2, _ := tt.Find(text)
+	tr2, _ := tt.Find(translation)
+	if en2 != en || tr2 != tr {
+		t.Fatalf("the caption moved on switching to shadowing: %v/%v, was %v/%v", en2, tr2, en, tr)
+	}
+	i := 0
+	second := tt.Image()
+	for y := y0; y < y1; y++ {
+		for x := x0; x < x1; x++ {
+			c := second.RGBAAt(x, y)
+			if before[i] != (px{c.R, c.G, c.B, c.A}) {
+				t.Fatalf("the caption flashed while switching modes at %d,%d", x, y)
+			}
+			i++
 		}
 	}
 }

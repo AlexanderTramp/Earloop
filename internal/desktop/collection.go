@@ -263,21 +263,18 @@ func (a *app) vibrantOutcomesSidebarCard(c *ui.Context) {
 									cell.Opacity(0)
 									continue
 								}
-								vol, _ := outcomeDayVolume(summary.DayOf(day.Format(dayFormat)))
-								lvl := outcomeLevel(vol)
-								switch lvl {
-								case 0:
-									bg := ui.Hex("#E6E1F7")
-									if appDark {
-										bg = withAlpha(ui.Hex("#FFFFFF"), .08)
-									}
-									cell.Background(bg)
-								case 1:
-									cell.Background(ui.Hex("#7DD3FC"))
-								case 2:
-									cell.Background(ui.Hex("#00D69F"))
-								default:
-									cell.LinearGradient(vibrantPrimaryGrad(135))
+								d := summary.DayOf(day.Format(dayFormat))
+								vol, _ := outcomeDayVolume(d)
+								lvl := 0
+								if d.Active {
+									lvl = outcomeLevel(vol)
+								}
+								fill, fg := outcomeHeatColors(lvl)
+								cell.Background(fill)
+								if lvl > 0 {
+									cell.Border(1, withAlpha(fg, .22))
+								} else {
+									cell.Border(1, withAlpha(line, .75))
 								}
 							}
 						})

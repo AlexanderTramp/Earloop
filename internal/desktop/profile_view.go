@@ -399,17 +399,7 @@ func (a *app) outcomeCalendarCard(c *ui.Context, s outcomepkg.Summary) {
 	month := a.shownMonth()
 	selected := a.selectedOutcomeDay(month)
 	today := time.Now()
-	monthDays, monthUnits, monthWords := 0, 0, 0
-	monthPrefix := month.Format("2006-01")
-	for day, d := range s.ByDay {
-		if strings.HasPrefix(day, monthPrefix) {
-			if d.Active {
-				monthDays++
-			}
-			monthUnits += d.Units
-			monthWords += outcomeWordCount(d)
-		}
-	}
+	monthDays, monthUnits, monthWords := outcomeMonthTotals(s, month)
 	panel(c.Key("outcome-calendar-card")).Grow(5).Basis(0).MinWidth(0).FillHeight().Padding(space3).Gap(space2).Children(func() {
 		ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, fmt.Sprintf("%d 年 %d 月", month.Year(), int(month.Month()))).FontSize(fontTitle).Bold().Shrink(0)
@@ -440,6 +430,22 @@ func (a *app) outcomeCalendarCard(c *ui.Context, s outcomepkg.Summary) {
 // The four heat levels of the outcome calendar, low to high: 1–4, 5–9,
 // 10–19 and 20+.
 var outcomeLevelLabels = [...]string{"1–4", "5–9", "10–19", "20+"}
+
+// outcomeMonthTotals counts a month's active days, practised sentences and
+// word amount: what the outcome calendar and the overline summary both show.
+func outcomeMonthTotals(s outcomepkg.Summary, month time.Time) (days, units, words int) {
+	prefix := month.Format("2006-01")
+	for day, d := range s.ByDay {
+		if strings.HasPrefix(day, prefix) {
+			if d.Active {
+				days++
+			}
+			units += d.Units
+			words += outcomeWordCount(d)
+		}
+	}
+	return days, units, words
+}
 
 // outcomeWordCount is the day's word practice: reviewing or mastering words
 // both count, and the larger of the two is the day's word amount.
