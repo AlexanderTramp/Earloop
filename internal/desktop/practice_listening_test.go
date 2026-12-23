@@ -173,6 +173,109 @@ func TestStudyListeningPractice(t *testing.T) {
 	}
 }
 
+// The single-sentence loop is one control shared by 带字幕听, 关键词盲听 and
+// 完全盲听: switching the listening method keeps the same on style, the reveal
+// stays in the quick row, and inside blind listening the loop repeats the
+// hidden sentence until it is turned off.
+func TestListeningLoopIsSharedAcrossMethods(t *testing.T) {
+	for _, size := range [][2]int{{1120, 760}, {1340, 900}} {
+		t.Run(fmt.Sprintf("%dx%d", size[0], size[1]), func(t *testing.T) {
+			a := studyApp(t)
+			tt := newTester(a, size[0], size[1])
+			settle(tt)
+			studyClick(t, tt, "循环本句")
+			tt.Frame()
+			if !a.item().Session.Loop || !tt.HasText("单句循环开") {
+				t.Fatalf("the loop did not turn on in 带字幕听: %v", tt.Texts())
+			}
+			var loop ui.AccessInfo
+			for _, name := range []string{"关键词盲听", "完全盲听"} {
+				chooseMethod(t, a, tt, name)
+				settle(tt)
+				var loopOK, revealOK, methodOK bool
+				var reveal, method ui.AccessInfo
+				loop, loopOK = tt.AccessByRole(ui.RoleButton, "循环本句")
+				reveal, revealOK = tt.AccessByRole(ui.RoleButton, "查看原句")
+				method, methodOK = tt.AccessByRole(ui.RoleMenuButton, "聆听方式："+name)
+				if !loopOK || !revealOK || !methodOK {
+					t.Fatalf("%s: missing quick row controls: loop=%v reveal=%v method=%v", name, loopOK, revealOK, methodOK)
+				}
+				if d := centreY(loop.Bounds) - centreY(reveal.Bounds); d < -1 || d > 1 {
+					t.Fatalf("%s: the reveal must stay in the quick row: loop=%v reveal=%v", name, loop.Bounds, reveal.Bounds)
+				}
+				if d := centreY(loop.Bounds) - centreY(method.Bounds); d < -1 || d > 1 {
+					t.Fatalf("%s: the method menu must share the quick row: loop=%v method=%v", name, loop.Bounds, method.Bounds)
+				}
+				if !a.item().Session.Loop || !tt.HasText("单句循环开") {
+					t.Fatalf("%s: the loop turned on in 带字幕听 did not stay on: %v", name, tt.Texts())
+				}
+				if got := tt.Image().At(int(loop.Bounds.X+loop.Bounds.W/2), int(loop.Bounds.Y+4)); near(got, ui.Hex("#F5F1FF"), 12) {
+					t.Fatalf("%s: the on loop pill still looks off: %v", name, got)
+				}
+			}
+			saveScreenshot(t, tt, "blind-loop-on", size)
+			studyClick(t, tt, "听本句")
+			seg := a.segment()
+			a.player.Seek(seconds(seg.End))
+			a.seekSettles = time.Time{}
+			tt.Frame()
+			if !a.player.Playing() || a.segment().ID != seg.ID || a.player.Position() >= seconds(seg.End) {
+				t.Fatal("the shared loop did not wrap at the hidden sentence boundary")
+			}
+			studyClick(t, tt, "循环本句")
+			tt.Frame()
+			if a.item().Session.Loop || tt.HasText("单句循环开") {
+				t.Fatal("the loop did not turn off in blind listening")
+			}
+			a.player.Seek(seconds(seg.End))
+			a.seekSettles = time.Time{}
+			tt.Frame()
+			if a.player.Playing() || a.segment().ID != seg.ID {
+				t.Fatal("blind listening did not stop on the hidden sentence with the loop off")
+			}
+			chooseMethod(t, a, tt, "带字幕听")
+			settle(tt)
+			if a.item().Session.Loop || tt.HasText("单句循环开") {
+				t.Fatal("the loop turned off in blind listening still showed on in 带字幕听")
+			}
+		})
+	}
+}
+
+// Folded Watch keeps the same quick row with the reveal in it, and the blind
+// caption still fits inside the window.
+func TestBlindFoldedWatchQuickRowHoldsReveal(t *testing.T) {
+	for _, size := range [][2]int{{1120, 760}, {1340, 900}} {
+		t.Run(fmt.Sprintf("%dx%d", size[0], size[1]), func(t *testing.T) {
+			a := designApp(t, study.Watch)
+			a.prefs.Workbench = workbenchFolded
+			a.hideSidebar = true
+			tt := newTester(a, size[0], size[1])
+			tt.SetTitleBar(macBar)
+			settle(tt)
+			chooseMethod(t, a, tt, "关键词盲听")
+			settle(tt)
+			loop, loopOK := tt.AccessByRole(ui.RoleButton, "循环本句")
+			reveal, revealOK := tt.AccessByRole(ui.RoleButton, "查看原句")
+			method, methodOK := tt.AccessByRole(ui.RoleMenuButton, "聆听方式：关键词盲听")
+			if !loopOK || !revealOK || !methodOK {
+				t.Fatalf("missing quick row controls: loop=%v reveal=%v method=%v", loopOK, revealOK, methodOK)
+			}
+			if d := centreY(loop.Bounds) - centreY(reveal.Bounds); d < -1 || d > 1 {
+				t.Fatalf("the reveal must stay in the quick row: loop=%v reveal=%v", loop.Bounds, reveal.Bounds)
+			}
+			if d := centreY(loop.Bounds) - centreY(method.Bounds); d < -1 || d > 1 {
+				t.Fatalf("the method menu must share the quick row: loop=%v method=%v", loop.Bounds, method.Bounds)
+			}
+			hint, ok := tt.Find(study.ListeningHints(a.segment().Text))
+			if !ok || bottom(hint) > float32(size[1]) {
+				t.Fatalf("the blind caption is not visible: %v", hint)
+			}
+			saveScreenshot(t, tt, "blind-folded-quick-row", size)
+		})
+	}
+}
+
 // chooseMethod picks a practice method from the menu of the method button.
 func chooseMethod(t *testing.T, a *app, tt *ui.Tester, option string) {
 	t.Helper()

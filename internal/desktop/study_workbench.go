@@ -25,6 +25,14 @@ func (a *app) practicePane(c *ui.Context) {
 	roundEnd := a.practice.RoundEnd
 	finished := a.practiceFinished()
 
+	panelWidth := a.sidePanel.width
+	if panelWidth == 0 {
+		panelWidth = a.prefs.SidePanelWidth
+	}
+	if panelWidth == 0 {
+		panelWidth = sentencePanelWidth
+	}
+	captionWidth := max(panelWidth-76, 120)
 	ui.Column(c.Key("workbench-practice")).FillWidth().Grow(1).MinHeight(0).Gap(space3).Padding(0, 0, space3, 0).Children(func() {
 		card := softCard(ui.Column(c.Key("workbench-task-card")).FillWidth().Grow(1).MinHeight(0).Padding(space4).Gap(space3).Radius(radiusCard))
 		card.Children(func() {
@@ -82,13 +90,13 @@ func (a *app) practicePane(c *ui.Context) {
 							a.dictationFeedback(c)
 						case study.Shadow:
 							if vibrantOn {
-								ui.Column(c).FillWidth().Padding(space3).Background(well).Radius(radiusControl).Children(func() { a.captionArea(c) })
+								ui.Column(c).FillWidth().Padding(space3).Background(well).Radius(radiusControl).Children(func() { a.captionArea(c, captionWidth-2*space3) })
 							} else {
-								a.captionArea(c)
+								a.captionArea(c, captionWidth)
 							}
 							a.shadowPanel(c, vibrantOn)
 						default:
-							a.listeningPrompt(c, func() { a.captionArea(c) })
+							a.listeningPrompt(c, func() { a.captionArea(c, captionWidth) })
 						}
 					})
 				})

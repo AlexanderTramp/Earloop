@@ -43,6 +43,7 @@ func audioWithCover(t *testing.T) *app {
 	a.thumbs.fetch = func(url string) ([]byte, error) { return solidPNG(t, 40), nil }
 	a.seek(1, false)
 	a.showStudy()
+	a.prefs.Workbench = workbenchFolded
 	a.hideSidebar = true
 	return a
 }
@@ -305,6 +306,7 @@ func TestFoldedAudioStageRowsStayApart(t *testing.T) {
 				name := fmt.Sprintf("%s/%s/%dx%d", variant, mode, size[0], size[1])
 				t.Run(name, func(t *testing.T) {
 					a := laneApp(t, mode, audioLaneVariants[variant])
+					a.prefs.Workbench = workbenchFolded
 					a.hideSidebar = true
 					tt := newTester(a, size[0], size[1])
 					tt.SetTitleBar(macBar)

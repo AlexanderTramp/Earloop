@@ -57,6 +57,12 @@ type preferences struct {
 	CollapsedSubscriptions uint16  `json:"collapsedSubscriptions,omitempty"`
 	// CompactSidebar folds the left sidebar into a narrow rail of icons.
 	CompactSidebar bool `json:"compactSidebar"`
+	// Workbench is the learner's choice for the study page's sentence panel:
+	// workbenchOpen keeps it beside the picture, workbenchFolded folds it
+	// behind the 工作台 toggle, and workbenchAuto (the zero value) lets the
+	// page choose: open in 口语跟读 / 听写练习 and on wide 观看聆听 windows,
+	// folded on narrower ones.
+	Workbench string `json:"workbench,omitempty"`
 	// GrammarAI shows the model's analysis of a sentence in the 语法 tab of the
 	// sentence list. It costs a request per sentence, so it is off until the
 	// learner asks.

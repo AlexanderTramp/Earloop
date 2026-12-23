@@ -45,6 +45,7 @@ func translationApp(t *testing.T, n int, tr *echoTranslator) *app {
 		t.Fatal(err)
 	}
 	a.items, a.fakeTranslator = items, tr
+	a.prefs.Workbench = workbenchOpen
 	return a
 }
 

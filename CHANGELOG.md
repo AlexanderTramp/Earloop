@@ -1,5 +1,12 @@
 # Earloop 更新日志
 
+## v1.2.11
+
+- 播放页工作台会记住展开/收起：手动选择跨重启保留；未选择时宽窗口默认展开、窄窗口默认收起；进入口语跟读或听写练习仍自动展开到「练习」，回到观看聆听时恢复原来的选择。
+- 字幕区保持稳定：切换句子、查看或隐藏原句、译文出现时，画面与字幕卡片不再改变大小或位置，较长的句子自动缩小字号并限制在两行。
+- 观看聆听的三种聆听方式共用同一个「单句循环」开关，盲听时循环重复隐藏的句子；「查看原句」与循环、聆听方式并排显示在快捷操作条。
+- 口语跟读与听写练习工作台中的字幕按工作台宽度排版，长句不再撑破卡片。
+
 ## v1.2.10
 
 - 推荐订阅新增 IELTS TIME 和经济学人系列播客（Money Talks、The World in Brief、Checks and Balance、Babbage、Drum Tower、The Weekend Intelligence、Editor's Picks）；The English We Speak 与 Learning English from the News 改为推荐订阅，不再默认订阅。

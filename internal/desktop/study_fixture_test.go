@@ -70,6 +70,7 @@ func studyAppWithAudio(t *testing.T, seconds int) *app {
 	a.prefs.StarMode = false
 	a.prefs.WordAI = false
 	a.prefs.GrammarAI = false
+	a.prefs.Workbench = workbenchOpen
 	a.player, err = playback.Open(media)
 	if err != nil {
 		t.Fatal(err)

@@ -674,7 +674,7 @@ func (a *app) tick(c *ui.Context) {
 		if a.wrapPhraseLoop(pos) {
 			// Back at the start of the chosen phrase.
 		} else if !a.phraseLoopActive() && (blind || a.stopAfterCaption || item.Session.Mode != study.Watch || item.Session.Loop) && p.Position() >= seconds(s.End) {
-			if (blind && a.listening.BlindLoop || !blind && item.Session.Loop) && !a.stopAfterCaption {
+			if item.Session.Loop && !a.stopAfterCaption {
 				a.seek(a.index(), true)
 			} else {
 				a.stopAfterCaption = false

@@ -5,7 +5,6 @@ import (
 	"math"
 	"regexp"
 	"time"
-	"unicode/utf8"
 
 	"earloop/internal/playback"
 	"earloop/internal/study"
@@ -134,6 +133,7 @@ func (a *app) posterNotice(c *ui.Context) {
 // studyPage follows the layout of a video page: a title bar, the video with
 // its controls laid over it and the caption below, and a sentence list.
 func (a *app) studyPage(c *ui.Context) {
+	a.applyWorkbenchState(c)
 	if a.shortcutPressed(c, scBack) && !a.anyMenuOpen() {
 		if a.phrase.active {
 			a.clearPhraseLoop()
@@ -215,6 +215,69 @@ func (a *app) studyMinimalTopBar(c *ui.Context) {
 	})
 }
 
+// The study workbench states saved in prefs.Workbench. workbenchAuto is the
+// zero value: the learner has not chosen yet, so the page picks from the mode
+// and the window width.
+const (
+	workbenchAuto   = ""
+	workbenchOpen   = "open"
+	workbenchFolded = "folded"
+)
+
+// workbenchWideWidth is the narrowest window whose 观看聆听 page keeps the
+// sentence list beside the picture. Narrower windows give the picture the
+// room and leave the list behind the 工作台 toggle.
+const workbenchWideWidth float32 = 1280
+
+// applyWorkbenchState sets whether the workbench is folded for this frame in
+// 观看聆听 (and the pages that stand in for it). A saved choice always holds;
+// with none, the list opens on windows at least workbenchWideWidth wide and
+// stays folded below that. The practice modes unfold the list as they are
+// entered (see setMode), so their toggle stays where the learner put it.
+func (a *app) applyWorkbenchState(c *ui.Context) {
+	mode := study.Watch
+	if a.opening == nil && a.item() != nil {
+		mode = a.item().Session.Mode
+	}
+	if mode != study.Watch {
+		return
+	}
+	folded := false
+	switch a.prefs.Workbench {
+	case workbenchOpen:
+		folded = false
+	case workbenchFolded:
+		folded = true
+	default:
+		viewport, _ := c.Size()
+		folded = viewport < workbenchWideWidth
+	}
+	a.setWorkbenchFolded(folded)
+}
+
+// setWorkbenchFolded changes the workbench state for the frame, sliding the
+// list in as it opens.
+func (a *app) setWorkbenchFolded(folded bool) {
+	if folded == a.hideSidebar {
+		return
+	}
+	if !folded {
+		a.workbenchOpenSeq++
+	}
+	a.hideSidebar = folded
+}
+
+// chooseWorkbench sets the workbench state by the learner's own action and
+// remembers it, so that the next launch and the next 观看聆听 keep it.
+func (a *app) chooseWorkbench(folded bool) {
+	a.prefs.Workbench = workbenchOpen
+	if folded {
+		a.prefs.Workbench = workbenchFolded
+	}
+	a.savePreferences()
+	a.setWorkbenchFolded(folded)
+}
+
 // foldToggle folds or expands the right study workbench. When folded it is a
 // gray-filled pill reading 工作台 in the minimal top bar; when expanded it is a
 // compact icon button at the trailing end of the workbench header.
@@ -283,10 +346,7 @@ func (a *app) foldToggle(c *ui.Context) {
 		tip.AttachTo(b, ui.AnchorBottom, ui.AnchorTop).Margin(space1+2, 0, 0, 0)
 	})
 	if b.Clicked() {
-		if a.hideSidebar {
-			a.workbenchOpenSeq++
-		}
-		a.hideSidebar = !a.hideSidebar
+		a.chooseWorkbench(!a.hideSidebar)
 	}
 }
 
@@ -527,6 +587,13 @@ func (a *app) studyLane(c *ui.Context, height float32, mode study.Mode, taskMinH
 	} else if mode == study.Dictation && !a.practice.RoundEnd && !a.practiceFinished() {
 		justify, top, fit = ui.Start, space3, area
 	}
+	viewportWidth, _ := c.Size()
+	taskWidth := a.studyTask.Bounds(c).W
+	if taskWidth <= 0 {
+		taskWidth = a.studyLaneWidth(viewportWidth, height)
+	}
+	taskWidth = max(taskWidth-2*space2, 0)
+	captionWidth := max(taskWidth-2*space5, 0)
 	ui.Scroll(c.Key("study-task")).Bind(&a.studyTask).Grow(1).MinHeight(0).FillWidth().Children(func() {
 		ui.Column(c).FillWidth().MinHeight(fit).Padding(top, space2, space3, space2).Gap(space3).AlignItems(ui.Center).Justify(justify).Children(func() {
 			if workbench && !sentenceMode {
@@ -539,11 +606,16 @@ func (a *app) studyLane(c *ui.Context, height float32, mode study.Mode, taskMinH
 				// One unkeyed card for both modes: switching between watching and
 				// shadowing must keep the sentence in place, not fade it in again.
 				if a.audioFoldedPlayback() {
-					a.listeningPrompt(c, func() { a.captionArea(c) })
+					a.listeningPrompt(c, func() { a.captionArea(c, taskWidth) })
 				} else if workbench && a.concealsPracticeAnswer() {
 					a.blindReadingZone(c, mode)
 				} else {
-					readingZone(c, func() { a.listeningPrompt(c, func() { a.captionArea(c) }) })
+					original := a.subtitleView == 0 || a.subtitleView == 1 || mode == study.Shadow || a.blindListeningActive()
+					showTranslation := a.subtitleView == 0 || a.subtitleView == 2 || mode == study.Shadow
+					metrics := captionStageMetrics(c, mode == study.Shadow, a.foldedWatchPicture() && !a.vinylStage(), false, captionWidth)
+					readingZone(c, 2*space4+metrics.blockHeight(original, showTranslation), func() {
+						a.listeningPrompt(c, func() { a.captionArea(c, captionWidth) })
+					})
 				}
 				if mode == study.Shadow && !workbench {
 					a.shadowPanel(c, false)
@@ -713,7 +785,7 @@ func (a *app) foldedWatchReserve(c *ui.Context, window float32) float32 {
 		ratio = stageRatio
 	}
 	extra := float32(0)
-	if a.blindListeningActive() || recognitionLabel(a.item().Episode, a.recognizing(a.item().Episode.ID)) != "" {
+	if recognitionLabel(a.item().Episode, a.recognizing(a.item().Episode.ID)) != "" {
 		extra = 28 + space2
 	}
 	room := float32(0)
@@ -729,38 +801,112 @@ func (a *app) foldedWatchReserve(c *ui.Context, window float32) float32 {
 	return foldedWatchChrome + extra + room + 6
 }
 
-// foldedWatchCaptionRoom is the height the caption under the picture takes:
-// the English line, the Chinese line when shown, the gap between them and the
-// task's own padding.
+// foldedWatchCaptionRoom is the stable height the caption stage under the
+// picture reserves: the task's own padding and the reading-zone card with its
+// two English lines and two Chinese lines when shown. It depends on the lane
+// width and the layout only, never on the sentence, so the picture and the
+// card keep their size while the learner moves from sentence to sentence.
 func (a *app) foldedWatchCaptionRoom(c *ui.Context, lane float32) float32 {
-	room := space4 + space3 + 2*space4
-	if a.blindListeningActive() && !a.listening.BlindReveal {
-		return room + fontHeading*lineHeight
-	}
-	s := a.segment()
-	width := lane - 2*space5
-	english, translated := a.cinemaCaptionSizes(s.Text, width)
-	room += textBlockHeight(c, s.Text, english, 500, 1.35, width)
-	if (a.subtitleView == 0 || a.subtitleView == 2) && s.Translation != "" {
-		room += space2 + textBlockHeight(c, s.Translation, translated, 400, lineHeight, width)
-	}
-	return room
+	width := max(lane-2*space2-2*space5, 0)
+	m := captionStageMetrics(c, false, true, false, width)
+	original := a.subtitleView == 0 || a.subtitleView == 1 || a.blindListeningActive()
+	showTranslation := a.subtitleView == 0 || a.subtitleView == 2
+	return space4 + space3 + 2*space4 + m.blockHeight(original, showTranslation)
 }
 
-// textBlockHeight is how tall a text of this size takes wrapped at width,
-// with the line height given.
-func textBlockHeight(c *ui.Context, text string, size float32, weight int, height, width float32) float32 {
+// captionStage is the stable type scale and line slots of the caption area.
+// Its sizes depend on the layout and the reading width, never on the sentence,
+// so every sentence occupies the same stage.
+type captionStage struct {
+	english, minEnglish, englishLine             float32
+	translation, minTranslation, translationLine float32
+	englishSlot, translationSlot                 float32
+}
+
+func (m captionStage) blockHeight(original, showTranslation bool) float32 {
+	var h float32
+	if original {
+		h += m.englishSlot
+	}
+	if showTranslation {
+		if h > 0 {
+			h += space2
+		}
+		h += m.translationSlot
+	}
+	return h
+}
+
+// captionStageMetrics sizes the caption stage for the current layout. width is
+// the reading width inside the caption card.
+func captionStageMetrics(c *ui.Context, shadow, cinema, foldedAudio bool, width float32) captionStage {
+	m := captionStage{
+		english: fontHeading, minEnglish: 15, englishLine: lineHeight,
+		translation: fontTitle, minTranslation: 12, translationLine: lineHeight,
+	}
+	if foldedAudio {
+		m.englishLine = 1.4
+		if !shadow {
+			_, h := c.Size()
+			m.english = min(30, max(26, 26+(h-760)/35))
+			m.minEnglish = max(18, m.english*.68)
+		}
+	} else if cinema {
+		w := width
+		if w <= 0 {
+			w = 640
+		}
+		m.english = min(36, max(fontHeading, w/25))
+		m.minEnglish = min(m.english, max(18, w/34))
+		m.englishLine = 1.35
+		m.translation = min(20, max(fontTitle, w/46))
+		m.minTranslation = max(12, m.translation*.8)
+	}
+	m.englishSlot = 2 * m.english * m.englishLine
+	m.translationSlot = max(translationLineHeight, 2*m.translation*m.translationLine)
+	return m
+}
+
+// captionLines is how many lines text of this size wraps to at width.
+func captionLines(c *ui.Context, text string, size float32, weight int, width float32) int {
 	if text == "" || width <= 0 {
-		return 0
+		return 1
 	}
 	span := ui.Span{Text: text, Size: size, Weight: weight}
 	_, single := c.MeasureText(0, span)
 	_, wrapped := c.MeasureText(width, span)
-	lines := float32(1)
-	if single > 0 {
-		lines = max(1, float32(math.Round(float64(wrapped/single))))
+	if single <= 0 {
+		return 1
 	}
-	return lines * size * height
+	return max(1, int(math.Round(float64(wrapped/single))))
+}
+
+// fitCaptionSize picks the largest size between base and smallest that fits the
+// text in the given number of lines at width, so a long sentence never grows
+// the caption stage.
+func fitCaptionSize(c *ui.Context, text string, base, smallest float32, weight int, width float32, lines int) float32 {
+	if text == "" || width <= 0 || base <= smallest {
+		return base
+	}
+	fits := func(size float32) bool {
+		return captionLines(c, text, size, weight, width) <= lines
+	}
+	if fits(base) {
+		return base
+	}
+	if !fits(smallest) {
+		return smallest
+	}
+	lo, hi := smallest, base
+	for range 6 {
+		mid := (lo + hi) / 2
+		if fits(mid) {
+			lo = mid
+		} else {
+			hi = mid
+		}
+	}
+	return lo
 }
 
 // Reserve space for compact answer feedback above the sticky actions in every
@@ -803,10 +949,14 @@ func (a *app) collapseButton(c *ui.Context, show bool) {
 }
 
 // readingZone is the card under the picture that holds the sentence: the
-// same card, padding and rounded edge in watching and shadowing, whether the
-// page shows the workbench or a practice task.
-func readingZone(c *ui.Context, body func()) {
-	ui.Column(c.Key("reading-zone")).FillWidth().Padding(space4, space5).Gap(space2).AlignItems(ui.Center).Radius(radiusCard).Background(sidebarBg).Transition(practiceSwap).Children(body)
+// same card, padding, rounded edge and height in watching and shadowing, so
+// the stage never changes height from one sentence to the next.
+func readingZone(c *ui.Context, minHeight float32, body func()) {
+	zone := ui.Column(c.Key("reading-zone")).FillWidth().Padding(space4, space5).Gap(space2).AlignItems(ui.Center).Radius(radiusCard).Background(sidebarBg).Transition(practiceSwap)
+	if minHeight > 0 {
+		zone.MinHeight(minHeight).Justify(ui.Center)
+	}
+	zone.Children(body)
 }
 
 // blindReadingZone is the quiet masked card shown under the video while the
@@ -836,8 +986,9 @@ func (a *app) blindReadingZone(c *ui.Context, mode study.Mode) {
 }
 
 // captionArea shows the current sentence the way the mode needs it. Dictation
-// shows nothing here: the sentence is the answer.
-func (a *app) captionArea(c *ui.Context) {
+// shows nothing here: the sentence is the answer. width is the reading width
+// available to the caption.
+func (a *app) captionArea(c *ui.Context, width float32) {
 	item := a.item()
 	if item.Session.Mode == study.Dictation {
 		return
@@ -849,44 +1000,38 @@ func (a *app) captionArea(c *ui.Context) {
 	translation := showTranslation && s.Translation != ""
 	align := ui.Center
 	cinema := a.foldedWatchPicture() && !a.vinylStage()
-	englishSize, translationSize := captionSize(s.Text, shadow), float32(fontTitle)
-	if cinema {
-		// Size against the actual reading width inside the reading zone.
-		englishSize, translationSize = a.cinemaCaptionSizes(s.Text, a.studyTask.Bounds(c).W-2*space5)
-	}
-	if a.audioFoldedPlayback() {
+	foldedAudio := a.audioFoldedPlayback()
+	m := captionStageMetrics(c, shadow, cinema, foldedAudio, width)
+	englishSize := fitCaptionSize(c, s.Text, m.english, m.minEnglish, 500, width, 2)
+	translationSize := fitCaptionSize(c, s.Translation, m.translation, m.minTranslation, 400, width, 2)
+	if foldedAudio {
 		align = ui.Start
 	}
-	ui.Column(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
+	// The block reserves room for two English lines and two Chinese lines and
+	// centres what is actually written in it, so the caption card keeps one
+	// height while the English and Chinese stay right next to each other.
+	ui.Column(c).FillWidth().MinHeight(m.blockHeight(original, showTranslation)).Justify(ui.Center).Gap(space2).AlignItems(ui.Center).Children(func() {
 		if original {
 			a.englishLine(c, "caption", s, func(line ui.Element) {
-				size := englishSize
-				if a.audioFoldedPlayback() {
-					if !shadow {
-						_, h := c.Size()
-						size = min(30, max(26, 26+(h-760)/35))
-						if utf8.RuneCountInString(s.Text) > 100 {
-							size = 24
-						}
-					}
-					line.LineHeight(1.4)
-				} else if cinema {
-					line.LineHeight(1.35)
+				if foldedAudio || cinema {
+					line.LineHeight(m.englishLine)
 				} else {
-					line.LineHeight(lineHeight).Balance()
+					line.LineHeight(m.englishLine).Balance()
 				}
-				line.FillWidth().FontWeight(500).FontSize(size).LetterSpacing(trackingFor(size, s.Text)).TextAlign(align)
+				line.FillWidth().FontWeight(500).FontSize(englishSize).LetterSpacing(trackingFor(englishSize, s.Text)).TextAlign(align)
 			})
 		}
 		switch {
 		case translation:
-			// The Chinese fades in where its state line was, so that the layout
-			// holds when it arrives.
-			ui.Box(c.Key("translation-" + s.ID)).FillWidth().MinHeight(translationLineHeight).Transition(practiceSwap).Children(func() {
-				ui.Text(c, s.Translation).FillWidth().FontSize(translationSize).LineHeight(lineHeight).TextColor(muted).TextAlign(align)
+			// The Chinese fades in where its state line was, in the same slot, so
+			// that the layout holds when it arrives.
+			ui.Column(c.Key("translation-" + s.ID)).FillWidth().MinHeight(m.translationSlot).Justify(ui.Start).Transition(practiceSwap).Children(func() {
+				ui.Text(c, s.Translation).FillWidth().FontSize(translationSize).LineHeight(m.translationLine).TextColor(muted).TextAlign(align)
 			})
 		case showTranslation && needsTranslation(s) && !a.concealsPracticeAnswer():
-			a.translationStateLine(c, s)
+			ui.Column(c.Key("translation-state-slot-" + s.ID)).FillWidth().MinHeight(m.translationSlot).Justify(ui.Start).Children(func() {
+				a.translationStateLine(c, s)
+			})
 		}
 		if a.subtitleView == 3 && !shadow {
 			ui.Text(c, "字幕已隐藏，专注听原声。").FontSize(fontTitle).TextColor(muted)
@@ -895,22 +1040,10 @@ func (a *app) captionArea(c *ui.Context) {
 	})
 }
 
-// cinemaCaptionSizes are the English and Chinese sizes of the stacked caption
-// of folded Watch for a reading lane of the given width.
-func (a *app) cinemaCaptionSizes(text string, lane float32) (english, translated float32) {
-	english, translated = captionSize(text, false), fontTitle
-	english = min(36, max(english, lane/26))
-	if utf8.RuneCountInString(text) > 110 {
-		english = min(english, max(22, lane/32))
-	}
-	translated = min(20, max(fontTitle, lane/46))
-	return english, translated
-}
-
 // captionSize is the size of the English line under the picture: the same in
 // watching and shadowing, so the sentence reads as one subtitle style in both
 // modes. The folded watching page scales it up to its lane in
-// cinemaCaptionSizes.
+// captionStageMetrics.
 func captionSize(string, bool) float32 {
 	return fontHeading
 }
@@ -1150,7 +1283,9 @@ func (a *app) playbackClock() (pos, dur float64) {
 func (a *app) studyAuxControls(c *ui.Context) {
 	item := a.item()
 	recLabel := recognitionLabel(item.Episode, a.recognizing(item.Episode.ID))
-	needBlind := a.blindListeningActive() && !a.workbenchPracticeActive()
+	// The vibrant quick row carries the blind reveal beside the loop and method
+	// pills; only the classic toolbar keeps it in this row.
+	needBlind := a.blindListeningActive() && !a.workbenchPracticeActive() && !vibrantOn
 	needAudioMenus := a.audioFoldedPlayback()
 	if recLabel == "" && !needBlind && !needAudioMenus {
 		return
@@ -1237,8 +1372,9 @@ func (a *app) stagePlayAction(c *ui.Context, ready bool) {
 }
 
 // vibrantQuickControls draws the second row of the Figma 01C / 01B Floating
-// Control Island: the mint-green Loop pill and the Watch method menu, with the
-// aids (range, difficulty, speed, subtitles) at the end.
+// Control Island: the mint-green Loop pill, the blind-listening reveal and the
+// Watch method menu, with the aids (range, difficulty, speed, subtitles) at the
+// end.
 func (a *app) vibrantQuickControls(c *ui.Context) {
 	item := a.item()
 	if item == nil {
@@ -1252,7 +1388,9 @@ func (a *app) vibrantQuickControls(c *ui.Context) {
 		pad, gap = 7, 4
 	}
 	ui.Row(c.Key("vibrant-quick-controls")).FillWidth().Padding(space1, space1, 0, space1).Gap(gap).AlignItems(ui.Center).Wrap().Children(func() {
-		// Left group: 单句循环 and the Watch method menu
+		// Left group: the loop pill, the blind-listening reveal and the Watch
+		// method menu. One loop state serves every listening method.
+		blind := a.blindListeningActive()
 		loopOn := item.Session.Loop
 		loopLabel := "单句循环"
 		if loopOn {
@@ -1275,6 +1413,24 @@ func (a *app) vibrantQuickControls(c *ui.Context) {
 			ui.Text(c, loopLabel).FontSize(12).Bold().SingleLine()
 		}).Clicked() {
 			a.toggleLoop()
+		}
+
+		if blind && !a.workbenchPracticeActive() {
+			label := "查看原句"
+			if a.listening.BlindReveal {
+				label = "重新隐藏原句"
+			}
+			reveal := a.withShortcut(ui.ButtonBase(c.Key("blind-reveal")).Label(label).Height(32).Padding(0, pad).Gap(6).Radius(999), scReveal, label)
+			applyVibrantSecondary(reveal, reveal.Hovered(), reveal.Pressed())
+			pressFeedback(reveal, reveal.Pressed())
+			if reveal.Children(func() {
+				if !compact {
+					icon(c, "eye", 14)
+				}
+				ui.Text(c, label).FontSize(12).Bold().SingleLine()
+			}).Clicked() {
+				a.toggleBlindReveal()
+			}
 		}
 
 		if item.Session.Mode == study.Watch {
@@ -1344,14 +1500,11 @@ func (a *app) finishAudioSeek(commit bool) {
 	}
 }
 
-// toggleLoop turns the single-sentence loop on or off: the blind-listening
-// loop while the sentence is hidden, the session's loop otherwise.
+// toggleLoop turns the single-sentence loop on or off. Every listening method
+// shares the session's loop: while a sentence is hidden it repeats that hidden
+// sentence; otherwise it repeats the shown sentence.
 func (a *app) toggleLoop() {
 	a.diagHookResetPlaySample()
-	if a.blindListeningActive() {
-		a.listening.BlindLoop = !a.listening.BlindLoop
-		return
-	}
 	item := a.item()
 	item.Session.Loop = !item.Session.Loop
 	if item.Session.Loop {
@@ -1359,20 +1512,9 @@ func (a *app) toggleLoop() {
 	}
 }
 
-// loopButton repeats the sentence: the blind-listening loop while the sentence
-// is hidden, the session's loop otherwise.
+// loopButton is the single-sentence loop of the classic seek row.
 func (a *app) loopButton(c *ui.Context) {
 	item := a.item()
-	if a.blindListeningActive() {
-		loop := a.withShortcut(toneIconAction(c, "blind-loop", "循环本句", "repeat-one", onCanvas()), scLoop, "循环本句").Size(28, 28).Radius(14)
-		if a.listening.BlindLoop {
-			loop.Background(accent).TextColor(onAccent)
-		}
-		if loop.Clicked() {
-			a.toggleLoop()
-		}
-		return
-	}
 	loop := a.withShortcut(toneIconAction(c, "loop", "单句循环", "repeat-one", onCanvas()), scLoop, "单句循环").Size(28, 28).Radius(14)
 	if item.Session.Loop {
 		loop.Background(accent).TextColor(onAccent)

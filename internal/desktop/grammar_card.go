@@ -35,7 +35,8 @@ func (a *app) analyseSentence(id string) {
 		a.clearGrammarInk()
 	}
 	a.grammar.target, a.grammar.open = id, true
-	a.sidebarTab, a.hideSidebar = tabGrammar, false
+	a.sidebarTab = tabGrammar
+	a.chooseWorkbench(false)
 	if !a.prefs.GrammarAI {
 		a.prefs.GrammarAI = true
 		a.savePreferences()

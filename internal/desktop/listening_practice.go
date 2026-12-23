@@ -44,7 +44,6 @@ type listeningPractice struct {
 	FillReveal   bool
 	Blind        int
 	BlindReveal  bool
-	BlindLoop    bool
 	// fillFocused is the blanks the keyboard was last moved to the check
 	// button for, so that it moves once.
 	fillFocused string

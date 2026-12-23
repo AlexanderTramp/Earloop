@@ -30,6 +30,7 @@ func audioJourneyApp(t *testing.T, title string, texts []string) (*app, string, 
 	}
 	t.Cleanup(func() { s.Close() })
 	a := &app{store: s, current: -1, bookmarks: map[string]bool{}, dataDir: t.TempDir(), prefs: defaultPreferences, page: pageLibrary}
+	a.prefs.Workbench = workbenchOpen
 	t.Cleanup(a.close)
 	d := document.Document{Title: title, Format: "txt", FileHash: "audio-journey-file", BodyHash: "audio-journey-body"}
 	for i, text := range texts {
@@ -52,6 +53,7 @@ func audioJourneyReopen(t *testing.T, s *library.Store, dataDir string) *app {
 		t.Fatal(err)
 	}
 	a := &app{store: s, dataDir: dataDir, current: -1, items: items, bookmarks: map[string]bool{}, prefs: defaultPreferences, page: pageLibrary}
+	a.prefs.Workbench = workbenchOpen
 	if err := a.reloadMaterials(); err != nil {
 		t.Fatal(err)
 	}

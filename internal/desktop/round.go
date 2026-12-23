@@ -549,7 +549,11 @@ func (a *app) vibrantRoundResult(c *ui.Context) {
 		backButton(c, "round-back", "返回").OnClick(a.leaveStudy)
 		ui.Text(c, "本轮练习结算").FontSize(16).Bold()
 		ui.Box(c).Grow(1)
-		button(c, "result-subtitles", "查看字幕", "captions", secondaryButton).OnClick(func() { a.practice.RoundEnd = false; a.hideSidebar = false; a.sidebarTab = tabSentences })
+		button(c, "result-subtitles", "查看字幕", "captions", secondaryButton).OnClick(func() {
+			a.practice.RoundEnd = false
+			a.sidebarTab = tabSentences
+			a.chooseWorkbench(false)
+		})
 		button(c, "result-done", "本轮已完成", "check", secondaryButton).Disabled(true)
 	})
 	ui.Scroll(c.Key("round-result-scroll")).Grow(1).FillWidth().Children(func() {

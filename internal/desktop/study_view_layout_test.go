@@ -139,6 +139,11 @@ func TestStudyModesAreTabsInTheTopBandAndTheMethodMenuStaysInTheControls(t *test
 			a := docsApp(t)
 			a.media = mediaUsable
 			a.showStudy()
+			if folded {
+				a.prefs.Workbench = workbenchFolded
+			} else {
+				a.prefs.Workbench = workbenchOpen
+			}
 			a.hideSidebar = folded
 			tt := ui.NewTester(a.view, size[0], size[1])
 			tt.SetTitleBar(macBar)
@@ -177,6 +182,7 @@ func TestStudyControlsFollowThePictureWidthWhileTheListIsFolded(t *testing.T) {
 		ep := a.item().Episode
 		a.imported = map[string]library.RecentItem{ep.ID: {ShowID: nceShowID, Item: library.ShowItem{GUID: "nce:NCE1:001&002.Excuse Me"}}}
 		a.showStudy()
+		a.prefs.Workbench = workbenchFolded
 		a.hideSidebar = true
 		tt := newTester(a, size[0], size[1])
 		for range 200 {
@@ -204,6 +210,7 @@ func TestStudyControlsFollowThePictureWidthWhileTheListIsFolded(t *testing.T) {
 func TestFoldedWatchPictureAndBilingualCaption(t *testing.T) {
 	for _, size := range laneSizes {
 		a := designApp(t, study.Watch)
+		a.prefs.Workbench = workbenchFolded
 		a.hideSidebar = true
 		s := &a.item().Episode.Segments[a.index()]
 		s.Text = "And I can remember doing things like looking out the window on Christmas Eve and trying to see Santa, Father Christmas, arriving."
@@ -249,6 +256,7 @@ func TestFoldedWatchPictureAndBilingualCaption(t *testing.T) {
 // pills; hovering or opening one deepens the lavender, never a gray fill.
 func TestQuickRowAidsAreVibrantPills(t *testing.T) {
 	a := designApp(t, study.Watch)
+	a.prefs.Workbench = workbenchFolded
 	a.hideSidebar = true
 	tt := newTester(a, 1340, 900)
 	tt.SetTitleBar(macBar)
@@ -412,4 +420,113 @@ func TestTopNavReviewCount(t *testing.T) {
 			t.Fatalf("%d: badge %dx%d at %d,%d around %v", n, w, h, left, top, digits)
 		}
 	}
+}
+
+// The caption stage keeps one height from sentence to sentence: the two-line
+// English slot and the two-line Chinese slot never move, and in folded Watch
+// the picture keeps its size too, including across blind listening states.
+func TestCaptionStageKeepsItsHeightAcrossSentences(t *testing.T) {
+	cases := []struct{ name, text, translation string }{
+		{"short", "We can practise one short passage.", "我们可以练习一段简短的段落。"},
+		{"two-lines", "So, Neil, what kind of things do you enjoy about the Christmas period now that you're older?", "那么，尼尔，你年纪大了之后，在圣诞节期间喜欢做些什么呢？"},
+		{"long", "How can you learn English in 2027 without wasting a single hour on lessons that were never meant for you?", "在 2027 年，你如何才能学好英语，而不把任何一小时浪费在根本不是为你准备的课程上？"},
+	}
+	for _, size := range [][2]int{{1120, 760}, {1340, 900}} {
+		for _, folded := range []bool{true, false} {
+			name := fmt.Sprintf("%dx%d/folded=%t", size[0], size[1], folded)
+			t.Run(name, func(t *testing.T) {
+				a := designApp(t, study.Watch)
+				if folded {
+					a.prefs.Workbench = workbenchFolded
+				} else {
+					a.prefs.Workbench = workbenchOpen
+				}
+				a.hideSidebar = folded
+				tt := newTester(a, size[0], size[1])
+				tt.SetTitleBar(macBar)
+				settle(tt)
+				seg := &a.item().Episode.Segments[a.index()]
+				var picture, card ui.Rect
+				for i, tc := range cases {
+					seg.Text, seg.Translation = tc.text, tc.translation
+					a.invalidatePracticeUnits()
+					settle(tt)
+					en, enOK := tt.Find(tc.text)
+					tr, trOK := tt.Find(tc.translation)
+					if !enOK || !trOK {
+						t.Fatalf("%s: caption is missing: en=%v tr=%v", tc.name, enOK, trOK)
+					}
+					if gap := tr.Y - bottom(en); gap < space2-1 || gap > space2+1 {
+						t.Fatalf("%s: the English and Chinese drifted apart: gap %.1f", tc.name, gap)
+					}
+					got := captionCardBounds(tt, en)
+					if i == 0 {
+						card = got
+						if folded {
+							var ok bool
+							if picture, ok = tt.Find("点击播放"); !ok {
+								t.Fatal("the folded picture is missing")
+							}
+						}
+						continue
+					}
+					if d := got.Y - card.Y; d < -1 || d > 1 {
+						t.Fatalf("%s: the caption card moved: %v -> %v", tc.name, card, got)
+					}
+					if d := got.H - card.H; d < -1 || d > 1 {
+						t.Fatalf("%s: the caption card changed height: %.1f -> %.1f", tc.name, card.H, got.H)
+					}
+					if folded {
+						if got, _ := tt.Find("点击播放"); got != picture {
+							t.Fatalf("%s: the picture changed size or place: %v -> %v", tc.name, picture, got)
+						}
+					}
+					saveScreenshot(t, tt, fmt.Sprintf("caption-stable-%s-folded-%v", tc.name, folded), size)
+				}
+				if !folded {
+					return
+				}
+				seg.Text, seg.Translation = cases[1].text, cases[1].translation
+				a.invalidatePracticeUnits()
+				for _, blind := range []struct {
+					name   string
+					blind  int
+					reveal bool
+				}{
+					{"hidden", blindHidden, false},
+					{"hints", blindHints, false},
+					{"revealed", blindHidden, true},
+				} {
+					a.listening.Blind, a.listening.BlindReveal = blind.blind, blind.reveal
+					settle(tt)
+					if got, _ := tt.Find("点击播放"); got != picture {
+						t.Fatalf("blind %s changed the picture: %v -> %v", blind.name, picture, got)
+					}
+				}
+				a.listening.Blind, a.listening.BlindReveal = blindOff, false
+			})
+		}
+	}
+}
+
+// captionCardBounds reads the reading-zone card's box from the rendered frame
+// by walking the card's background colour in its left padding.
+func captionCardBounds(tt *ui.Tester, en ui.Rect) ui.Rect {
+	img := tt.Image()
+	x, mid := int(en.X-6), int(centreY(en))
+	bg := img.At(x, mid)
+	same := func(y int) bool {
+		r1, g1, b1, a1 := bg.RGBA()
+		r2, g2, b2, a2 := img.At(x, y).RGBA()
+		diff := func(a, b uint32) bool { return a > b && a-b <= 2*257 || b >= a && b-a <= 2*257 }
+		return diff(r1, r2) && diff(g1, g2) && diff(b1, b2) && diff(a1, a2)
+	}
+	top, bottomY := mid, mid
+	for top > 0 && same(top-1) {
+		top--
+	}
+	for bottomY+1 < img.Bounds().Dy() && same(bottomY+1) {
+		bottomY++
+	}
+	return ui.Rect{X: en.X, Y: float32(top), W: en.W, H: float32(bottomY - top)}
 }

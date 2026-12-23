@@ -273,10 +273,8 @@ func (a *app) setMode(mode study.Mode) {
 	item.Session.Mode = mode
 	a.practice.Finished = false
 	if mode == study.Dictation || mode == study.Shadow {
-		if a.hideSidebar {
-			a.workbenchOpenSeq++
-		}
-		a.hideSidebar = false
+		// The task lives in the workbench, so entering it opens the list.
+		a.setWorkbenchFolded(false)
 		a.sidebarTab = tabPractice
 	} else if mode == study.Watch && a.sidebarTab == tabPractice && !a.practice.RoundEnd {
 		a.sidebarTab = tabSentences

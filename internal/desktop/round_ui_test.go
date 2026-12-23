@@ -197,6 +197,7 @@ func TestRoundCompletionButtonsDoWhatTheySay(t *testing.T) {
 func TestRoundCompletionCenteredVisibleAndScrollable(t *testing.T) {
 	a, _ := longRoundApp(t)
 	a.item().Episode.MediaPath = "demo.mp4"
+	a.prefs.Workbench = workbenchFolded
 	a.hideSidebar = true
 	a.prefs.RoundSize = 5
 	a.seek(11, false)

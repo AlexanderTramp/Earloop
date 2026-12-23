@@ -92,6 +92,7 @@ func TestWindowChromeSafeArea(t *testing.T) {
 
 func TestWideWindowsStudyAudioLaneGrowsWithFoldedPanel(t *testing.T) {
 	a := laneApp(t, study.Watch, audioLaneVariants["plain"])
+	a.prefs.Workbench = workbenchFolded
 	a.hideSidebar = true
 	var previousWidth, previousY float32
 	for _, size := range [][2]int{{1120, 760}, {1340, 900}, {1920, 1032}} {

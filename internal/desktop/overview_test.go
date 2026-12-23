@@ -42,6 +42,7 @@ func overviewTestApp(t *testing.T) (a *app, asked *atomic.Int32, reply *atomic.V
 	}
 	a.current = 0
 	a.items = []library.Item{{Episode: ep, Session: study.Session{Mode: study.Watch, SegmentID: "a", Rate: 1}}}
+	a.prefs.Workbench = workbenchOpen
 	return a, asked, reply
 }
 

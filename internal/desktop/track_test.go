@@ -26,6 +26,7 @@ func TestLongTranscriptTrackSearchAndNavigation(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := &app{store: s, current: 0, items: []library.Item{{Episode: ep, Session: study.Session{Mode: study.Watch, Rate: 1, SegmentID: "s0"}}}, bookmarks: map[string]bool{}}
+	a.prefs.Workbench = workbenchOpen
 	tt := ui.NewTester(a.view, 1120, 760)
 	if err = tt.Click("字幕搜索"); err != nil {
 		t.Fatal(err)

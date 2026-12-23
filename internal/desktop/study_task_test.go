@@ -17,7 +17,7 @@ func TestVideoDictationShowsShortResultAboveActions(t *testing.T) {
 		// Exercise the 16:9 video stage without requiring native decoding.
 		a.item().Episode.MediaPath = "fixture.mp4"
 		a.item().Episode.Segments[a.index()].Text = original
-		a.hideSidebar = true
+		a.prefs.Workbench = workbenchOpen
 		a.setMode(study.Dictation)
 		tt := newTester(a, size[0], size[1])
 		tt.Advance(time.Second)
@@ -164,6 +164,7 @@ func TestDictationBackspaceDeletesContinuouslyAcrossSlots(t *testing.T) {
 
 func TestStudyWorkbenchAndFoldedCinemaLayout(t *testing.T) {
 	a := studyApp(t)
+	a.prefs.Workbench = workbenchFolded
 	a.hideSidebar = true
 	tt := ui.NewTester(a.view, 1340, 900)
 	tt.Frame()

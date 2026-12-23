@@ -43,6 +43,7 @@ func docsApp(t *testing.T) *app {
 	}
 	a := &app{store: s, current: 0, items: []library.Item{{Episode: ep, Session: study.Session{Mode: study.Watch, Rate: 1, SegmentID: "2"}}}, bookmarks: map[string]bool{"4": true}, prefs: defaultPreferences, dataDir: t.TempDir()}
 	a.prefs.WordAI = false
+	a.prefs.Workbench = workbenchOpen
 	a.speak = func(context.Context, string) error { return nil }
 	a.secrets = fakeSecrets{}
 	a.thumbs.fetch = func(url string) ([]byte, error) { return solidPNG(t, uint8(len(url)*9)), nil }
@@ -338,7 +339,11 @@ func docsLesson(t *testing.T, a *app, mode study.Mode) {
 	a.setMode(mode)
 	a.showStudy()
 	a.seek(1, false)
-	a.hideSidebar = mode == study.Watch
+	if mode == study.Watch {
+		a.prefs.Workbench = workbenchFolded
+	} else {
+		a.prefs.Workbench = workbenchOpen
+	}
 	if mode == study.Dictation {
 		a.sidebarTab = tabPractice
 		a.answer = "Saturn is famous for"
