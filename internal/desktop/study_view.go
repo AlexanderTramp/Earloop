@@ -289,34 +289,7 @@ func (a *app) foldToggle(c *ui.Context) {
 		tipText = "展开工作台"
 	}
 	var b ui.Element
-	if vibrantOn {
-		bg, bd, lip, fg := ui.Hex("#FAF8FF"), ui.Hex("#E2DCFA"), ui.Hex("#E4DDF9"), ui.Hex("#4F46E5")
-		if appDark {
-			bg, bd, lip, fg = withAlpha(ui.Hex("#FFFFFF"), .09), withAlpha(ui.Hex("#FFFFFF"), .16), withAlpha(ui.Hex("#000000"), .35), ui.Hex("#C4B5FD")
-		}
-		if a.hideSidebar {
-			b = ui.ButtonBase(c.Key("toggle-sentences")).Label(label).Height(36).Padding(0, 14).Gap(6).Radius(999).
-				Background(bg).Border(1, bd).TextColor(fg).Shadow(0, 2, 0, 0, lip).Shrink(0).Transition(colorTransition)
-			if b.Hovered() {
-				b.Background(mix(bg, fg, .10))
-			}
-			pressFeedback(b, b.Pressed())
-			b.Children(func() {
-				ui.Icon(c, icons["sidebar"]).Size(15, 15).TextColor(fg)
-				ui.Text(c, "工作台").FontSize(13).Bold().TextColor(fg).SingleLine()
-			})
-		} else {
-			b = ui.ButtonBase(c.Key("toggle-sentences")).Label(label).Size(36, 36).Radius(999).
-				Background(bg).Border(1, bd).TextColor(fg).Shadow(0, 2, 0, 0, lip).Shrink(0).Transition(colorTransition)
-			if b.Hovered() {
-				b.Background(mix(bg, fg, .10))
-			}
-			pressFeedback(b, b.Pressed())
-			b.Children(func() {
-				ui.Icon(c, icons["sidebar"]).Size(16, 16).TextColor(fg)
-			})
-		}
-	} else if a.hideSidebar {
+	if a.hideSidebar {
 		b = ui.ButtonBase(c.Key("toggle-sentences")).Label(label).Height(30).Padding(0, space3).Gap(space1 + 2).Radius(radiusControl).Background(well).TextColor(ink).Shrink(0).Transition(colorTransition)
 		if b.Hovered() {
 			b.Background(pressed)
@@ -330,7 +303,7 @@ func (a *app) foldToggle(c *ui.Context) {
 		})
 	} else {
 		tone := onCanvas()
-		b = ui.ButtonBase(c.Key("toggle-sentences")).Label(label).Size(30, 30).Radius(radiusControl).TextColor(tone.rest).Shrink(0).Transition(colorTransition)
+		b = ui.ButtonBase(c.Key("toggle-sentences")).Label(label).Size(36, 36).Radius(radiusControl).Background(well).TextColor(tone.rest).Shrink(0).Transition(colorTransition)
 		if b.Hovered() {
 			b.Background(tone.hoverFill).TextColor(tone.hover)
 		}
@@ -453,9 +426,7 @@ func (a *app) studyLaneWidth(viewport, window float32) float32 {
 		ratio = stageRatio
 	}
 	if a.foldedWatchPicture() {
-		// In short windows allow the controls to extend past the picture
-		// to keep the quick actions on one line and the translation visible.
-		return max(a.pictureHeightLimit(window)*ratio, 640)
+		return max(a.pictureHeightLimit(window)*ratio, studyControlsMinWidth)
 	}
 	return pictureLaneWidth(window, ratio)
 }
@@ -487,7 +458,10 @@ func (a *app) studyCard(c *ui.Context) {
 	// keeping clear of the round menu and unfold button in the top band.
 	top, right := float32(0), float32(0)
 	if a.hideSidebar {
-		top, right = space3, space5
+		right = space5
+		if !vibrantOn {
+			top = space3
+		}
 	}
 	practiceColumn(c, a.studyLaneWidth(viewport, height), top, right, space4, func() {
 		a.studyLane(c, height, mode, taskMinHeight)
@@ -510,6 +484,9 @@ func (a *app) listClearance(c *ui.Context) float32 {
 	if width == 0 {
 		width = sentencePanelWidth
 	}
+	if vibrantOn {
+		return min(width, studyPanelWidthLimit(viewport)) + studySplitGap + space5
+	}
 	return min(width, viewport*0.4) + studySplitGap
 }
 
@@ -527,7 +504,9 @@ func practiceColumn(c *ui.Context, width, top, right, bottom float32, body func(
 
 // studyLane fills the practice column.
 func (a *app) studyLane(c *ui.Context, height float32, mode study.Mode, taskMinHeight float32) {
-	if !a.hideSidebar && !vibrantOn {
+	if vibrantOn {
+		a.vibrantStudyTopBar(c)
+	} else if !a.hideSidebar {
 		a.studyHeader(c)
 	}
 	window := height + studyHeaderInset(c) - studyTopInset
@@ -548,12 +527,6 @@ func (a *app) studyLane(c *ui.Context, height float32, mode study.Mode, taskMinH
 		a.pictureStage(c, height)
 	}
 	stageBar := ui.Column(c.Key("stage-bar")).FillWidth().Shrink(0).Gap(space2).Transition(studyBarGlide)
-	if vibrantOn {
-		stageBar.Padding(space3, space4).Radius(24).Background(surface).Border(1, vibrantBorder()).Shadow(0, 12, 30, 0, withAlpha(ui.Hex("#4C1D95"), .08))
-		if appDark {
-			stageBar.Background(withAlpha(ui.Hex("#FFFFFF"), .08)).Border(1, withAlpha(ui.Hex("#FFFFFF"), .16))
-		}
-	}
 	stageBar.Children(func() {
 		if !foldedAudio {
 			a.stageControls(c)
@@ -562,6 +535,9 @@ func (a *app) studyLane(c *ui.Context, height float32, mode study.Mode, taskMinH
 			a.vibrantQuickControls(c)
 		}
 		a.studyAuxControls(c)
+		if vibrantOn {
+			divider(c)
+		}
 	})
 	// The task fills the area under the controls, so a task that fits sits
 	// cleanly anchored below the bar; a taller one scrolls as before.
@@ -582,7 +558,7 @@ func (a *app) studyLane(c *ui.Context, height float32, mode study.Mode, taskMinH
 		if foldedAudio {
 			justify, top, fit = ui.Start, space5*2, area
 		} else {
-			justify, top, fit = ui.Start, space4, area
+			justify, top, fit = ui.Start, space2, area
 		}
 	} else if mode == study.Dictation && !a.practice.RoundEnd && !a.practiceFinished() {
 		justify, top, fit = ui.Start, space3, area
@@ -790,7 +766,7 @@ func (a *app) foldedWatchReserve(c *ui.Context, window float32) float32 {
 	}
 	room := float32(0)
 	for range 3 {
-		lane := max(max(window-(foldedWatchChrome+extra+room), 120)*ratio, 640)
+		lane := max(max(window-(foldedWatchChrome+extra+room), 120)*ratio, studyControlsMinWidth)
 		next := a.foldedWatchCaptionRoom(c, lane)
 		if math.Abs(float64(next-room)) <= .5 {
 			room = next
@@ -912,6 +888,10 @@ func fitCaptionSize(c *ui.Context, text string, base, smallest float32, weight i
 // Reserve space for compact answer feedback above the sticky actions in every
 // video mode, so neither switching modes nor checking an answer moves the picture.
 func videoStageMaxHeight(window float32) float32 {
+	if vibrantOn {
+		// The transport shares the lane and no longer needs card padding.
+		return stageMaxHeight(window - space3)
+	}
 	return stageMaxHeight(window - 4*space3)
 }
 
@@ -952,7 +932,10 @@ func (a *app) collapseButton(c *ui.Context, show bool) {
 // same card, padding, rounded edge and height in watching and shadowing, so
 // the stage never changes height from one sentence to the next.
 func readingZone(c *ui.Context, minHeight float32, body func()) {
-	zone := ui.Column(c.Key("reading-zone")).FillWidth().Padding(space4, space5).Gap(space2).AlignItems(ui.Center).Radius(radiusCard).Background(sidebarBg).Transition(practiceSwap)
+	zone := ui.Column(c.Key("reading-zone")).FillWidth().Padding(space4, space5).Gap(space2).AlignItems(ui.Center).Transition(practiceSwap)
+	if !vibrantOn {
+		zone.Radius(radiusCard).Background(sidebarBg)
+	}
 	if minHeight > 0 {
 		zone.MinHeight(minHeight).Justify(ui.Center)
 	}
@@ -1057,13 +1040,19 @@ const studyCardMinWidth float32 = 484
 // on request, and then the task has the page.
 func (a *app) studyBody(c *ui.Context) {
 	body := ui.Column(c.Key("study-body")).Grow(1).FillWidth()
+	if vibrantOn && !(a.practice.RoundEnd && a.item().Session.Round != nil) {
+		// Keep both panes in one composition on wide displays.
+		body.MaxWidth(studyWorkspaceMaxWidth).AlignSelf(ui.Center).MinHeight(0)
+		if !a.hideSidebar {
+			body.Padding(0, space5, 0, 0)
+		}
+	}
 	body.Children(func() {
 		if vibrantOn {
 			if a.practice.RoundEnd && a.item().Session.Round != nil {
 				a.vibrantRoundResult(c)
 				return
 			}
-			a.vibrantStudyTopBar(c)
 			if a.hideSidebar {
 				a.studyCard(c)
 			} else {
@@ -1086,54 +1075,47 @@ func (a *app) vibrantTaskPill(c *ui.Context) {
 	a.vibrantTasksPill(c, 36)
 }
 
-// Keep the study header on the native window buttons’ centre line.
+// The media header shares the lane edges with the video and transport.
 func (a *app) vibrantStudyTopBar(c *ui.Context) {
 	ep := a.item().Episode
 	WindowChrome(c.Key("study-top-bar"), studyChrome, func() {
-		// Left: Crisp white "← 大厅" pill + Bold Episode Title
-		ui.Row(c.Key("study-header")).Grow(1).Basis(0).MinWidth(0).Gap(space3).AlignItems(ui.Center).Children(func() {
-			bk := ui.ButtonBase(c.Key("back")).Label("返回").Height(34).Padding(0, 14).Gap(6).Radius(999).
-				Background(surface).Border(1, vibrantBorder()).TextColor(ink).Shrink(0).
-				Shadow(0, 4, 12, 0, withAlpha(ui.Hex("#4C1D95"), .05))
-			if bk.Hovered() {
-				bk.Background(well)
-			}
-			pressFeedback(bk, bk.Pressed())
-			if a.withShortcut(bk, scBack, "返回").Children(func() {
-				icon(c, "back", 14)
-				ui.Text(c, "大厅").FontSize(13).Bold().SingleLine()
-			}).Clicked() {
-				a.leaveStudy()
-			}
-			ui.Text(c, ep.Title).FontSize(16).Bold().SingleLine().Grow(1).MinWidth(0).Tooltip(ep.Title)
-		})
-
-		// Center: Floating white pill mode switcher (观看聆听 / 口语跟读 / 听写练习)
+		a.studyBackButton(c)
+		studyMediaTitle(c, ep.Title, sourceLabel(ep))
 		if isEnglish(ep) {
 			a.modeSwitch(c)
 		}
-
-		// Right: Optional Live Background Tasks Pill + High-Energy Round Status Pill + Tactile Workbench Toggle + Tactile More Button
-		ui.Row(c.Key("minimal-top-actions")).Grow(1).Basis(0).MinWidth(0).Justify(ui.End).Gap(space2).AlignItems(ui.Center).Children(func() {
-			a.vibrantTaskPill(c)
-			if st := a.roundStatus(); st != "" || a.practice.RoundEnd {
-				roundBg, roundBd, roundLip := ui.Hex("#ECFDF5"), ui.Hex("#A7F3D0"), ui.Hex("#A7F3D0")
-				if st == "已离开本轮" {
-					roundBg, roundBd, roundLip = ui.Hex("#FFF7ED"), ui.Hex("#FED7AA"), ui.Hex("#FED7AA")
-				}
-				if appDark {
-					roundBg = withAlpha(vibrantMint, .18)
-					roundBd = withAlpha(vibrantMint, .34)
-					roundLip = withAlpha(ui.Hex("#000000"), .35)
-				}
-				ui.Row(c).Height(36).Padding(0, 8).Radius(999).Background(roundBg).Border(1.5, roundBd).
-					Shadow(0, 2, 0, 0, roundLip).AlignItems(ui.Center).Shrink(0).Children(func() {
-					a.roundMenu(c)
-				})
-			}
+		a.vibrantTaskPill(c)
+		if a.hideSidebar {
+			a.roundMenu(c)
+		}
+		a.studyMoreMenu(c)
+		if a.hideSidebar {
 			a.foldToggle(c)
-			a.studyMoreMenu(c)
-		})
+		}
+	})
+}
+
+func (a *app) studyBackButton(c *ui.Context) {
+	b := ui.ButtonBase(c.Key("back")).Label("返回").Height(34).Padding(0, space3).Gap(space1).
+		Radius(radiusControl).Background(well).TextColor(ink).Shrink(0).Transition(colorTransition)
+	if b.Hovered() {
+		b.Background(pressed)
+	}
+	pressFeedback(b, b.Pressed())
+	if a.withShortcut(b, scBack, "返回").Children(func() {
+		icon(c, "back", 14)
+		ui.Text(c, "大厅").FontSize(fontSmall).SingleLine()
+	}).Clicked() {
+		a.leaveStudy()
+	}
+}
+
+func studyMediaTitle(c *ui.Context, title, source string) {
+	ui.Column(c.Key("study-header")).Grow(1).MinWidth(0).Children(func() {
+		ui.Text(c, title).FontSize(fontTitle).Bold().SingleLine().Tooltip(title)
+		if source != "" && source != title {
+			caption(c, source).SingleLine().Tooltip(source)
+		}
 	})
 }
 
@@ -1147,6 +1129,10 @@ func (a *app) studySplit(c *ui.Context, body ui.Element) {
 		s.width = sentencePanelWidth
 	}
 	s.follow(a.sidebarTab == tabGrammar && a.grammarPossible(), max(sentencePanelWidth, min(grammarPanelWidth, viewport*0.30)))
+	panelMax := sidePanelMaxWidth
+	if vibrantOn {
+		panelMax = studyPanelWidthLimit(viewport)
+	}
 	// The grip is laid over the split, not inside a pane, which would cut it
 	// at its edge; it sits in the gap before the list, found from the list's
 	// bounds of the frame before.
@@ -1154,7 +1140,7 @@ func (a *app) studySplit(c *ui.Context, body ui.Element) {
 	split := ui.Split(c.Key("study-split"), &s.width, func() { a.studyCard(c) }, func() {
 		list = ui.Column(c.Key("sentence-pane")).FillWidth().FillHeight()
 		if vibrantOn {
-			list.Padding(space1, space2-1, space4, 0)
+			list.Padding(studyChromeTop(c.TitleBar()), 0, space4, 0)
 		}
 		if a.workbenchOpenSeq > 0 {
 			dx := list.Keyframes("workbench-slide-x", workbenchSlideX, ui.KeyframeOptions{Run: a.workbenchOpenSeq})
@@ -1164,7 +1150,7 @@ func (a *app) studySplit(c *ui.Context, body ui.Element) {
 		list.Children(func() { a.sentencePanel(c) })
 	})
 	split.SplitSecond().SplitGap(studySplitGap).SplitReset(sentencePanelWidth).SplitLimits(ui.SplitLimits{
-		FirstMin: studyCardMinWidth, SecondMin: 320, SecondMax: sidePanelMaxWidth,
+		FirstMin: studyCardMinWidth, SecondMin: 320, SecondMax: panelMax,
 	}).Grow(1).FillWidth()
 	if split.Changed() {
 		s.moved(c.Now())
@@ -1174,12 +1160,18 @@ func (a *app) studySplit(c *ui.Context, body ui.Element) {
 	}
 }
 
+// The saved width remains available when the window grows again.
+func studyPanelWidthLimit(viewport float32) float32 {
+	return max(sentencePanelWidth, min(min(viewport, studyWorkspaceMaxWidth)*.42, sidePanelMaxWidth))
+}
+
 // studySplitGap is the room between the task and the sentence list, where the
 // divider sits; splitGripWidth is the pill of arrows in it, which leaves the
 // rest as clear space on either side.
 const (
-	studySplitGap  = space4 + space2
-	splitGripWidth = 14
+	studyWorkspaceMaxWidth float32 = 1760
+	studySplitGap                  = space4 + space2
+	splitGripWidth                 = 14
 )
 
 // splitGrip is the pair of arrows on the divider of the study page: a small
@@ -1357,12 +1349,7 @@ func (a *app) stagePlayAction(c *ui.Context, ready bool) {
 		pressFeedback(btn, btn.Pressed())
 	}
 	if btn.Children(func() {
-		disc := ui.Box(c).Size(40, 40).Radius(20).TextColor(onAccent).Center()
-		if vibrantOn {
-			disc.LinearGradient(vibrantPrimaryGrad(135)).Shadow(0, 3, 0, 0, vibrantRoseLip)
-		} else {
-			disc.Size(36, 36).Radius(18).Background(accent)
-		}
+		disc := ui.Box(c).Size(heightLarge, heightLarge).Radius(heightLarge / 2).Background(accent).TextColor(onAccent).Center()
 		disc.Children(func() {
 			icon(c, name, 16)
 		})
@@ -1371,10 +1358,7 @@ func (a *app) stagePlayAction(c *ui.Context, ready bool) {
 	}
 }
 
-// vibrantQuickControls draws the second row of the Figma 01C / 01B Floating
-// Control Island: the mint-green Loop pill, the blind-listening reveal and the
-// Watch method menu, with the aids (range, difficulty, speed, subtitles) at the
-// end.
+// vibrantQuickControls groups practice actions and display menus below the seek row.
 func (a *app) vibrantQuickControls(c *ui.Context) {
 	item := a.item()
 	if item == nil {
@@ -1396,14 +1380,11 @@ func (a *app) vibrantQuickControls(c *ui.Context) {
 		if loopOn {
 			loopLabel = "单句循环开"
 		}
-		lBtn := ui.ButtonBase(c.Key("quick-loop")).Label("循环本句").Height(32).Padding(0, pad).Gap(6).Radius(999)
+		lBtn := ui.ButtonBase(c.Key("quick-loop")).Label("循环本句").Height(heightControl).Padding(0, pad).Gap(space1 + 2).Radius(radiusControl).Background(well).TextColor(ink)
 		if loopOn {
-			lBtn.LinearGradient(ui.LinearGradient{
-				Angle: 135,
-				Stops: []ui.GradientStop{{Color: ui.Hex("#10B981"), At: 0}, {Color: ui.Hex("#059669"), At: 1}},
-			}).TextColor(ui.Hex("#FFFFFF")).Shadow(0, 4, 12, 0, withAlpha(ui.Hex("#059669"), .30))
-		} else {
-			applyVibrantSecondary(lBtn, lBtn.Hovered(), lBtn.Pressed())
+			lBtn.Background(accentSoft).TextColor(accentText())
+		} else if lBtn.Hovered() {
+			lBtn.Background(pressed)
 		}
 		pressFeedback(lBtn, lBtn.Pressed())
 		if lBtn.Children(func() {
@@ -1420,8 +1401,11 @@ func (a *app) vibrantQuickControls(c *ui.Context) {
 			if a.listening.BlindReveal {
 				label = "重新隐藏原句"
 			}
-			reveal := a.withShortcut(ui.ButtonBase(c.Key("blind-reveal")).Label(label).Height(32).Padding(0, pad).Gap(6).Radius(999), scReveal, label)
-			applyVibrantSecondary(reveal, reveal.Hovered(), reveal.Pressed())
+			reveal := a.withShortcut(ui.ButtonBase(c.Key("blind-reveal")).Label(label).Height(heightControl).Padding(0, pad).Gap(space1+2).
+				Radius(radiusControl).Background(well).TextColor(ink), scReveal, label)
+			if reveal.Hovered() {
+				reveal.Background(pressed)
+			}
 			pressFeedback(reveal, reveal.Pressed())
 			if reveal.Children(func() {
 				if !compact {
@@ -1434,24 +1418,24 @@ func (a *app) vibrantQuickControls(c *ui.Context) {
 		}
 
 		if item.Session.Mode == study.Watch {
-			a.practiceMethodMenu(c, secondaryButton, 32)
+			a.practiceMethodMenu(c, groupedButton, heightControl)
 		}
 
 		ui.Box(c).Grow(1)
 
-		// Right group: the aids as vibrant pills matching the loop and method pills
+		// Right group: the aids and display.
 		if !a.audioFoldedPlayback() {
 			if item.Session.Mode == study.Watch && !a.blindListeningActive() && a.rng.state != rangeOff {
 				a.rangePill(c)
 			}
 			if item.Session.Mode == study.Watch {
 				if verdict, ok := a.difficultyOf(item.Episode); ok {
-					a.difficultyMenuButton(c, item.Episode, verdict, secondaryButton)
+					a.difficultyMenuButton(c, item.Episode, verdict, groupedButton)
 				}
 			}
-			a.speedMenuButtonIn(c, secondaryButton)
+			a.speedMenuButtonIn(c, groupedButton)
 			if !a.concealsPracticeAnswer() && item.Session.Mode != study.Dictation {
-				a.subtitleDisplayMenuIn(c, secondaryButton)
+				a.subtitleDisplayMenuIn(c, groupedButton)
 			}
 		}
 	})

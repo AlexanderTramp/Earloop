@@ -13,6 +13,7 @@ func TestSentenceListDividerIsDraggedLimitedAndRemembered(t *testing.T) {
 	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
 		a := docsApp(t)
 		a.media = mediaUsable
+		a.prefs.Workbench = workbenchOpen
 		a.showStudy()
 		tt := newTester(a, size[0], size[1])
 		tt.Frame()
@@ -26,7 +27,7 @@ func TestSentenceListDividerIsDraggedLimitedAndRemembered(t *testing.T) {
 			if !ok {
 				t.Fatalf("%v: the divider is missing", size)
 			}
-			return float32(size[0]) - (d.Bounds.X + d.Bounds.W)
+			return float32(size[0]) - space5 - right(d.Bounds)
 		}
 		if got := panel(); got < sentencePanelWidth-1 || got > sentencePanelWidth+1 {
 			t.Fatalf("%v: the list starts %.0f wide, not %.0f", size, got, sentencePanelWidth)

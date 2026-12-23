@@ -46,16 +46,11 @@ func (a *app) modeSwitch(c *ui.Context) {
 	parts := ui.SegmentedBase(c.Key("study-mode"), &selected, len(modes))
 	trackRad := radiusControl + space1
 	segRad := radiusControl
-	trackBg := well
 	if vibrantOn {
 		trackRad = 999
 		segRad = 999
-		trackBg = surface
 	}
-	track := parts.Track.Label("学习方式").Padding(space1).Gap(space1).Radius(trackRad).Background(trackBg).Shrink(0).Transition(modeSwitchFly)
-	if vibrantOn {
-		track.Border(1, vibrantBorder()).Shadow(0, 6, 18, 0, withAlpha(ui.Hex("#4C1D95"), .06))
-	}
+	track := parts.Track.Label("学习方式").Padding(space1).Gap(space1).Radius(trackRad).Background(well).Shrink(0).Transition(modeSwitchFly)
 	track.Children(func() {
 		for i, mode := range modes {
 			locked := !a.modeUnlocked(mode.value)
@@ -69,11 +64,7 @@ func (a *app) modeSwitch(c *ui.Context) {
 			seg.Children(func() {
 				if i == shown {
 					pill := ui.Box(c.Key("mode-pill")).Absolute().Left(0).Right(0).Top(0).Bottom(0).ZIndex(-1).Radius(segRad).IgnoreInput(true).Transition(modePillSlide)
-					if vibrantOn {
-						pill.LinearGradient(vibrantPrimaryGrad(90))
-					} else {
-						pill.Background(accent)
-					}
+					pill.Background(accent)
 				}
 				ui.Row(c).ZIndex(1).Gap(space1).AlignItems(ui.Center).Children(func() {
 					if locked {
@@ -87,11 +78,7 @@ func (a *app) modeSwitch(c *ui.Context) {
 			})
 		}
 	})
-	w := modeSwitchWidth
-	if vibrantOn {
-		w = 264
-	}
-	parts.Track.FillEqually().Width(w)
+	parts.Track.FillEqually().Width(modeSwitchWidth)
 	if selected != shown {
 		a.chooseMode(modes[selected].value)
 	}

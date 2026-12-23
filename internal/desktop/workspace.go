@@ -28,8 +28,10 @@ func (a *app) view(c *ui.Context) {
 	}
 	// The player bar spans the whole window under the sidebar and the page.
 	rootCol := ui.Column(c).Fill().Background(canvas).TextColor(ink)
-	if vibrantOn {
+	if vibrantOn && (a.page != pageStudy || a.review.open) {
 		rootCol.LinearGradient(vibrantCanvasGrad())
+	} else if vibrantOn && vibrantDefaultTheme && !appDark {
+		rootCol.Background(mix(canvas, surface, .72))
 	}
 	rootCol.Children(func() {
 		if vibrantOn && vibrantDefaultTheme && !appDark && (a.page == pageHome || a.page == pageImport) && !a.review.open {

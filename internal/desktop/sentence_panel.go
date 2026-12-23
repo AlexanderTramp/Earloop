@@ -63,40 +63,42 @@ func (a *app) sentencePanel(c *ui.Context) {
 			analysed++
 		}
 	}
-	// The panel is a light gray reading column running to the edges of the
-	// page: the round and the fold button head it, then the tabs of the panel
-	// with its menu, the search and the list.
+	// The workbench header groups its tabs, round and fold control.
 	views := panelViews{
 		all: len(segments), marked: marked, analysed: analysed,
 		practice: practiceTab, analysis: isEnglish(a.item().Episode), overview: overviewTab, worksheet: worksheetTab,
 	}
-	panelCol := ui.Column(c).FillWidth().Grow(1).MinHeight(sentenceListMinHeight).Padding(0, space4, 0, space4).Gap(space3)
-	if vibrantOn {
-		panelCol.Padding(space3, space4, space4, space4).Radius(26).Background(surface).Border(1, vibrantBorder()).Shadow(0, 14, 36, 0, withAlpha(ui.Hex("#4C1D95"), .08))
-	} else {
-		panelCol.Background(sidebarBg)
+	panelCol := ui.Column(c).FillWidth().Grow(1).MinHeight(sentenceListMinHeight).Gap(space3)
+	panelWidth := panelCol.Bounds().W
+	if panelWidth == 0 {
+		panelWidth = sentencePanelWidth
+	}
+	compact := vibrantOn && panelWidth < 380
+	if !vibrantOn {
+		panelCol.Background(sidebarBg).Padding(0, space4)
 	}
 	panelCol.Children(func() {
-		// On Windows the caption buttons occupy the trailing corner of the top
-		// band, so the segmented tabs drop to the row below to avoid colliding.
-		tabsInTop := c.TitleBar().Right == 0
-		ui.Row(c.Key("panel-top-bar")).FillWidth().Height(topBarHeight).Shrink(0).Gap(space1).AlignItems(ui.Center).DragWindow().Children(func() {
+		tabsInTop := vibrantOn || c.TitleBar().Right == 0
+		head := ui.Row(c.Key("panel-top-bar")).FillWidth().Height(topBarHeight).Shrink(0).
+			Gap(space1).AlignItems(ui.Center).Justify(ui.SpaceBetween).DragWindow()
+		if vibrantOn {
+			head.Padding(0, space4)
+		}
+		head.Children(func() {
 			if tabsInTop && (!concealed || practiceTab) {
 				a.panelTabs(c, views)
+			} else {
 				ui.Box(c).Grow(1)
 			}
-			if !vibrantOn {
-				ui.Row(c.Key("panel-tools")).Shrink(0).Gap(space1).AlignItems(ui.Center).Children(func() {
+			ui.Row(c.Key("panel-tools")).Shrink(0).Gap(space1).AlignItems(ui.Center).Children(func() {
+				if !compact {
 					a.roundMenu(c)
-					a.foldToggle(c)
-					if tabsInTop {
-						a.studyMoreMenu(c)
-					}
-				})
-			}
-			if !tabsInTop {
-				ui.Box(c).Grow(1)
-			}
+				}
+				a.foldToggle(c)
+				if tabsInTop && !vibrantOn {
+					a.studyMoreMenu(c)
+				}
+			})
 		})
 		if !tabsInTop && (!concealed || practiceTab) {
 			ui.Row(c.Key("panel-tabs-row")).FillWidth().Shrink(0).AlignItems(ui.Center).Children(func() {
@@ -105,76 +107,85 @@ func (a *app) sentencePanel(c *ui.Context) {
 				a.studyMoreMenu(c)
 			})
 		}
-		a.roundProgress(c)
-		if !concealed && a.inTranscript() {
-			ui.Row(c.Key("panel-head-row")).FillWidth().Shrink(0).Height(heightControl).Gap(space2).AlignItems(ui.Center).Children(func() {
-				if !(a.sidebarTab == tabGrammar && a.grammar.open) {
-					q := ui.TextInput(c.Key("transcript-query"), &a.query).Grow(1).MinWidth(0).Height(heightControl).Background(surface).Placeholder("搜索字幕或译文").Label("字幕搜索").FontSize(fontSmall)
-					if vibrantOn {
-						qBg := vibrantLightWell
-						if appDark {
-							qBg = withAlpha(ui.Hex("#FFFFFF"), .07)
-						}
-						q.Radius(999).Background(qBg).Border(1, vibrantBorder()).Padding(0, 14)
-					}
-				} else {
-					ui.Box(c).Grow(1)
-				}
-				if a.sidebarTab == tabSentences {
-					at, of, _ := a.practicePosition()
-					ui.Text(c, fmt.Sprintf("%d / %d", at, of)).FontSize(fontSmall).TextColor(muted).SingleLine().Shrink(0)
-				}
-				a.subtitleMenuEntry(c, views)
-			})
-		}
-		if a.sidebarTab == tabPractice && practiceTab {
-			a.practicePane(c)
-			return
-		}
-		if !concealed && a.sidebarTab == tabGrammar && a.grammar.open {
-			a.grammarPane(c)
-			return
-		}
-		if a.sidebarTab == tabOverview {
-			a.overviewPane(c)
-			return
-		}
-		if a.sidebarTab == tabWorksheet {
-			a.worksheetPane(c)
-			return
-		}
-		if a.picking() {
-			pickHint(c)
-		}
-		// A correction chosen in the head above may have rewritten the transcript.
-		segments = a.item().Episode.Segments
-		indices := a.visibleSentences()
-		if !concealed && a.query != "" && len(indices) > 0 {
-			note(c, fmt.Sprintf("匹配 %d 句", len(indices)))
-		}
-		if len(indices) == 0 {
-			switch {
-			case a.query != "":
-				emptyState(c, "search", "没有匹配的字幕。", nil)
-			case a.sidebarTab == tabGrammar:
-				emptyState(c, "g-tree", "还没有分析过的句子。", nil)
-			case a.sidebarTab == tabBookmarks:
-				emptyState(c, "bookmark", "暂无标记句子", nil)
-			default:
-				emptyState(c, "captions", "暂无字幕", nil)
+
+		content := ui.Column(c.Key("workbench-content")).FillWidth().Grow(1).MinHeight(0).Gap(space3)
+		if vibrantOn {
+			content.Padding(space3, space4).Radius(radiusControl + space4).Background(sidebarBg)
+			if appDark {
+				content.Border(1, line)
 			}
-			a.generatedFooter(c)
-			return
 		}
-		a.followCurrent(indices)
-		ui.Box(c).Grow(1).FillWidth().Children(func() {
-			a.list.Key = func(row int) any { return segments[indices[row]].ID }
-			staggeredRows(c, "sentence-list", a.list, len(indices), uint64(a.sidebarTab), func(row int) {
-				a.sentenceRow(c, indices[row])
-			}).Fill()
-			a.backToCurrent(c, indices)
+		content.Children(func() {
+			if compact && (a.roundStatus() != "" || a.practice.RoundEnd) {
+				ui.Row(c).FillWidth().Justify(ui.End).Children(func() { a.roundMenu(c) })
+			}
+			a.roundProgress(c)
+			if !concealed && a.inTranscript() {
+				ui.Row(c.Key("panel-head-row")).FillWidth().Shrink(0).Height(heightControl).Gap(space2).AlignItems(ui.Center).Children(func() {
+					if !(a.sidebarTab == tabGrammar && a.grammar.open) {
+						q := ui.TextInput(c.Key("transcript-query"), &a.query).Grow(1).MinWidth(0).Height(heightControl).Background(surface).Placeholder("搜索字幕或译文").Label("字幕搜索").FontSize(fontSmall)
+						if vibrantOn {
+							q.Radius(radiusControl).Background(well).Padding(0, space3)
+						}
+					} else {
+						ui.Box(c).Grow(1)
+					}
+					if a.sidebarTab == tabSentences {
+						at, of, _ := a.practicePosition()
+						ui.Text(c, fmt.Sprintf("%d / %d", at, of)).FontSize(fontSmall).TextColor(muted).SingleLine().Shrink(0)
+					}
+					a.subtitleMenuEntry(c, views)
+				})
+			}
+			if a.sidebarTab == tabPractice && practiceTab {
+				a.practicePane(c)
+				return
+			}
+			if !concealed && a.sidebarTab == tabGrammar && a.grammar.open {
+				a.grammarPane(c)
+				return
+			}
+			if a.sidebarTab == tabOverview {
+				a.overviewPane(c)
+				return
+			}
+			if a.sidebarTab == tabWorksheet {
+				a.worksheetPane(c)
+				return
+			}
+			if a.picking() {
+				pickHint(c)
+			}
+			// A correction chosen in the head above may have rewritten the transcript.
+			segments = a.item().Episode.Segments
+			indices := a.visibleSentences()
+			if !concealed && a.query != "" && len(indices) > 0 {
+				note(c, fmt.Sprintf("匹配 %d 句", len(indices)))
+			}
+			if len(indices) == 0 {
+				switch {
+				case a.query != "":
+					emptyState(c, "search", "没有匹配的字幕。", nil)
+				case a.sidebarTab == tabGrammar:
+					emptyState(c, "g-tree", "还没有分析过的句子。", nil)
+				case a.sidebarTab == tabBookmarks:
+					emptyState(c, "bookmark", "暂无标记句子", nil)
+				default:
+					emptyState(c, "captions", "暂无字幕", nil)
+				}
+				a.generatedFooter(c)
+				return
+			}
+			a.followCurrent(indices)
+			ui.Box(c).Grow(1).FillWidth().Children(func() {
+				a.list.Key = func(row int) any { return segments[indices[row]].ID }
+				staggeredRows(c, "sentence-list", a.list, len(indices), uint64(a.sidebarTab), func(row int) {
+					a.sentenceRow(c, indices[row])
+				}).Fill()
+				a.backToCurrent(c, indices)
+			})
+			a.generatedFooter(c)
 		})
-		a.generatedFooter(c)
 	})
 }
 
@@ -223,11 +234,8 @@ func (a *app) panelTabs(c *ui.Context, v panelViews) {
 	trackRad := float32(10)
 	tabRad := float32(7)
 	if vibrantOn {
-		trackRad = 999
-		tabRad = 999
-		if !appDark {
-			trackBg = vibrantLightWell
-		}
+		trackRad = radiusControl + 3
+		tabRad = radiusControl
 	}
 	parts.List.Background(trackBg).Radius(trackRad).Padding(3).Gap(2).Height(32).Shrink(0).AlignItems(ui.Center).Children(func() {
 		for i, t := range tabs {
@@ -235,7 +243,7 @@ func (a *app) panelTabs(c *ui.Context, v panelViews) {
 			tab := parts.Tab(i).Height(26).Padding(0, space2+2).Radius(tabRad).TextColor(muted).Transition(colorTransition)
 			if on {
 				if vibrantOn {
-					tab.LinearGradient(vibrantPrimaryGrad(90)).TextColor(ui.Hex("#FFFFFF"))
+					tab.Background(accent).TextColor(onAccent)
 				} else {
 					tab.Background(surface).TextColor(ink)
 					if !appDark {
@@ -633,27 +641,9 @@ func (a *app) sentenceEntry(c *ui.Context, i int) {
 	inRange := a.inRange(i) || a.rng.state == rangeEnd && i == a.rng.start
 	mark := a.sentenceMark(i)
 	b := ui.ButtonBase(c.Key(seg.ID)).Label("定位句子 "+seg.ID).FillWidth().Padding(space2, space3).Margin(0, 0, space1, 0).Radius(radiusControl)
-	if vibrantOn {
-		b.Padding(14, 16).Margin(0, 0, space2, 0).Radius(16)
-		if active {
-			actBg := ui.Hex("#FFF6F9")
-			if appDark {
-				actBg = withAlpha(accent, .14)
-			}
-			b.Background(actBg).Border(2, accent).Shadow(0, 8, 20, 0, withAlpha(accent, .16))
-		} else {
-			cardBg := ui.Hex("#F9F8FD")
-			if appDark {
-				cardBg = withAlpha(ui.Hex("#FFFFFF"), .05)
-			}
-			if b.Hovered() || (inRange && a.sidebarTab == tabSentences) {
-				cardBg = well
-			}
-			b.Background(cardBg).Border(1, vibrantBorder())
-		}
-	} else if active {
+	if active {
 		fill := accentSoft
-		if !branded {
+		if !branded && !vibrantOn {
 			fill = surface
 		}
 		if rainbowOn {
@@ -676,14 +666,6 @@ func (a *app) sentenceEntry(c *ui.Context, i int) {
 				switch {
 				case marked && (a.picking() || inRange):
 					stamp.TextColor(onAccent).Padding(2, 9).Background(accent).Radius(999).Bold()
-				case vibrantOn && active:
-					stamp.FontSize(11).Bold().TextColor(accentText()).Padding(2, 9).Background(accentSoft).Radius(999)
-				case vibrantOn:
-					pillBg, pillFg := vibrantLavender, vibrantViolet
-					if appDark {
-						pillBg, pillFg = withAlpha(vibrantViolet, .22), ui.Hex("#C4B5FD")
-					}
-					stamp.FontSize(11).Bold().TextColor(pillFg).Padding(2, 9).Background(pillBg).Radius(999)
 				case active:
 					stamp.TextColor(accentText()).Bold()
 				}
@@ -716,29 +698,14 @@ func (a *app) sentenceEntry(c *ui.Context, i int) {
 			}
 			if a.subtitleView == 0 || a.subtitleView == 1 {
 				a.englishLine(c, "list", seg, func(line ui.Element) {
-					if vibrantOn {
-						line.FillWidth().FontSize(16).LineHeight(1.42).FontWeight(600).Balance().MaxLines(6).TextAlign(ui.Start)
-						if active {
-							line.Bold()
-						}
-						return
-					}
-					line.FillWidth().FontSize(fontReading).LineHeight(lineHeight).Balance().MaxLines(6).TextAlign(ui.Start)
+					line.FillWidth().FontSize(fontTitle).LineHeight(lineHeight).MaxLines(6).TextAlign(ui.Start)
 					if active {
 						line.FontWeight(500)
 					}
 				})
 			}
 			if (a.subtitleView == 0 || a.subtitleView == 2) && seg.Translation != "" {
-				if vibrantOn {
-					zhCol := ui.Hex("#5B5478")
-					if appDark {
-						zhCol = ui.Hex("#C4BEE6")
-					}
-					ui.Text(c, seg.Translation).FillWidth().FontSize(13).LineHeight(1.45).TextColor(zhCol).MaxLines(3).TextAlign(ui.Start)
-				} else {
-					ui.Text(c, seg.Translation).FillWidth().FontSize(fontSmall).LineHeight(lineHeight).TextColor(muted).MaxLines(3).TextAlign(ui.Start)
-				}
+				ui.Text(c, seg.Translation).FillWidth().FontSize(fontBody).LineHeight(lineHeight).TextColor(muted).MaxLines(3).TextAlign(ui.Start)
 			}
 		})
 	}).OnClick(func() {
@@ -755,17 +722,12 @@ func (a *app) sentenceEntry(c *ui.Context, i int) {
 func (a *app) studyMoreMenu(c *ui.Context) {
 	var b ui.Element
 	if vibrantOn {
-		bg, bd, lip, fg := ui.Hex("#FAF8FF"), ui.Hex("#E2DCFA"), ui.Hex("#E4DDF9"), ui.Hex("#7C3AED")
-		if appDark {
-			bg, bd, lip, fg = withAlpha(ui.Hex("#FFFFFF"), .09), withAlpha(ui.Hex("#FFFFFF"), .16), withAlpha(ui.Hex("#000000"), .35), ui.Hex("#C4B5FD")
-		}
-		b = ui.ButtonBase(c.Key("study-more")).Label("更多").Tooltip("更多").Size(36, 36).Radius(999).
-			Background(bg).Border(1, bd).TextColor(fg).Shadow(0, 2, 0, 0, lip).Shrink(0).Transition(colorTransition)
+		b = ui.ButtonBase(c.Key("study-more")).Label("更多").Tooltip("更多播放操作").Size(36, 36).
+			Radius(radiusControl).Background(well).TextColor(muted).Shrink(0).Transition(colorTransition)
 		if b.Hovered() {
-			b.Background(mix(bg, fg, .10))
+			b.Background(pressed).TextColor(ink)
 		}
-		pressFeedback(b, b.Pressed())
-		b.Children(func() { ui.Icon(c, icons["more"]).Size(16, 16).TextColor(fg) })
+		b.Children(func() { icon(c, "more", 16) })
 	} else {
 		b = iconAction(c, "study-more", "更多", "more")
 	}

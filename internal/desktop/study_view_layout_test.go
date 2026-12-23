@@ -73,15 +73,15 @@ func TestStudySideListMatchesThePageBarWidth(t *testing.T) {
 			tt := ui.NewTester(a.view, size[0], size[1])
 			tt.SetTitleBar(macBar)
 			tt.Frame()
-			more, ok := tt.AccessByRole(ui.RoleMenuButton, "更多")
+			fold, ok := tt.AccessByRole(ui.RoleButton, "收起句子列表")
 			if !ok {
-				t.Fatal("the top-right more button is missing")
+				t.Fatal("the workbench fold button is missing")
 			}
 			subMenu, menuOK := tt.AccessByRole(ui.RoleMenuButton, "更多字幕操作")
 			if !menuOK {
 				t.Fatal("the subtitle menu is missing")
 			}
-			assertNear(t, "right edges", subMenu.Bounds.X+subMenu.Bounds.W, more.Bounds.X+more.Bounds.W)
+			assertNear(t, "right edges", right(subMenu.Bounds), right(fold.Bounds))
 		})
 	}
 }
@@ -155,14 +155,14 @@ func TestStudyModesAreTabsInTheTopBandAndTheMethodMenuStaysInTheControls(t *test
 				if !ok {
 					t.Fatalf("%v folded %v: the %s tab is missing", size, folded, name)
 				}
-				if tab.Y < 14 || bottom(tab) > 76 || tab.X < last || tab.X+tab.W > float32(size[0]) {
+				if tab.Y < macBar.Bottom || bottom(tab) > studyChromeTop(macBar)+topBarHeight || tab.X < last || right(tab) > float32(size[0]) {
 					t.Fatalf("%v folded %v: %s tab %+v is not in the top band, in order and in the window", size, folded, name, tab)
 				}
 				last = tab.X + tab.W
 			}
 			loop, loopOK := tt.Find("循环本句")
 			method, ok := tt.AccessByRole(ui.RoleMenuButton, "聆听方式：带字幕听")
-			if !ok || !loopOK || loop.Y < 76 || math.Abs(float64(centreY(method.Bounds)-centreY(loop))) > 2 {
+			if !ok || !loopOK || loop.Y < studyChromeTop(macBar)+topBarHeight || math.Abs(float64(centreY(method.Bounds)-centreY(loop))) > 2 {
 				t.Fatalf("%v folded %v: the method menu %+v must align with the loop button", size, folded, method.Bounds)
 			}
 			if _, ok := tt.AccessByRole(ui.RoleMenuButton, "学习方式"); ok {
@@ -251,54 +251,33 @@ func TestFoldedWatchPictureAndBilingualCaption(t *testing.T) {
 	}
 }
 
-// The aids at the end of the folded Watch quick row (range, difficulty,
-// speed, subtitles) are lavender vibrant pills like the loop and method
-// pills; hovering or opening one deepens the lavender, never a gray fill.
-func TestQuickRowAidsAreVibrantPills(t *testing.T) {
+// The slim bar keeps its methods and aids in the same row as the loop.
+func TestQuickRowAidsStayGroupedAndOpenWithTheKeyboard(t *testing.T) {
 	a := designApp(t, study.Watch)
 	a.prefs.Workbench = workbenchFolded
-	a.hideSidebar = true
 	tt := newTester(a, 1340, 900)
 	tt.SetTitleBar(macBar)
 	settle(tt)
 	loop, ok := tt.Find("循环本句")
 	if !ok {
-		t.Fatal("the loop pill is missing")
+		t.Fatal("the loop button is missing")
 	}
-	var pills []ui.Rect
-	for _, n := range tt.AccessAll() {
-		if (n.Role == ui.RoleButton || n.Role == ui.RoleMenuButton) && n.Bounds.Y == loop.Y && n.Bounds.H == loop.H {
-			pills = append(pills, n.Bounds)
+	for _, name := range []string{"聆听方式：带字幕听", "1×", "双语"} {
+		menu, found := tt.AccessByRole(ui.RoleMenuButton, name)
+		if !found {
+			t.Fatalf("missing %s menu", name)
 		}
+		assertNear(t, name+" alignment with the loop", centreY(menu.Bounds), centreY(loop))
 	}
-	if len(pills) < 4 {
-		t.Fatalf("expected the loop, method and aid pills, found %v", pills)
-	}
-	img := tt.Image()
-	for _, r := range pills {
-		if got := img.At(int(r.X+r.W/2), int(r.Y+4)); !near(got, ui.Hex("#F5F1FF"), 6) {
-			t.Fatalf("pill %v at rest is %v, want the vibrant lavender", r, got)
-		}
-	}
-	tt.Move(loop.X+loop.W/2, loop.Y+loop.H/2)
-	tt.Frame()
-	tt.Advance(time.Second)
-	tt.Frame()
-	if got := tt.Image().At(int(loop.X+loop.W/2), int(loop.Y+4)); !near(got, ui.Hex("#EDE7FE"), 6) {
-		t.Fatalf("hovered pill is %v, want the deeper lavender", got)
-	}
-	speed, ok := tt.AccessByRole(ui.RoleMenuButton, "1×")
-	if !ok {
-		t.Fatal("the speed pill is missing")
-	}
-	if err := tt.Click("1×"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	tt.Advance(time.Second)
-	tt.Frame()
-	if got := tt.Image().At(int(speed.Bounds.X+speed.Bounds.W/2), int(speed.Bounds.Y+4)); near(got, ui.Hex("#F5F5F5"), 3) || !near(got, ui.Hex("#EDE7FE"), 6) {
-		t.Fatalf("the open speed pill is %v, want the deeper lavender", got)
+	studyClick(t, tt, "1×")
+	settle(tt)
+	tt.Key(0, ui.KeyEscape)
+	settle(tt)
+	tt.Key(0, ui.KeyEnter)
+	settle(tt)
+	menu, ok := tt.AccessByRole(ui.RoleMenuButton, "1×")
+	if !ok || !menu.Expanded {
+		t.Fatal("speed menu did not reopen from the keyboard")
 	}
 }
 

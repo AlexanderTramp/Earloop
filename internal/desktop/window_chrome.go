@@ -37,6 +37,12 @@ const (
 // WindowChrome owns the draggable frame. Page callbacks supply only content.
 // TitleBar.Left and Right are window-relative, not padding inside the row.
 func WindowChrome(c *ui.Context, kind chromeKind, content func()) {
+	if kind == studyChrome {
+		ui.Column(c).FillWidth().Shrink(0).Padding(studyChromeTop(c.TitleBar()), 0, 0, 0).DragWindow().Children(func() {
+			ui.Row(c).FillWidth().Height(topBarHeight).Shrink(0).AlignItems(ui.Center).Gap(space3).DragWindow().Children(content)
+		})
+		return
+	}
 	// These rows sit below the native title bar via detailHeaderInset.
 	if kind == reviewChrome || kind == wordReviewChrome || kind == detailChrome {
 		row := ui.Row(c).FillWidth().Shrink(0).AlignItems(ui.Center).DragWindow().Gap(space3)
@@ -56,8 +62,6 @@ func WindowChrome(c *ui.Context, kind chromeKind, content func()) {
 	switch kind {
 	case navigationChrome:
 		top, inset, bottom, height, pad = 20, vibrantPageInset(c), space2, 62, 18
-	case studyChrome:
-		top, bottom, height, pad = 14, space2, 62, space5
 	case resultChrome:
 		top, inset, height, pad = 20, 40, 58, 16
 	case grammarChrome:
@@ -73,10 +77,8 @@ func WindowChrome(c *ui.Context, kind chromeKind, content func()) {
 	} else if bar.Left > 0 {
 		// MyGo reports a symmetric title bar around the actual AppKit frames.
 		top = max(0, (bar.Height-height)/2)
-		if kind != studyChrome {
-			inset = macCloseX - macLeadingSpace
-			edge = inset
-		}
+		inset = macCloseX - macLeadingSpace
+		edge = inset
 	}
 	left := max(pad, bar.Left-edge+controlGap)
 	right := max(pad, bar.Right-edge+controlGap)
@@ -96,6 +98,11 @@ func WindowChrome(c *ui.Context, kind chromeKind, content func()) {
 		}
 		row.Children(content)
 	})
+}
+
+// Study panes share a header baseline under both kinds of native controls.
+func studyChromeTop(bar ui.TitleBar) float32 {
+	return max(space3, bar.Bottom+space1)
 }
 
 // windowOptions is the main window: native UI, hidden title bar.

@@ -118,3 +118,88 @@ func TestWorkbenchChoiceIsRemembered(t *testing.T) {
 		t.Fatal("the remembered open workbench is missing at the narrow size")
 	}
 }
+
+func TestStudyWorkbenchControlsFollowTheirPaneOnWindows(t *testing.T) {
+	bar := ui.TitleBar{Height: 32, Right: 138, Bottom: 32}
+	for _, size := range [][2]int{{1920, 1032}, {1340, 900}, {1120, 760}} {
+		t.Run(fmt.Sprintf("%dx%d", size[0], size[1]), func(t *testing.T) {
+			a := designApp(t, study.Watch)
+			a.prefs.Workbench = workbenchOpen
+			a.item().Episode.Title = "BBC Learning English — Real Easy English / Talking about Christmas"
+			if size[0] == 1920 {
+				a.prefs.SidePanelWidth = sidePanelMaxWidth
+			}
+			player, round := a.player, a.item().Session.Round
+			tt := newTester(a, size[0], size[1])
+			tt.SetTitleBar(bar)
+			settle(tt)
+
+			check := func() {
+				t.Helper()
+				bounds := func(role ui.Role, name string) ui.Rect {
+					t.Helper()
+					n, ok := tt.AccessByRole(role, name)
+					if !ok {
+						t.Fatalf("missing %q", name)
+					}
+					return n.Bounds
+				}
+				fold := bounds(ui.RoleButton, "收起句子列表")
+				more := bounds(ui.RoleMenuButton, "更多")
+				roundMenu := bounds(ui.RoleMenuButton, a.roundStatus())
+				subtitles := bounds(ui.RoleTab, "字幕")
+				subMenu := bounds(ui.RoleMenuButton, "更多字幕操作")
+				split, ok := tt.AccessByRole(ui.RoleSplitter, "Divider")
+				if !ok || right(more) > split.Bounds.X || subtitles.X < right(split.Bounds) {
+					t.Fatalf("playback and workbench controls crossed the split: more=%+v tabs=%+v split=%+v", more, subtitles, split.Bounds)
+				}
+				assertNear(t, "workbench tabs and fold", centreY(subtitles), centreY(fold))
+				assertNear(t, "round menu and fold", centreY(roundMenu), centreY(fold))
+				assertNear(t, "media and workbench headers", centreY(more), centreY(fold))
+				assertNear(t, "fold and subtitle menu trailing edges", right(fold), right(subMenu))
+				if fold.Y < bar.Bottom || more.Y < bar.Bottom || subMenu.Y < bottom(fold) {
+					t.Fatalf("controls intersect the native or workbench header: %+v %+v %+v", fold, more, subMenu)
+				}
+				for _, n := range tt.AccessAll() {
+					if n.Name == "更多" && n.Role == ui.RoleMenuButton && n.Bounds != more {
+						t.Fatalf("duplicate playback menu: %+v", n.Bounds)
+					}
+				}
+			}
+			check()
+			saveScreenshot(t, tt, "study-workbench-windows", size)
+			tt.SetDark(true)
+			settle(tt)
+			check()
+			saveScreenshot(t, tt, "study-workbench-windows-dark", size)
+
+			studyClick(t, tt, "字幕搜索")
+			tt.Type("simple")
+			studyClick(t, tt, "收起句子列表")
+			settle(tt)
+			if _, ok := tt.Find("字幕搜索"); ok {
+				t.Fatal("folding left the subtitle search visible")
+			}
+			studyClick(t, tt, "展开句子列表")
+			settle(tt)
+			check()
+			studyClick(t, tt, "字幕搜索")
+			tt.Type(" question")
+			if a.query != "simple question" || a.player != player || a.item().Session.Round != round {
+				t.Fatalf("fold and reopen lost search, player or round: query=%q", a.query)
+			}
+			if size[0] == 1920 {
+				for _, width := range []int{1120, 1920} {
+					tt.SetSize(width, 760)
+					settle(tt)
+					split, _ := tt.AccessByRole(ui.RoleSplitter, "Divider")
+					fold := homeAction(t, tt, "收起句子列表").Bounds
+					assertNear(t, "visible pane width", right(fold)+space4-right(split.Bounds), studyPanelWidthLimit(float32(width)))
+					if a.sidePanel.width != sidePanelMaxWidth {
+						t.Fatalf("resizing replaced the saved workbench width: %.0f", a.sidePanel.width)
+					}
+				}
+			}
+		})
+	}
+}

@@ -308,10 +308,7 @@ func TestOpeningPageSharesTheLaneOfThePlaybackPage(t *testing.T) {
 			if math.Abs(float64(back.Y-studyBack.Y)) > 0.5 || back.H != studyBack.H {
 				t.Fatalf("%v: the band is at %.0f, the playback page's at %.0f", size, back.Y, studyBack.Y)
 			}
-			// The window header stays fixed while the cover follows the media lane.
-			if math.Abs(float64(back.X-studyBack.X)) > 1 || cover.X < 0 {
-				t.Fatalf("%v: the band starts at %.0f, the cover at %.0f", size, back.X, cover.X)
-			}
+			assertNear(t, "opening header and cover left edges", back.X, cover.X)
 			// One column below the band, close to it, in the top part of the page.
 			if gap := cover.Y - (back.Y + back.H); gap < 0 || gap > 3*space4 {
 				t.Fatalf("%v: the cover is %.0f under the band", size, gap)
@@ -375,8 +372,7 @@ func TestNoticeClearsTheSentenceListAndTheToolbar(t *testing.T) {
 	}
 }
 
-// The study top bar, round menu and opening header all share the top band's
-// vertical centre line with the macOS window controls.
+// The study and opening headers share a baseline below the native controls.
 func TestStudyTitleBandHasRoomAboveIt(t *testing.T) {
 	for _, size := range laneSizes {
 		a := laneApp(t, study.Watch, audioLaneVariants["plain"])
@@ -385,11 +381,14 @@ func TestStudyTitleBandHasRoomAboveIt(t *testing.T) {
 		settle(tt)
 		back, ok := tt.Find("返回")
 		fold, foldOK := tt.Find("收起句子列表")
+		if a.hideSidebar {
+			fold, foldOK = tt.Find("展开句子列表")
+		}
 		if !ok || !foldOK {
 			t.Fatalf("%v: the band is incomplete: %v", size, tt.Texts())
 		}
 		centre := func(r ui.Rect) float32 { return r.Y + r.H/2 }
-		want := macBar.Height / 2
+		want := studyChromeTop(macBar) + topBarHeight/2
 		assertNear(t, "fold toggle", centre(fold), want)
 		if math.Abs(float64(centre(back)-want)) > 2 {
 			t.Fatalf("%v: the back button is centred at %.1f, want %.1f", size, centre(back), want)
