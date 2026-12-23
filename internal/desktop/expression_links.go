@@ -137,8 +137,11 @@ func (a *app) expressionLinksPage(c *ui.Context, state *expressionLinks) {
 	if len(state.used) < len(state.matches) {
 		button(c, "links-next", "换一段原声", "", primaryButton).AlignSelf(ui.Start).OnClick(func() { a.nextExpressionLink(state) })
 	}
-	state.list.Key = func(i int) any { return expressionLinkID(state.matches[i]) }
-	ui.List(c.Key("expression-link-list-"+state.text), &state.list, len(state.matches), func(i int) {
+	list := ghostListState(&state.list)
+	if list != nil {
+		state.list.Key = func(i int) any { return expressionLinkID(state.matches[i]) }
+	}
+	ui.List(c.Key("expression-link-list-"+state.text), list, len(state.matches), func(i int) {
 		a.expressionLinkRow(c, state.matches[i])
 	}).Grow(1).FillWidth()
 }

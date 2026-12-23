@@ -1,6 +1,6 @@
 // Package transcribe produces subtitles for media that has none: it reads a
 // text subtitle track embedded in a video, or listens to the audio with
-// CrispASR (whisper.cpp) and writes SRT. It drives ffmpeg and CrispASR as
+// WhisperX or CrispASR and writes SRT. It runs the engines and ffmpeg as
 // child processes and knows nothing about the UI or the library.
 package transcribe
 
@@ -89,6 +89,7 @@ func pickSubtitleStream(listing string) int {
 // Engine transcribes speech to SRT.
 type Engine struct {
 	FFmpeg, CrispASR, Model string
+	WhisperX                string // Python in the WhisperX environment
 	// Language is the spoken language code, such as "en", or Auto to detect it
 	// from the audio. Empty means English.
 	Language string
@@ -189,34 +190,16 @@ func (e Engine) step(ctx context.Context, media string, from, window float64, tr
 	if length < minAudioSeconds {
 		return nil, from + max(length, 0), true, nil
 	}
-	asr := e.CrispASR
-	if e.compatCrispASR != nil {
-		if p := e.compatCrispASR.Load(); p != nil && *p != "" {
-			asr = *p
-		}
-	}
-	raw, err := e.recognize(ctx, asr, wav, dir, progress)
-	if errors.Is(err, ErrUnsupportedCPU) && e.CrispASRFallback != nil && ctx.Err() == nil &&
-		(e.compatCrispASR == nil || e.compatCrispASR.Load() == nil) {
-		compat, fallbackErr := e.CrispASRFallback(ctx, progress)
-		if ctx.Err() != nil {
-			return nil, 0, false, ctx.Err()
-		}
-		if fallbackErr != nil {
-			return nil, 0, false, fallbackErr
-		}
-		if compat != "" && compat != asr {
-			if e.compatCrispASR != nil {
-				e.compatCrispASR.Store(&compat)
-			}
-			_ = os.Remove(filepath.Join(dir, "out.srt"))
-			raw, err = e.recognize(ctx, compat, wav, dir, progress)
-		}
+	var cues []cue
+	if e.WhisperX != "" {
+		cues, err = e.recognizeWhisperX(ctx, wav, dir, progress)
+	} else {
+		cues, err = e.recognizeCrispASR(ctx, wav, dir, progress)
 	}
 	if err != nil {
 		return nil, 0, false, err
 	}
-	cues := normalizeCues(shiftCues(parseCues(raw), from))
+	cues = normalizeCues(shiftCues(cues, from))
 	if done || !trimTail {
 		return renderCues(cues), from + length, true, nil
 	}
@@ -229,6 +212,34 @@ func (e Engine) step(ctx context.Context, media string, from, window float64, tr
 		next = max(cues[n-1].end, from+truncatedMargin)
 	}
 	return renderCues(cues), next, false, nil
+}
+
+func (e Engine) recognizeCrispASR(ctx context.Context, wav, dir string, progress func(string, int)) ([]cue, error) {
+	asr := e.CrispASR
+	if e.compatCrispASR != nil {
+		if p := e.compatCrispASR.Load(); p != nil && *p != "" {
+			asr = *p
+		}
+	}
+	raw, err := e.recognize(ctx, asr, wav, dir, progress)
+	if errors.Is(err, ErrUnsupportedCPU) && e.CrispASRFallback != nil && ctx.Err() == nil &&
+		(e.compatCrispASR == nil || e.compatCrispASR.Load() == nil) {
+		compat, fallbackErr := e.CrispASRFallback(ctx, progress)
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		if fallbackErr != nil {
+			return nil, fallbackErr
+		}
+		if compat != "" && compat != asr {
+			if e.compatCrispASR != nil {
+				e.compatCrispASR.Store(&compat)
+			}
+			_ = os.Remove(filepath.Join(dir, "out.srt"))
+			raw, err = e.recognize(ctx, compat, wav, dir, progress)
+		}
+	}
+	return parseCues(raw), err
 }
 
 // recognize runs CrispASR over a WAV file and returns the SRT it wrote. A file

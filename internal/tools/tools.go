@@ -111,6 +111,9 @@ const (
 	// documents aloud. Its archive holds model.onnx with its voices, tokens,
 	// espeak data and lexicons beside it.
 	KokoroModel = "model:kokoro"
+	// ExtDict is the optional extended ECDICT dictionary pack, downloaded from
+	// the settings when the core dictionary does not have a word.
+	ExtDict = "dict:ecdict-ext"
 	// SherpaRuntime is the sherpa-onnx runtime used as a development fallback.
 	// Its release parameters are filled in separately.
 	SherpaRuntime = "runtime:sherpa-onnx"
@@ -175,6 +178,17 @@ func defaultAssetsFor(goos, goarch string, avx2, fma bool) map[string]Asset {
 			},
 			SHA256: "dc5f44fcf1fa496ee7ad725982c0c8c553a4de00259b53af84c4b89fb0c06699",
 			Dir:    "translation", Entry: "Hy-MT2-1.8B-Q4_K_M.gguf", Size: 1133080448,
+		},
+		ExtDict: {
+			URLs: []string{
+				"https://alexandertramp.github.io/Earloop/dict/ecdict-ext-v1.json.gz",
+				"https://raw.githubusercontent.com/AlexanderTramp/Earloop/main/site/dict/ecdict-ext-v1.json.gz",
+				"https://ghproxy.net/https://raw.githubusercontent.com/AlexanderTramp/Earloop/main/site/dict/ecdict-ext-v1.json.gz",
+				"https://cdn.jsdelivr.net/gh/AlexanderTramp/Earloop@main/site/dict/ecdict-ext-v1.json.gz",
+				"https://fastly.jsdelivr.net/gh/AlexanderTramp/Earloop@main/site/dict/ecdict-ext-v1.json.gz",
+			},
+			SHA256: "d3df7e6b257b2eaf9c44b2b9bbd572d0044ed11b1aad7eb835218cf559839c69",
+			Dir:    "dict", Entry: "ecdict-ext-v1.json.gz", Size: 6882124,
 		},
 		KokoroModel: {
 			URLs:    githubReleaseURLs("k2-fsa", "sherpa-onnx", "tts-models", "kokoro-multi-lang-v1_0.tar.bz2"),

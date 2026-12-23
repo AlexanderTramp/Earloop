@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"earloop/internal/tools"
+	"earloop/internal/transcribe"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -79,8 +80,12 @@ func learningComponents(model, region string) []learningComponent {
 func (a *app) componentSteps() []learningComponent {
 	steps := learningComponents(a.prefs.Model, a.prefs.Region)
 	manager := a.toolbox()
+	whisperX := transcribe.FindWhisperX() != ""
 	known := make([]learningComponent, 0, len(steps))
 	for _, step := range steps {
+		if whisperX && (step.name == tools.CrispASR || strings.HasPrefix(step.name, "model:")) {
+			continue
+		}
 		if _, ok := manager.Assets[step.name]; !ok {
 			continue
 		}

@@ -51,13 +51,14 @@ type wordNote struct {
 // lookupState is everything the feature keeps between frames, touched on the
 // UI thread only.
 type lookupState struct {
-	audio    *wordAudio
-	book     *wordbook.Book
-	dictAsk  bool
-	target   *wordTarget
-	anchor   ui.Handle // the clicked word in this frame's tree
-	anchored bool
-	notes    map[string]*wordNote
+	audio      *wordAudio
+	book       *wordbook.Book
+	dictAsk    bool
+	dictExtAsk bool
+	target     *wordTarget
+	anchor     ui.Handle // the clicked word in this frame's tree
+	anchored   bool
+	notes      map[string]*wordNote
 }
 
 func (a *app) lookupOn() bool { return a.prefs.Lookup }
@@ -75,6 +76,7 @@ func (a *app) level() dict.Level {
 // use: until then it is nil and words only look clickable.
 func (a *app) dictionary() *dict.Dict {
 	if d := dict.Ready(); d != nil {
+		a.loadDictionaryExtension()
 		return d
 	}
 	if !a.lookup.dictAsk {
@@ -616,7 +618,20 @@ func (a *app) wordCardBody(c *ui.Context, target *wordTarget) {
 			senseList(c, entry.Meaning)
 			exampleList(c, entry.Examples)
 		} else {
-			note(c, "词典里没有这个词").Margin(space3, 0, 0, 0)
+			ui.Column(c.Key("word-missing")).FillWidth().Gap(space2).Margin(space3, 0, 0, 0).Children(func() {
+				note(c, "词典里没有这个词")
+				if a.dictPack.running {
+					note(c, "扩展词库下载中…")
+				} else if _, installed := a.extDictPath(); installed {
+					if !dict.ExtensionReady() {
+						note(c, "正在载入扩展词库…")
+					}
+				} else if button(c, "word-download-ext-dict", "下载扩展词库", "download", secondaryButton).Clicked() {
+					a.lookup.target = nil
+					a.settingsReveal = "ext-dict"
+					a.openSettings(settingsLearn)
+				}
+			})
 		}
 		a.sentenceNote(c, id, target, saved.Context)
 		a.cardActions(c, id, entry, target, isSaved, known)

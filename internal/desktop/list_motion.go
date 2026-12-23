@@ -64,6 +64,11 @@ func (entry listEntry) apply(el ui.Element, row, column, columns int) ui.Element
 }
 
 func staggeredList(c *ui.Context, key string, state *ui.ListState, count int, run uint64, build func(int, listEntry)) ui.Element {
+	if ghostBuild {
+		return ui.List(c.Key(key), nil, count, func(i int) {
+			build(i, listEntry{elapsed: listEntryTotal})
+		})
+	}
 	list := ui.List(c.Key(key), state, count)
 	entry := listOpening(c, list, run)
 	type listStart struct {

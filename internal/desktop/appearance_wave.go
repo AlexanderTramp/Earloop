@@ -22,6 +22,16 @@ const (
 // ghostBuild says that the old copy of the window is being built.
 var ghostBuild bool
 
+// ghostListState gives a list in the old copy of the window a state of its
+// own: the live page is built in the same frame, and MyGo refuses two Lists
+// sharing one ListState.
+func ghostListState(state *ui.ListState) *ui.ListState {
+	if ghostBuild {
+		return nil
+	}
+	return state
+}
+
 // videoPicture is the picture of a native video that fills its parent; in the
 // old copy of the window it is an empty well instead.
 func videoPicture(c *ui.Context, picture *ui.VideoPlayer, label string) ui.Element {

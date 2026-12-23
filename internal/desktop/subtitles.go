@@ -242,6 +242,13 @@ func pieceSeconds(from float64) float64 {
 // the job in ctx, or its multilingual counterpart for languages other than
 // English; model names it.
 func (a *app) speechEngine(ctx context.Context, report func(string), language string) (engine transcribe.Engine, model string, err error) {
+	return a.speechEngineFor(ctx, report, language, false)
+}
+
+// speechEngineFor is speechEngine with the option to require WhisperX, used
+// when carrying on a transcript that already began with it so an availability
+// change can never quietly switch engines mid-episode.
+func (a *app) speechEngineFor(ctx context.Context, report func(string), language string, requireWhisperX bool) (engine transcribe.Engine, model string, err error) {
 	if language == "" {
 		language = "en"
 	}
@@ -250,6 +257,18 @@ func (a *app) speechEngine(ctx context.Context, report func(string), language st
 	if language == "zh" {
 		// Without a hint Whisper may answer in Traditional characters.
 		engine.Prompt = "以下是普通话的句子。"
+	}
+	python := transcribe.FindWhisperX()
+	if python == "" && requireWhisperX {
+		return engine, model, errors.New("WhisperX 已不可用，无法继续转写")
+	}
+	if python != "" {
+		if err = a.consentWhisperX(ctx, report, model, language); err != nil {
+			return engine, model, err
+		}
+		engine.WhisperX, engine.Model = python, model
+		engine.FFmpeg, err = a.ensureTool(ctx, report, tools.FFmpeg)
+		return engine, model, err
 	}
 	if err = a.consent(ctx, report, tools.CrispASR, "model:"+model); err != nil {
 		return engine, model, err
@@ -270,6 +289,14 @@ func (a *app) speechEngine(ctx context.Context, report func(string), language st
 		})
 	}
 	return engine, model, nil
+}
+
+func speechSubtitleOrigin(engine transcribe.Engine, model string) string {
+	name := "Whisper"
+	if engine.WhisperX != "" {
+		name = "WhisperX"
+	}
+	return subtitleTranscript + "（" + name + " " + model + "）"
 }
 
 // recognizeSpeech transcribes the start of media in the given language: pieces
@@ -313,7 +340,7 @@ func (a *app) recognizeSpeech(ctx context.Context, report func(string), media, l
 			report(stage + "…")
 		}
 	}
-	origin := subtitleTranscript + "（Whisper " + model + "）"
+	origin := speechSubtitleOrigin(engine, model)
 	for from := 0.; ; {
 		window := pieceSeconds(from)
 		pieceStarted := time.Now()

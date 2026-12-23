@@ -76,7 +76,12 @@ func (a *app) consent(ctx context.Context, report func(string), names ...string)
 	if len(labels) == 0 {
 		return nil
 	}
-	label := strings.Join(labels, "、")
+	return a.consentDownload(ctx, report, strings.Join(labels, "、"), size)
+}
+
+// consentDownload asks before one download the toolbox does not manage, using
+// the same question and wait as managed components.
+func (a *app) consentDownload(ctx context.Context, report func(string), label string, size int64) error {
 	report(fmt.Sprintf("等待确认下载%s（约 %s）", label, megabyteText(size)))
 	if op := diagHookOpOf(ctx); op != "" {
 		a.diagHookStep(op, diagHookStageWaitAsk, "waiting", "", diagHookDependencyText(label), "")

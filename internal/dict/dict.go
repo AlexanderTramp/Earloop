@@ -121,8 +121,16 @@ func (e Entry) IsNew(level Level) bool {
 	return e.Rank > untaggedFrom[level] && e.Rank <= untaggedTo
 }
 
-// Dict is the loaded dictionary. It is read-only, so safe to share.
+// Dict is the loaded dictionary. It is read-only, so safe to share. The
+// optional extended pack sits behind an atomic pointer because it can be
+// loaded after the core dictionary is already in use.
 type Dict struct {
+	words map[string]rawWord
+	forms map[string]string
+	ext   atomic.Pointer[extension]
+}
+
+type extension struct {
 	words map[string]rawWord
 	forms map[string]string
 }
@@ -219,16 +227,40 @@ func (d *Dict) Lemma(token string) (lemma string, ok bool) {
 			return f, true
 		}
 	}
+	if ext := d.ext.Load(); ext != nil {
+		if _, ok := ext.words[w]; ok {
+			return w, true
+		}
+		if f, ok := ext.forms[w]; ok {
+			if _, ok := d.words[f]; ok {
+				return f, true
+			}
+			if _, ok := ext.words[f]; ok {
+				return f, true
+			}
+		}
+	}
 	return "", false
 }
 
-// Lookup finds the entry of a token as written.
+// Lookup finds the entry of a token as written, in the core dictionary first
+// and the optional extended pack when the core does not have it.
 func (d *Dict) Lookup(token string) (Entry, bool) {
 	lemma, ok := d.Lemma(token)
 	if !ok {
 		return Entry{}, false
 	}
-	w := d.words[lemma]
+	w, ok := d.words[lemma]
+	if !ok {
+		ext := d.ext.Load()
+		if ext == nil {
+			return Entry{}, false
+		}
+		w, ok = ext.words[lemma]
+		if !ok {
+			return Entry{}, false
+		}
+	}
 	return Entry{
 		Lemma: lemma, IPA: w.IPA, Meaning: strings.ReplaceAll(w.Meaning, `\r`, ""), Tags: w.Tags, Rank: w.Rank,
 		CEFR: w.CEFR, Examples: w.Examples,

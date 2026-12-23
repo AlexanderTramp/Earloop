@@ -1,6 +1,7 @@
 package desktop
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -98,6 +99,32 @@ func TestAppearanceRipplesFromTheControlOverTheOldInterface(t *testing.T) {
 	tt.Frame()
 	if a.wave.active || canvas != themeSkin("", true).canvas {
 		t.Fatalf("after the ripple the interface is dark: active=%v", a.wave.active)
+	}
+}
+
+// Switching appearance on a page with a virtual list keeps the old copy of
+// the window from sharing the live list's state.
+func TestAppearanceRippleDrawsAPageWithAList(t *testing.T) {
+	a, _ := newProviderApp(t)
+	a.prefs.Region = regionGlobal
+	a.page = pageDiscover
+	a.fetchLatest = func(context.Context, string) (latestEpisode, error) {
+		return latestEpisode{title: "Newest", published: time.Now().Unix()}, nil
+	}
+	a.thumbs.fetch = func(string) ([]byte, error) { return solidPNG(t, 80), nil }
+	tt := newTester(a, 1340, 900)
+	tt.Frame()
+	a.chooseAppearance(appearanceDark, 200, 200)
+	if !a.wave.active {
+		t.Fatal("the appearance change did not start a ripple")
+	}
+	tt.Frame()
+	tt.Advance(waveDuration / 2)
+	tt.Frame()
+	tt.Advance(waveDuration)
+	tt.Frame()
+	if a.wave.active || ghostBuild {
+		t.Fatalf("the ripple did not finish: %+v ghost=%v", a.wave, ghostBuild)
 	}
 }
 

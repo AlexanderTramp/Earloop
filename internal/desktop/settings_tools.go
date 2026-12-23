@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"earloop/internal/tools"
+	"earloop/internal/transcribe"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -54,13 +55,19 @@ func (a *app) toolSettings(c *ui.Context) {
 				selected = i
 			}
 		}
-		hint := fmt.Sprintf("Whisper %s，%s", asrModels[selected].id, asrModels[selected].size)
-		settingRow(c, "识别模型", hint, func() {
+		engine := "CrispASR（兼容）"
+		modelHint := fmt.Sprintf("Whisper %s，%s", asrModels[selected].id, asrModels[selected].size)
+		if transcribe.FindWhisperX() != "" {
+			engine = "WhisperX " + transcribe.WhisperXVersion
+			modelHint = fmt.Sprintf("WhisperX %s，%s", asrModels[selected].id, asrModels[selected].size)
+		}
+		settingRow(c, "识别模型", modelHint, func() {
 			if i := segmented(c, "asr-model", names, selected); i >= 0 {
 				a.prefs.Model = asrModels[i].id
 				a.savePreferences()
 			}
 		})
+		settingRow(c, "识别引擎", engine, func() {})
 	})
 	settingsSection(c, "中文翻译", func() {
 		if settingCheck(c, "auto-translate", "添加素材后自动翻译成中文", &a.prefs.AutoTranslate) {
@@ -74,8 +81,10 @@ func (a *app) toolSettings(c *ui.Context) {
 			a.toolRow(c, tools.Bun, "脚本引擎 bun")
 		}
 		a.toolRow(c, tools.FFmpeg, "ffmpeg")
-		a.toolRow(c, tools.CrispASR, "语音识别引擎")
-		a.toolRow(c, "model:"+a.prefs.Model, "识别模型")
+		if transcribe.FindWhisperX() == "" {
+			a.toolRow(c, tools.CrispASR, "语音识别引擎")
+			a.toolRow(c, "model:"+a.prefs.Model, "识别模型")
+		}
 		if _, ok := a.toolbox().Assets[tools.RapidOCR]; ok {
 			a.toolRow(c, tools.RapidOCR, "画面字幕识别")
 		}

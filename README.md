@@ -72,7 +72,7 @@
   </tr>
 </table>
 
-- **点词即查**：内置离线词典，点击字幕中的单词或高亮表达直接看释义并收藏。
+- **点词即查**：内置离线词典，点击字幕中的单词或高亮表达直接看释义并收藏。可在「设置 → 学习与生词 → 查词」按需下载约 6.9 MB 的 ECDICT 扩展词库包，补充人名、专名和生词；查不到的词会给出下载入口。
 - **AI 能力可选**：未配置 AI 时，离线转写、离线翻译、离线朗读与查词均可正常使用；配置 AI 后可使用句子语法分析与整集总结。
 - **本地优先**：所有素材、字幕、录音与学习记录均保存在本机。
 
@@ -91,6 +91,28 @@ go tool mygo dev
 go test ./... -count=1
 ```
 
+## 可选：本机 WhisperX 转写
+
+Earloop 优先使用本机安装的 WhisperX 3.8.6 转写音频；只有未安装 WhisperX 时才使用内置的 CrispASR 兼容引擎。应用不会自动安装 WhisperX 或 Python，安装后会自动发现，也可通过环境变量指定。
+
+### 安装与发现
+
+需要 Python 3.12 与 [uv](https://docs.astral.sh/uv/)。macOS 和 Windows 使用同一条安装命令：
+
+```sh
+uv tool install "whisperx==3.8.6" --python 3.12
+```
+
+应用按以下顺序查找 WhisperX 使用的 Python：
+
+1. 环境变量 `EARLOOP_WHISPERX_PYTHON`：指向绝对路径，例如 `~/.local/share/uv/tools/whisperx/bin/python`。
+2. `UV_TOOL_DIR` 指定的 uv 工具目录下的 `whisperx/bin/python`（Windows 为 `whisperx\Scripts\python.exe`）。
+3. uv 默认工具目录：macOS / Linux 为 `$XDG_DATA_HOME/uv/tools`（默认 `~/.local/share/uv/tools`），Windows 为 `%APPDATA%\uv\data\tools`。可用 `uv tool dir` 查看实际目录。
+
+安装后重启 Earloop，在「设置 → 转写与工具 → 自动转写」的「识别引擎」会显示当前使用的引擎。若 WhisperX 已安装但运行失败，应用会明确报错，不会悄悄切换到 CrispASR。音频由应用管理的 FFmpeg 在本机解码，WhisperX 以 CPU int8 运行。
+
+首次使用 WhisperX 转写或词级对齐时，所选 Whisper 模型和对齐模型会从 Hugging Face 下载，无需账号或登录；应用会先在现有组件确认框中说明大小并等待确认，提前准备全部组件时除外。官方字幕的后台词级对齐只在对应模型已经确认下载后运行；若本机模型缓存已缺失，运行时仍会重新下载所需模型。
+
 更多说明（CEFR 分级表、复习机制、快捷键、打包与发版）见 [详细手册](docs/details.md)。macOS 读取浏览器 Cookie 仅涉及「文件与文件夹」中的其他 App 数据访问（不是自动化控制 Chrome）；使用 Developer ID 稳定签名有助于减少升级后的重复授权，但不能保证系统永不重新询问。
 
 ## Star 增长
@@ -106,5 +128,5 @@ go test ./... -count=1
 ## 致谢与许可
 
 - 产品与交互参考：[Echo-Loop](https://github.com/echo-loop/Echo-Loop)、[SubCast](https://github.com/echo-loop/SubCast)、[Trancy](https://www.trancy.org/)、[VidBee](https://github.com/nexmoe/VidBee)、[magpie](https://github.com/yetone/magpie)、[Read Frog](https://github.com/mengxi-ream/read-frog)。
-- 核心组件与资源：[MyGo](https://github.com/egoist/mygo)、[yt-dlp](https://github.com/yt-dlp/yt-dlp)、[FFmpeg](https://github.com/FFmpeg/FFmpeg)、[CrispASR](https://github.com/CrispStrobe/CrispASR)、[whisper.cpp](https://github.com/ggml-org/whisper.cpp)、[RapidOcrOnnx](https://github.com/RapidAI/RapidOcrOnnx)、[open-learner-dict](https://github.com/greypapl/open-learner-dict)、[ECDICT](https://github.com/skywind3000/ECDICT)、[iChochy/NCE](https://github.com/iChochy/NCE)、[xiao2shiqi/visual-nce](https://github.com/xiao2shiqi/visual-nce)。
+- 核心组件与资源：[MyGo](https://github.com/egoist/mygo)、[yt-dlp](https://github.com/yt-dlp/yt-dlp)、[FFmpeg](https://github.com/FFmpeg/FFmpeg)、[CrispASR](https://github.com/CrispStrobe/CrispASR)、[WhisperX](https://github.com/m-bain/whisperX)、[whisper.cpp](https://github.com/ggml-org/whisper.cpp)、[RapidOcrOnnx](https://github.com/RapidAI/RapidOcrOnnx)、[open-learner-dict](https://github.com/greypapl/open-learner-dict)、[ECDICT](https://github.com/skywind3000/ECDICT)、[iChochy/NCE](https://github.com/iChochy/NCE)、[xiao2shiqi/visual-nce](https://github.com/xiao2shiqi/visual-nce)。
 - 本项目采用 [MIT License](LICENSE)，第三方许可详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。

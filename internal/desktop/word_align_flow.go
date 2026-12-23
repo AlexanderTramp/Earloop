@@ -9,6 +9,7 @@ import (
 	"earloop/internal/source"
 	"earloop/internal/study"
 	"earloop/internal/tools"
+	"earloop/internal/transcribe"
 )
 
 // wordAlignState tracks silent background word-level timestamp alignment for
@@ -50,8 +51,13 @@ func (a *app) canAlignSilently() bool {
 	if a.wordAlign.runner != nil {
 		return true
 	}
-	box := a.toolbox()
 	model := asrModelFor(a.prefs.Model, "en")
+	if transcribe.FindWhisperX() != "" {
+		// The background aligner never triggers extra WhisperX model
+		// downloads: it runs only after this model's models were approved.
+		return a.whisperXApprovedFor(model, "en")
+	}
+	box := a.toolbox()
 	if _, ok := box.Find(tools.CrispASR); !ok {
 		return false
 	}

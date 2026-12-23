@@ -199,7 +199,7 @@ func (a *app) retranscribeMedia(ctx context.Context, report func(string), basis 
 	if err != nil {
 		return nil, nil, "", err
 	}
-	origin = subtitleTranscript + "（Whisper " + model + "）"
+	origin = speechSubtitleOrigin(engine, model)
 	total := transcribe.Duration(ctx, engine.FFmpeg, media)
 	var raw []byte
 	var timed []study.Segment

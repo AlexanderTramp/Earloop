@@ -549,3 +549,20 @@ func TestTranslationModelIsADownloadedAsset(t *testing.T) {
 		t.Fatalf("a downloaded model is not found: %q %v", path, ok)
 	}
 }
+
+func TestExtDictAssetMatchesPublishedPack(t *testing.T) {
+	asset, ok := DefaultAssets("darwin", "arm64")[ExtDict]
+	if !ok {
+		t.Fatal("extended dictionary asset is missing")
+	}
+	data, err := os.ReadFile("../../site/dict/ecdict-ext-v1.json.gz")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if int64(len(data)) != asset.Size || sum(data) != asset.SHA256 {
+		t.Fatalf("extended dictionary changed: %d bytes, sha %s; asset says %d, %s", len(data), sum(data), asset.Size, asset.SHA256)
+	}
+	if len(asset.URLs) == 0 || !strings.HasPrefix(asset.URLs[0], "https://") {
+		t.Fatalf("extended dictionary has no download URL: %+v", asset.URLs)
+	}
+}

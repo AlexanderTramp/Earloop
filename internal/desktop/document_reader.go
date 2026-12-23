@@ -171,16 +171,18 @@ func (a *app) documentPage(c *ui.Context) {
 				a.documentSpeechAction(c)
 			})
 		}
-		r.list.Key = func(i int) any { return r.doc.Sentences[i].ID }
-		r.list.Label = func(i int) string { return r.doc.Sentences[i].Text }
-		r.list.Selected = &r.current
-		r.list.KeepAccent = true
-		r.list.SelectionColor = selectedFill()
-		if r.scroll {
-			r.list.ScrollTo(r.current, ui.Center)
-			r.scroll = false
+		if !ghostBuild {
+			r.list.Key = func(i int) any { return r.doc.Sentences[i].ID }
+			r.list.Label = func(i int) string { return r.doc.Sentences[i].Text }
+			r.list.Selected = &r.current
+			r.list.KeepAccent = true
+			r.list.SelectionColor = selectedFill()
+			if r.scroll {
+				r.list.ScrollTo(r.current, ui.Center)
+				r.scroll = false
+			}
 		}
-		el := ui.List(c.Key("document-sentences"), &r.list, len(r.doc.Sentences)).Grow(1).FillWidth().Gap(space1).
+		el := ui.List(c.Key("document-sentences"), ghostListState(&r.list), len(r.doc.Sentences)).Grow(1).FillWidth().Gap(space1).
 			Label("文档正文").OnChange(a.saveDocumentPosition)
 		if vibrantOn {
 			el.Padding(32, 40).Radius(26).Gap(16)

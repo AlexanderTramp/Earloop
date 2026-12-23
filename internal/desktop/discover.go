@@ -367,8 +367,11 @@ func (a *app) discoverPage(c *ui.Context) {
 				rows = append(rows, discoverRow{cards: group[span[0]:span[1]]})
 			}
 		}
-		a.discover.list.Key = func(i int) any { return rows[i].key() }
-		ui.List(c.Key("discover-list-"+a.discoverRegion()), &a.discover.list, len(rows), func(i int) {
+		list := ghostListState(&a.discover.list)
+		if list != nil {
+			a.discover.list.Key = func(i int) any { return rows[i].key() }
+		}
+		ui.List(c.Key("discover-list-"+a.discoverRegion()), list, len(rows), func(i int) {
 			row := rows[i]
 			if row.nceShowcase {
 				a.vibrantNCEShowcase(c)

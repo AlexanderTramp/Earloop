@@ -94,7 +94,8 @@ func (a *app) recognizeRest(id string) {
 	if !ok || item.Episode.Pending == nil || a.rec.paused[id] {
 		return
 	}
-	pending, media := *item.Episode.Pending, item.Episode.MediaPath
+	media, origin := item.Episode.MediaPath, item.Episode.SubtitleSource
+	pending := *item.Episode.Pending
 	pending.Skipped = append([]study.Span(nil), pending.Skipped...)
 	version := item.Episode.TranscriptVersion
 	opID := a.diagTaskID("subtitle:" + id)
@@ -110,43 +111,18 @@ func (a *app) recognizeRest(id string) {
 	var err error
 	a.background(func() {
 		defer cancel()
-		started := time.Now()
-		mediaName := filepath.Base(media)
-		model := asrModelFor(a.prefsOf(ctx).Model, pending.Language)
-		a.logPerformance(performanceLogEntry{Event: "transcription", Status: "resumed", Media: mediaName, Model: model,
-			AudioSeconds: pending.Total, FromSeconds: pending.Done})
-		defer func() {
-			a.logPerformance(performanceLogEntry{Event: "transcription", Status: performanceStatus(err), Media: mediaName, Model: model,
-				ElapsedMS: time.Since(started).Milliseconds(), AudioSeconds: pending.Total, Error: performanceError(err)})
-		}()
-		engine, _, e := a.speechEngine(ctx, func(string) {}, pending.Language)
-		if e != nil {
-			err = e
-			return
-		}
-		for {
-			span, more := pending.Next(math.Float64frombits(a.rec.around.Load()))
-			if !more {
-				return
-			}
-			from := span.From
-			window := pieceSeconds(from)
-			pieceStarted := time.Now()
-			srt, timed, next, done, e := recognizeSentenceSegments(ctx, engine, media, from, window, func(string, int) {})
-			a.logTranscriptionPiece(media, model, from, window, next, srt, done, time.Since(pieceStarted), e)
-			if e != nil {
-				err = e
-				return
-			}
-			finished := pending.Advance(from, next, done)
-			a.post(func() { a.applyRecognizedChunk(id, version, srt, timed, from, next, done) })
-			if finished {
-				return
-			}
-		}
+		err = a.completeRecognition(ctx, id, version, media, origin, &pending)
 	}, func() {
 		restart := a.rec.restart
 		a.rec.running, a.rec.cancel, a.rec.restart = false, nil, false
+		current, exists := a.itemByID(id)
+		if !exists || current.Episode.TranscriptVersion != version || current.Episode.MediaPath != media {
+			if exists && current.Episode.Pending != nil {
+				a.queueRecognition(id)
+			}
+			a.recognizeNext()
+			return
+		}
 		switch {
 		case restart && errors.Is(err, context.Canceled):
 			a.diagHookStep(opID, diagHookStageCancelled, "cancelled", "", "", "")
@@ -162,6 +138,41 @@ func (a *app) recognizeRest(id string) {
 		}
 		a.recognizeNext()
 	})
+}
+
+func (a *app) completeRecognition(ctx context.Context, id, version, media, origin string, pending *study.Pending) (err error) {
+	started := time.Now()
+	mediaName := filepath.Base(media)
+	model := asrModelFor(a.prefsOf(ctx).Model, pending.Language)
+	a.logPerformance(performanceLogEntry{Event: "transcription", Status: "resumed", Media: mediaName, Model: model,
+		AudioSeconds: pending.Total, FromSeconds: pending.Done})
+	defer func() {
+		a.logPerformance(performanceLogEntry{Event: "transcription", Status: performanceStatus(err), Media: mediaName, Model: model,
+			ElapsedMS: time.Since(started).Milliseconds(), AudioSeconds: pending.Total, Error: performanceError(err)})
+	}()
+	engine, _, err := a.speechEngineFor(ctx, func(string) {}, pending.Language, whisperXOrigin(origin))
+	if err != nil {
+		return err
+	}
+	for {
+		span, more := pending.Next(math.Float64frombits(a.rec.around.Load()))
+		if !more {
+			return nil
+		}
+		from := span.From
+		window := pieceSeconds(from)
+		pieceStarted := time.Now()
+		srt, timed, next, done, e := recognizeSentenceSegments(ctx, engine, media, from, window, func(string, int) {})
+		a.logTranscriptionPiece(media, model, from, window, next, srt, done, time.Since(pieceStarted), e)
+		if e != nil {
+			return e
+		}
+		finished := pending.Advance(from, next, done)
+		a.post(func() { a.applyRecognizedMedia(id, version, media, srt, timed, from, next, done) })
+		if finished {
+			return nil
+		}
+	}
 }
 
 // failRecognition keeps why the recognition of an episode stopped, where the
@@ -201,12 +212,16 @@ func (a *app) applyRecognized(id, version string, srt []byte, from, next float64
 }
 
 func (a *app) applyRecognizedChunk(id, version string, srt []byte, timed []study.Segment, from, next float64, done bool) {
+	a.applyRecognizedMedia(id, version, "", srt, timed, from, next, done)
+}
+
+func (a *app) applyRecognizedMedia(id, version, media string, srt []byte, timed []study.Segment, from, next float64, done bool) {
 	if a.closed {
 		return
 	}
 	for i := range a.items {
 		ep := &a.items[i].Episode
-		if ep.ID != id || ep.Pending == nil || ep.TranscriptVersion != version {
+		if ep.ID != id || ep.Pending == nil || ep.TranscriptVersion != version || media != "" && ep.MediaPath != media {
 			continue
 		}
 		more, err := study.ParseChunk(srt, ep.TranscriptVersion, len(ep.Segments))

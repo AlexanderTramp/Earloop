@@ -193,6 +193,7 @@ func (a *app) learnSettings(c *ui.Context) {
 		if settingCheck(c, "word-ai", "说明这个词在句中的意思", &a.prefs.WordAI) {
 			a.savePreferences()
 		}
+		a.extDictRow(c)
 	})
 	settingsSection(c, "练习建议", func() {
 		if settingCheck(c, "step-hints", "建议调整练习难度", &a.prefs.StepHints) {

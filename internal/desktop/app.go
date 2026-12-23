@@ -83,6 +83,7 @@ type app struct {
 	imported       map[string]library.RecentItem
 	fakeTranslator translate.Translator
 	model          modelDownload
+	dictPack       dictPackState
 	win            *mygo.Window
 	store          *library.Store
 	items          []library.Item
@@ -163,15 +164,20 @@ type app struct {
 	retr              retranscribeState
 	segEdit           sentenceEditState
 	settingsTab       settingsTab
+	settingsReveal    string
 	dataDir           string
 	// configBase is the user's config directory, where the choice of the data
 	// folder is kept; it is empty when the folder cannot be changed, such as
 	// when it was given on the command line.
-	configBase               string
-	resolver                 source.Resolver
-	prefs, jobPrefs          preferences
-	tools                    *tools.Manager
-	toolsOnce                sync.Once
+	configBase      string
+	resolver        source.Resolver
+	prefs, jobPrefs preferences
+	tools           *tools.Manager
+	toolsOnce       sync.Once
+	// whisperXApproved remembers which WhisperX model downloads the learner
+	// has already agreed to, by model and language. Background imports and
+	// word alignment both read it.
+	whisperXApproved         sync.Map
 	refreshing               bool
 	stopAutoUpdate           func()
 	autoUpdatedAt            time.Time
@@ -476,6 +482,7 @@ func (a *app) close() {
 	a.cancelJobs()
 	a.cancelTranslation()
 	a.cancelOfflineModel()
+	a.cancelExtDict()
 	a.cancelRecognition()
 	a.cancelNarration("")
 	a.stopWordAudio()
