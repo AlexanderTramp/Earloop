@@ -166,7 +166,7 @@ func (a *app) sidebar(c *ui.Context) {
 		})
 		a.taskEntry(c, false)
 		a.importProgress(c)
-		if navItem(c, "open-settings", "设置", a.page == pageSettings, func() { sidebarIcon(c, "settings", sidebarIconTone(a.page == pageSettings)) }).Shrink(0).Clicked() {
+		if a.settingsSidebarItem(c, a.page == pageSettings).Shrink(0).Clicked() {
 			a.openSettings(a.settingsTab)
 		}
 	})
@@ -343,7 +343,7 @@ func (a *app) sidebarRail(c *ui.Context) {
 			}
 			ui.Box(c).Grow(1)
 			a.taskEntry(c, true)
-			if railLabeledItem(c, "open-settings", "设置", "设置", "settings", a.page == pageSettings, 0).Clicked() {
+			if railLabeledItemWithMark(c, "open-settings", "设置", "设置", "settings", a.page == pageSettings, 0, a.settingsRailDot(c, false)).Clicked() {
 				a.openSettings(a.settingsTab)
 			}
 			return
@@ -384,7 +384,7 @@ func (a *app) sidebarRail(c *ui.Context) {
 		}
 		ui.Box(c).Grow(1)
 		a.taskEntry(c, true)
-		if railItem(c, "open-settings", "设置", "settings", a.page == pageSettings).Clicked() {
+		if railItemWith(c, "open-settings", "设置", "settings", a.page == pageSettings, a.settingsRailDot(c, true)).Clicked() {
 			a.openSettings(a.settingsTab)
 		}
 	})
@@ -410,6 +410,12 @@ func railLabeledBrand(c *ui.Context, active, golden bool) ui.Element {
 }
 
 func railLabeledItem(c *ui.Context, key, label, short, iconName string, active bool, badge int) ui.Element {
+	return railLabeledItemWithMark(c, key, label, short, iconName, active, badge, nil)
+}
+
+// railLabeledItemWithMark is railLabeledItem with an optional mark drawn on
+// the icon's corner inside its box.
+func railLabeledItemWithMark(c *ui.Context, key, label, short, iconName string, active bool, badge int, mark func()) ui.Element {
 	a11y := label
 	if badge > 0 {
 		a11y = fmt.Sprintf("%s，%d 项到期", label, badge)
@@ -429,6 +435,9 @@ func railLabeledItem(c *ui.Context, key, label, short, iconName string, active b
 				sidebarIcon(c, iconName, sidebarIconTone(active))
 				if badge > 0 {
 					ui.Box(c.Key(key+"-dot")).Absolute().Top(-1).Right(-2).Size(8, 8).Radius(4).Background(accent).Border(1, sidebarBg).IgnoreInput(true)
+				}
+				if mark != nil {
+					mark()
 				}
 			})
 			ui.Text(c, short).FontSize(10).TextColor(labelColor).SingleLine()
@@ -475,6 +484,39 @@ func railEntry(c *ui.Context, entry navEntry) ui.Element {
 		}
 	}
 	return railItemWith(c, entry.key, label, entry.icon, entry.active, mark)
+}
+
+// settingsSidebarItem is the expanded sidebar's 设置 row, with the red dot
+// of an available update at its end.
+func (a *app) settingsSidebarItem(c *ui.Context, active bool) ui.Element {
+	b := sidebarNavStyle(ui.ButtonBase(c.Key("open-settings")).Label("设置"), active)
+	b.Children(func() {
+		ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
+			sidebarIcon(c, "settings", sidebarIconTone(active))
+			ui.Text(c, "设置").FontSize(fontBody).SingleLine().Grow(1).TextAlign(ui.Start)
+			if a.appUpdateAvailable() {
+				ui.Box(c.Key("settings-update-dot")).Size(8, 8).Radius(4).Background(accent).Shrink(0).IgnoreInput(true)
+			}
+		})
+	})
+	return b
+}
+
+// settingsRailDot marks the folded rail's 设置 icon while a newer release is
+// known; button says whether the mark sits on the button (the plain rail) or
+// on the icon's box (the labelled rail).
+func (a *app) settingsRailDot(c *ui.Context, button bool) func() {
+	if !a.appUpdateAvailable() {
+		return nil
+	}
+	return func() {
+		dot := ui.Box(c.Key("settings-update-dot")).Size(8, 8).Radius(4).Background(accent).Border(1, sidebarBg).IgnoreInput(true)
+		if button {
+			dot.Absolute().Top(space1).Right(space1)
+		} else {
+			dot.Absolute().Top(-1).Right(-2)
+		}
+	}
 }
 
 // sidebarIconTone is the colour of a sidebar icon. Colour in the sidebar

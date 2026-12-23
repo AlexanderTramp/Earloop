@@ -29,7 +29,7 @@
     "about": "BBC 学英语：每期学一个地道说法，只有几分钟。",
     "cefr": "B1",
     "listeningTip": "结合例句判断习语在对话中的含义",
-    "default": true,
+    "default": false,
     "cover": "https://ichef.bbci.co.uk/images/ic/640x640/p0hxqknd.jpg"
   },
   {
@@ -40,7 +40,7 @@
     "about": "BBC 学英语：用简明英语讲解新闻和相关词汇。",
     "cefr": "B1",
     "listeningTip": "听新闻开头，找出人物和事件",
-    "default": true,
+    "default": false,
     "cover": "https://ichef.bbci.co.uk/images/ic/640x640/p0hvw5fz.jpg"
   },
   {
@@ -178,6 +178,17 @@
     "cover": "https://bts-image.xyzcdn.net/aHR0cHM6Ly9zdGF0aWMubGlic3luLmNvbS9wL2Fzc2V0cy9hL2IvZC9kL2FiZGQxMjNiOGFkMTg0MTMvRkxBR19FQ1VCRURfRE9ORS5qcGc=.jpg"
   },
   {
+    "name": "IELTS TIME",
+    "link": "https://www.ximalaya.com/album/86568091.xml",
+    "region": "china",
+    "group": "learning",
+    "about": "雅思口语和写作的范文与思路，每期讲一个话题，给出可用的表达。",
+    "cefr": "B2",
+    "listeningTip": "听范文的展开思路，记下能复用的表达",
+    "default": false,
+    "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/1b/5a/a3/1b5aa322-6a8c-8d71-6ff6-947ccd9564fb/mza_15385242489380587709.jpeg/300x300bb.jpg"
+  },
+  {
     "name": "Daily Easy English Expression Podcast",
     "link": "https://rss.libsyn.com/shows/54133/destinations/197908.xml",
     "region": "global",
@@ -198,6 +209,17 @@
     "listeningTip": "听日常情景对话，辨认英式发音和常用表达",
     "default": false,
     "cover": "https://yt3.googleusercontent.com/e519LGLdlSDfJoD03JFPj8gW8B88_iyZqVH36p2bxAPZjS9JktrkKjtEdIDwVJK4jXXBUUM4e6c=s240-c-k-c0x00ffffff-no-rj"
+  },
+  {
+    "name": "IELTS TIME",
+    "link": "https://anchor.fm/s/ff8465d4/podcast/rss",
+    "region": "global",
+    "group": "learning",
+    "about": "雅思口语和写作的范文与思路，每期讲一个话题，给出可用的表达。",
+    "cefr": "B2",
+    "listeningTip": "听范文的展开思路，记下能复用的表达",
+    "default": false,
+    "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/1b/5a/a3/1b5aa322-6a8c-8d71-6ff6-947ccd9564fb/mza_15385242489380587709.jpeg/300x300bb.jpg"
   },
   {
     "name": "TED Talks Daily",
@@ -222,6 +244,72 @@
     "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/63/dd/cf/63ddcf01-0ea9-b6da-72f0-67fe5bba6ff7/mza_9059330379365777168.jpeg/300x300bb.jpg"
   },
   {
+    "name": "Money Talks",
+    "link": "https://access.acast.com/rss/39fc4a99-8861-437d-81e2-684d13e48f92",
+    "region": "global",
+    "group": "podcast",
+    "about": "《经济学人》每周一期的财经节目，聊市场、公司和全球经济，每期约 30 到 40 分钟。",
+    "cefr": "C1",
+    "listeningTip": "听主持人的追问，抓住观点和理由",
+    "default": false,
+    "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/65/b1/ca/65b1caa5-0e1d-78ff-eac9-eeaa6800dbc7/mza_6760604965865885930.jpeg/300x300bb.jpg"
+  },
+  {
+    "name": "Checks and Balance",
+    "link": "https://access.acast.com/rss/57cc3c7d-b0fd-4930-9279-4e84c75df457",
+    "region": "global",
+    "group": "podcast",
+    "about": "《经济学人》每周一期的美国政治节目，解读白宫、国会与选举。",
+    "cefr": "C1",
+    "listeningTip": "听双方立场，分清事实和评论",
+    "default": false,
+    "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/4c/dc/26/4cdc26ef-aeb3-061c-d696-b1f1e929a53e/mza_11365158951900855833.jpeg/300x300bb.jpg"
+  },
+  {
+    "name": "Babbage",
+    "link": "https://feeds.acast.com/public/shows/e421d786-ec36-4148-aa99-7a3b2928a779",
+    "region": "global",
+    "group": "podcast",
+    "about": "《经济学人》每周一期的科学与技术节目，聊新发现和新技术。",
+    "cefr": "C1",
+    "listeningTip": "听科学概念的解释，跟上因果链",
+    "default": false,
+    "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/2e/bc/9a/2ebc9af0-24d3-3851-0403-8c87fd90a9b0/mza_18385153408864727033.jpeg/300x300bb.jpg"
+  },
+  {
+    "name": "Drum Tower",
+    "link": "https://access.acast.com/rss/633ebf6dfc7f5a0012acdc97",
+    "region": "global",
+    "group": "podcast",
+    "about": "《经济学人》驻华记者聊中国社会与时事的每周节目。",
+    "cefr": "C1",
+    "listeningTip": "听记者如何描述现象并交代背景",
+    "default": false,
+    "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/25/f4/1d/25f41d94-7443-3d94-4745-5b2069eede55/mza_13676471508191505428.jpeg/300x300bb.jpg"
+  },
+  {
+    "name": "The Weekend Intelligence",
+    "link": "https://feeds.acast.com/public/shows/6909b7a46204e248db2b1b29",
+    "region": "global",
+    "group": "podcast",
+    "about": "《经济学人》周末的长篇故事，讲一个人或一件事的来龙去脉。",
+    "cefr": "C1",
+    "listeningTip": "听长篇叙事，留意说话人的态度",
+    "default": false,
+    "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/de/8e/47/de8e4730-8fa1-494d-7de3-d89938920212/mza_12925000352922195150.jpeg/300x300bb.jpg"
+  },
+  {
+    "name": "Editor's Picks",
+    "link": "https://access.acast.com/rss/8457b14f-24d4-4f1a-a274-e6188315170b",
+    "region": "global",
+    "group": "podcast",
+    "about": "《经济学人》每周挑选的几篇报道，由记者讲述。",
+    "cefr": "C1",
+    "listeningTip": "听记者讲报道，抓住主题句",
+    "default": false,
+    "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/d2/9b/37/d29b370d-c68e-50c8-07e1-1c708f99b4e5/mza_2653920764179386381.jpeg/300x300bb.jpg"
+  },
+  {
     "name": "FT News Briefing",
     "link": "https://feeds.acast.com/public/shows/73fe3ede-5c5c-4850-96a8-30db8dbae8bf",
     "region": "global",
@@ -231,6 +319,17 @@
     "listeningTip": "听财经快讯，记录关键数字和变化方向",
     "default": true,
     "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/60/fd/0c/60fd0c79-808e-cc79-e121-27527becbdc6/mza_1413179331890984538.jpeg/300x300bb.jpg"
+  },
+  {
+    "name": "The World in Brief",
+    "link": "https://access.acast.com/rss/theeconomistmorningbriefing/default",
+    "region": "global",
+    "group": "news",
+    "about": "《经济学人》每天早晨的世界要闻快讯，几分钟讲完当天的大事。",
+    "cefr": "C1",
+    "listeningTip": "听每条要闻的主语和动作，理清发生了什么",
+    "default": false,
+    "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/9e/21/b1/9e21b146-e5c1-232e-00a8-10c9ac3192d2/mza_16558186685278697640.jpeg/300x300bb.jpg"
   },
   {
     "name": "CNN 10",

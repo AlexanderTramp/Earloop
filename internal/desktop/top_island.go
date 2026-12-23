@@ -29,7 +29,7 @@ func (a *app) topNavIsland(c *ui.Context) {
 
 		ui.Box(c).Grow(1)
 
-		// Center: five text-only navigation pills
+		// Center: the text-only navigation pills
 		due := a.reviewDueCount()
 		tabs := []struct {
 			key, label string
@@ -38,10 +38,14 @@ func (a *app) topNavIsland(c *ui.Context) {
 			badge      int
 			open       func()
 		}{
+			// In learning order and grouped as the sidebar is: what to learn
+			// today, review, the words kept from it, its results, then the
+			// material and where new material is found.
 			{"island-home", "学习大厅", ui.Hex("#E8346D"), a.page == pageHome, 0, func() { a.page = pageHome }},
 			{"open-reviews", "复习", ui.Hex("#0284C7"), a.page == pageReviews, due, func() { a.page = pageReviews }},
+			{"open-collection", "生词宝库", ui.Hex("#7C3AED"), a.page == pageCollection, 0, func() { a.openCollection(a.collectTab) }},
+			{"open-profile", "学习成果", ui.Hex("#0D9488"), a.page == pageProfile, 0, func() { a.page = pageProfile }},
 			{"open-library", "素材与订阅", ui.Hex("#EA580C"), a.page == pageLibrary || a.page == pageShows || a.page == pageHistory || a.page == pageDocument, 0, func() { a.page = pageLibrary; a.groupUI.filter = "" }},
-			{"open-collection", "生词宝库", ui.Hex("#7C3AED"), a.page == pageCollection || a.page == pageProfile, 0, func() { a.openCollection(a.collectTab) }},
 			{"open-discover", "发现", ui.Hex("#059669"), a.page == pageDiscover || a.nceOpen(), 0, a.openDiscover},
 		}
 		ui.Row(c.Key("top-nav-tabs")).Gap(8).AlignItems(ui.Center).Shrink(0).Children(func() {
@@ -127,8 +131,12 @@ func (a *app) topNavIsland(c *ui.Context) {
 				a.chooseAppearance(next, b.X+b.W/2, b.Y+b.H/2)
 			}
 
-			// Settings Gear
-			sb := ui.ButtonBase(c.Key("open-settings")).Label("设置").Tooltip("设置").
+			// Settings Gear, with a red dot while a newer release is known.
+			settingsTip := "设置"
+			if a.appUpdateAvailable() {
+				settingsTip = "设置：有可用的更新"
+			}
+			sb := ui.ButtonBase(c.Key("open-settings")).Label("设置").Tooltip(settingsTip).
 				Size(38, 38).Radius(999).Background(pillBg).Border(1, pillBorder).TextColor(pillFg).
 				Shadow(0, 2, 0, 0, pillLip).Transition(colorTransition)
 			if a.page == pageSettings {
@@ -138,7 +146,17 @@ func (a *app) topNavIsland(c *ui.Context) {
 				sb.Background(mix(pillBg, ui.Hex("#4F46E5"), .12)).Border(1, mix(pillBorder, ui.Hex("#4F46E5"), .35))
 			}
 			pressFeedback(sb, sb.Pressed())
-			if sb.Children(func() { icon(c, "settings", 17) }).Clicked() {
+			if sb.Children(func() {
+				icon(c, "settings", 17)
+				if a.appUpdateAvailable() {
+					ring := pillBg
+					if a.page == pageSettings {
+						ring = ui.Hex("#FFFFFF")
+					}
+					ui.Box(c.Key("settings-update-dot")).Absolute().Top(4).Right(4).Size(10, 10).Radius(5).
+						Background(accent).Border(1.5, ring).IgnoreInput(true)
+				}
+			}).Clicked() {
 				a.page = pageSettings
 			}
 

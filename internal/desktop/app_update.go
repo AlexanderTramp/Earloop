@@ -170,13 +170,39 @@ func (a *app) installAppUpdate() {
 	})
 }
 
+// appUpdateAvailable says a newer release is known, so the settings entries
+// carry a red dot until the app is updated.
+func (a *app) appUpdateAvailable() bool {
+	return a.appUpdate.release.Newer
+}
+
+// checkAppUpdate is the update check the learner asks for in settings: its
+// progress and failure are shown there and written to the error log.
 func (a *app) checkAppUpdate() {
-	if a.appUpdate.checking {
+	a.startAppUpdateCheck(true)
+}
+
+// autoCheckAppUpdate checks for a newer release quietly when the window
+// opens, so the settings entries can carry a dot without the learner pressing
+// check. A failure stays quiet; the settings page still offers the check.
+func (a *app) autoCheckAppUpdate() {
+	if a.appUpdate.checked {
 		return
 	}
-	a.appUpdate.checking, a.appUpdate.checked, a.appUpdate.err = true, false, ""
-	a.appUpdate.unavailable = false
-	check := a.appUpdate.check
+	a.startAppUpdateCheck(false)
+}
+
+func (a *app) startAppUpdateCheck(manual bool) {
+	state := &a.appUpdate
+	if state.checking {
+		return
+	}
+	state.checking = true
+	if manual {
+		state.checked, state.err = false, ""
+		state.unavailable = false
+	}
+	check := state.check
 	if check == nil {
 		client := appupdate.Client{HTTP: netx.NewClient()}
 		check = func(ctx context.Context) (appupdate.Release, error) { return client.Check(ctx, appVersion()) }
@@ -188,11 +214,18 @@ func (a *app) checkAppUpdate() {
 		defer cancel()
 		release, err = check(ctx)
 	}, func() {
-		a.appUpdate.checking, a.appUpdate.checked = false, err == nil
-		a.appUpdate.release = release
+		state.checking = false
 		if err != nil {
-			a.appUpdate.err = err.Error()
-			recordError(a.dataDir, "检查应用更新失败："+err.Error())
+			if manual {
+				state.checked = false
+				state.err = err.Error()
+				recordError(a.dataDir, "检查应用更新失败："+err.Error())
+			}
+			return
+		}
+		state.checked, state.release = true, release
+		if manual {
+			state.err = ""
 		}
 	})
 }

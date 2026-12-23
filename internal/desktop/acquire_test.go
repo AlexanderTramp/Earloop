@@ -398,7 +398,7 @@ func TestDefaultSubscriptionsAreSeededOnceAndSurviveUnsubscribe(t *testing.T) {
 }
 
 func TestRegionSubscriptionsListTheRecommendedShows(t *testing.T) {
-	if got := len(defaultShowsOf(regionGlobal)); got != 10 {
+	if got := len(defaultShowsOf(regionGlobal)); got != 8 {
 		t.Fatalf("global: got %d", got)
 	}
 	if got := len(defaultShowsOf(regionChina)); got != 10 {

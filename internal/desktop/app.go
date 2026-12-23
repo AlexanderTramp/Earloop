@@ -353,6 +353,7 @@ func Run(dataDir, media, subtitle string) (runErr error) {
 			a.resumeTranslations()
 			a.stopAutoUpdate = a.startAutoUpdate()
 			a.autoUpdate()
+			a.autoCheckAppUpdate()
 		}
 		// Startup reads what is installed, then prepares the missing local
 		// narration components in the background unless the learner asked to

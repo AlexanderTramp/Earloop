@@ -102,21 +102,17 @@ func (a *app) collectionPage(c *ui.Context) {
 	listPageColumn(c, "collection-page", func() { a.collectionList(c) })
 }
 
-// vibrantCollectionLayout implements Figma 01C · 06 1:1:
-// Left column: category pills with counts + 2-column crisp white word/pick cards.
-// Right column: floating white "学习成果总览" card with 2 gradient hero stats,
-// colorful monthly listening heatmap, and bottom emerald-teal CTA button.
+// vibrantCollectionLayout is the collection page: category pills with counts
+// over the crisp white cards of the chosen category, across the full width.
 func (a *app) vibrantCollectionLayout(c *ui.Context) {
 	a.loadCollection()
-	a.loadStars()
 	grammar := a.grammarCollection()
 	counts := [collectCount]int{collectWords: len(a.words().Words), collectGrammar: len(grammar)}
 	for tab, picks := range a.collection.picks {
 		counts[tab] += len(picks)
 	}
-	ui.Row(c.Key("vibrant-collection-shell")).Grow(1).FillWidth().Gap(22).AlignItems(ui.Stretch).Children(func() {
-		// Left Column: Category pills + 2-col card deck
-		ui.Column(c.Key("collection-left")).Grow(1).MinWidth(0).FillHeight().Gap(space4).Children(func() {
+	ui.Column(c.Key("vibrant-collection-shell")).Grow(1).FillWidth().Gap(space4).Children(func() {
+		ui.Column(c.Key("collection-left")).FillWidth().Grow(1).MinHeight(0).Gap(space4).Children(func() {
 			ui.Row(c.Key("collection-tabs")).FillWidth().Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
 				for i, name := range collectionNames {
 					idx := i
@@ -149,6 +145,10 @@ func (a *app) vibrantCollectionLayout(c *ui.Context) {
 					}
 				}
 				ui.Box(c).Grow(1)
+				if _, due := a.wordProgress(study.ReviewDay(time.Now())); len(due) > 0 {
+					button(c, "collection-word-review", fmt.Sprintf("复习生词 · %d 个", len(due)), "book", secondaryButton).
+						Height(34).Shrink(0).OnClick(func() { a.startWordReview(due) })
+				}
 				ui.Text(c, "按收藏时间排序").FontSize(12).Bold().TextColor(vibrantViolet).SingleLine()
 			})
 
@@ -173,9 +173,9 @@ func (a *app) vibrantCollectionLayout(c *ui.Context) {
 				return "grammar-book-" + grammar[i].episode.ID + ":" + grammar[i].segment.ID
 			}
 			list := &a.collection.list[tab]
-			cols := 2
+			cols := 3
 			if w, _ := c.Size(); w < 1180 {
-				cols = 1
+				cols = 2
 			}
 			rows := cardRows(counts[tab], cols)
 			list.Key = func(r int) any { return key(rows[r][0]) }
@@ -196,111 +196,6 @@ func (a *app) vibrantCollectionLayout(c *ui.Context) {
 				})
 			}).Grow(1).FillWidth()
 		})
-
-		// Right Column: Figma 01C · 06 "学习成果总览" Floating White Card
-		a.vibrantOutcomesSidebarCard(c)
-	})
-}
-
-func (a *app) vibrantOutcomesSidebarCard(c *ui.Context) {
-	summary := a.outcomeSummary()
-	_, due := a.wordProgress(study.ReviewDay(time.Now()))
-	now := time.Now()
-	month := firstOfMonth(now)
-	monthUnits := 0
-	for _, week := range monthWeeks(month) {
-		for _, day := range week {
-			if !day.IsZero() {
-				monthUnits += summary.DayOf(day.Format(dayFormat)).Units
-			}
-		}
-	}
-	card := ui.Column(c.Key("vibrant-outcomes-card")).Width(416).Shrink(0).FillHeight().
-		Padding(24).Gap(18).Radius(26).Justify(ui.SpaceBetween)
-	softCard(card)
-	card.Children(func() {
-		ui.Column(c).FillWidth().Gap(18).Children(func() {
-			// Header
-			ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
-				ui.Text(c, "学习成果总览").FontSize(22).Bold().SingleLine()
-				ui.Box(c).Grow(1)
-				homeTextLink(c, "open-full-profile", "详细报表", "查看详细学习成果", func() { a.page = pageProfile })
-			})
-
-			// 2 Vibrant Gradient Hero Stat Cards
-			ui.Row(c).FillWidth().Gap(14).Children(func() {
-				ui.Column(c.Key("outcomes-days")).Grow(1).Basis(0).Padding(16, 18).Gap(4).Radius(18).
-					LinearGradient(vibrantPrimaryGrad(135)).TextColor(ui.Hex("#FFFFFF")).
-					Shadow(0, 10, 22, 0, withAlpha(vibrantRose, .22)).Children(func() {
-					ui.Text(c, fmt.Sprintf("%d 天", summary.LearningDays)).FontSize(28).Bold().TextColor(ui.Hex("#FFFFFF")).SingleLine()
-					ui.Text(c, "学习天数").FontSize(12).Bold().TextColor(withAlpha(ui.Hex("#FFFFFF"), .88)).SingleLine()
-				})
-				ui.Column(c.Key("outcomes-words")).Grow(1).Basis(0).Padding(16, 18).Gap(4).Radius(18).
-					LinearGradient(vibrantTealBlueGrad(135)).TextColor(ui.Hex("#FFFFFF")).
-					Shadow(0, 10, 22, 0, withAlpha(vibrantBlue, .22)).Children(func() {
-					ui.Text(c, fmt.Sprintf("%d", summary.MasteredWords)).FontSize(28).Bold().TextColor(ui.Hex("#FFFFFF")).SingleLine()
-					ui.Text(c, "已掌握词数").FontSize(12).Bold().TextColor(withAlpha(ui.Hex("#FFFFFF"), .88)).SingleLine()
-				})
-			})
-
-			// Monthly Listening Heatmap Calendar Box
-			calBg := ui.Hex("#F8F6FF")
-			if appDark {
-				calBg = withAlpha(ui.Hex("#FFFFFF"), .05)
-			}
-			ui.Column(c.Key("outcomes-heatmap-box")).FillWidth().Padding(16).Gap(12).Radius(20).Background(calBg).Border(1, vibrantBorder()).Children(func() {
-				ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
-					ui.Text(c, fmt.Sprintf("%d 年 %d 月精听日历", month.Year(), int(month.Month()))).FontSize(14).Bold().SingleLine()
-					ui.Box(c).Grow(1)
-					ui.Text(c, fmt.Sprintf("本月 %d 句", monthUnits)).FontSize(12).Bold().TextColor(ui.Hex("#059669")).SingleLine()
-				})
-				ui.Column(c).FillWidth().Gap(8).Children(func() {
-					for w, week := range monthWeeks(month) {
-						ui.Row(c.Key(fmt.Sprintf("hm-w-%d", w))).FillWidth().Gap(8).Children(func() {
-							for dIdx, day := range week {
-								cell := ui.Box(c.Key(fmt.Sprintf("hm-%d-%d", w, dIdx))).Grow(1).Basis(0).Height(38).Radius(10)
-								if day.IsZero() {
-									cell.Opacity(0)
-									continue
-								}
-								d := summary.DayOf(day.Format(dayFormat))
-								vol, _ := outcomeDayVolume(d)
-								lvl := 0
-								if d.Active {
-									lvl = outcomeLevel(vol)
-								}
-								fill, fg := outcomeHeatColors(lvl)
-								cell.Background(fill)
-								if lvl > 0 {
-									cell.Border(1, withAlpha(fg, .22))
-								} else {
-									cell.Border(1, withAlpha(line, .75))
-								}
-							}
-						})
-					}
-				})
-			})
-		})
-
-		// Bottom Full-Width Glossy Emerald-Teal CTA
-		ctaLabel := "开启生词专项刷卡 →"
-		ctaAction := func() { a.page = pageProfile }
-		if len(due) > 0 {
-			ctaLabel = fmt.Sprintf("开启生词专项刷卡 (%d) →", len(due))
-			ctaAction = func() { a.startWordReview(due) }
-		}
-		cta := ui.ButtonBase(c.Key("outcomes-cta")).Label(ctaLabel).FillWidth().Height(44).Radius(999).
-			LinearGradient(ui.LinearGradient{
-				Angle: 135,
-				Stops: []ui.GradientStop{{Color: ui.Hex("#10B981"), At: 0}, {Color: ui.Hex("#059669"), At: 1}},
-			}).TextColor(ui.Hex("#FFFFFF")).Shadow(0, 6, 18, 0, withAlpha(ui.Hex("#059669"), .30))
-		pressFeedback(cta, cta.Pressed())
-		if cta.Children(func() {
-			ui.Text(c, ctaLabel).FontSize(14).Bold().TextColor(ui.Hex("#FFFFFF")).SingleLine()
-		}).Clicked() {
-			ctaAction()
-		}
 	})
 }
 
@@ -317,20 +212,12 @@ func (a *app) collectionList(c *ui.Context) {
 			heading = "生词宝库"
 		}
 		ui.Text(c, heading).FontSize(fontHeading).LetterSpacing(trackingFor(fontHeading, heading)).Bold().SingleLine()
-		if vibrantOn {
-			button(c, "collection-open-profile", "学习成果", "star", secondaryButton).Height(34).OnClick(func() {
-				a.page = pageProfile
-			})
-		}
 		ui.Box(c).Grow(1)
 		if clicked := headerSegmented(c, "collection-switch", collectionNames[:], a.collectTab); clicked >= 0 && clicked != a.collectTab {
 			a.openCollection(clicked)
 		}
 	})
 	tab := a.collectTab
-	if vibrantOn {
-		a.vibrantCollectionBanner(c)
-	}
 	if counts[tab] == 0 {
 		emptyState(c, "bookmark", "还没有收藏的"+collectionNames[tab]+"。", nil)
 		return
@@ -545,55 +432,4 @@ func (a *app) removePick(p library.Pick) {
 			a.overview.picks = picks
 		}
 	}
-}
-
-// vibrantCollectionBanner implements the Figma 01C · 06 top summary strip:
-// 3 color-coded vocabulary metrics alongside the 学习成果 entry & quick review CTA.
-func (a *app) vibrantCollectionBanner(c *ui.Context) {
-	book := a.words()
-	_, due := a.wordProgress(study.ReviewDay(time.Now()))
-	ui.Row(c.Key("vibrant-collection-banner")).FillWidth().Gap(14).AlignItems(ui.Stretch).Children(func() {
-		metric := func(key, num, label string, bg, border, fg ui.Color) {
-			if appDark {
-				bg = withAlpha(fg, .14)
-				border = withAlpha(fg, .32)
-			}
-			ui.Column(c.Key(key)).Grow(1).Basis(0).Padding(16, 20).Gap(4).Radius(20).
-				Background(bg).Border(1.5, border).Children(func() {
-				ui.Text(c, num).FontSize(26).Bold().TextColor(fg).SingleLine()
-				ui.Text(c, label).FontSize(12).Bold().TextColor(ink).SingleLine()
-			})
-		}
-		metric("col-stat-words", fmt.Sprintf("%d", len(book.Words)), "累计收藏生词", ui.Hex("#FFF1F2"), ui.Hex("#FECDD3"), ui.Hex("#E11D48"))
-		metric("col-stat-due", fmt.Sprintf("%d", len(due)), "今日到期复习", ui.Hex("#EFF6FF"), ui.Hex("#BAE6FD"), ui.Hex("#0284C7"))
-		metric("col-stat-known", fmt.Sprintf("%d", len(book.Known)), "已掌握词库", ui.Hex("#ECFDF5"), ui.Hex("#A7F3D0"), ui.Hex("#047857"))
-
-		// Right action card: Start Word Review or Open Learning Outcomes Calendar
-		actionCard := ui.Column(c.Key("col-stat-outcomes")).Width(240).Shrink(0).Padding(16, 20).Gap(8).
-			Justify(ui.Center).Radius(20).LinearGradient(vibrantTealBlueGrad(135)).TextColor(ui.Hex("#FFFFFF")).
-			Shadow(0, 10, 24, 0, withAlpha(vibrantBlue, .22))
-		actionCard.Children(func() {
-			if len(due) > 0 {
-				ui.Text(c, fmt.Sprintf("还有 %d 个生词待复习", len(due))).FontSize(13).Bold().TextColor(ui.Hex("#FEF08A")).SingleLine()
-				btn := ui.ButtonBase(c.Key("words-review-start")).Label("立即刷生词").FillWidth().Height(34).Radius(999).
-					Background(ui.Hex("#FFFFFF")).TextColor(ui.Hex("#047857")).Shadow(0, 3, 0, 0, ui.Hex("#99F6E4"))
-				pressFeedback(btn, btn.Pressed())
-				if btn.Children(func() {
-					ui.Text(c, "立即刷生词").FontSize(12).Bold().SingleLine()
-				}).Clicked() {
-					a.startWordReview(due)
-				}
-			} else {
-				ui.Text(c, "学习成果与月历").FontSize(14).Bold().TextColor(ui.Hex("#FFFFFF")).SingleLine()
-				btn := ui.ButtonBase(c.Key("collection-outcomes-cta")).Label("查看学习成果").FillWidth().Height(34).Radius(999).
-					Background(ui.Hex("#FFFFFF")).TextColor(ui.Hex("#047857")).Shadow(0, 3, 0, 0, ui.Hex("#99F6E4"))
-				pressFeedback(btn, btn.Pressed())
-				if btn.Children(func() {
-					ui.Text(c, "查看学习成果 →").FontSize(12).Bold().SingleLine()
-				}).Clicked() {
-					a.page = pageProfile
-				}
-			}
-		})
-	})
 }

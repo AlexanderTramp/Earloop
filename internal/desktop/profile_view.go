@@ -23,6 +23,9 @@ type profileState struct {
 	// shared is the file the last share picture was written to.
 	shared      string
 	historyOpen bool
+	// trendPeriod is the chosen trend range plus one, so that zero means the
+	// default, the last 30 days (see outcomeTrendPeriod).
+	trendPeriod int
 }
 
 const (
@@ -149,6 +152,16 @@ func (a *app) profilePage(c *ui.Context) {
 					if a.profile.shared != "" {
 						caption(c, "已保存："+a.profile.shared).MaxWidth(180).SingleLine().Tooltip(a.profile.shared)
 					}
+					if len(a.stars.list) > 0 {
+						history := button(c, "open-star-history", "星星历史", "star", secondaryButton).Height(32).Shrink(0)
+						if history.Clicked() {
+							a.profile.historyOpen = !a.profile.historyOpen
+						}
+						ui.PopoverBase(c.Key("star-list"), history, &a.profile.historyOpen, func(p ui.Element) {
+							p.Width(400)
+							a.starHistoryCard(c)
+						})
+					}
 					if button(c, "share-progress", "生成分享图", "share", primaryButton).Height(32).Shrink(0).Clicked() {
 						a.shareProgress()
 					}
@@ -159,7 +172,7 @@ func (a *app) profilePage(c *ui.Context) {
 				ui.Column(c).Grow(6).Basis(0).MinWidth(0).FillHeight().Gap(gap).Children(func() {
 					a.outcomeSummaryCard(c, summary)
 					selected := a.selectedOutcomeDay(a.shownMonth())
-					outcomeDayDetail(c, summary.DayOf(selected), selected, time.Now().Format(dayFormat))
+					a.outcomeDayDetail(c, summary.DayOf(selected), selected, time.Now().Format(dayFormat))
 				})
 			})
 			a.outcomeTrendCard(c, summary)
@@ -167,128 +180,60 @@ func (a *app) profilePage(c *ui.Context) {
 	})
 }
 
-// outcomeSummaryCard is the top of the page: learning days, practised
-// sentences, mastered words, independent accuracy with its denominator, and
-// the grounded comparison with the same span of last month.
+// outcomeSummaryCard is the top of the page: four quiet tiles of the totals
+// — learning days, practised sentences, mastered words and independent
+// accuracy.
 func (a *app) outcomeSummaryCard(c *ui.Context, s outcomepkg.Summary) {
-	panel(c.Key("outcome-summary")).FillWidth().Padding(space3).Gap(space2).Shrink(0).Children(func() {
-		ui.Grid(c.Key("outcome-metrics")).FillWidth().Columns(4).Gap(space2).Children(func() {
-			outcomeMetric(c, "learning-days", "学习天数", fmt.Sprintf("%d 天", s.LearningDays), "", "")
-			outcomeMetric(c, "practice-sentences", "练习句数", fmt.Sprintf("%d 句", s.PracticeUnits), "", "")
-			outcomeMetric(c, "mastered-words", "掌握生词", fmt.Sprintf("%d 个", s.MasteredWords), "", "")
-			value, detail, tip := "—", "暂无独立作答", ""
-			if s.Accuracy.Has() {
-				value = fmt.Sprintf("%d%%", s.Accuracy.Percent())
-				detail = fmt.Sprintf("%d / %d 句", s.Accuracy.Correct, s.Accuracy.Total)
-				tip = fmt.Sprintf("独立作答 %d 句，答对 %d 句", s.Accuracy.Total, s.Accuracy.Correct)
-			}
-			outcomeMetric(c, "independent-accuracy", "独立正确率", value, detail, tip)
-		})
-		ui.Row(c.Key("outcome-compare")).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
-			ui.Icon(c, icons["calendar"]).Size(13, 13).TextColor(muted)
-			note(c, outcomeComparisonText(s)).Grow(1).MinWidth(0).SingleLine().Tooltip(outcomeComparisonText(s) + "\n" + outcomeComparisonTooltip(s))
-			if a.prefs.StarMode && len(a.stars.list) > 0 {
-				history := button(c, "open-star-history", "星星历史", "star", secondaryButton).Height(26).Shrink(0)
-				if history.Clicked() {
-					a.profile.historyOpen = !a.profile.historyOpen
-				}
-				ui.PopoverBase(c.Key("star-list"), history, &a.profile.historyOpen, func(p ui.Element) {
-					p.Width(400)
-					a.starHistoryCard(c)
-				})
-			}
-		})
+	ui.Grid(c.Key("outcome-metrics")).FillWidth().Shrink(0).Columns(4).Gap(space2).Children(func() {
+		outcomeMetric(c, "learning-days", "学习天数", fmt.Sprint(s.LearningDays), "天", "", "calendar")
+		outcomeMetric(c, "practice-sentences", "练习句数", fmt.Sprint(s.PracticeUnits), "句", "", "text")
+		outcomeMetric(c, "mastered-words", "掌握生词", fmt.Sprint(s.MasteredWords), "个", "", "book")
+		value, unit, tip := "—", "", "暂无独立作答"
+		if s.Accuracy.Has() {
+			value, unit = fmt.Sprint(s.Accuracy.Percent()), "%"
+			tip = fmt.Sprintf("独立作答 %d 句，答对 %d 句", s.Accuracy.Total, s.Accuracy.Correct)
+		}
+		outcomeMetric(c, "independent-accuracy", "独立正确率", value, unit, tip, "gauge")
 	})
 }
 
-func outcomeMetric(c *ui.Context, key, label, value, detail, tip string) {
-	if vibrantOn {
-		var grad ui.LinearGradient
-		var shadowCol ui.Color
-		switch key {
-		case "learning-days":
-			grad = vibrantPrimaryGrad(135)
-			shadowCol = vibrantRose
-		case "practice-sentences":
-			grad = ui.LinearGradient{Angle: 135, Stops: []ui.GradientStop{{Color: vibrantSky, At: 0}, {Color: ui.Hex("#2563EB"), At: 1}}}
-			shadowCol = vibrantBlue
-		case "mastered-words":
-			grad = vibrantTealBlueGrad(135)
-			shadowCol = vibrantMintDeep
-		default:
-			grad = ui.LinearGradient{Angle: 135, Stops: []ui.GradientStop{{Color: ui.Hex("#A855F7"), At: 0}, {Color: ui.Hex("#5B21B6"), At: 1}}}
-			shadowCol = vibrantViolet
-		}
-		_, height := c.Size()
-		extra := min(float32(6), max(0, (height-760)/24))
-		col := ui.Column(c.Key(key)).Padding(10+extra, 12).Gap(2).MinWidth(0).Radius(16).
-			LinearGradient(grad).TextColor(ui.Hex("#FFFFFF")).
-			Shadow(0, 10, 22, 0, withAlpha(shadowCol, .22))
-		if tip != "" {
-			col.Tooltip(tip)
-		}
-		col.Children(func() {
-			ui.Text(c, value).FontSize(23 + extra).Bold().TextColor(ui.Hex("#FFFFFF")).SingleLine()
-			ui.Text(c, label).FontSize(12).Bold().TextColor(withAlpha(ui.Hex("#FFFFFF"), .88)).SingleLine()
-			if detail != "" {
-				ui.Text(c, detail).FontSize(11).TextColor(withAlpha(ui.Hex("#FFFFFF"), .78)).SingleLine()
-			}
-		})
-		return
-	}
-	col := ui.Column(c.Key(key)).Gap(1).MinWidth(0)
+// outcomeMetric is one tile of the totals: a quiet card with the metric's
+// icon in a small badge beside the value, and its label underneath.
+func outcomeMetric(c *ui.Context, key, label, value, unit, tip, iconName string) {
+	tile := softCard(ui.Column(c.Key(key)).Padding(space3).Gap(space1).MinWidth(0).Radius(radiusCard))
 	if tip != "" {
-		col.Tooltip(tip)
+		tile.Tooltip(tip)
 	}
-	col.Children(func() {
-		caption(c, label)
-		ui.Text(c, value).FontSize(fontHeading).Bold().SingleLine()
-		if detail != "" {
-			caption(c, detail).SingleLine()
-		}
+	tile.Children(func() {
+		ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
+			badge := ui.Row(c.Key("badge")).Size(30, 30).Radius(9).Center().Shrink(0)
+			fg := accentFg
+			if vibrantOn && branded {
+				fg = ui.Hex("#FFFFFF")
+				switch key {
+				case "learning-days":
+					badge.LinearGradient(vibrantPrimaryGrad(135))
+				case "practice-sentences":
+					badge.LinearGradient(ui.LinearGradient{Angle: 135, Stops: []ui.GradientStop{{Color: vibrantSky, At: 0}, {Color: ui.Hex("#2563EB"), At: 1}}})
+				case "mastered-words":
+					badge.LinearGradient(vibrantTealBlueGrad(135))
+				default:
+					badge.LinearGradient(ui.LinearGradient{Angle: 135, Stops: []ui.GradientStop{{Color: ui.Hex("#A855F7"), At: 0}, {Color: ui.Hex("#5B21B6"), At: 1}}})
+				}
+			} else {
+				badge.Background(accentSoft)
+			}
+			badge.Children(func() { ui.Icon(c, icons[iconName]).Size(15, 15).TextColor(fg) })
+			ui.Box(c).Grow(1)
+			ui.Row(c).AlignItems(ui.Baseline).Gap(2).Children(func() {
+				ui.Text(c, value).FontSize(22).Bold().TextColor(ink).SingleLine()
+				if unit != "" {
+					ui.Text(c, unit).FontSize(fontSmall).TextColor(muted).SingleLine()
+				}
+			})
+		})
+		ui.Text(c, label).FontSize(fontSmall).TextColor(muted).SingleLine()
 	})
-}
-
-// outcomeComparisonText compares this month to the same date span of last
-// month, one compact line; the full last-month counts and denominators live in
-// outcomeComparisonTooltip.
-func outcomeComparisonText(s outcomepkg.Summary) string {
-	if !s.HasLastMonth {
-		return "较上月同期无可比数据"
-	}
-	delta := func(this, last int) string {
-		d := this - last
-		if d > 0 {
-			return fmt.Sprintf("+%d", d)
-		}
-		return fmt.Sprintf("%d", d)
-	}
-	parts := []string{
-		fmt.Sprintf("学习 %s 天", delta(s.ThisMonth.ActiveDays, s.LastMonth.ActiveDays)),
-		fmt.Sprintf("练习 %s 句", delta(s.ThisMonth.Units, s.LastMonth.Units)),
-	}
-	switch {
-	case !s.LastMonth.Accuracy.Has():
-		parts = append(parts, "正确率上月无独立作答")
-	case !s.ThisMonth.Accuracy.Has():
-		parts = append(parts, "正确率本月暂无独立作答")
-	default:
-		parts = append(parts, fmt.Sprintf("正确率 %d%% → %d%%", s.LastMonth.Accuracy.Percent(), s.ThisMonth.Accuracy.Percent()))
-	}
-	return "较上月同期：" + strings.Join(parts, " · ")
-}
-
-// outcomeComparisonTooltip gives the grounded last-month numbers behind the
-// compact comparison line.
-func outcomeComparisonTooltip(s outcomepkg.Summary) string {
-	if !s.HasLastMonth {
-		return "上月同期无可比数据"
-	}
-	accuracy := "无独立作答"
-	if s.LastMonth.Accuracy.Has() {
-		accuracy = fmt.Sprintf("%d%%（%d / %d）", s.LastMonth.Accuracy.Percent(), s.LastMonth.Accuracy.Correct, s.LastMonth.Accuracy.Total)
-	}
-	return fmt.Sprintf("上月同期：学习 %d 天，练习 %d 句，独立正确率 %s", s.LastMonth.ActiveDays, s.LastMonth.Units, accuracy)
 }
 
 // loopBadge is the prize for the greatest level, shown for as long as it is held.
@@ -661,10 +606,10 @@ func (a *app) outcomeCalendarDay(c *ui.Context, day time.Time, d outcomepkg.Day,
 	return b
 }
 
-// outcomeDayDetail is the selected date's learning detail: each category
-// with its count or explicit no record, independent accuracy with its
-// denominator, and the related materials.
-func outcomeDayDetail(c *ui.Context, d outcomepkg.Day, selected, today string) {
+// outcomeDayDetail is the selected date's learning detail: what happened
+// with words that day, so a word-only day still says something, and the
+// podcast rows of the materials practised.
+func (a *app) outcomeDayDetail(c *ui.Context, d outcomepkg.Day, selected, today string) {
 	date, err := time.ParseInLocation(dayFormat, selected, time.Local)
 	heading := selected
 	if err == nil {
@@ -672,9 +617,9 @@ func outcomeDayDetail(c *ui.Context, d outcomepkg.Day, selected, today string) {
 	}
 	panel(c.Key("outcome-day-detail")).FillWidth().Grow(1).MinHeight(0).Padding(space3).Gap(space2).Children(func() {
 		ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, heading).FontSize(fontTitle).Bold()
+			ui.Text(c, heading).FontSize(fontTitle).Bold().Shrink(0)
 			if selected == today {
-				caption(c, "今天")
+				caption(c, "今天").Shrink(0)
 			}
 		})
 		if !d.Active {
@@ -684,35 +629,152 @@ func outcomeDayDetail(c *ui.Context, d outcomepkg.Day, selected, today string) {
 			})
 			return
 		}
-		ui.Grid(c).FillWidth().Columns(3).Gap(6).Children(func() {
-			outcomeDetailRow(c, "听写", countLine(d.Dictation, "句"))
-			outcomeDetailRow(c, "听力", countLine(d.Listening, "句"))
-			outcomeDetailRow(c, "跟读", countLine(d.Shadowing, "句"))
-			outcomeDetailRow(c, "错句复习", countLine(d.Review, "句"))
-			outcomeDetailRow(c, "生词复习", countLine(d.ReviewedWords, "个"))
-			outcomeDetailRow(c, "生词掌握", countLine(d.Words, "个"))
-		})
-		if d.Accuracy.Has() {
-			note(c, fmt.Sprintf("独立正确率 %d%%（答对 %d / 独立作答 %d 句）", d.Accuracy.Percent(), d.Accuracy.Correct, d.Accuracy.Total))
-		} else {
-			note(c, "独立正确率：无独立作答数据")
+		var words []string
+		if d.ReviewedWords > 0 {
+			words = append(words, fmt.Sprintf("生词复习 %d 个", d.ReviewedWords))
 		}
-		ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
-			caption(c, "相关素材").Shrink(0)
-			var materials []string
-			for _, m := range d.Materials {
-				text := m.Title
-				if m.Units > 0 {
-					text = fmt.Sprintf("%s · %d 句", m.Title, m.Units)
+		if d.Words > 0 {
+			words = append(words, fmt.Sprintf("生词掌握 %d 个", d.Words))
+		}
+		if len(words) > 0 {
+			note(c, strings.Join(words, " · "))
+		}
+		a.outcomeMaterials(c, d.Materials)
+	})
+}
+
+// outcomeMaterials lists the day's practised materials as podcast rows that
+// take the room the day detail has left and scroll within it when there are
+// more. Word-only materials carry no practised sentences and are left out.
+func (a *app) outcomeMaterials(c *ui.Context, materials []outcomepkg.Material) {
+	var shown []outcomepkg.Material
+	for _, m := range materials {
+		if m.Units > 0 {
+			shown = append(shown, m)
+		}
+	}
+	if len(shown) == 0 {
+		return
+	}
+	ui.Column(c.Key("outcome-materials")).FillWidth().Grow(1).MinHeight(0).Gap(space1).Children(func() {
+		caption(c, "相关素材")
+		ui.Scroll(c.Key("outcome-materials-scroll")).FillWidth().Grow(1).MinHeight(0).Children(func() {
+			ui.Column(c.Key("outcome-materials-list")).FillWidth().Children(func() {
+				for i, m := range shown {
+					if i > 0 {
+						insetDivider(c)
+					}
+					a.outcomeMaterialRow(c, m)
 				}
-				materials = append(materials, text)
-			}
-			if len(materials) == 0 {
-				materials = []string{"无相关素材"}
-			}
-			note(c, strings.Join(materials, "　/　")).Grow(1).MinWidth(0).MaxLines(2).Tooltip(strings.Join(materials, "\n"))
+			})
 		})
 	})
+}
+
+// outcomeMaterialRow is one related material: its cover, where it came from,
+// the sentences practised that day, how long they run, and its title.
+// materialSource names where an episode came from in as few words as the
+// feed allows: the channel or show after the origin, without the repeated
+// prefix, else the episode's own source.
+func materialSource(source string) string {
+	label := source
+	if _, rest, ok := strings.Cut(label, " · "); ok && rest != "" {
+		label = rest
+	}
+	if rest, ok := strings.CutPrefix(label, "BBC Learning English - Feature: "); ok && rest != "" {
+		label = rest
+	} else if _, show, ok := strings.Cut(label, "Feature: "); ok && show != "" {
+		label = show
+	}
+	return label
+}
+
+func (a *app) outcomeMaterialRow(c *ui.Context, m outcomepkg.Material) {
+	idx := a.itemIndex(m.EpisodeID)
+	title := m.Title
+	source, cover := "", ""
+	if idx >= 0 {
+		ep := a.items[idx].Episode
+		if ep.Title != "" {
+			title = ep.Title
+		}
+		source = materialSource(ep.Source)
+		cover = a.episodeThumb(ep)
+	}
+	minutes, timed := a.materialStudyMinutes(m)
+	meta := source
+	if m.Units > 0 {
+		units := fmt.Sprintf("%d 句", m.Units)
+		if meta != "" {
+			meta += " · " + units
+		} else {
+			meta = units
+		}
+	}
+	body := func() {
+		ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
+			ui.Box(c).Size(42, 42).Shrink(0).Children(func() {
+				a.thumb(c, cover, "headphones", 42, 42)
+			})
+			ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
+				ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
+					if meta != "" {
+						caption(c, meta).Grow(1).MinWidth(0).SingleLine().Tooltip(meta)
+					} else {
+						ui.Box(c).Grow(1)
+					}
+					if timed {
+						ui.Text(c, fmt.Sprintf("学习 %d 分钟", minutes)).FontSize(fontCaption).TextColor(muted).SingleLine().Shrink(0)
+					}
+				})
+				ui.Text(c, title).FontSize(fontBody).Bold().SingleLine().TextAlign(ui.Start).Tooltip(title)
+			})
+			if idx >= 0 {
+				ui.Icon(c, icons["chevron"]).Size(13, 13).TextColor(muted)
+			}
+		})
+	}
+	if idx < 0 {
+		ui.Column(c.Key("outcome-material-"+m.EpisodeID)).FillWidth().MinWidth(0).Padding(space1, space1).Children(body)
+		return
+	}
+	row := ui.ButtonBase(c.Key("outcome-material-"+m.EpisodeID)).Label("打开素材 "+title).Tooltip(title).
+		FillWidth().MinWidth(0).Padding(space1, space1).Radius(radiusControl).Justify(ui.Start).TextColor(ink)
+	if row.Hovered() {
+		row.Background(well)
+	}
+	row.Children(body)
+	if row.Clicked() {
+		a.openEpisode(m.EpisodeID)
+	}
+}
+
+// materialStudyMinutes is the day's study time in one material: the playing
+// time of the sentences practised in it that day, in whole minutes. ok is
+// false when none of them is known, as for an episode no longer in the
+// library.
+func (a *app) materialStudyMinutes(m outcomepkg.Material) (minutes int, ok bool) {
+	if len(m.Segments) == 0 {
+		return 0, false
+	}
+	idx := a.itemIndex(m.EpisodeID)
+	if idx < 0 {
+		return 0, false
+	}
+	done := make(map[string]bool, len(m.Segments))
+	for _, id := range m.Segments {
+		done[id] = true
+	}
+	var seconds float64
+	for _, s := range a.items[idx].Episode.Segments {
+		if done[s.ID] && s.End > s.Start {
+			seconds += s.End - s.Start
+		}
+	}
+	if seconds <= 0 {
+		return 0, false
+	}
+	return max(1, int(seconds/60+.5)), true
 }
 
 func countLine(n int, unit string) string {
@@ -722,36 +784,164 @@ func countLine(n int, unit string) string {
 	return fmt.Sprintf("%d %s", n, unit)
 }
 
-func outcomeDetailRow(c *ui.Context, label, value string) {
-	_, height := c.Size()
-	pad := min(float32(12), max(5, (height-660)/20))
-	ui.Row(c).FillWidth().Padding(pad, 9).Radius(8).Background(well).Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, label).FontSize(fontSmall).TextColor(muted)
-		if value == "无记录" {
-			caption(c, value)
-		} else {
-			ui.Text(c, value).FontSize(fontBody).Bold()
-		}
-	})
+// trendPeriods are the ranges of the study trend charts, and the names of
+// their switch: the last week, the last 30 days, the last six months and the
+// last twelve months.
+var trendPeriods = []string{"周", "月", "6个月", "年"}
+
+// trendSpanName names the span of a trend period.
+func trendSpanName(period int) string {
+	switch period {
+	case 0:
+		return "近 7 天"
+	case 2:
+		return "近 6 个月"
+	case 3:
+		return "近 12 个月"
+	}
+	return "近 30 天"
 }
 
-// outcomeTrendCard shows the last 30 days: study volume as bars and
-// independent accuracy as a line with gaps on days without independent
-// answers.
+// outcomeTrendPeriod is the chosen trend range: 0 周, 1 月, 2 6个月, 3 年.
+// The zero value of the stored field means the default, 月.
+func (a *app) outcomeTrendPeriod() int {
+	if a.profile.trendPeriod == 0 {
+		return 1
+	}
+	return a.profile.trendPeriod - 1
+}
+
+// trendPoint is one bar of the trend charts: a day, or a month.
+type trendPoint struct {
+	Label    string // short label under the bar
+	Title    string // the day or month a tooltip names
+	Units    int
+	Accuracy outcomepkg.Accuracy
+}
+
+// trendSeries is the range the trend card shows: its buckets, the date range
+// in words, and the sentences of an average study day in it.
+type trendSeries struct {
+	Points []trendPoint
+	From   string
+	To     string
+	// ActiveDays is how many days in the range have a learning record.
+	ActiveDays int
+	// Average is the sentences of one study day; 0 without a record.
+	Average float64
+}
+
+// outcomeTrendSeries gathers a period's days from the outcome summary. Week
+// and month are day buckets ending today; the half year and year are month
+// buckets ending with the current month.
+func outcomeTrendSeries(s outcomepkg.Summary, period int, now time.Time) trendSeries {
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+	var series trendSeries
+	total, active := 0, 0
+	if period <= 1 {
+		days := 30
+		if period == 0 {
+			days = 7
+		}
+		from := today.AddDate(0, 0, -(days - 1))
+		series.From, series.To = from.Format("2006/01/02"), today.Format("2006/01/02")
+		for i := 0; i < days; i++ {
+			day := from.AddDate(0, 0, i)
+			key := day.Format(dayFormat)
+			d := s.ByDay[key]
+			label := day.Format("01/02")
+			if period == 0 {
+				label = "周" + weekdayNames[(int(day.Weekday())+6)%weekdayCount]
+			}
+			series.Points = append(series.Points, trendPoint{Label: label, Title: key, Units: d.Units, Accuracy: d.Accuracy})
+			total += d.Units
+			if d.Active {
+				active++
+			}
+		}
+	} else {
+		months := 12
+		if period == 2 {
+			months = 6
+		}
+		first := time.Date(today.Year(), today.Month(), 1, 0, 0, 0, 0, time.UTC).AddDate(0, -(months - 1), 0)
+		series.From, series.To = first.Format("2006/01/02"), today.Format("2006/01/02")
+		points := make([]trendPoint, months)
+		for i := 0; i < months; i++ {
+			m := first.AddDate(0, i, 0)
+			points[i] = trendPoint{Label: fmt.Sprintf("%d月", int(m.Month())), Title: m.Format("2006-01")}
+		}
+		fromKey, toKey := first.Format(dayFormat), today.Format(dayFormat)
+		for key, d := range s.ByDay {
+			if key < fromKey || key > toKey {
+				continue
+			}
+			t, err := time.ParseInLocation(dayFormat, key, time.UTC)
+			if err != nil {
+				continue
+			}
+			i := (t.Year()-first.Year())*12 + int(t.Month()-first.Month())
+			if i < 0 || i >= months {
+				continue
+			}
+			points[i].Units += d.Units
+			points[i].Accuracy.Correct += d.Accuracy.Correct
+			points[i].Accuracy.Total += d.Accuracy.Total
+			total += d.Units
+			if d.Active {
+				active++
+			}
+		}
+		series.Points = points
+	}
+	series.ActiveDays = active
+	if active > 0 {
+		series.Average = float64(total) / float64(active)
+	}
+	return series
+}
+
+// averageSentences writes a day's average with one decimal at most.
+func averageSentences(avg float64) string {
+	return strings.TrimSuffix(fmt.Sprintf("%.1f", avg), ".0")
+}
+
+// trendPointsAreMonths says the buckets of a trend series are months.
+func trendPointsAreMonths(points []trendPoint) bool {
+	return len(points) > 0 && len(points[0].Title) == len("2006-01")
+}
+
+// outcomeTrendCard shows the study trend for the chosen range: the average
+// sentences of a study day beside its date range and range switch, study
+// volume as bars and independent accuracy as a line with gaps on days without
+// independent answers.
 func (a *app) outcomeTrendCard(c *ui.Context, s outcomepkg.Summary) {
+	period := a.outcomeTrendPeriod()
+	series := outcomeTrendSeries(s, period, time.Now())
+	span := trendSpanName(period)
 	panel(c.Key("outcome-trend-card")).FillWidth().Shrink(0).Padding(space3).Gap(space1).Children(func() {
-		ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, "近 30 天趋势").FontSize(fontTitle).Bold()
-			caption(c, "按本地日期")
+		ui.Row(c).FillWidth().Gap(space3).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, "学习趋势").FontSize(fontTitle).Bold().Shrink(0)
+			ui.Row(c.Key("trend-average")).AlignItems(ui.Baseline).Gap(space1).Shrink(0).
+				Tooltip(fmt.Sprintf("平均每个学习日 %s 句，共 %d 个学习日", averageSentences(series.Average), series.ActiveDays)).Children(func() {
+				ui.Text(c, "平均").FontSize(fontCaption).TextColor(muted).SingleLine()
+				ui.Text(c, averageSentences(series.Average)).FontSize(fontHeading).Bold().SingleLine()
+				ui.Text(c, "句").FontSize(fontCaption).TextColor(muted).SingleLine()
+			})
+			caption(c, series.From+"–"+series.To).Shrink(0)
+			ui.Box(c).Grow(1)
+			if i := segmented(c, "trend-period", trendPeriods, period); i >= 0 && i != period {
+				a.profile.trendPeriod = i + 1
+			}
 		})
 		ui.Grid(c.Key("outcome-trends")).FillWidth().Columns(2).Gap(space5).Children(func() {
 			ui.Column(c.Key("trend-volume-col")).FillWidth().Gap(space1).Children(func() {
 				caption(c, "学习量（句）")
-				outcomeVolumeChart(c, s.Trend)
+				outcomeVolumeChart(c, span, series.Points)
 			})
 			ui.Column(c.Key("trend-accuracy-col")).FillWidth().Gap(space1).Children(func() {
 				caption(c, "独立正确率（%）")
-				outcomeAccuracyChart(c, s.Trend)
+				outcomeAccuracyChart(c, span, series.Points)
 			})
 		})
 	})
@@ -763,12 +953,16 @@ func chartLabel(c *ui.Context) func(side chart.Side, t chart.Tick) {
 	}
 }
 
-func trendBottomTicks(x chart.Band, trend []outcomepkg.Day) []chart.Tick {
+// trendBottomTicks keeps the bottom axis uncluttered: every bucket when there
+// are a few, the first, tenth, twentieth and last of the daily month.
+func trendBottomTicks(x chart.Band, points []trendPoint) []chart.Tick {
 	var ticks []chart.Tick
-	for i, d := range trend {
-		if i == 0 || i == len(trend)-1 || i == 10 || i == 20 {
-			ticks = append(ticks, chart.Tick{At: x.At(i), Value: float64(i), Label: d.Day[5:]})
+	n := len(points)
+	for i, p := range points {
+		if n > 12 && i != 0 && i != 10 && i != 20 && i != n-1 {
+			continue
 		}
+		ticks = append(ticks, chart.Tick{At: x.At(i), Value: float64(i), Label: p.Label})
 	}
 	return ticks
 }
@@ -778,21 +972,21 @@ func outcomePlotHeight(c *ui.Context) float32 {
 	return min(158, max(80, 86+(h-760)*.45))
 }
 
-func outcomeVolumeChart(c *ui.Context, trend []outcomepkg.Day) {
+func outcomeVolumeChart(c *ui.Context, span string, points []trendPoint) {
 	maxUnits := 0
-	labels := make([]string, len(trend))
-	for i, d := range trend {
-		labels[i] = d.Day
-		maxUnits = max(maxUnits, d.Units)
+	labels := make([]string, len(points))
+	for i, p := range points {
+		labels[i] = p.Title
+		maxUnits = max(maxUnits, p.Units)
 	}
 	if maxUnits == 0 {
-		note(c, "近 30 天暂无学习记录。")
+		note(c, span+"暂无学习记录。")
 		return
 	}
 	x := chart.NewBand(labels...).Padding(.22, .08)
 	y := chart.NewLinear(0, float64(maxUnits)).Nice(4)
 	yticks := y.Ticks(4)
-	ticks := trendBottomTicks(x, trend)
+	ticks := trendBottomTicks(x, points)
 	ui.Box(c.Key("trend-volume-chart")).FillWidth().Children(func() {
 		plot := chart.Plot(c, chart.Axes{Left: yticks, Bottom: ticks, Label: chartLabel(c)}, func(area ui.Element) {
 			area.Draw(func(p *ui.Painter, r ui.Rect) {
@@ -800,42 +994,47 @@ func outcomeVolumeChart(c *ui.Context, trend []outcomepkg.Day) {
 					p.Line(r.X, chart.Y(r, tick.At), r.X+r.W, chart.Y(r, tick.At), 1, line)
 				}
 			})
-			for i, d := range trend {
-				if d.Units <= 0 {
+			for i, p := range points {
+				if p.Units <= 0 {
 					continue
 				}
-				bar := chart.Rect(c.Key(i), x.Band(i), y.Span(0, float64(d.Units))).Radius(2).Background(accent)
-				bar.Label(fmt.Sprintf("%s：学习 %d 句", d.Day, d.Units)).Tooltip(fmt.Sprintf("%s：学习 %d 句", d.Day, d.Units))
+				bar := chart.Rect(c.Key(i), x.Band(i), y.Span(0, float64(p.Units))).Radius(3).Background(accent)
+				tip := fmt.Sprintf("%s：学习 %d 句", p.Title, p.Units)
+				bar.Label(tip).Tooltip(tip)
 			}
 		})
-		plot.FillWidth().Height(outcomePlotHeight(c)).Gap(6).Label("近 30 天学习量").Description("每天练习的句子数")
+		description := "每天练习的句子数"
+		if trendPointsAreMonths(points) {
+			description = "每月练习的句子数"
+		}
+		plot.FillWidth().Height(outcomePlotHeight(c)).Gap(6).Label(span + "学习量").Description(description)
 	})
 }
 
-func outcomeAccuracyChart(c *ui.Context, trend []outcomepkg.Day) {
+func outcomeAccuracyChart(c *ui.Context, span string, points []trendPoint) {
 	hasData := false
-	labels := make([]string, len(trend))
-	for i, d := range trend {
-		labels[i] = d.Day
-		hasData = hasData || d.Accuracy.Has()
+	labels := make([]string, len(points))
+	for i, p := range points {
+		labels[i] = p.Title
+		hasData = hasData || p.Accuracy.Has()
 	}
 	if !hasData {
-		note(c, "近 30 天暂无独立作答数据。")
+		note(c, span+"暂无独立作答数据。")
 		return
 	}
 	x := chart.NewBand(labels...).Padding(.22, .08)
 	y := chart.NewLinear(0, 100)
 	yticks := []chart.Tick{{At: 0, Value: 0, Label: "0"}, {At: .5, Value: 50, Label: "50"}, {At: 1, Value: 100, Label: "100"}}
-	ticks := trendBottomTicks(x, trend)
-	xs := make([]float32, len(trend))
-	ys := make([]float32, len(trend))
-	for i, d := range trend {
+	ticks := trendBottomTicks(x, points)
+	xs := make([]float32, len(points))
+	ys := make([]float32, len(points))
+	for i, p := range points {
 		xs[i] = x.At(i)
-		if !d.Accuracy.Has() {
+		if !p.Accuracy.Has() {
 			ys[i] = float32(math.NaN())
 			continue
 		}
-		ys[i] = y.At(float64(d.Accuracy.Percent()))
+		ys[i] = y.At(float64(p.Accuracy.Percent()))
 	}
 	ui.Box(c.Key("trend-accuracy-chart")).FillWidth().Children(func() {
 		plot := chart.Plot(c, chart.Axes{Left: yticks, Bottom: ticks, Label: chartLabel(c)}, func(area ui.Element) {
@@ -845,15 +1044,15 @@ func outcomeAccuracyChart(c *ui.Context, trend []outcomepkg.Day) {
 				}
 				p.StrokePath(chart.Line(r, xs, ys, chart.CurveLinear), 2, accent)
 			})
-			for i, d := range trend {
-				if !d.Accuracy.Has() {
+			for i, p := range points {
+				if !p.Accuracy.Has() {
 					continue
 				}
 				pt := chart.Point(c.Key(i), xs[i], ys[i], 6, 6).Radius(3).Background(accent)
-				pt.Label(fmt.Sprintf("%s：独立正确率 %d%%（%d/%d）", d.Day, d.Accuracy.Percent(), d.Accuracy.Correct, d.Accuracy.Total)).
-					Tooltip(fmt.Sprintf("%s：独立正确率 %d%%（%d/%d）", d.Day, d.Accuracy.Percent(), d.Accuracy.Correct, d.Accuracy.Total))
+				tip := fmt.Sprintf("%s：独立正确率 %d%%（%d/%d）", p.Title, p.Accuracy.Percent(), p.Accuracy.Correct, p.Accuracy.Total)
+				pt.Label(tip).Tooltip(tip)
 			}
 		})
-		plot.FillWidth().Height(outcomePlotHeight(c)).Gap(6).Label("近 30 天独立正确率").Description("有独立作答的日期显示正确率，没有作答的日期断开")
+		plot.FillWidth().Height(outcomePlotHeight(c)).Gap(6).Label(span + "独立正确率").Description("有独立作答的时间段显示正确率，没有作答的时段断开")
 	})
 }

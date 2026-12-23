@@ -346,6 +346,35 @@ func TestWatchAndShadowCaptionsShareTheReadingZone(t *testing.T) {
 	}
 }
 
+// The top tabs follow the learning order — today's study hall, review, the
+// words kept, the results, then the material and discovery — on one line.
+func TestTopNavigationFollowsLearningOrder(t *testing.T) {
+	a := docsApp(t)
+	a.applySkin(false)
+	tt := ui.NewTester(a.topNavIsland, 1340, 100)
+	tt.SetTitleBar(macBar)
+	settle(tt)
+	want := []string{"学习大厅", "复习", "生词宝库", "学习成果", "素材与订阅", "发现"}
+	first, ok := tt.Find(want[0])
+	if !ok {
+		t.Fatalf("tab %q missing", want[0])
+	}
+	prev := first
+	for _, label := range want[1:] {
+		r, ok := tt.Find(label)
+		if !ok {
+			t.Fatalf("tab %q missing", label)
+		}
+		if r.X < right(prev) {
+			t.Fatalf("tab %q is not after the one before it (%v after %v)", label, r, prev)
+		}
+		if math.Abs(float64(centerY(r)-centerY(first))) > 1 {
+			t.Fatalf("tab %q is not on the same line as %q", label, want[0])
+		}
+		prev = r
+	}
+}
+
 func TestTopNavReviewCount(t *testing.T) {
 	a := docsApp(t)
 	ep := a.item().Episode

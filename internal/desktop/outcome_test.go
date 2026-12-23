@@ -185,7 +185,8 @@ func TestOutcomePageShowsMetricsCalendarDetailTrendAndStarModeGate(t *testing.T)
 			a.page = pageProfile
 			tt := ui.NewTester(a.view, size[0], size[1])
 			tt.Frame()
-			for _, text := range []string{"学习成果", "学习天数", "练习句数", "掌握生词", "独立正确率", "较上月同期", "近 30 天趋势", "学习量（句）", "独立正确率（%）"} {
+			range30 := now.AddDate(0, 0, -29).Format("2006/01/02") + "–" + now.Format("2006/01/02")
+			for _, text := range []string{"学习成果", "学习天数", "练习句数", "掌握生词", "独立正确率", "学习趋势", "平均", range30, "学习量（句）", "独立正确率（%）"} {
 				if !tt.HasText(text) {
 					t.Fatalf("%v: lacks %q: %v", size, text, tt.Texts())
 				}
@@ -201,14 +202,17 @@ func TestOutcomePageShowsMetricsCalendarDetailTrendAndStarModeGate(t *testing.T)
 					t.Fatalf("%v: metric %q outside window: %+v", size, label, r)
 				}
 			}
-			// The selected day (today by default) has the category detail and materials.
-			for _, text := range []string{"听写", "听力", "跟读", "错句复习", "生词掌握", "相关素材", "Practice"} {
+			// The selected day (today by default) lists its practised material,
+			// without the old breakdown or comparison lines.
+			for _, text := range []string{"相关素材", "Practice"} {
 				if !tt.HasText(text) {
 					t.Fatalf("%v: detail lacks %q", size, text)
 				}
 			}
-			if !tt.HasText("3 / 4 句") {
-				t.Fatalf("%v: no explicit denominators: %v", size, tt.Texts())
+			for _, gone := range []string{"较上月同期", "听写", "听力", "跟读", "错句复习", "生词掌握", "无记录"} {
+				if tt.HasText(gone) {
+					t.Fatalf("%v: simplified detail still shows %q: %v", size, gone, tt.Texts())
+				}
 			}
 			if info, ok := tt.Access("独立正确率"); ok && info.Name == "" {
 				t.Fatalf("%v: accuracy metric has no accessible name: %+v", size, info)
@@ -232,8 +236,9 @@ func TestOutcomePageShowsMetricsCalendarDetailTrendAndStarModeGate(t *testing.T)
 				t.Fatalf("%v: click day %q: %v", size, hint, err)
 			}
 			tt.Frame()
-			if !strings.Contains(strings.Join(tt.Texts(), " "), "答对 1 / 独立作答 1 句") {
-				t.Fatalf("%v: clicked day detail did not show its accuracy: %v", size, tt.Texts())
+			yesterdayHeading := now.AddDate(0, 0, -1).Format("2006年1月2日")
+			if !tt.HasText(yesterdayHeading) {
+				t.Fatalf("%v: clicked day detail did not move to %q: %v", size, yesterdayHeading, tt.Texts())
 			}
 			// Month navigation keeps working and the selected day follows the month.
 			month := a.shownMonth()
@@ -251,6 +256,116 @@ func TestOutcomePageShowsMetricsCalendarDetailTrendAndStarModeGate(t *testing.T)
 
 // March 2025 occupies six calendar rows. Even the final day and both
 // chart axes must be visible without a wheel gesture, above the player.
+// The trend card shows the last 30 days by default, and its range switch
+// moves the average, the date range and both charts to the week, half year
+// or year.
+func TestOutcomeTrendPeriodsSwitchRangeAverageAndCharts(t *testing.T) {
+	a := learningApp(t)
+	now := time.Now()
+	ep := a.item().Episode
+	add := func(day, unit string, correct bool) {
+		if _, err := a.store.RecordOutcome(outcomepkg.Event{Day: day, Kind: outcomepkg.KindDictation, EpisodeID: ep.ID, Version: ep.TranscriptVersion, UnitID: unit, EpisodeTitle: ep.Title, Independence: outcomepkg.IndependenceIndependent, Correct: correct}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	today := todayOutcome()
+	add(today, "a", true)
+	add(today, "b", false)
+	add(today, "c", true)
+	add(outcomepkg.DayOf(now.AddDate(0, 0, -1)), "d", true)
+	a.outcomes = outcomeState{}
+	a.page = pageProfile
+	tt := newTester(a, 1340, 900)
+	tt.Frame()
+
+	monthRange := now.AddDate(0, 0, -29).Format("2006/01/02") + "–" + now.Format("2006/01/02")
+	if !tt.HasText(monthRange) || !tt.HasText("平均") {
+		t.Fatalf("default month trend lacks its range or average: %v", tt.Texts())
+	}
+	if _, ok := tt.Find("近 30 天学习量"); !ok {
+		t.Fatalf("default month trend lacks its volume chart: %v", tt.Texts())
+	}
+
+	if err := tt.Click("周"); err != nil {
+		t.Fatalf("switch to week: %v", err)
+	}
+	tt.Frame()
+	weekRange := now.AddDate(0, 0, -6).Format("2006/01/02") + "–" + now.Format("2006/01/02")
+	if !tt.HasText(weekRange) {
+		t.Fatalf("week trend lacks its range %q: %v", weekRange, tt.Texts())
+	}
+	if _, ok := tt.Find("近 7 天学习量"); !ok {
+		t.Fatalf("week trend lacks its volume chart: %v", tt.Texts())
+	}
+	if _, ok := tt.Find("周四"); !ok && now.AddDate(0, 0, -6).Weekday() == time.Thursday {
+		t.Fatalf("week chart lacks its weekday ticks: %v", tt.Texts())
+	}
+	// Four sentences on two study days: the average is of a study day.
+	if !tt.HasText("2") {
+		t.Fatalf("week average missing: %v", tt.Texts())
+	}
+
+	if err := tt.Click("6个月"); err != nil {
+		t.Fatalf("switch to half year: %v", err)
+	}
+	tt.Frame()
+	if _, ok := tt.Find("近 6 个月学习量"); !ok {
+		t.Fatalf("half year trend lacks its volume chart: %v", tt.Texts())
+	}
+	firstOfHalfYear := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, now.Location()).AddDate(0, -5, 0).Format("2006/01/02")
+	if !tt.HasText(firstOfHalfYear + "–" + now.Format("2006/01/02")) {
+		t.Fatalf("half year trend lacks its range: %v", tt.Texts())
+	}
+
+	if err := tt.Click("年"); err != nil {
+		t.Fatalf("switch to year: %v", err)
+	}
+	tt.Frame()
+	if _, ok := tt.Find("近 12 个月学习量"); !ok {
+		t.Fatalf("year trend lacks its volume chart: %v", tt.Texts())
+	}
+	firstOfYear := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, now.Location()).AddDate(0, -11, 0).Format("2006/01/02")
+	if !tt.HasText(firstOfYear + "–" + now.Format("2006/01/02")) {
+		t.Fatalf("year trend lacks its range: %v", tt.Texts())
+	}
+}
+
+// The trend series buckets days for the week and month, months for the half
+// year and year, and averages over study days only.
+func TestOutcomeTrendSeriesBucketsAndStudyDayAverage(t *testing.T) {
+	now := time.Date(2026, 12, 23, 10, 0, 0, 0, time.UTC)
+	s := outcomepkg.Summary{ByDay: map[string]outcomepkg.Day{
+		"2025-12-31": {Day: "2025-12-31", Active: true, Units: 100}, // outside the year
+		"2026-01-05": {Day: "2026-01-05", Active: true, Units: 1},
+		"2026-11-02": {Day: "2026-11-02", Active: true, Units: 5},
+		"2026-12-16": {Day: "2026-12-16", Active: true, Units: 4},
+		"2026-12-22": {Day: "2026-12-22", Active: true, Units: 2, Accuracy: outcomepkg.Accuracy{Correct: 2, Total: 2}},
+		"2026-12-23": {Day: "2026-12-23", Active: true, Units: 6, Accuracy: outcomepkg.Accuracy{Correct: 1, Total: 2}},
+	}}
+	week := outcomeTrendSeries(s, 0, now)
+	if len(week.Points) != 7 || week.From != "2026/12/17" || week.To != "2026/12/23" {
+		t.Fatalf("week series = %+v", week)
+	}
+	if week.Points[5].Units != 2 || week.Points[6].Units != 6 || week.ActiveDays != 2 || week.Average != 4 {
+		t.Fatalf("week points = %+v", week)
+	}
+	month := outcomeTrendSeries(s, 1, now)
+	if len(month.Points) != 30 || month.From != "2026/11/24" || month.Points[29].Units != 6 || month.ActiveDays != 3 || month.Average != 4 {
+		t.Fatalf("month series = %+v", month)
+	}
+	half := outcomeTrendSeries(s, 2, now)
+	if len(half.Points) != 6 || half.From != "2026/07/01" || half.Points[4].Title != "2026-11" || half.Points[5].Units != 12 {
+		t.Fatalf("half year series = %+v", half)
+	}
+	if acc := half.Points[5].Accuracy; acc.Correct != 3 || acc.Total != 4 || half.Average != 17.0/4 || half.ActiveDays != 4 {
+		t.Fatalf("half year accuracy/average = %+v / %v", half, acc)
+	}
+	year := outcomeTrendSeries(s, 3, now)
+	if len(year.Points) != 12 || year.From != "2026/01/01" || year.Points[0].Units != 1 || year.Points[11].Units != 12 || year.ActiveDays != 5 || year.Average != 18.0/5 {
+		t.Fatalf("year series = %+v", year)
+	}
+}
+
 func TestOutcomeDashboardFitsOneScreen(t *testing.T) {
 	for _, size := range homeSizes {
 		for _, stars := range []bool{false, true} {
@@ -348,12 +463,120 @@ func TestEmptyHomeKeepsFirstLessonWithoutOutcomeRow(t *testing.T) {
 	if _, ok := tt.AccessByRole(ui.RoleButton, "下载并练习"); !ok {
 		t.Fatal("empty library must still offer the first lesson")
 	}
-	studyClick(t, tt, "生词宝库")
-	if err := tt.Click("查看详细学习成果"); err != nil {
+	if err := tt.Click("学习成果"); err != nil {
 		t.Fatal(err)
 	}
 	if a.page != pageProfile {
-		t.Fatalf("the sidebar still opens outcomes: page %d", a.page)
+		t.Fatalf("the navigation still opens outcomes: page %d", a.page)
+	}
+}
+
+// 学习成果 is its own destination in the navigation: the collection page no
+// longer embeds the outcomes summary or a path into them.
+func TestOutcomesAreTheirOwnDestinationNotInsideCollection(t *testing.T) {
+	a := learningApp(t)
+	a.page = pageHome
+	tt := newTester(a, 1340, 900)
+	tt.Frame()
+	if _, ok := tt.AccessByRole(ui.RoleButton, "学习成果"); !ok {
+		t.Fatalf("the top navigation has no outcomes tab: %v", tt.Texts())
+	}
+	studyClick(t, tt, "生词宝库")
+	tt.Frame()
+	if a.page != pageCollection {
+		t.Fatalf("生词宝库 opens the collection: page %d", a.page)
+	}
+	for _, banned := range []string{"学习成果总览", "详细报表", "精听日历", "查看学习成果"} {
+		if tt.HasText(banned) {
+			t.Fatalf("the collection page still embeds the outcomes (%q)", banned)
+		}
+	}
+	if err := tt.Click("学习成果"); err != nil || a.page != pageProfile {
+		t.Fatalf("the outcomes tab opens its page: %v, page %d", err, a.page)
+	}
+	tt.Frame()
+	for _, text := range []string{"学习成果", "学习天数", "练习句数", "掌握生词", "独立正确率", "学习趋势"} {
+		if !tt.HasText(text) {
+			t.Fatalf("the outcomes page lacks %q", text)
+		}
+	}
+	for _, stray := range []string{"生词", "语法", "表达", "难点"} {
+		if _, ok := tt.AccessByRole(ui.RoleButton, stray); ok {
+			t.Fatalf("the collection tabs still show on the outcomes page (%q)", stray)
+		}
+	}
+	if err := tt.Click("生词宝库"); err != nil || a.page != pageCollection {
+		t.Fatalf("生词宝库 opens the collection again: %v, page %d", err, a.page)
+	}
+}
+
+// A day's related materials are podcast rows: cover, the show and the
+// sentences practised beside the study time, the title under them, and a
+// click that opens the episode; one no longer in the library stays listed.
+func TestOutcomeMaterialsShowPodcastRowsWithStudyTime(t *testing.T) {
+	a := learningApp(t)
+	a.thumbs.fetch = func(string) ([]byte, error) { return solidPNG(t, 64), nil }
+	ep := a.item().Episode
+	today := todayOutcome()
+	for _, unit := range []string{"a", "b", "c"} {
+		if _, err := a.store.RecordOutcome(outcomepkg.Event{Day: today, Kind: outcomepkg.KindDictation, EpisodeID: ep.ID, Version: ep.TranscriptVersion, UnitID: unit, EpisodeTitle: ep.Title, Independence: outcomepkg.IndependenceIndependent, Correct: true}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := a.store.RecordOutcome(outcomepkg.Event{Day: today, Kind: outcomepkg.KindListen, EpisodeID: "gone", Version: "1", UnitID: "x", EpisodeTitle: "已删除的节目"}); err != nil {
+		t.Fatal(err)
+	}
+	a.outcomes = outcomeState{}
+	a.page = pageProfile
+	tt := newTester(a, 1340, 900)
+	tt.Frame()
+	tt.Advance(time.Second)
+	tt.Frame()
+	row, ok := tt.AccessByRole(ui.RoleButton, "打开素材 Practice")
+	if !ok {
+		t.Fatalf("the material row is missing: %v", tt.Texts())
+	}
+	for _, text := range []string{"相关素材", "3 句", "学习 1 分钟", "Practice", "已删除的节目"} {
+		if !tt.HasText(text) {
+			t.Fatalf("the materials lack %q: %v", text, tt.Texts())
+		}
+	}
+	if _, ok := tt.AccessByRole(ui.RoleButton, "打开素材 已删除的节目"); ok {
+		t.Fatal("an episode no longer in the library must not be openable")
+	}
+	tt.ClickAt(row.Bounds.X+row.Bounds.W/2, row.Bounds.Y+row.Bounds.H/2)
+	tt.Frame()
+	if a.page != pageStudy || a.item() == nil || a.item().Episode.ID != ep.ID {
+		t.Fatalf("the material row did not open its episode: page %d", a.page)
+	}
+}
+
+// Where a material came from is said in as few words as the feed allows.
+func TestMaterialSourceDropsTheRepeatedPrefix(t *testing.T) {
+	for source, want := range map[string]string{
+		"BBC Learning English · BBC Learning English - Feature: Real Easy English": "Real Easy English",
+		"YouTube · English with Evie": "English with Evie",
+		"本地文件":                        "本地文件",
+	} {
+		if got := materialSource(source); got != want {
+			t.Fatalf("materialSource(%q) = %q, want %q", source, got, want)
+		}
+	}
+}
+
+// Study time is the playing time of the practised sentences, rounded to
+// minutes, and absent when no sentence of the material is known.
+func TestMaterialStudyMinutesRoundsPlayingTime(t *testing.T) {
+	a := learningApp(t)
+	a.items[0].Episode.Segments = append(a.items[0].Episode.Segments, study.Segment{ID: "long", Start: 100, End: 280})
+	if got, ok := a.materialStudyMinutes(outcomepkg.Material{EpisodeID: "learn", Segments: []string{"a", "long"}}); !ok || got != 3 {
+		t.Fatalf("minutes = %d, ok %v, want 3", got, ok)
+	}
+	if _, ok := a.materialStudyMinutes(outcomepkg.Material{EpisodeID: "learn", Segments: []string{"missing"}}); ok {
+		t.Fatal("unknown sentences have no study time")
+	}
+	if _, ok := a.materialStudyMinutes(outcomepkg.Material{EpisodeID: "gone", Segments: []string{"a"}}); ok {
+		t.Fatal("an episode no longer in the library has no study time")
 	}
 }
 
@@ -363,10 +586,13 @@ func TestOutcomePageShowsNoDataInsteadOfFabricatedNumbers(t *testing.T) {
 	a.outcomes = outcomeState{}
 	tt := ui.NewTester(a.view, 1340, 900)
 	tt.Frame()
-	for _, text := range []string{"暂无独立作答", "上月同期无可比数据", "当日没有学习记录", "近 30 天暂无学习记录", "近 30 天暂无独立作答数据"} {
+	for _, text := range []string{"当日没有学习记录", "近 30 天暂无学习记录", "近 30 天暂无独立作答数据"} {
 		if !tt.HasText(text) {
 			t.Fatalf("empty outcomes page lacks %q: %v", text, tt.Texts())
 		}
+	}
+	if !tt.HasText("—") {
+		t.Fatalf("empty accuracy must show a dash instead of a number: %v", tt.Texts())
 	}
 	if tt.HasText("独立正确率 0%") || tt.HasText("独立正确率 0%（") {
 		t.Fatalf("no data must not be shown as zero accuracy: %v", tt.Texts())
@@ -516,32 +742,8 @@ func TestOutcomeCalendarShowsFourLevelsWordDaysHintsAndKeyboardSelection(t *test
 			t.Fatalf("word-only detail lacks %q: %v", text, tt.Texts())
 		}
 	}
-	texts := strings.Join(tt.Texts(), " ")
-	if !strings.Contains(texts, "较上月同期") || strings.Contains(texts, "个百分点") {
-		t.Fatalf("comparison is not compact: %s", texts)
-	}
-}
-
-func TestOutcomeComparisonStaysCompactAndKeepsDenominatorsInTooltip(t *testing.T) {
-	s := outcomepkg.Summary{
-		HasLastMonth: true,
-		ThisMonth:    outcomepkg.Period{ActiveDays: 8, Units: 30, Accuracy: outcomepkg.Accuracy{Correct: 9, Total: 10}},
-		LastMonth:    outcomepkg.Period{ActiveDays: 6, Units: 24, Accuracy: outcomepkg.Accuracy{Correct: 7, Total: 10}},
-	}
-	line := outcomeComparisonText(s)
-	for _, want := range []string{"较上月同期：", "学习 +2 天", "练习 +6 句", "正确率 70% → 90%"} {
-		if !strings.Contains(line, want) {
-			t.Fatalf("comparison %q lacks %q", line, want)
-		}
-	}
-	if strings.Contains(line, "个百分点") || strings.Contains(line, "/") {
-		t.Fatalf("comparison line is not compact: %q", line)
-	}
-	tip := outcomeComparisonTooltip(s)
-	for _, want := range []string{"上月同期：学习 6 天", "练习 24 句", "70%", "7 / 10"} {
-		if !strings.Contains(tip, want) {
-			t.Fatalf("comparison tooltip %q lacks %q", tip, want)
-		}
+	if strings.Contains(strings.Join(tt.Texts(), " "), "较上月同期") {
+		t.Fatalf("the comparison line is gone from the simplified page: %v", tt.Texts())
 	}
 }
 
@@ -578,8 +780,8 @@ func TestOutcomeCalendarLeadsPageAndFitsAbovePlayerAtMinimumWindow(t *testing.T)
 	if !ok {
 		t.Fatalf("star history missing: %v", tt.Texts())
 	}
-	if !(calendarAt.Y < historyAt.Y) {
-		t.Fatalf("star history must follow the calendar: calendar %.1f history %.1f", calendarAt.Y, historyAt.Y)
+	if !(historyAt.Y < calendarAt.Y) {
+		t.Fatalf("star history belongs to the header above the calendar: history %.1f calendar %.1f", historyAt.Y, calendarAt.Y)
 	}
 	play, ok := tt.AccessByRole(ui.RoleButton, "播放这一集")
 	if !ok {

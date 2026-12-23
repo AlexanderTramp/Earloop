@@ -34,6 +34,9 @@ func TestSummaryDeduplicatesUnitsAndOnlyCountsFirstIndependentAnswer(t *testing.
 	if len(day.Materials) != 1 || day.Materials[0].Title != "Talk" || day.Materials[0].Units != 2 {
 		t.Fatalf("materials = %+v", day.Materials)
 	}
+	if got := day.Materials[0].Segments; len(got) != 2 || got[0] != "u1" || got[1] != "u2" {
+		t.Fatalf("material segments = %v, want [u1 u2]", got)
+	}
 	if s.DayOf(localDay(19)).Review != 1 || s.DayOf(localDay(19)).Accuracy != (Accuracy{Correct: 1, Total: 1}) {
 		t.Fatalf("review day = %+v", s.DayOf(localDay(19)))
 	}

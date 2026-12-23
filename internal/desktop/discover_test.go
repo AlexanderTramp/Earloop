@@ -186,12 +186,12 @@ func TestDiscoverRowsAlignAndMarkSubscribedShows(t *testing.T) {
 		tt := newTester(a, size[0], size[1])
 		settle(tt)
 		left, lok := tt.Find("FT News Briefing")
-		right, rok := tt.Find("CNN 10")
+		right, rok := tt.Find("The World in Brief")
 		if !lok || !rok || right.X <= left.X || right.Y-left.Y > 2 || left.Y-right.Y > 2 {
 			t.Fatalf("%v: first group should align its titles: %+v / %+v", size, left, right)
 		}
 		if vibrantOn {
-			fourth, ok := tt.Find("BBC Business Daily")
+			fourth, ok := tt.Find("BBC Global News Podcast")
 			if !ok || fourth.X < .70*float32(size[0]) || fourth.Y != left.Y {
 				t.Fatalf("expected four aligned recommendations: %v %v", left, fourth)
 			}

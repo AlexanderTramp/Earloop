@@ -77,6 +77,9 @@ type Material struct {
 	EpisodeID string
 	Title     string
 	Units     int
+	// Segments are the sentence IDs practised in it that day, sorted, so a
+	// caller that holds the episode can add up their playing time.
+	Segments []string
 }
 
 // Day is the daily detail of one local date.
@@ -150,6 +153,7 @@ func Summarize(events []Event, now time.Time, mastered int) Summary {
 		listen, shadow, dictate, review map[string]bool
 		words, reviewed                 map[string]bool
 		materials                       map[string]map[string]bool
+		segments                        map[string]map[string]bool
 		titles                          map[string]string
 	}
 	acc := map[string]*dayAccum{}
@@ -160,7 +164,8 @@ func Summarize(events []Event, now time.Time, mastered int) Summary {
 				units: map[string]bool{}, listen: map[string]bool{}, shadow: map[string]bool{},
 				dictate: map[string]bool{}, review: map[string]bool{}, words: map[string]bool{},
 				reviewed:  map[string]bool{},
-				materials: map[string]map[string]bool{}, titles: map[string]string{},
+				materials: map[string]map[string]bool{}, segments: map[string]map[string]bool{},
+				titles: map[string]string{},
 			}
 			acc[day] = d
 		}
@@ -175,6 +180,12 @@ func Summarize(events []Event, now time.Time, mastered int) Summary {
 		}
 		if sentence && unit != "" {
 			d.materials[e.EpisodeID][unit] = true
+		}
+		if sentence && e.UnitID != "" {
+			if _, ok := d.segments[e.EpisodeID]; !ok {
+				d.segments[e.EpisodeID] = map[string]bool{}
+			}
+			d.segments[e.EpisodeID][e.UnitID] = true
 		}
 		if e.EpisodeTitle != "" {
 			if _, ok := d.titles[e.EpisodeID]; !ok {
@@ -269,7 +280,12 @@ func Summarize(events []Event, now time.Time, mastered int) Summary {
 			if title == "" {
 				title = id
 			}
-			stats.Materials = append(stats.Materials, Material{EpisodeID: id, Title: title, Units: len(units)})
+			segments := make([]string, 0, len(d.segments[id]))
+			for seg := range d.segments[id] {
+				segments = append(segments, seg)
+			}
+			sort.Strings(segments)
+			stats.Materials = append(stats.Materials, Material{EpisodeID: id, Title: title, Units: len(units), Segments: segments})
 		}
 		sort.Slice(stats.Materials, func(i, j int) bool {
 			if stats.Materials[i].Units != stats.Materials[j].Units {
