@@ -204,7 +204,7 @@ func (a *app) shadowButtons(c *ui.Context, sh *shadow, pinned bool) {
 		}
 	}
 	if !pinned {
-		a.shadowNext(c, sh, groupedButton)
+		a.shadowNext(c, sh, secondaryButton)
 	}
 }
 
@@ -382,15 +382,22 @@ func shadowKey(c *ui.Context, key ui.Key, enabled bool) bool {
 // what it started is under way, so a click never looks like it did nothing.
 func (a *app) saidAction(c *ui.Context, key, label, glyph string, active, disabled bool, run func()) {
 	control := ui.ButtonBase(c.Key(key)).Label(label).Tooltip(label).Height(heightControl).
-		Padding(0, space2).Gap(space2).Radius(radiusControl).Background(well)
+		Padding(0, space3).Gap(space2).Radius(vibrantPillRadius()).TextColor(ink).Transition(colorTransition)
 	switch {
 	case active || control.Pressed():
-		control.Background(accent).TextColor(onAccent)
+		if vibrantOn {
+			applyVibrantPrimary(control, control.Hovered(), control.Pressed())
+		} else {
+			control.Background(accent).TextColor(onAccent)
+		}
+	case vibrantOn:
+		applyVibrantSecondary(control, control.Hovered(), control.Pressed())
 	case control.Hovered():
 		control.Background(pressed).TextColor(ink)
 	default:
-		control.TextColor(ink)
+		control.Background(well)
 	}
+	pressFeedback(control, control.Pressed())
 	control.Disabled(disabled).Children(func() {
 		icon(c, glyph, 15)
 		ui.Text(c, label).FontSize(fontSmall).SingleLine()

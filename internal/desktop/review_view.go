@@ -25,12 +25,12 @@ func (a *app) studyReviewAction(c *ui.Context) {
 		} else if card.Due == study.ReviewDay(time.Now())+1 {
 			msg = "已加入复习 · 明天再听"
 		}
-		button(c, "study-review-remove", "移出复习", "", groupedButton).Height(heightLarge).Padding(0, space2).FontSize(fontBody).Tooltip(msg).OnClick(func() {
+		button(c, "study-review-remove", "移出复习", "", secondaryButton).Height(heightLarge).Padding(0, space2).FontSize(fontBody).Tooltip(msg).OnClick(func() {
 			card.Status = study.ReviewRemoved
 			a.saveReviews([]study.SentenceReview{card}, nil)
 		})
 	} else {
-		button(c, "study-review-add", "加入复习", "add-circle", groupedButton).Height(heightLarge).Padding(0, space2).FontSize(fontBody).OnClick(func() {
+		button(c, "study-review-add", "加入复习", "add-circle", secondaryButton).Height(heightLarge).Padding(0, space2).FontSize(fontBody).OnClick(func() {
 			card.Manual, card.HardRetest, card.StuckDays = true, false, 0
 			card.Schedule(time.Now())
 			a.saveReviews([]study.SentenceReview{card}, nil)

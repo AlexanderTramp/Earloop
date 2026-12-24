@@ -124,7 +124,11 @@ func (a *app) sentencePanel(c *ui.Context) {
 					if !(a.sidebarTab == tabGrammar && a.grammar.open) {
 						q := ui.TextInput(c.Key("transcript-query"), &a.query).Grow(1).MinWidth(0).Height(heightControl).Background(surface).Placeholder("搜索字幕或译文").Label("字幕搜索").FontSize(fontSmall)
 						if vibrantOn {
-							q.Radius(radiusControl).Background(well).Padding(0, space3)
+							qBg := vibrantLightWell
+							if appDark {
+								qBg = withAlpha(ui.Hex("#FFFFFF"), .07)
+							}
+							q.Radius(999).Background(qBg).Border(1, vibrantBorder()).Padding(0, 14)
 						}
 					} else {
 						ui.Box(c).Grow(1)
@@ -233,8 +237,13 @@ func (a *app) panelTabs(c *ui.Context, v panelViews) {
 	trackRad := float32(10)
 	tabRad := float32(7)
 	if vibrantOn {
-		trackRad = radiusControl + 3
-		tabRad = radiusControl
+		trackRad = 999
+		tabRad = 999
+		if appDark {
+			trackBg = withAlpha(ui.Hex("#FFFFFF"), .08)
+		} else {
+			trackBg = vibrantLightWell
+		}
 	}
 	parts.List.Background(trackBg).Radius(trackRad).Padding(3).Gap(2).Height(32).Shrink(0).AlignItems(ui.Center).Children(func() {
 		for i, t := range tabs {
@@ -242,7 +251,7 @@ func (a *app) panelTabs(c *ui.Context, v panelViews) {
 			tab := parts.Tab(i).Height(26).Padding(0, space2+2).Radius(tabRad).TextColor(muted).Transition(colorTransition)
 			if on {
 				if vibrantOn {
-					tab.Background(accent).TextColor(onAccent)
+					tab.LinearGradient(vibrantPrimaryGrad(90)).TextColor(ui.Hex("#FFFFFF"))
 				} else {
 					tab.Background(surface).TextColor(ink)
 					if !appDark {
@@ -270,11 +279,16 @@ func (a *app) panelTabs(c *ui.Context, v panelViews) {
 // of the subtitle list (all sentences, the marked ones, the analysed ones),
 // then the corrections of the transcript.
 func (a *app) subtitleMenuEntry(c *ui.Context, v panelViews) {
-	menu := ui.ButtonBase(c.Key("subtitle-fix")).Label("更多字幕操作").Tooltip("更多").Size(heightControl, heightControl).Radius(radiusControl).TextColor(muted)
-	if menu.Hovered() {
-		menu.Background(pressed).TextColor(ink)
+	var menu ui.Element
+	if vibrantOn {
+		menu = vibrantIconPill(c, "subtitle-fix", "更多字幕操作", "更多", "more", heightControl)
+	} else {
+		menu = ui.ButtonBase(c.Key("subtitle-fix")).Label("更多字幕操作").Tooltip("更多").Size(heightControl, heightControl).Radius(radiusControl).TextColor(muted)
+		if menu.Hovered() {
+			menu.Background(pressed).TextColor(ink)
+		}
+		menu.Children(func() { icon(c, "more", 16) })
 	}
-	menu.Children(func() { icon(c, "more", 16) })
 	menu.PopoverMenuButton(func(m *ui.Menu) {
 		if m.Item(fmt.Sprintf("全部字幕  %d", v.all)).Radio(a.sidebarTab == tabSentences).Chosen() {
 			a.sidebarTab = tabSentences
@@ -721,12 +735,7 @@ func (a *app) sentenceEntry(c *ui.Context, i int) {
 func (a *app) studyMoreMenu(c *ui.Context) {
 	var b ui.Element
 	if vibrantOn {
-		b = ui.ButtonBase(c.Key("study-more")).Label("更多").Tooltip("更多播放操作").Size(36, 36).
-			Radius(radiusControl).Background(well).TextColor(muted).Shrink(0).Transition(colorTransition)
-		if b.Hovered() {
-			b.Background(pressed).TextColor(ink)
-		}
-		b.Children(func() { icon(c, "more", 16) })
+		b = vibrantIconPill(c, "study-more", "更多", "更多播放操作", "more", 36)
 	} else {
 		b = iconAction(c, "study-more", "更多", "more")
 	}

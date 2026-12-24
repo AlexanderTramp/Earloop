@@ -183,3 +183,15 @@ func vibrantBorder() ui.Color {
 	}
 	return line
 }
+
+// vibrantIconPill is the square icon action of the high-energy theme: the same
+// lavender pill with its 2 px lip that a secondary button has, so the more
+// menus of the playback page and the lobby share one shape.
+func vibrantIconPill(c *ui.Context, key, label, tooltip, name string, size float32) ui.Element {
+	b := ui.ButtonBase(c.Key(key)).Label(label).Tooltip(tooltip).Size(size, size).
+		Radius(vibrantPillRadius()).TextColor(ink).Shrink(0).Transition(colorTransition)
+	applyVibrantSecondary(b, b.Hovered(), b.Pressed())
+	pressFeedback(b, b.Pressed())
+	b.Children(func() { icon(c, name, 16) })
+	return b
+}

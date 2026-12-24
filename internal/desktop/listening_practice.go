@@ -179,7 +179,7 @@ func (a *app) dictationSecondary(c *ui.Context) {
 		return
 	}
 	secondary := func(key, label, glyph string, run func()) {
-		button(c, key, label, glyph, groupedButton).Height(heightLarge).Padding(0, space2).FontSize(fontBody).OnClick(run)
+		button(c, key, label, glyph, secondaryButton).Height(heightLarge).Padding(0, space3).FontSize(fontBody).OnClick(run)
 	}
 	if a.fillActive() {
 		attempt := a.fillAttempt(a.segment())
@@ -287,11 +287,6 @@ func (a *app) practiceMethodMenu(c *ui.Context, style buttonStyle, height float3
 	current := method.options[*method.selected]
 	label := method.name + "：" + current
 	b := selectButtonIn(c, "practice-method", current, style).Height(height).Label(label).Tooltip(label)
-	if style == groupedButton {
-		b.Padding(0, space2)
-	} else {
-		b.FontSize(fontTitle)
-	}
 	a.withShortcut(b, scMethod, "").PopoverMenuButton(func(m *ui.Menu) {
 		for i, option := range method.options {
 			if m.Item(option).Radio(*method.selected == i).Chosen() && *method.selected != i {
@@ -438,7 +433,7 @@ func (a *app) fillStatus(c *ui.Context, attempt *study.FillAttempt, count int) {
 	filled := count - countEmpty(attempt.Answers[:count])
 	ui.Row(c.Key("fill-status")).FillWidth().Justify(ui.Center).Gap(space2).AlignItems(ui.Center).Children(func() {
 		note(c, fmt.Sprintf("已填 %d / %d 空", filled, count))
-		if button(c, "fill-undo", "撤销", "undo", groupedButton).Height(heightControl).Padding(0, space2).Disabled(filled == 0).Clicked() {
+		if button(c, "fill-undo", "撤销", "undo", secondaryButton).Height(heightControl).Padding(0, space2).Disabled(filled == 0).Clicked() {
 			for i := count - 1; i >= 0; i-- {
 				if attempt.Answers[i] != "" {
 					attempt.Answers[i] = ""

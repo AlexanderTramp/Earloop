@@ -2,6 +2,7 @@ package desktop
 
 import (
 	"fmt"
+	"math"
 	"testing"
 	"time"
 
@@ -313,5 +314,62 @@ func TestTopBandTipsOpenBelowTheWindowControls(t *testing.T) {
 			}
 			saveScreenshot(t, tt, fmt.Sprintf("chrome-tip-compact-%t", compact), [2]int{1340, 900})
 		})
+	}
+}
+
+// On Windows the study top band spans the window and its actions end clear of
+// the caption buttons, with the workbench keeping its menu at the window's
+// gutter instead of drifting inward on a wide display. macOS keeps its capped,
+// centred composition unchanged on the same window.
+func TestStudyBandAndWorkbenchMeetTheWindowTrailingEdgeOnWindows(t *testing.T) {
+	bar := ui.TitleBar{Height: 32, Right: 138, Bottom: 32}
+	for _, size := range [][2]int{{1920, 1032}, {1340, 900}, {1120, 760}} {
+		t.Run(fmt.Sprintf("%dx%d", size[0], size[1]), func(t *testing.T) {
+			a := designApp(t, study.Watch)
+			a.item().Episode.Title = "BBC Learning English — Real Easy English / Talking about Christmas"
+			a.prefs.SidePanelWidth = sidePanelMaxWidth
+			tt := newTester(a, size[0], size[1])
+			tt.SetTitleBar(bar)
+			settle(tt)
+			more, ok := tt.AccessByRole(ui.RoleMenuButton, "更多")
+			if !ok {
+				t.Fatal("the playback more menu is missing")
+			}
+			subMenu, ok := tt.AccessByRole(ui.RoleMenuButton, "更多字幕操作")
+			if !ok {
+				t.Fatal("the subtitle menu is missing")
+			}
+			back, ok := tt.AccessByRole(ui.RoleButton, "返回")
+			if !ok {
+				t.Fatal("the back button is missing")
+			}
+			inset := min(40, max(space5, (float32(size[0])-1040)/7.5))
+			if got, want := right(more.Bounds), float32(size[0])-bar.Right-space4; math.Abs(float64(got-want)) > 1 {
+				t.Fatalf("the top-band actions do not end clear of the caption buttons: more %+v, want right edge %.0f", more.Bounds, want)
+			}
+			if got, want := right(subMenu.Bounds), float32(size[0])-bar.Right-space4; math.Abs(float64(got-want)) > 1 {
+				t.Fatalf("the workbench menu does not sit on the band's trailing line: %+v, want right edge %.0f", subMenu.Bounds, want)
+			}
+			if math.Abs(float64(right(more.Bounds)-right(subMenu.Bounds))) > 1 {
+				t.Fatalf("the two more menus are not aligned: more %+v, subtitle menu %+v", more.Bounds, subMenu.Bounds)
+			}
+			if got, want := back.Bounds.X, inset+18; math.Abs(float64(got-want)) > 1 {
+				t.Fatalf("the top band does not span the window: back %+v, want X %.0f", back.Bounds, want)
+			}
+		})
+	}
+	// macOS on a wide window keeps the same geometry it had before: the
+	// centred 1760 body with the band inside it.
+	a := designApp(t, study.Watch)
+	a.item().Episode.Title = "BBC Learning English — Real Easy English / Talking about Christmas"
+	a.prefs.SidePanelWidth = sidePanelMaxWidth
+	tt := newTester(a, 1920, 1032)
+	tt.SetTitleBar(macBar)
+	settle(tt)
+	more, _ := tt.AccessByRole(ui.RoleMenuButton, "更多")
+	subMenu, _ := tt.AccessByRole(ui.RoleMenuButton, "更多字幕操作")
+	back, _ := tt.AccessByRole(ui.RoleButton, "返回")
+	if back.Bounds.X != 214 || right(more.Bounds) != 1758 || right(subMenu.Bounds) != 1800 {
+		t.Fatalf("macOS wide study layout changed: back=%+v more=%+v subMenu=%+v", back.Bounds, more.Bounds, subMenu.Bounds)
 	}
 }

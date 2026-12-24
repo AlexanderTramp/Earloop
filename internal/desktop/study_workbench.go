@@ -42,7 +42,7 @@ func (a *app) practicePane(c *ui.Context) {
 					headKey += "-blind"
 				}
 				ui.Row(c.Key(headKey)).FillWidth().Shrink(0).Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(space2).Transition(practiceSwap).Children(func() {
-					a.practiceMethodMenu(c, groupedButton, 28)
+					a.practiceMethodMenu(c, secondaryButton, 28)
 					if mode != study.Watch {
 						replayLabel := "重听"
 						if combo, ok := a.comboFor(scReplay); ok {
@@ -107,7 +107,7 @@ func (a *app) practicePane(c *ui.Context) {
 				ui.Column(c.Key("shadow-actions")).FillWidth().Shrink(0).AlignItems(ui.Center).Gap(space2).Children(func() {
 					a.shadowButtons(c, sh, true)
 					ui.Row(c).FillWidth().Justify(ui.Center).AlignItems(ui.Center).Wrap().Gap(space1).Children(func() {
-						a.shadowNext(c, sh, groupedButton)
+						a.shadowNext(c, sh, secondaryButton)
 						a.studyReviewAction(c)
 					})
 				})
@@ -120,7 +120,7 @@ func (a *app) practicePane(c *ui.Context) {
 				if vibrantOn && !a.fillActive() {
 					ui.Column(c.Key("dictation-actions")).FillWidth().Shrink(0).Gap(space2).Padding(space2, 0, 0, 0).Children(func() {
 						a.dictationPrimary(c)
-						ui.Row(c).FillWidth().Justify(ui.Center).AlignItems(ui.Center).Wrap().Gap(space1).Background(withAlpha(accent, .07)).Radius(radiusControl).Children(secondary)
+						ui.Row(c).FillWidth().Justify(ui.Center).AlignItems(ui.Center).Wrap().Gap(space2).Children(secondary)
 					})
 				} else {
 					ui.Row(c.Key("dictation-actions")).FillWidth().Shrink(0).Wrap().Justify(ui.Center).Gap(space1).AlignItems(ui.Center).Padding(space2, 0, 0, 0).Children(func() {
@@ -167,7 +167,7 @@ func (a *app) floatingModeDock(c *ui.Context) {
 		if a.item().Session.Mode == study.Watch {
 			ui.Row(c.Key("dock-method-wrap")).Shrink(0).Gap(space1).AlignItems(ui.Center).Transition(dockMethodSwap).Children(func() {
 				groupDivider(c, "dock-sep")
-				a.practiceMethodMenu(c, groupedButton, 28)
+				a.practiceMethodMenu(c, secondaryButton, 28)
 			})
 		}
 	})

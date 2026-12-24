@@ -768,11 +768,25 @@ const studyCardMinWidth float32 = 484
 // studyBody is the task and, beside it, the sentence list, with a divider the
 // learner drags to give one or the other more room.
 func (a *app) studyBody(c *ui.Context) {
+	if vibrantOn && !(a.practice.RoundEnd && a.item().Session.Round != nil) && c.TitleBar().Right > 0 {
+		// On Windows the caption buttons own the window's trailing corner: the
+		// top band spans the window clear of them, and the two panes below end
+		// on the band's trailing line, so the band's actions and the workbench
+		// menu share one right edge instead of running under the controls.
+		bar := c.TitleBar()
+		ui.Column(c.Key("study-body")).Grow(1).FillWidth().MinHeight(0).Gap(space3).Children(func() {
+			a.vibrantStudyTopBar(c)
+			workspace := ui.Column(c.Key("study-workspace")).Grow(1).FillWidth().MinHeight(0).Padding(0, bar.Right, 0, 0)
+			workspace.Children(func() { a.studySplit(c, workspace) })
+		})
+		return
+	}
 	body := ui.Column(c.Key("study-body")).Grow(1).FillWidth()
 	if vibrantOn && !(a.practice.RoundEnd && a.item().Session.Round != nil) {
-		// Keep both panes in one composition on wide displays.
-		body.MaxWidth(studyWorkspaceMaxWidth).AlignSelf(ui.Center).MinHeight(0)
-		body.Padding(0, space5, 0, 0)
+		// Without trailing native controls (macOS) the band sits inside the page
+		// gutter and the two panes stay in one centred composition on wide
+		// displays.
+		body.MinHeight(0).Padding(0, space5, 0, 0).MaxWidth(studyWorkspaceMaxWidth).AlignSelf(ui.Center)
 	}
 	body.Gap(space3)
 	body.Children(func() {
@@ -797,7 +811,13 @@ func (a *app) vibrantTaskPill(c *ui.Context) {
 // the window controls' centre line and puts the mode switch at its centre.
 func (a *app) vibrantStudyTopBar(c *ui.Context) {
 	ep := a.item().Episode
-	WindowChrome(c.Key("study-top-bar"), subpageChrome, func() {
+	gutter := space5
+	if c.TitleBar().Right > 0 {
+		// The Windows band spans the window itself; the workspace below keeps
+		// the caption column clear.
+		gutter = 0
+	}
+	windowChrome(c.Key("study-top-bar"), subpageChrome, gutter, func() {
 		start := func() {
 			a.studyBackButton(c)
 			studyMediaTitle(c, ep.Title, sourceLabel(ep))
@@ -814,15 +834,23 @@ func (a *app) vibrantStudyTopBar(c *ui.Context) {
 }
 
 func (a *app) studyBackButton(c *ui.Context) {
-	b := ui.ButtonBase(c.Key("back")).Label("返回").Height(34).Padding(0, space3).Gap(space1).
-		Radius(radiusControl).Background(well).TextColor(ink).Shrink(0).Transition(colorTransition)
-	if b.Hovered() {
-		b.Background(pressed)
+	b := ui.ButtonBase(c.Key("back")).Label("返回").Height(34).Padding(0, 14).Gap(6).
+		Radius(vibrantPillRadius()).TextColor(ink).Shrink(0).Transition(colorTransition)
+	if vibrantOn {
+		b.Background(surface).Border(1, vibrantBorder()).Shadow(0, 4, 12, 0, withAlpha(ui.Hex("#4C1D95"), .05))
+		if b.Hovered() {
+			b.Background(well)
+		}
+	} else {
+		b.Background(well)
+		if b.Hovered() {
+			b.Background(pressed)
+		}
 	}
 	pressFeedback(b, b.Pressed())
 	if a.withShortcut(b, scBack, "返回").Children(func() {
 		icon(c, "back", 14)
-		ui.Text(c, "大厅").FontSize(fontSmall).SingleLine()
+		ui.Text(c, "大厅").FontSize(fontBody).Bold().SingleLine()
 	}).Clicked() {
 		a.leaveStudy()
 	}
@@ -1020,7 +1048,7 @@ func (a *app) studyAuxControls(c *ui.Context) {
 		ui.Row(c.Key("option-buttons")).Shrink(0).MinHeight(28).Gap(space1).AlignItems(ui.Center).Children(func() {
 			if recLabel != "" {
 				busy := a.recognizing(item.Episode.ID)
-				if a.withShortcut(button(c, "recognize-rest", recognitionShortLabel(busy), "", groupedButton).Height(28).Padding(0, space2).Label(recLabel).Tooltip(recLabel).Disabled(busy), scRecognize, recLabel).Clicked() {
+				if a.withShortcut(button(c, "recognize-rest", recognitionShortLabel(busy), "", secondaryButton).Height(28).Padding(0, space2).Label(recLabel).Tooltip(recLabel).Disabled(busy), scRecognize, recLabel).Clicked() {
 					a.queueRecognition(item.Episode.ID)
 				}
 			}
@@ -1062,7 +1090,12 @@ func (a *app) stagePlayAction(c *ui.Context, ready bool) {
 		pressFeedback(btn, btn.Pressed())
 	}
 	if btn.Children(func() {
-		disc := ui.Box(c).Size(heightLarge, heightLarge).Radius(heightLarge / 2).Background(accent).TextColor(onAccent).Center()
+		disc := ui.Box(c).Size(heightLarge, heightLarge).Radius(heightLarge / 2).TextColor(onAccent).Center()
+		if vibrantOn {
+			disc.LinearGradient(vibrantPrimaryGrad(135)).Shadow(0, 3, 0, 0, vibrantRoseLip)
+		} else {
+			disc.Background(accent)
+		}
 		disc.Children(func() {
 			icon(c, name, 16)
 		})
@@ -1093,9 +1126,18 @@ func (a *app) vibrantQuickControls(c *ui.Context) {
 		if loopOn {
 			loopLabel = "单句循环开"
 		}
-		lBtn := ui.ButtonBase(c.Key("quick-loop")).Label("循环本句").Height(heightControl).Padding(0, pad).Gap(space1 + 2).Radius(radiusControl).Background(well).TextColor(ink)
+		lBtn := ui.ButtonBase(c.Key("quick-loop")).Label("循环本句").Height(heightControl).Padding(0, pad).Gap(space1 + 2).Radius(vibrantPillRadius()).TextColor(ink).Transition(colorTransition)
 		if loopOn {
-			lBtn.Background(accentSoft).TextColor(accentText())
+			if vibrantOn {
+				lBtn.LinearGradient(ui.LinearGradient{
+					Angle: 135,
+					Stops: []ui.GradientStop{{Color: ui.Hex("#10B981"), At: 0}, {Color: ui.Hex("#059669"), At: 1}},
+				}).TextColor(ui.Hex("#FFFFFF")).Shadow(0, 4, 12, 0, withAlpha(ui.Hex("#059669"), .30))
+			} else {
+				lBtn.Background(accentSoft).TextColor(accentText())
+			}
+		} else if vibrantOn {
+			applyVibrantSecondary(lBtn, lBtn.Hovered(), lBtn.Pressed())
 		} else if lBtn.Hovered() {
 			lBtn.Background(pressed)
 		}
@@ -1115,8 +1157,10 @@ func (a *app) vibrantQuickControls(c *ui.Context) {
 				label = "重新隐藏原句"
 			}
 			reveal := a.withShortcut(ui.ButtonBase(c.Key("blind-reveal")).Label(label).Height(heightControl).Padding(0, pad).Gap(space1+2).
-				Radius(radiusControl).Background(well).TextColor(ink), scReveal, label)
-			if reveal.Hovered() {
+				Radius(vibrantPillRadius()).TextColor(ink).Transition(colorTransition), scReveal, label)
+			if vibrantOn {
+				applyVibrantSecondary(reveal, reveal.Hovered(), reveal.Pressed())
+			} else if reveal.Hovered() {
 				reveal.Background(pressed)
 			}
 			pressFeedback(reveal, reveal.Pressed())
@@ -1131,7 +1175,7 @@ func (a *app) vibrantQuickControls(c *ui.Context) {
 		}
 
 		if item.Session.Mode == study.Watch {
-			a.practiceMethodMenu(c, groupedButton, heightControl)
+			a.practiceMethodMenu(c, secondaryButton, heightControl)
 		}
 
 		ui.Box(c).Grow(1)
@@ -1142,12 +1186,12 @@ func (a *app) vibrantQuickControls(c *ui.Context) {
 		}
 		if item.Session.Mode == study.Watch {
 			if verdict, ok := a.difficultyOf(item.Episode); ok {
-				a.difficultyMenuButton(c, item.Episode, verdict, groupedButton)
+				a.difficultyMenuButton(c, item.Episode, verdict, secondaryButton)
 			}
 		}
-		a.speedMenuButtonIn(c, groupedButton)
+		a.speedMenuButtonIn(c, secondaryButton)
 		if !a.concealsPracticeAnswer() && item.Session.Mode != study.Dictation {
-			a.subtitleDisplayMenuIn(c, groupedButton)
+			a.subtitleDisplayMenuIn(c, secondaryButton)
 		}
 	})
 }

@@ -101,10 +101,20 @@ func (a *app) retryDownload(show library.Show, item library.ShowItem) {
 // title and status stand in the practice lane, with the workbench skeleton
 // kept beside them, so the page becomes the episode without moving.
 func (a *app) openingPage(c *ui.Context) {
+	if vibrantOn && c.TitleBar().Right > 0 {
+		// The Windows band spans the window clear of the caption buttons and the
+		// workspace below ends on the band's trailing line.
+		bar := c.TitleBar()
+		ui.Column(c.Key("study-body")).Grow(1).FillWidth().MinHeight(0).Gap(space3).Children(func() {
+			a.openingTopBar(c)
+			workspace := ui.Column(c.Key("study-workspace")).Grow(1).FillWidth().MinHeight(0).Padding(0, bar.Right, 0, 0)
+			workspace.Children(func() { a.openingSplit(c, workspace) })
+		})
+		return
+	}
 	body := ui.Column(c.Key("study-body")).Grow(1).FillWidth()
 	if vibrantOn {
-		body.MaxWidth(studyWorkspaceMaxWidth).AlignSelf(ui.Center).MinHeight(0)
-		body.Padding(0, space5, 0, 0)
+		body.MinHeight(0).Padding(0, space5, 0, 0).MaxWidth(studyWorkspaceMaxWidth).AlignSelf(ui.Center)
 	}
 	body.Gap(space3)
 	body.Children(func() {
@@ -119,7 +129,11 @@ func (a *app) openingPage(c *ui.Context) {
 // on the same line as the window controls as the study page and the lobby.
 func (a *app) openingTopBar(c *ui.Context) {
 	o := a.opening
-	WindowChrome(c.Key("study-top-bar"), subpageChrome, func() {
+	gutter := space5
+	if c.TitleBar().Right > 0 {
+		gutter = 0
+	}
+	windowChrome(c.Key("study-top-bar"), subpageChrome, gutter, func() {
 		subpageHeaderRow(c, "opening-top-row", func() {
 			a.studyBackButton(c)
 			studyMediaTitle(c, o.item.Title, o.show.Title)

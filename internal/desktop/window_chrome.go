@@ -37,6 +37,14 @@ const (
 // WindowChrome owns the draggable frame. Page callbacks supply only content.
 // TitleBar.Left and Right are window-relative, not padding inside the row.
 func WindowChrome(c *ui.Context, kind chromeKind, content func()) {
+	windowChrome(c, kind, 0, content)
+}
+
+// windowChrome lays out the frame when its container already keeps gutter DIPs
+// from the window's trailing edge beside it (the study body's right padding).
+// The clearance for native controls on that corner is measured from the window,
+// so the gutter counts toward it instead of pushing the actions further in.
+func windowChrome(c *ui.Context, kind chromeKind, gutter float32, content func()) {
 	if kind == studyChrome {
 		ui.Column(c).FillWidth().Shrink(0).Padding(studyChromeTop(c.TitleBar()), 0, 0, 0).DragWindow().Children(func() {
 			ui.Row(c).FillWidth().Height(topBarHeight).Shrink(0).AlignItems(ui.Center).Gap(space3).DragWindow().Children(content)
@@ -81,7 +89,7 @@ func WindowChrome(c *ui.Context, kind chromeKind, content func()) {
 		edge = inset
 	}
 	left := max(pad, bar.Left-edge+controlGap)
-	right := max(pad, bar.Right-edge+controlGap)
+	right := max(pad, bar.Right+space4-edge-gutter)
 	ui.Column(c).FillWidth().Shrink(0).Padding(top, inset, bottom, inset).DragWindow().Children(func() {
 		row := ui.Row(c).FillWidth().Height(height).Shrink(0).Padding(0, right, 0, left).Gap(space3).AlignItems(ui.Center).DragWindow()
 		switch kind {

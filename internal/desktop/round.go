@@ -353,16 +353,25 @@ func (a *app) roundMenu(c *ui.Context) {
 		return
 	}
 	chip := a.roundChip()
-	b := ui.ButtonBase(c.Key("round-menu")).Label(chip).Height(28).Padding(0, space2+2).Gap(space1 + 2).Radius(radiusControl).Background(well).TextColor(ink).Shrink(0).Transition(practiceSwap)
-	if b.Hovered() {
-		b.Background(pressed)
-	}
-	if b.Pressed() {
-		b.Background(mix(pressed, ink, .08))
+	b := ui.ButtonBase(c.Key("round-menu")).Label(chip).Height(28).Padding(0, space2+2).Gap(space1 + 2).Radius(vibrantPillRadius()).TextColor(ink).Shrink(0).Transition(practiceSwap)
+	if vibrantOn {
+		applyVibrantSecondary(b, b.Hovered(), b.Pressed())
+		pressFeedback(b, b.Pressed())
+	} else {
+		b.Background(well)
+		if b.Hovered() {
+			b.Background(pressed)
+		}
+		if b.Pressed() {
+			b.Background(mix(pressed, ink, .08))
+		}
 	}
 	b.Children(func() {
 		ui.Text(c, chip).FontSize(fontSmall).SingleLine()
-		ui.Icon(c, icons["chevron-down"]).Size(13, 13).TextColor(muted)
+		chev := ui.Icon(c, icons["chevron-down"]).Size(13, 13)
+		if !vibrantOn {
+			chev.TextColor(muted)
+		}
 	})
 	a.attachRoundMenu(b, status)
 }
