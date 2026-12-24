@@ -301,6 +301,20 @@ func readerFakeNarration(dir, id string, d document.Document) study.Episode {
 	}
 }
 
+// readerFakeSpacedNarration gives each sentence a long enough run on the
+// player's clock that a loaded test machine cannot pass the sentence boundary
+// while a test is still checking where playback started.
+func readerFakeSpacedNarration(dir, id string, d document.Document) study.Episode {
+	ep := readerFakeNarration(dir, id, d)
+	const span = 30
+	for i := range ep.Segments {
+		ep.Segments[i].Start = float64(i * span)
+		ep.Segments[i].End = float64((i + 1) * span)
+	}
+	os.WriteFile(ep.MediaPath, readerLongWAV(len(ep.Segments)*span), 0o600)
+	return ep
+}
+
 func TestDocumentReaderSpeechConfirmRetryAndPlay(t *testing.T) {
 	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
 		t.Run(fmt.Sprintf("%dx%d", size[0], size[1]), func(t *testing.T) {
@@ -511,7 +525,7 @@ func TestDocumentReaderSpeechPlayLocatesSelectedSentenceFirst(t *testing.T) {
 	if err := a.store.SaveSession(other.ID, initialSession(other)); err != nil {
 		t.Fatal(err)
 	}
-	ep := readerFakeNarration(filepath.Join(a.dataDir, "media"), id, doc)
+	ep := readerFakeSpacedNarration(filepath.Join(a.dataDir, "media"), id, doc)
 	readerInstallNarration(t, a, ep, initialSession(ep))
 
 	tt := ui.NewTester(a.view, 1340, 900)
@@ -528,7 +542,8 @@ func TestDocumentReaderSpeechPlayLocatesSelectedSentenceFirst(t *testing.T) {
 	if a.page != pageStudy || a.item() == nil || a.item().Episode.ID != id {
 		t.Fatalf("play selected the wrong material: page=%d item=%+v", a.page, a.item())
 	}
-	if a.segment().ID != "s2" || a.item().Session.SegmentID != "s2" || a.item().Session.Position != 1 {
+	if a.segment().ID != "s2" || a.item().Session.SegmentID != "s2" ||
+		a.item().Session.Position < 30 || a.item().Session.Position >= 60 {
 		t.Fatalf("first play did not locate selected sentence: segment=%q session=%+v", a.segment().ID, a.item().Session)
 	}
 	if a.player == nil || !a.player.Playing() || a.playWhenReady {
@@ -542,9 +557,9 @@ func TestDocumentReaderSpeechPlayKeepsExistingSession(t *testing.T) {
 	a.prefs.AutoTranslate = false
 	a.openDocument(id)
 	doc := a.reader.doc
-	ep := readerFakeNarration(filepath.Join(a.dataDir, "media"), id, doc)
+	ep := readerFakeSpacedNarration(filepath.Join(a.dataDir, "media"), id, doc)
 	session := study.Session{
-		SegmentID: "s2", Position: 1.25, Mode: study.Watch, Rate: 1, Opened: true,
+		SegmentID: "s2", Position: 31.25, Mode: study.Watch, Rate: 1, Opened: true,
 		Drafts: map[string]string{"s2": "kept draft"},
 	}
 	readerInstallNarration(t, a, ep, session)
@@ -561,7 +576,9 @@ func TestDocumentReaderSpeechPlayKeepsExistingSession(t *testing.T) {
 	if a.page != pageStudy || item == nil || item.Episode.ID != id {
 		t.Fatalf("play did not open the narration: page=%d item=%+v", a.page, item)
 	}
-	if item.Session.SegmentID != "s2" || item.Session.Position != 1.25 ||
+	// Playback moves the saved position on, but it must start from the
+	// session's sentence instead of the document selection or the first one.
+	if item.Session.SegmentID != "s2" || item.Session.Position < 31.25 || item.Session.Position >= 60 ||
 		item.Session.Drafts["s2"] != "kept draft" || a.answer != "kept draft" || a.segment().ID != "s2" {
 		t.Fatalf("existing session or draft was changed: session=%+v answer=%q segment=%q", item.Session, a.answer, a.segment().ID)
 	}
