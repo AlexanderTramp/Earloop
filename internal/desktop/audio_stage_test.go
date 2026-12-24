@@ -100,9 +100,10 @@ func TestFoldedAudioWatchShowsCoverSentenceAndWaveform(t *testing.T) {
 			if math.Abs(float64(gotCentre-wantCentre)) > 1.5 {
 				t.Fatalf("lane centre %.1f, want %.1f (cover %.1f)", gotCentre, wantCentre, cover.Bounds.X)
 			}
-			// The folded tools sit in the top bar beside the mode switch.
+			// The folded tools sit in the media header under the native window controls.
 			fold, foldOK := tt.AccessByRole(ui.RoleButton, "展开句子列表")
-			if !foldOK || fold.Bounds.Y+fold.Bounds.H > 76 {
+			headerTop := studyChromeTop(macBar)
+			if !foldOK || fold.Bounds.Y < headerTop || fold.Bounds.Y+fold.Bounds.H > headerTop+topBarHeight {
 				t.Fatalf("missing or misplaced folded toggle: %v %v", foldOK, fold.Bounds)
 			}
 

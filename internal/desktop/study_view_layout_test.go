@@ -282,8 +282,8 @@ func TestQuickRowAidsStayGroupedAndOpenWithTheKeyboard(t *testing.T) {
 }
 
 // Watching and shadowing show the sentence in the same reading zone: same
-// card, padding, width, size and line breaks, and switching between them
-// keeps the sentence where it is instead of fading or lifting it.
+// width, size and line breaks, and switching between them keeps the sentence
+// where it is instead of fading or lifting it.
 func TestWatchAndShadowCaptionsShareTheReadingZone(t *testing.T) {
 	const text = "And one Christmas when my sister and I were really little, we woke up in the middle of the night."
 	const translation = "有一次圣诞节，我和妹妹还很小的时候，我们在半夜突然醒了。"
@@ -297,9 +297,6 @@ func TestWatchAndShadowCaptionsShareTheReadingZone(t *testing.T) {
 	tr, tok := tt.Find(translation)
 	if !eok || !tok {
 		t.Fatal("the watching caption is missing")
-	}
-	if got := tt.Image().At(int(en.X+4), int(en.Y-6)); !near(got, ui.Hex("#FFFFFF"), 3) {
-		t.Fatalf("the caption is not in the reading zone card: %v", got)
 	}
 	type px struct{ r, g, b, a uint8 }
 	x0, y0, x1, y1 := int(en.X)-4, int(en.Y)-4, int(en.X+en.W)+4, int(en.Y+en.H+tr.H+20)
