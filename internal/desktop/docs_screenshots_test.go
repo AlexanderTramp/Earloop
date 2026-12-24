@@ -43,7 +43,6 @@ func docsApp(t *testing.T) *app {
 	}
 	a := &app{store: s, current: 0, items: []library.Item{{Episode: ep, Session: study.Session{Mode: study.Watch, Rate: 1, SegmentID: "2"}}}, bookmarks: map[string]bool{"4": true}, prefs: defaultPreferences, dataDir: t.TempDir()}
 	a.prefs.WordAI = false
-	a.prefs.Workbench = workbenchOpen
 	a.speak = func(context.Context, string) error { return nil }
 	a.secrets = fakeSecrets{}
 	a.thumbs.fetch = func(url string) ([]byte, error) { return solidPNG(t, uint8(len(url)*9)), nil }
@@ -223,7 +222,7 @@ func TestReadmeScreenshots(t *testing.T) {
 		{"settings-learn", func(a *app, tt func() *ui.Tester) { a.openSettings(settingsLearn) }},
 		{"home", func(a *app, _ func() *ui.Tester) { docsHome(t, a) }},
 		{"study-workbench", func(a *app, _ func() *ui.Tester) { docsLesson(t, a, study.Dictation) }},
-		{"study-cinema", func(a *app, _ func() *ui.Tester) { docsLesson(t, a, study.Watch) }},
+		{"study-watch", func(a *app, _ func() *ui.Tester) { docsLesson(t, a, study.Watch) }},
 		{"douyin-import", func(a *app, _ func() *ui.Tester) {
 			a.page = pageImport
 			a.items = nil
@@ -271,13 +270,13 @@ func TestReadmeScreenshots(t *testing.T) {
 				tester.Frame()
 			}
 			switch scene.name {
-			case "study-workbench", "study-cinema", "home", "douyin-import", "douyin-profile":
+			case "study-workbench", "study-watch", "home", "douyin-import", "douyin-profile":
 				tester.Advance(time.Second)
 				tester.Frame()
 				switch scene.name {
 				case "study-workbench":
 					wantTexts(t, tester, "检查答案", "听写练习")
-				case "study-cinema":
+				case "study-watch":
 					wantTexts(t, tester, "Saturn is famous for its beautiful rings.", "土星以美丽的光环闻名。")
 				case "home":
 					wantTexts(t, tester, "最近学习", "今日复习", "Making plans with friends")
@@ -339,11 +338,6 @@ func docsLesson(t *testing.T, a *app, mode study.Mode) {
 	a.setMode(mode)
 	a.showStudy()
 	a.seek(1, false)
-	if mode == study.Watch {
-		a.prefs.Workbench = workbenchFolded
-	} else {
-		a.prefs.Workbench = workbenchOpen
-	}
 	if mode == study.Dictation {
 		a.sidebarTab = tabPractice
 		a.answer = "Saturn is famous for"

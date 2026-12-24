@@ -13,7 +13,6 @@ func TestSentenceListDividerIsDraggedLimitedAndRemembered(t *testing.T) {
 	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
 		a := docsApp(t)
 		a.media = mediaUsable
-		a.prefs.Workbench = workbenchOpen
 		a.showStudy()
 		tt := newTester(a, size[0], size[1])
 		tt.Frame()

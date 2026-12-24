@@ -31,8 +31,8 @@ func TestSubtitleHighlights(t *testing.T) {
 			t.Fatal(tt.Texts())
 		}
 		a.overview = overviewState{key: overviewKey(*ep), data: &assistant.Overview{
-			Words:       []assistant.OverviewItem{{Text: "vocabulary", Line: 2}, {Text: "can", Line: 1}},
-			Expressions: []assistant.OverviewItem{{Text: "on the go", Line: 2}},
+			KeyWords:     []assistant.OverviewItem{{Text: "vocabulary", Line: 2}, {Text: "can", Line: 1}},
+			Collocations: []assistant.OverviewItem{{Text: "on the go", Line: 2}},
 		}}
 		a.analysed = map[string]string{seg.ID: "saved"}
 		a.grammar.notes = map[string]*grammarNote{seg.Text: {state: noteReady, analysis: grammar.Analysis{Expressions: []grammar.Expression{{Text: "pick up"}}}}}
@@ -104,7 +104,7 @@ func TestExpressionLookupFromCaptionAndList(t *testing.T) {
 		ep.Segments[1].Text = "We can pick up new vocabulary."
 		ep.Segments[2].Text = "Listen on the go."
 		seg := a.segment()
-		a.overview = overviewState{key: overviewKey(*ep), data: &assistant.Overview{Expressions: []assistant.OverviewItem{
+		a.overview = overviewState{key: overviewKey(*ep), data: &assistant.Overview{Collocations: []assistant.OverviewItem{
 			{Text: "on the go", Note: "在路上，忙碌中", Line: 3},
 			{Text: "pick up", Note: "捡起", Line: 2},
 		}}}

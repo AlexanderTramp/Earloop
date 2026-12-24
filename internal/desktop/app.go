@@ -225,8 +225,6 @@ type app struct {
 	showFilter         showFilter
 	followed           string // segment the sentence list last scrolled to
 	forceFollow        bool   // the next frame scrolls to the current sentence
-	hideSidebar        bool
-	workbenchOpenSeq   uint64
 	// studySidebarOpen says that the learner unfolded the sidebar on the study
 	// page, which otherwise shows the rail; opening the study page resets it.
 	studySidebarOpen bool
@@ -243,7 +241,6 @@ type app struct {
 	vinyl                  vinylSpin
 	studyTask              ui.Handle // the scrolling area of the study page task
 	studyTaskUsed          float32   // its height the task was last centred in
-	watchReserve           float32   // the room the folded Watch page keeps for its caption
 	sidePanel              sidePanelState
 	wave                   appearanceWave
 	subscriptionsCollapsed bool
@@ -317,7 +314,6 @@ func Run(dataDir, media, subtitle string) (runErr error) {
 		a.configBase = base
 		a.reportError(TakeMoveFailure(base))
 	}
-	a.hideSidebar = true
 	a.loadPreferences()
 	a.loadReviews()
 	a.enableNowPlaying()
@@ -538,6 +534,10 @@ func (a *app) selectEpisode(i int) {
 	item := a.item()
 	if item == nil {
 		return
+	}
+	if item.Session.Mode == study.Dictation || item.Session.Mode == study.Shadow {
+		// A session saved in a practice mode opens on the tab that holds its task.
+		a.sidebarTab = tabPractice
 	}
 	a.loadDraft()
 	var err error

@@ -276,9 +276,9 @@ func TestCaptionFollowsTheControlsAtEverySize(t *testing.T) {
 	}
 }
 
-// The preparing page stands in the lane of the page it becomes: its title band
-// is at the same height and its cover, title and status share the band's left
-// and right edges, in one column from the top, inside the window.
+// The preparing page stands in the lane of the page it becomes: its window
+// band is at the same height as the playback page's, and its cover, status and
+// cancel button share the lane's two edges.
 func TestOpeningPageSharesTheLaneOfThePlaybackPage(t *testing.T) {
 	for _, size := range laneSizes {
 		for _, dark := range []bool{false, true} {
@@ -308,7 +308,7 @@ func TestOpeningPageSharesTheLaneOfThePlaybackPage(t *testing.T) {
 			if math.Abs(float64(back.Y-studyBack.Y)) > 0.5 || back.H != studyBack.H {
 				t.Fatalf("%v: the band is at %.0f, the playback page's at %.0f", size, back.Y, studyBack.Y)
 			}
-			assertNear(t, "opening header and cover left edges", back.X, cover.X)
+			assertNear(t, "opening and playback header left edge", back.X, studyBack.X)
 			// One column below the band, close to it, in the top part of the page.
 			if gap := cover.Y - (back.Y + back.H); gap < 0 || gap > 3*space4 {
 				t.Fatalf("%v: the cover is %.0f under the band", size, gap)
@@ -372,7 +372,7 @@ func TestNoticeClearsTheSentenceListAndTheToolbar(t *testing.T) {
 	}
 }
 
-// The study and opening headers share a baseline below the native controls.
+// The study and opening headers share the window controls' line.
 func TestStudyTitleBandHasRoomAboveIt(t *testing.T) {
 	for _, size := range laneSizes {
 		a := laneApp(t, study.Watch, audioLaneVariants["plain"])
@@ -380,16 +380,11 @@ func TestStudyTitleBandHasRoomAboveIt(t *testing.T) {
 		tt.SetTitleBar(macBar)
 		settle(tt)
 		back, ok := tt.Find("返回")
-		fold, foldOK := tt.Find("收起句子列表")
-		if a.hideSidebar {
-			fold, foldOK = tt.Find("展开句子列表")
-		}
-		if !ok || !foldOK {
+		if !ok {
 			t.Fatalf("%v: the band is incomplete: %v", size, tt.Texts())
 		}
 		centre := func(r ui.Rect) float32 { return r.Y + r.H/2 }
-		want := studyChromeTop(macBar) + topBarHeight/2
-		assertNear(t, "fold toggle", centre(fold), want)
+		want := (macBar.Height-topBarHeight)/2 + topBarHeight/2
 		if math.Abs(float64(centre(back)-want)) > 2 {
 			t.Fatalf("%v: the back button is centred at %.1f, want %.1f", size, centre(back), want)
 		}

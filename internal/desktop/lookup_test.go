@@ -38,7 +38,6 @@ func lookupApp(t *testing.T) *app {
 	a.items = items
 	a.prefs = defaultPreferences
 	a.prefs.WordAI = false
-	a.prefs.Workbench = workbenchOpen
 	a.selectEpisode(0)
 	a.page = pageStudy
 	return a

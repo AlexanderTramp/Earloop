@@ -61,31 +61,6 @@ func TestStudyTasksAreCentredInTheirArea(t *testing.T) {
 	}
 }
 
-// The sentence list's right edge is the right edge of the button above it that
-// folds it away, at the end of the bar.
-func TestStudySideListMatchesThePageBarWidth(t *testing.T) {
-	// The smallest window keeps the task's width instead.
-	for _, size := range [][2]int{{1340, 900}, {1280, 800}} {
-		t.Run(fmt.Sprintf("%dx%d", size[0], size[1]), func(t *testing.T) {
-			a := docsApp(t)
-			a.media = mediaUsable
-			a.showStudy()
-			tt := ui.NewTester(a.view, size[0], size[1])
-			tt.SetTitleBar(macBar)
-			tt.Frame()
-			fold, ok := tt.AccessByRole(ui.RoleButton, "收起句子列表")
-			if !ok {
-				t.Fatal("the workbench fold button is missing")
-			}
-			subMenu, menuOK := tt.AccessByRole(ui.RoleMenuButton, "更多字幕操作")
-			if !menuOK {
-				t.Fatal("the subtitle menu is missing")
-			}
-			assertNear(t, "right edges", right(subMenu.Bounds), right(fold.Bounds))
-		})
-	}
-}
-
 // The page bar carries no 普通 / 专注 switch: the study page is the only
 // practice page.
 func TestStudyBarHasNoFocusSwitch(t *testing.T) {
@@ -130,131 +105,97 @@ func TestStudyControlsStayOnOneLine(t *testing.T) {
 	}
 }
 
-// The study modes are three tabs in the study page's top band, always in view
-// whether the list is open or folded; the method menu stays in the control row
-// under the picture.
+// The study modes are three tabs in the study page's top band; the method
+// menu stays in the control row under the picture.
 func TestStudyModesAreTabsInTheTopBandAndTheMethodMenuStaysInTheControls(t *testing.T) {
-	for _, folded := range []bool{false, true} {
-		for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
-			a := docsApp(t)
-			a.media = mediaUsable
-			a.showStudy()
-			if folded {
-				a.prefs.Workbench = workbenchFolded
-			} else {
-				a.prefs.Workbench = workbenchOpen
-			}
-			a.hideSidebar = folded
-			tt := ui.NewTester(a.view, size[0], size[1])
-			tt.SetTitleBar(macBar)
-			tt.Frame()
-			tt.Advance(time.Second)
-			var last float32
-			for _, name := range []string{"观看聆听", "口语跟读", "听写练习"} {
-				tab, ok := tt.Find(name)
-				if !ok {
-					t.Fatalf("%v folded %v: the %s tab is missing", size, folded, name)
-				}
-				if tab.Y < macBar.Bottom || bottom(tab) > studyChromeTop(macBar)+topBarHeight || tab.X < last || right(tab) > float32(size[0]) {
-					t.Fatalf("%v folded %v: %s tab %+v is not in the top band, in order and in the window", size, folded, name, tab)
-				}
-				last = tab.X + tab.W
-			}
-			loop, loopOK := tt.Find("循环本句")
-			method, ok := tt.AccessByRole(ui.RoleMenuButton, "聆听方式：带字幕听")
-			if !ok || !loopOK || loop.Y < studyChromeTop(macBar)+topBarHeight || math.Abs(float64(centreY(method.Bounds)-centreY(loop))) > 2 {
-				t.Fatalf("%v folded %v: the method menu %+v must align with the loop button", size, folded, method.Bounds)
-			}
-			if _, ok := tt.AccessByRole(ui.RoleMenuButton, "学习方式"); ok {
-				t.Fatalf("%v folded %v: the study mode must not also be a menu", size, folded)
-			}
-			saveScreenshot(t, tt, fmt.Sprintf("study-mode-tabs-folded-%v", folded), size)
-		}
-	}
-}
-
-// While the list is folded the controls under the picture are no wider than
-// the picture, and stay on their lines.
-func TestStudyControlsFollowThePictureWidthWhileTheListIsFolded(t *testing.T) {
 	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
 		a := docsApp(t)
 		a.media = mediaUsable
-		ep := a.item().Episode
-		a.imported = map[string]library.RecentItem{ep.ID: {ShowID: nceShowID, Item: library.ShowItem{GUID: "nce:NCE1:001&002.Excuse Me"}}}
 		a.showStudy()
-		a.prefs.Workbench = workbenchFolded
-		a.hideSidebar = true
-		tt := newTester(a, size[0], size[1])
-		for range 200 {
-			tt.Frame()
-			if bmp, _ := a.illustrationOf(a.item().Episode); bmp != nil {
-				break
-			}
-			time.Sleep(10 * time.Millisecond)
-		}
-		tt.Advance(time.Second)
+		tt := ui.NewTester(a.view, size[0], size[1])
+		tt.SetTitleBar(macBar)
 		tt.Frame()
-		play, playOK := tt.AccessByRole(ui.RoleButton, "播放")
-		last, lastOK := tt.AccessByRole(ui.RoleMenuButton, "双语")
-		if !playOK || !lastOK {
-			t.Fatalf("%v: missing controls: %v %v", size, playOK, lastOK)
+		tt.Advance(time.Second)
+		bandTop := (macBar.Height - topBarHeight) / 2
+		bandBottom := bandTop + topBarHeight
+		var last float32
+		for _, name := range []string{"观看聆听", "口语跟读", "听写练习"} {
+			tab, ok := tt.Find(name)
+			if !ok {
+				t.Fatalf("%v: the %s tab is missing", size, name)
+			}
+			if tab.Y < bandTop || bottom(tab) > bandBottom || tab.X < macBar.Left || tab.X < last || right(tab) > float32(size[0]) {
+				t.Fatalf("%v: %s tab %+v is not in the top band, in order and in the window", size, name, tab)
+			}
+			last = tab.X + tab.W
 		}
-		limit := max(a.pictureHeightLimit(float32(size[1]))*sceneRatio, studyControlsMinWidth)
-		if width := last.Bounds.X + last.Bounds.W - play.Bounds.X; width > limit+2 {
-			t.Fatalf("%v: the controls are %.0f wide, the picture allows %.0f", size, width, limit)
+		loop, loopOK := tt.Find("循环本句")
+		method, ok := tt.AccessByRole(ui.RoleMenuButton, "聆听方式：带字幕听")
+		if !ok || !loopOK || loop.Y < bandBottom || math.Abs(float64(centreY(method.Bounds)-centreY(loop))) > 2 {
+			t.Fatalf("%v: the method menu %+v must align with the loop button", size, method.Bounds)
 		}
-		saveScreenshot(t, tt, "study-folded", size)
+		if _, ok := tt.AccessByRole(ui.RoleMenuButton, "学习方式"); ok {
+			t.Fatalf("%v: the study mode must not also be a menu", size)
+		}
+		saveScreenshot(t, tt, "study-mode-tabs", size)
 	}
 }
 
-func TestFoldedWatchPictureAndBilingualCaption(t *testing.T) {
-	for _, size := range laneSizes {
-		a := designApp(t, study.Watch)
-		a.prefs.Workbench = workbenchFolded
-		a.hideSidebar = true
-		s := &a.item().Episode.Segments[a.index()]
-		s.Text = "And I can remember doing things like looking out the window on Christmas Eve and trying to see Santa, Father Christmas, arriving."
-		s.Translation = "我记得在圣诞夜时常常透过窗户看着外面，试图看到圣诞老人的到来。"
-		tt := newTester(a, size[0], size[1])
-		tt.SetTitleBar(macBar)
-		settle(tt)
-		picture, ok := tt.Find("点击播放")
-		if !ok || picture.H < float32(size[1])-480 || math.Abs(float64(picture.W-picture.H*stageRatio)) > 1 || math.Abs(float64(2*picture.X+picture.W)-float64(size[0])) > 1 {
-			t.Fatalf("%v: expected a large centred 16:9 picture, got %v", size, picture)
-		}
-		rows := readLane(t, tt, size)
-		checkLane(t, "folded watch", size, rows)
-		tr, ok := tt.Find(s.Translation)
-		if !ok || tr.H == 0 || bottom(tr) > bottom(rows.task)+1 || tr.Y < rows.task.Y || bottom(picture) > rows.seek.Y {
-			t.Fatalf("%v: picture %v, controls %v, translation %v in %v", size, picture, rows.seek, tr, rows.task)
-		}
-		// The caption and the task's padding fit the task area whole: no scroll bar.
-		if bottom(tr)+space3 > bottom(rows.task)+0.5 {
-			t.Fatalf("%v: caption overflows its area: translation %v in %v", size, tr, rows.task)
-		}
-		s.Text = "I was really lucky because when I was a kid, I lived in Canada and there was always a white Christmas."
-		s.Translation = "我真是太幸运了，因为小时候我住在加拿大，那里总是有着白色的圣诞节。"
-		settle(tt)
-		rows = readLane(t, tt, size)
-		english, found := tt.Find(s.Text)
-		tr, ok = tt.Find(s.Translation)
-		if !found || !ok || english.W < rows.task.W-2*space2-2*space5-1 || tr.Y < bottom(english) || bottom(tr) > bottom(rows.task)+1 {
-			t.Fatalf("%v: caption %v and translation %v should fit %v", size, english, tr, rows.task)
-		}
-		if size[0] == 1340 && (english.H < 76 || english.H > 96 || tr.H < 22) {
-			t.Fatalf("wide captions should scale up and keep two English lines: %v %v", english, tr)
-		}
-		if bottom(tr)+space3 > bottom(rows.task)+0.5 {
-			t.Fatalf("%v: caption overflows its area: translation %v in %v", size, tr, rows.task)
-		}
-
+// The study header reads as the same three parts as the lobby navigation:
+// return and title at the start, the mode switch in the middle, and the
+// actions at the end.
+func TestStudyHeaderUsesTheThreeSectionRow(t *testing.T) {
+	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
+		t.Run(fmt.Sprintf("%dx%d", size[0], size[1]), func(t *testing.T) {
+			a := docsApp(t)
+			a.media = mediaUsable
+			ep := a.item().Episode
+			a.imported = map[string]library.RecentItem{ep.ID: {ShowID: nceShowID, Item: library.ShowItem{GUID: "nce:NCE1:001&002.Excuse Me"}}}
+			a.showStudy()
+			tt := newTester(a, size[0], size[1])
+			tt.SetTitleBar(macBar)
+			for range 200 {
+				tt.Frame()
+				if bmp, _ := a.illustrationOf(a.item().Episode); bmp != nil {
+					break
+				}
+				time.Sleep(10 * time.Millisecond)
+			}
+			tt.Advance(time.Second)
+			tt.Frame()
+			if _, ok := tt.Find("点击播放"); !ok {
+				t.Fatalf("the picture is missing: %v", tt.Texts())
+			}
+			title, ok := tt.Find(a.item().Episode.Title)
+			if !ok {
+				t.Fatal("the episode title is missing")
+			}
+			mode, ok := tt.Access("学习方式")
+			if !ok {
+				t.Fatal("the mode switch is missing")
+			}
+			if right(title) > mode.Bounds.X {
+				t.Fatalf("the title runs into the middle switch: title %+v, switch %+v", title, mode.Bounds)
+			}
+			assertNear(t, "mode switch and window controls", centreY(mode.Bounds), macBar.Height/2)
+			if gap := mode.Bounds.X + mode.Bounds.W/2 - float32(size[0])/2; math.Abs(float64(gap)) > float64(space5+space3) {
+				t.Fatalf("the mode switch is not in the middle of the header: switch %+v", mode.Bounds)
+			}
+			back, ok := tt.Find("返回")
+			if !ok || back.X < macBar.Left {
+				t.Fatalf("the header does not clear the window controls: back %+v, controls %+v", back, macBar)
+			}
+			more, ok := tt.AccessByRole(ui.RoleMenuButton, "更多")
+			if !ok || more.Bounds.X < right(mode.Bounds) {
+				t.Fatalf("the actions must sit after the mode switch: more %+v, mode %+v", more.Bounds, mode.Bounds)
+			}
+		})
 	}
 }
 
 // The slim bar keeps its methods and aids in the same row as the loop.
 func TestQuickRowAidsStayGroupedAndOpenWithTheKeyboard(t *testing.T) {
 	a := designApp(t, study.Watch)
-	a.prefs.Workbench = workbenchFolded
 	tt := newTester(a, 1340, 900)
 	tt.SetTitleBar(macBar)
 	settle(tt)
@@ -399,8 +340,7 @@ func TestTopNavReviewCount(t *testing.T) {
 }
 
 // The caption stage keeps one height from sentence to sentence: the two-line
-// English slot and the two-line Chinese slot never move, and in folded Watch
-// the picture keeps its size too, including across blind listening states.
+// English slot and the two-line Chinese slot never move.
 func TestCaptionStageKeepsItsHeightAcrossSentences(t *testing.T) {
 	cases := []struct{ name, text, translation string }{
 		{"short", "We can practise one short passage.", "我们可以练习一段简短的段落。"},
@@ -408,80 +348,39 @@ func TestCaptionStageKeepsItsHeightAcrossSentences(t *testing.T) {
 		{"long", "How can you learn English in 2027 without wasting a single hour on lessons that were never meant for you?", "在 2027 年，你如何才能学好英语，而不把任何一小时浪费在根本不是为你准备的课程上？"},
 	}
 	for _, size := range [][2]int{{1120, 760}, {1340, 900}} {
-		for _, folded := range []bool{true, false} {
-			name := fmt.Sprintf("%dx%d/folded=%t", size[0], size[1], folded)
-			t.Run(name, func(t *testing.T) {
-				a := designApp(t, study.Watch)
-				if folded {
-					a.prefs.Workbench = workbenchFolded
-				} else {
-					a.prefs.Workbench = workbenchOpen
-				}
-				a.hideSidebar = folded
-				tt := newTester(a, size[0], size[1])
-				tt.SetTitleBar(macBar)
-				settle(tt)
-				seg := &a.item().Episode.Segments[a.index()]
-				var picture, card ui.Rect
-				for i, tc := range cases {
-					seg.Text, seg.Translation = tc.text, tc.translation
-					a.invalidatePracticeUnits()
-					settle(tt)
-					en, enOK := tt.Find(tc.text)
-					tr, trOK := tt.Find(tc.translation)
-					if !enOK || !trOK {
-						t.Fatalf("%s: caption is missing: en=%v tr=%v", tc.name, enOK, trOK)
-					}
-					if gap := tr.Y - bottom(en); gap < space2-1 || gap > space2+1 {
-						t.Fatalf("%s: the English and Chinese drifted apart: gap %.1f", tc.name, gap)
-					}
-					got := captionCardBounds(tt, en)
-					if i == 0 {
-						card = got
-						if folded {
-							var ok bool
-							if picture, ok = tt.Find("点击播放"); !ok {
-								t.Fatal("the folded picture is missing")
-							}
-						}
-						continue
-					}
-					if d := got.Y - card.Y; d < -1 || d > 1 {
-						t.Fatalf("%s: the caption card moved: %v -> %v", tc.name, card, got)
-					}
-					if d := got.H - card.H; d < -1 || d > 1 {
-						t.Fatalf("%s: the caption card changed height: %.1f -> %.1f", tc.name, card.H, got.H)
-					}
-					if folded {
-						if got, _ := tt.Find("点击播放"); got != picture {
-							t.Fatalf("%s: the picture changed size or place: %v -> %v", tc.name, picture, got)
-						}
-					}
-					saveScreenshot(t, tt, fmt.Sprintf("caption-stable-%s-folded-%v", tc.name, folded), size)
-				}
-				if !folded {
-					return
-				}
-				seg.Text, seg.Translation = cases[1].text, cases[1].translation
+		t.Run(fmt.Sprintf("%dx%d", size[0], size[1]), func(t *testing.T) {
+			a := designApp(t, study.Watch)
+			tt := newTester(a, size[0], size[1])
+			tt.SetTitleBar(macBar)
+			settle(tt)
+			seg := &a.item().Episode.Segments[a.index()]
+			var card ui.Rect
+			for i, tc := range cases {
+				seg.Text, seg.Translation = tc.text, tc.translation
 				a.invalidatePracticeUnits()
-				for _, blind := range []struct {
-					name   string
-					blind  int
-					reveal bool
-				}{
-					{"hidden", blindHidden, false},
-					{"hints", blindHints, false},
-					{"revealed", blindHidden, true},
-				} {
-					a.listening.Blind, a.listening.BlindReveal = blind.blind, blind.reveal
-					settle(tt)
-					if got, _ := tt.Find("点击播放"); got != picture {
-						t.Fatalf("blind %s changed the picture: %v -> %v", blind.name, picture, got)
-					}
+				settle(tt)
+				en, enOK := tt.Find(tc.text)
+				tr, trOK := tt.Find(tc.translation)
+				if !enOK || !trOK {
+					t.Fatalf("%s: caption is missing: en=%v tr=%v", tc.name, enOK, trOK)
 				}
-				a.listening.Blind, a.listening.BlindReveal = blindOff, false
-			})
-		}
+				if gap := tr.Y - bottom(en); gap < space2-1 || gap > space2+1 {
+					t.Fatalf("%s: the English and Chinese drifted apart: gap %.1f", tc.name, gap)
+				}
+				got := captionCardBounds(tt, en)
+				if i == 0 {
+					card = got
+					continue
+				}
+				if d := got.Y - card.Y; d < -1 || d > 1 {
+					t.Fatalf("%s: the caption card moved: %v -> %v", tc.name, card, got)
+				}
+				if d := got.H - card.H; d < -1 || d > 1 {
+					t.Fatalf("%s: the caption card changed height: %.1f -> %.1f", tc.name, card.H, got.H)
+				}
+				saveScreenshot(t, tt, fmt.Sprintf("caption-stable-%s", tc.name), size)
+			}
+		})
 	}
 }
 

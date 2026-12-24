@@ -24,7 +24,18 @@ const (
 // collectionNames are the categories' names on the page's switch.
 var collectionNames = [collectCount]string{"生词", "语法", "表达", "难点"}
 
-var collectionPickKinds = [collectCount]string{"words", "grammar", "expressions", "difficulties"}
+// collectionPickKinds are the 精听 sections whose entries each broad category
+// of 收藏 keeps. A pick keeps the section it came from as its Kind, so the
+// card can still say which kind it is.
+var collectionPickKinds = [collectCount][]string{
+	{"words", "key_words", "hard_words", "technical_words"},
+	{"grammar"},
+	{"expressions", "collocations", "informal"},
+	{"difficulties", "long_sentences", "listening"},
+}
+
+// collectionListKeys give each category one stable list identity.
+var collectionListKeys = [collectCount]string{"words", "grammar", "expressions", "difficulties"}
 
 // collectionState is what the 收藏 page keeps, touched on the UI thread only.
 type collectionState struct {
@@ -54,8 +65,8 @@ func (a *app) loadCollection() {
 		return
 	}
 	a.collection.loaded = true
-	for tab, kind := range collectionPickKinds {
-		picks, err := a.store.AllPicks(kind)
+	for tab, kinds := range collectionPickKinds {
+		picks, err := a.store.AllPicks(kinds...)
 		if err != nil {
 			a.reportError("收藏无法读取：" + err.Error())
 		}
@@ -179,7 +190,7 @@ func (a *app) vibrantCollectionLayout(c *ui.Context) {
 			}
 			rows := cardRows(counts[tab], cols)
 			list.Key = func(r int) any { return key(rows[r][0]) }
-			staggeredList(c, "collection-list-"+collectionPickKinds[tab], list, len(rows), 0, func(r int, entry listEntry) {
+			staggeredList(c, "collection-list-"+collectionListKeys[tab], list, len(rows), 0, func(r int, entry listEntry) {
 				span := rows[r]
 				cardGrid(c, "collection-grid-"+key(span[0]), cols).Children(func() {
 					for col, idx := 0, span[0]; idx < span[1]; col, idx = col+1, idx+1 {
@@ -247,7 +258,7 @@ func (a *app) collectionList(c *ui.Context) {
 		cols := a.cardColumns(c, 420, 2)
 		rows := cardRows(counts[tab], cols)
 		list.Key = func(r int) any { return key(rows[r][0]) }
-		staggeredList(c, "collection-list-"+collectionPickKinds[tab], list, len(rows), 0, func(r int, entry listEntry) {
+		staggeredList(c, "collection-list-"+collectionListKeys[tab], list, len(rows), 0, func(r int, entry listEntry) {
 			span := rows[r]
 			cardGrid(c, "collection-grid-"+key(span[0]), cols).Children(func() {
 				for col, idx := 0, span[0]; idx < span[1]; col, idx = col+1, idx+1 {
@@ -266,7 +277,7 @@ func (a *app) collectionList(c *ui.Context) {
 		return
 	}
 	list.Key = func(i int) any { return key(i) }
-	staggeredList(c, "collection-list-"+collectionPickKinds[tab], list, counts[tab], 0, func(i int, entry listEntry) {
+	staggeredList(c, "collection-list-"+collectionListKeys[tab], list, counts[tab], 0, func(i int, entry listEntry) {
 		entry.apply(ui.Column(c.Key(key(i))).FillWidth(), i, 0, 1).Children(func() {
 			el := ui.Column(c).FillWidth().Padding(space3, 0)
 			switch {
@@ -287,15 +298,30 @@ func (a *app) collectionList(c *ui.Context) {
 // pickID identifies a collected entry.
 func pickID(p library.Pick) string { return p.Kind + ":" + p.EpisodeID + ":" + p.Text }
 
+// pickTypeLabel is the short detail a collected entry shows under its note:
+// the part of speech of a word, the kind of a sound difficulty, or the name
+// saved by an older version for what made the line hard.
+func pickTypeLabel(kind, typ string) string {
+	switch {
+	case typ == "":
+		return ""
+	case isWordKind(kind) || kind == "listening":
+		return typ
+	case kind == "difficulties":
+		return difficultyLabels[typ]
+	}
+	return ""
+}
+
 // pickRow is one collected entry: the card of the study page's overview, the
 // button that takes it back in its corner, and the sentence it came from with
 // the means to hear it.
 func (a *app) pickRow(c *ui.Context, el ui.Element, tab int, p library.Pick) {
 	kind := overviewKinds[0]
-	for _, k := range overviewKinds {
-		if k.key == p.Kind {
-			kind = k
-		}
+	if k, ok := overviewKindFor(p.Kind); ok {
+		kind = k
+	} else {
+		kind.name = collectionNames[tab]
 	}
 	var episode study.Episode
 	var seg study.Segment
@@ -318,16 +344,16 @@ func (a *app) pickRow(c *ui.Context, el ui.Element, tab int, p library.Pick) {
 	}
 	el.Gap(space2).Children(func() {
 		if vibrantOn {
-			pillBg, pillFg, pillLabel := vibrantLavender, vibrantViolet, collectionNames[tab]
+			pillBg, pillFg, pillLabel := vibrantLavender, vibrantViolet, kind.name
 			switch tab {
 			case collectWords:
-				pillBg, pillFg, pillLabel = ui.Hex("#FFF1F2"), ui.Hex("#E11D48"), "重点生词"
+				pillBg, pillFg = ui.Hex("#FFF1F2"), ui.Hex("#E11D48")
 			case collectExpressions:
-				pillBg, pillFg, pillLabel = ui.Hex("#ECFDF5"), ui.Hex("#047857"), "地道表达"
+				pillBg, pillFg = ui.Hex("#ECFDF5"), ui.Hex("#047857")
 			case collectGrammar:
-				pillBg, pillFg, pillLabel = ui.Hex("#EFF6FF"), ui.Hex("#0284C7"), "语法要点"
+				pillBg, pillFg = ui.Hex("#EFF6FF"), ui.Hex("#0284C7")
 			case collectDifficulties:
-				pillBg, pillFg, pillLabel = ui.Hex("#FFF7ED"), ui.Hex("#EA580C"), "听力难点"
+				pillBg, pillFg = ui.Hex("#FFF7ED"), ui.Hex("#EA580C")
 			}
 			if appDark {
 				pillBg = withAlpha(pillFg, .18)
@@ -348,6 +374,12 @@ func (a *app) pickRow(c *ui.Context, el ui.Element, tab int, p library.Pick) {
 					noteCol = ui.Hex("#D6D1F0")
 				}
 				ui.Text(c, p.Note).FillWidth().FontSize(13).LineHeight(1.45).TextColor(noteCol)
+			}
+			if label := pickTypeLabel(kind.key, p.Type); label != "" {
+				caption(c, label)
+			}
+			if p.Pattern != "" {
+				caption(c, p.Pattern)
 			}
 			if known {
 				qBg := ui.Hex("#F8F6FF")
@@ -371,7 +403,7 @@ func (a *app) pickRow(c *ui.Context, el ui.Element, tab int, p library.Pick) {
 			}
 			return
 		}
-		cardBody(c, kind, overviewCard{text: p.Text, note: p.Note, typ: p.Type, index: -1}, at, pickButtonSize)
+		cardBody(c, kind, overviewCard{text: p.Text, note: p.Note, typ: p.Type, pattern: p.Pattern, label: kind.name, index: -1}, at, pickButtonSize, false)
 		if known {
 			a.pickSource(c, p, episode, seg)
 		}

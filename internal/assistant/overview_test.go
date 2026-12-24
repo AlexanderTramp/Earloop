@@ -7,48 +7,43 @@ import (
 )
 
 func TestParseOverviewKeepsOnlyUsableEntries(t *testing.T) {
-	reply := "Here you go:\n```json\n" + `{"summary":" 讲了天气。 ",
-"points":[{"text":"天气很热","line":2},{"text":"  ","line":1}],
-"difficulties":[{"text":"hard to follow","type":"speech","note":"语速快","line":9},{"text":"odd","type":"nonsense","line":1}],
-"words":[{"text":"scorching","note":"酷热的","line":3}],
-"grammar":[],
-"expressions":[{"text":"call it a day","note":"收工","line":0}]}` + "\n```"
+	reply := "Here you go:\n```json\n" + `{
+		"key_words":[{"text":"scorching","type":"adjective","note":"酷热的","line":3},{"text":"  ","line":1}],
+		"hard_words":[{"text":"gonna","type":"verb","note":"连读后会听漏","line":9}],
+		"technical_words":[{"text":"rollout","note":"产品发布","line":2}],
+		"long_sentences":[{"text":"What I want to know is why it happened.","pattern":"What ... is why ...","note":"主语从句","line":1}],
+		"collocations":[{"text":"call it a day","note":"收工","line":0}],
+		"informal":[{"text":"kind of","note":"有点","line":2}],
+		"listening":[{"text":"want to","type":"同化","note":"t 与 t 连在一起","line":1},{"text":"sort of","type":"speech","note":"旧分类不再有效","line":1}]
+	}` + "\n```"
 	o, err := ParseOverview(reply, 1, 4)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if o.Summary != "讲了天气。" {
-		t.Fatalf("summary = %q", o.Summary)
+	if len(o.KeyWords) != 1 || o.KeyWords[0].Text != "scorching" || o.KeyWords[0].Type != "adjective" {
+		t.Fatalf("key words: %+v", o.KeyWords)
 	}
-	if want := []OverviewItem{{Text: "天气很热", Line: 2}}; !reflect.DeepEqual(o.Points, want) {
-		t.Fatalf("an entry without text must go: %+v", o.Points)
+	if o.HardWords[0].Line != 0 {
+		t.Fatalf("a line outside the part must not lead anywhere: %+v", o.HardWords)
 	}
-	if o.Difficulties[0].Line != 0 {
-		t.Fatalf("a line outside the part must not lead anywhere: %+v", o.Difficulties)
-	}
-	if o.Difficulties[0].Type != "speech" || o.Difficulties[1].Type != "" {
-		t.Fatalf("only a known type is kept: %+v", o.Difficulties)
-	}
-	if o.Words[0].Line != 3 || o.Grammar != nil || len(o.Expressions) != 1 {
+	if len(o.TechnicalWords) != 1 || len(o.LongSentences) != 1 || len(o.Collocations) != 1 || len(o.Informal) != 1 {
 		t.Fatalf("unexpected sections: %+v", o)
 	}
-}
-
-func TestParseOverviewKeepsCardDetails(t *testing.T) {
-	reply := `{"summary":"讲了天气。",
-"words":[{"text":"scorching","type":"adjective","note":"酷热的","line":1}],
-"grammar":[{"text":"need to go","pattern":"need to + verb","note":"表示有必要去","line":1}]}`
-	o, err := ParseOverview(reply, 1, 4)
-	if err != nil {
-		t.Fatal(err)
+	if o.LongSentences[0].Pattern != "What ... is why ..." {
+		t.Fatalf("long sentence pattern lost: %+v", o.LongSentences)
 	}
-	if o.Words[0].Type != "adjective" || o.Grammar[0].Pattern != "need to + verb" {
-		t.Fatalf("card details lost: %+v", o)
+	if o.Listening[0].Type != "同化" || o.Listening[1].Type != "" {
+		t.Fatalf("only a known sound type is kept: %+v", o.Listening)
 	}
 }
 
 func TestParseOverviewRefusesWhatIsNotAnOverview(t *testing.T) {
-	for _, reply := range []string{"no json here", `{"summary":"","points":[{"text":""}]}`, `{"summary": 3}`} {
+	for _, reply := range []string{
+		"no json here",
+		`{"summary":"","points":[{"text":"old"}]}`,
+		`{"key_words":[{"text":""}]}`,
+		`{"key_words":3}`,
+	} {
 		if _, err := ParseOverview(reply, 1, 10); err == nil {
 			t.Errorf("%q was accepted", reply)
 		}
@@ -60,14 +55,25 @@ func TestParseOverviewHoldsSectionsToTheirLimit(t *testing.T) {
 	for i := 0; i < 30; i++ {
 		words = append(words, `{"text":"w`+string(rune('a'+i%26))+string(rune('a'+i/26))+`"}`)
 	}
-	o, err := ParseOverview(`{"words":[`+strings.Join(words, ",")+`]}`, 1, 1)
-	if err != nil || len(o.Words) != maxOverviewWords {
-		t.Fatalf("%d words, %v", len(o.Words), err)
+	o, err := ParseOverview(`{"key_words":[`+strings.Join(words, ",")+`]}`, 1, 1)
+	if err != nil || len(o.KeyWords) != maxOverviewKeyWords {
+		t.Fatalf("%d key words, %v", len(o.KeyWords), err)
+	}
+	var listening []string
+	for i := range 30 {
+		listening = append(listening, `{"text":"l`+string(rune('a'+i%26))+string(rune('a'+i/26))+`","type":"连读"}`)
+	}
+	o, err = ParseOverview(`{"listening":[`+strings.Join(listening, ",")+`]}`, 1, 1)
+	if err != nil || len(o.Listening) != maxOverviewListening {
+		t.Fatalf("%d listening entries, %v", len(o.Listening), err)
 	}
 }
 
 func TestOverviewDocumentRoundTrips(t *testing.T) {
-	o := Overview{Summary: "概要", Words: []OverviewItem{{Text: "scorching", Note: "酷热的", Line: 2}}}
+	o := Overview{
+		KeyWords:  []OverviewItem{{Text: "scorching", Note: "酷热的", Line: 2}},
+		Listening: []OverviewItem{{Text: "want to", Type: "同化", Note: "t 与 t 连在一起", Line: 1}},
+	}
 	back, err := ParseOverview(o.Document(), 1, 3)
 	if err != nil || !reflect.DeepEqual(back, o) {
 		t.Fatalf("%+v, %v", back, err)
@@ -83,6 +89,9 @@ func TestOverviewRequestsSplitLongTranscriptsKeepingNumbers(t *testing.T) {
 	if requests[0].Offset != 0 || len(requests[0].Lines) != 2 || requests[1].Offset != 2 || len(requests[1].Lines) != 2 {
 		t.Fatalf("unexpected split: %+v", requests)
 	}
+	if requests[0].Kind != "listening_notes" {
+		t.Fatalf("kind = %q", requests[0].Kind)
+	}
 	_, input, err := prompt(requests[1])
 	if err != nil || !strings.Contains(input, "3. "+line) || !strings.Contains(input, "4. tail") {
 		t.Fatalf("the second part must continue the numbering: %v", err)
@@ -96,27 +105,54 @@ func TestOverviewRequestsSplitLongTranscriptsKeepingNumbers(t *testing.T) {
 }
 
 func TestMergeOverviewsJoinsPartsWithoutRepeats(t *testing.T) {
-	a := Overview{Summary: "上半", Words: []OverviewItem{{Text: "Scorching", Line: 1}}}
-	b := Overview{Summary: "下半", Words: []OverviewItem{{Text: "scorching", Line: 9}, {Text: "gloomy", Line: 10}}}
+	a := Overview{KeyWords: []OverviewItem{{Text: "Scorching", Line: 1}}, Listening: []OverviewItem{{Text: "want to", Type: "同化", Line: 1}}}
+	b := Overview{
+		KeyWords:  []OverviewItem{{Text: "scorching", Line: 9}, {Text: "gloomy", Line: 10}},
+		Informal:  []OverviewItem{{Text: "kind of", Line: 9}},
+		Listening: []OverviewItem{{Text: "want to", Type: "连读", Line: 9}},
+	}
 	m := MergeOverviews([]Overview{a, b})
-	if m.Summary != "上半\n下半" || len(m.Words) != 2 || m.Words[0].Line != 1 {
-		t.Fatalf("unexpected merge: %+v", m)
+	if len(m.KeyWords) != 2 || m.KeyWords[0].Line != 1 {
+		t.Fatalf("unexpected word merge: %+v", m)
+	}
+	if len(m.Listening) != 1 || m.Listening[0].Type != "同化" {
+		t.Fatalf("unexpected listening merge: %+v", m)
+	}
+	if len(m.Informal) != 1 {
+		t.Fatalf("unexpected informal merge: %+v", m)
 	}
 	if got := MergeOverviews([]Overview{a}); !reflect.DeepEqual(got, a) {
 		t.Fatalf("a single part is unchanged: %+v", got)
 	}
-	a.Words = append(a.Words, b.Words[0])
-	if got := MergeOverviews([]Overview{a}); len(got.Words) != 1 || got.Words[0].Line != 1 {
+	a.KeyWords = append(a.KeyWords, b.KeyWords[0])
+	if got := MergeOverviews([]Overview{a}); len(got.KeyWords) != 1 || got.KeyWords[0].Line != 1 {
 		t.Fatalf("duplicate in a single reply: %+v", got)
 	}
 }
 
 func TestOverviewRequestKeysDifferByPart(t *testing.T) {
 	c := Config{"https://x/v1", "m"}
-	one := Request{Kind: "episode_overview", Lines: []string{"a"}}
+	one := Request{Kind: "listening_notes", Lines: []string{"a"}}
 	two := one
 	two.Offset = 5
 	if CacheKey(c, one) == CacheKey(c, two) {
 		t.Fatal("parts at different offsets must be cached apart")
+	}
+}
+
+func TestOverviewPromptAsksForTheSevenSections(t *testing.T) {
+	system, _, err := prompt(Request{Kind: "listening_notes", Lines: []string{"a"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"key_words", "hard_words", "technical_words", "long_sentences", "collocations", "informal", "listening"} {
+		if !strings.Contains(system, `"`+key+`"`) {
+			t.Fatalf("the prompt does not ask for %q", key)
+		}
+	}
+	for _, gone := range []string{`"summary"`, `"points"`, `"grammar"`, `"difficulties"`} {
+		if strings.Contains(system, gone) {
+			t.Fatalf("the prompt still asks for the old section %q", gone)
+		}
 	}
 }

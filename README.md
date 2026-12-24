@@ -61,19 +61,10 @@
 | **听写练习** | 听音选词 → 听音填空 → 整句听写（自动标出漏词与错词） |
 | **定期复习** | 听写错句与收藏生词按计划到期复习（每轮 5 句 / 10 词） |
 
-<table>
-  <tr>
-    <th width="50%">左右工作台 · 听写与字幕分区</th>
-    <th width="50%">沉浸模式 · 收起右栏专注听读</th>
-  </tr>
-  <tr>
-    <td><a href="docs/screenshots/study-workbench.png"><img src="docs/screenshots/study-workbench.png" width="100%" alt="左右双栏学习工作台，右侧展示逐词听写输入框"></a></td>
-    <td><a href="docs/screenshots/study-cinema.png"><img src="docs/screenshots/study-cinema.png" width="100%" alt="收起右栏后的沉浸模式，画面下方显示播放控制和双语字幕"></a></td>
-  </tr>
-</table>
+![左右双栏学习工作台，右侧展示逐词听写输入框](docs/screenshots/study-workbench.png)
 
 - **点词即查**：内置离线词典，点击字幕中的单词或高亮表达直接看释义并收藏。可在「设置 → 学习与生词 → 查词」按需下载约 6.9 MB 的 ECDICT 扩展词库包，补充人名、专名和生词；查不到的词会给出下载入口。
-- **AI 能力可选**：未配置 AI 时，离线转写、离线翻译、离线朗读与查词均可正常使用；配置 AI 后可使用句子语法分析与整集总结。
+- **AI 能力可选**：未配置 AI 时，离线转写、离线翻译、离线朗读与查词均可正常使用；配置 AI 后可使用句子语法分析与整集精听。
 - **本地优先**：所有素材、字幕、录音与学习记录均保存在本机。
 
 ## 安装与开发

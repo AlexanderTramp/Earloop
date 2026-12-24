@@ -370,6 +370,7 @@ func TestPassedDictationOffersTheNextSentence(t *testing.T) {
 	}
 	a := &app{store: s, current: 0, items: []library.Item{{Episode: ep, Session: study.Session{Mode: study.Dictation, SegmentID: "a", Rate: 1}}}, bookmarks: map[string]bool{}}
 	unlockAll(t, a)
+	a.sidebarTab = tabPractice
 	tt := ui.NewTester(a.view, 1340, 900)
 	check := func(answer string) {
 		t.Helper()

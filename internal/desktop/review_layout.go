@@ -100,58 +100,63 @@ func (a *app) reviewHeader(c *ui.Context, spec reviewHeaderSpec) {
 		progress = math.Min(math.Max(float64(spec.done)/float64(spec.total), 0), 1)
 	}
 	WindowChrome(c.Key("review-header"), reviewChrome, func() {
-		backKey := "review-leave"
-		if spec.autoFocusBack {
-			// A new identity on the result screen, so the back action gets
-			// the focus when it appears.
-			backKey = "review-leave-done"
-		}
-		back := reviewBackButton(c, backKey, spec.backLabel)
-		if spec.autoFocusBack {
-			back = back.AutoFocus()
-		}
-		if spec.onBack != nil {
-			back.OnClick(spec.onBack)
-		}
-		ui.Text(c, spec.heading).FontSize(fontHeading).Bold().SingleLine()
-		ui.Box(c).Grow(1)
-		ui.Row(c.Key("review-progress")).AlignItems(ui.Center).Gap(space3).Children(func() {
-			// The visual segments carry the progress; this element keeps its
-			// exact fraction for assistive technology and the keyboard.
-			ui.Progress(c, progress).Label("本轮进度").Width(1).Height(1).Opacity(0)
-			ui.Row(c.Key("review-progress-segments")).AlignItems(ui.Center).Gap(6).Children(func() {
-				states := reviewSegments(spec.done, spec.total)
-				segW := reviewSegmentWidth(spec.total)
-				segH := float32(6)
-				segR := float32(3)
-				if vibrantOn {
-					segH = 12
-					segR = 999
-				}
-				for i, state := range states {
-					seg := ui.Box(c.Key(fmt.Sprintf("segment-%d", i))).Width(segW).Height(segH).Radius(segR)
-					switch state {
-					case reviewSegmentDone:
-						if vibrantOn {
-							seg.LinearGradient(vibrantPrimaryGrad(90))
-						} else {
-							seg.Background(accent)
-						}
-					case reviewSegmentCurrent:
-						if vibrantOn {
-							seg.Background(accentSoft).Border(2, accent)
-						} else {
-							seg.Background(canvas).Border(1.5, accent)
-						}
-					default:
-						seg.Background(pressed)
-					}
-				}
-			})
-			if spec.position != "" {
+		var right func()
+		if spec.position != "" {
+			right = func() {
 				ui.Text(c, spec.position).FontSize(sizes.count).Bold().TextColor(ink).SingleLine()
 			}
-		})
+		}
+		subpageHeaderRow(c, "review-header-row", func() {
+			backKey := "review-leave"
+			if spec.autoFocusBack {
+				// A new identity on the result screen, so the back action gets
+				// the focus when it appears.
+				backKey = "review-leave-done"
+			}
+			back := reviewBackButton(c, backKey, spec.backLabel)
+			if spec.autoFocusBack {
+				back = back.AutoFocus()
+			}
+			if spec.onBack != nil {
+				back.OnClick(spec.onBack)
+			}
+			ui.Text(c, spec.heading).FontSize(fontHeading).Bold().SingleLine()
+		}, func() {
+			ui.Row(c.Key("review-progress")).AlignItems(ui.Center).Gap(space3).Children(func() {
+				// The visual segments carry the progress; this element keeps its
+				// exact fraction for assistive technology and the keyboard.
+				ui.Progress(c, progress).Label("本轮进度").Width(1).Height(1).Opacity(0)
+				ui.Row(c.Key("review-progress-segments")).AlignItems(ui.Center).Gap(6).Children(func() {
+					states := reviewSegments(spec.done, spec.total)
+					segW := reviewSegmentWidth(spec.total)
+					segH := float32(6)
+					segR := float32(3)
+					if vibrantOn {
+						segH = 12
+						segR = 999
+					}
+					for i, state := range states {
+						seg := ui.Box(c.Key(fmt.Sprintf("segment-%d", i))).Width(segW).Height(segH).Radius(segR)
+						switch state {
+						case reviewSegmentDone:
+							if vibrantOn {
+								seg.LinearGradient(vibrantPrimaryGrad(90))
+							} else {
+								seg.Background(accent)
+							}
+						case reviewSegmentCurrent:
+							if vibrantOn {
+								seg.Background(accentSoft).Border(2, accent)
+							} else {
+								seg.Background(canvas).Border(1.5, accent)
+							}
+						default:
+							seg.Background(pressed)
+						}
+					}
+				})
+			})
+		}, right)
 	})
 }
 

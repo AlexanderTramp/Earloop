@@ -52,22 +52,14 @@ func TestStudyControlsAndCaptionsFitTheWindow(t *testing.T) {
 					t.Fatalf("all controls should share one row in the reported window size: loop %+v, subtitles %+v", loop, subtitles)
 				}
 			}
-			for _, sidebar := range []bool{true, false} {
-				translation, found := tt.Find(a.segment().Translation)
-				if !found || translation.Y+translation.H >= float32(size[1]) || sidebar && translation.X >= search.X {
-					t.Fatalf("translation should fit in the page: %+v, present %t, sidebar %t", translation, found, sidebar)
-				}
-				if sidebar {
-					if translation.Y < subtitles.Y+subtitles.H {
-						t.Fatalf("translation should fit below the controls with the list open: %+v, subtitles %+v", translation, subtitles)
-					}
-					saveScreenshot(t, tt, "study-captions", size)
-					studyClick(t, tt, "收起句子列表")
-					subtitles, _ = tt.Find("双语")
-				} else if translation.Y < bottom(subtitles) {
-					t.Fatalf("the folded audio stage should hold the translation below the controls: %+v", translation)
-				}
+			translation, found := tt.Find(a.segment().Translation)
+			if !found || translation.Y+translation.H >= float32(size[1]) || translation.X >= search.X {
+				t.Fatalf("translation should fit in the page: %+v, present %t", translation, found)
 			}
+			if translation.Y < subtitles.Y+subtitles.H {
+				t.Fatalf("translation should fit below the controls with the list open: %+v, subtitles %+v", translation, subtitles)
+			}
+			saveScreenshot(t, tt, "study-captions", size)
 			if err := tt.Click("双语"); err != nil || !tt.HasText("翻译中 · 140 / 395 句") || !tt.HasText("暂停翻译") {
 				t.Fatalf("the subtitle menu must carry the translation progress and its pause: %v, %v", err, tt.Texts())
 			}

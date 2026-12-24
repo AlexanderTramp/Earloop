@@ -144,25 +144,27 @@ func (a *app) grammarDetailPage(c *ui.Context, e grammarEntry) {
 	spec := detailPageSpec{
 		key: "grammar-detail",
 		header: func(c *ui.Context) {
-			if detailBack(c, "grammar-detail-back", "语法列表", "返回收藏").Clicked() {
-				a.grammar.detail = nil
-			}
-			ui.Text(c, "语法分析").FontSize(fontHeading).Bold().LetterSpacing(trackingFor(fontHeading, "语法分析")).SingleLine()
-			ui.Box(c).Grow(1)
-			if vibrantOn {
-				delBg, delBd, delFg := ui.Hex("#FFF1F2"), ui.Hex("#FECDD3"), ui.Hex("#E11D48")
-				if appDark {
-					delBg, delBd, delFg = withAlpha(ui.Hex("#E11D48"), .18), withAlpha(ui.Hex("#FB7185"), .38), ui.Hex("#FDA4AF")
+			subpageHeaderRow(c, "grammar-detail-header-row", func() {
+				if detailBack(c, "grammar-detail-back", "语法列表", "返回收藏").Clicked() {
+					a.grammar.detail = nil
 				}
-				del := ui.ButtonBase(c.Key("grammar-detail-delete")).Label("删除语法分析 "+e.segment.ID).Tooltip("删除语法分析").
-					Size(36, 36).Radius(999).Background(delBg).Border(1, delBd).TextColor(delFg).Transition(colorTransition)
-				pressFeedback(del, del.Pressed())
-				if del.Children(func() { icon(c, "trash", 15) }).Clicked() {
+				ui.Text(c, "语法分析").FontSize(fontHeading).Bold().LetterSpacing(trackingFor(fontHeading, "语法分析")).SingleLine()
+			}, nil, func() {
+				if vibrantOn {
+					delBg, delBd, delFg := ui.Hex("#FFF1F2"), ui.Hex("#FECDD3"), ui.Hex("#E11D48")
+					if appDark {
+						delBg, delBd, delFg = withAlpha(ui.Hex("#E11D48"), .18), withAlpha(ui.Hex("#FB7185"), .38), ui.Hex("#FDA4AF")
+					}
+					del := ui.ButtonBase(c.Key("grammar-detail-delete")).Label("删除语法分析 "+e.segment.ID).Tooltip("删除语法分析").
+						Size(36, 36).Radius(999).Background(delBg).Border(1, delBd).TextColor(delFg).Transition(colorTransition)
+					pressFeedback(del, del.Pressed())
+					if del.Children(func() { icon(c, "trash", 15) }).Clicked() {
+						a.deleteGrammar(e.episode, e.segment)
+					}
+				} else if iconAction(c, "grammar-detail-delete", "删除语法分析 "+e.segment.ID, "trash").Clicked() {
 					a.deleteGrammar(e.episode, e.segment)
 				}
-			} else if iconAction(c, "grammar-detail-delete", "删除语法分析 "+e.segment.ID, "trash").Clicked() {
-				a.deleteGrammar(e.episode, e.segment)
-			}
+			})
 		},
 		card: func(c *ui.Context, width, height float32) {
 			a.detailMediaCard(c, m, detailMediaCardSpec{

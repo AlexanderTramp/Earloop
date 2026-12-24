@@ -10,7 +10,7 @@ import (
 // open on the 练习 tab, giving dictation, shadowing and round completion a
 // full-height column beside the media stage.
 func (a *app) workbenchPracticeActive() bool {
-	if a.hideSidebar || a.item() == nil || !isEnglish(a.item().Episode) {
+	if a.item() == nil || !isEnglish(a.item().Episode) {
 		return false
 	}
 	return a.sidebarTab == tabPractice
@@ -147,9 +147,9 @@ var dockMethodSwap = ui.ElementTransition{
 	Exit:      &ui.Motion{X: -6},
 }
 
-// floatingModeDock is the bottom capsule dock anchored under the media stage in
-// both expanded and folded states, so switching between 观看聆听, 口语跟读 and
-// 听写练习 never jumps vertically across the window.
+// floatingModeDock is the bottom capsule dock anchored under the media stage,
+// so switching between 观看聆听, 口语跟读 and 听写练习 never jumps vertically
+// across the window.
 func (a *app) floatingModeDock(c *ui.Context) {
 	if vibrantOn || a.item() == nil || !isEnglish(a.item().Episode) {
 		return

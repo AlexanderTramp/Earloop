@@ -179,7 +179,7 @@ func TestSentencePanelTabsAndSubtitleFilters(t *testing.T) {
 	tt.Frame()
 	var first ui.Rect
 	lastRight := float32(-1)
-	for i, name := range []string{"练习", "字幕", "总结", "课后题"} {
+	for i, name := range []string{"练习", "字幕", "精听", "课后题"} {
 		info, ok := tt.AccessByRole(ui.RoleTab, name)
 		if !ok {
 			t.Fatalf("the %s tab is not a real tab", name)
@@ -225,10 +225,10 @@ func TestSentencePanelTabsAndSubtitleFilters(t *testing.T) {
 	assertPanelRows(t, tt, []string{"a", "f"}, []string{"b", "c", "d", "e"})
 	// The tabs keep their roles and switching back to 字幕 keeps the filter;
 	// choosing all subtitles in the menu clears it.
-	choosePanelView(t, tt, "内容总结")
+	choosePanelView(t, tt, "精听")
 	tt.Frame()
-	if sel, ok := tt.AccessByRole(ui.RoleTab, "总结"); !ok || !sel.Selected {
-		t.Fatalf("总结 is not the chosen tab: %+v %v", sel, ok)
+	if sel, ok := tt.AccessByRole(ui.RoleTab, "精听"); !ok || !sel.Selected {
+		t.Fatalf("精听 is not the chosen tab: %+v %v", sel, ok)
 	}
 	choosePanelView(t, tt, "字幕  7")
 	assertPanelRows(t, tt, []string{"a", "b", "c", "d", "e", "f", "g"}, nil)
@@ -274,7 +274,7 @@ func TestSentencePanelDictationPrivacy(t *testing.T) {
 func TestSentencePanelHeaderWrap(t *testing.T) {
 	a := panelApp(t)
 	tt := ui.NewTester(a.sentencePanel, 390, 800)
-	for _, label := range []string{"字幕", "总结", "更多字幕操作", "字幕搜索"} {
+	for _, label := range []string{"字幕", "精听", "更多字幕操作", "字幕搜索"} {
 		r, ok := tt.Find(label)
 		if !ok || r.X < 0 || r.Y < 0 || r.X+r.W > 390 || r.Y+r.H > 800 {
 			t.Fatalf("header control %q overflows the compact column: %+v", label, r)
@@ -298,8 +298,8 @@ func clickPanelTab(t *testing.T, tt *ui.Tester, name string) {
 func choosePanelView(t *testing.T, tt *ui.Tester, item string) {
 	t.Helper()
 	switch {
-	case strings.HasPrefix(item, "内容总结"):
-		clickPanelTab(t, tt, "总结")
+	case strings.HasPrefix(item, "精听"):
+		clickPanelTab(t, tt, "精听")
 	case strings.HasPrefix(item, "练习"):
 		if _, ok := tt.AccessByRole(ui.RoleTab, "课后题"); ok {
 			clickPanelTab(t, tt, "课后题")

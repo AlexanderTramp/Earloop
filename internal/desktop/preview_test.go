@@ -77,9 +77,11 @@ func TestWorkspaceLayouts(t *testing.T) {
 				}
 				if screen == "dictation" {
 					a.items[0].Session.Mode = study.Dictation
+					a.sidebarTab = tabPractice
 				}
 				if screen == "shadow" {
 					a.items[0].Session.Mode = study.Shadow
+					a.sidebarTab = tabPractice
 				}
 				a.secrets = fakeSecrets{}
 				a.thumbs.fetch = func(url string) ([]byte, error) { return solidPNG(t, uint8(len(url)*9)), nil }

@@ -96,24 +96,45 @@ func (a *app) retryDownload(show library.Show, item library.ShowItem) {
 	a.enqueueImport(show, item)
 }
 
-// openingPage is the study page of an episode that is still being prepared:
-// the way back, its title, source and cover, and where the preparing stands. It
-// stands in the practice lane of the study page, at the same top margin and
-// with the room of the sentence list kept free, so that the band, the cover and
-// the status share the lane's edges and the page becomes the episode without
-// moving.
+// openingPage is the study page of an episode that is still being prepared.
+// Its top band spans the window like the study page's; below it the cover,
+// title and status stand in the practice lane, with the workbench skeleton
+// kept beside them, so the page becomes the episode without moving.
 func (a *app) openingPage(c *ui.Context) {
+	body := ui.Column(c.Key("study-body")).Grow(1).FillWidth()
+	if vibrantOn {
+		body.MaxWidth(studyWorkspaceMaxWidth).AlignSelf(ui.Center).MinHeight(0)
+		body.Padding(0, space5, 0, 0)
+	}
+	body.Gap(space3)
+	body.Children(func() {
+		if vibrantOn {
+			a.openingTopBar(c)
+		}
+		a.openingSplit(c, body)
+	})
+}
+
+// openingTopBar is the full-width band of the page that waits for an episode,
+// on the same line as the window controls as the study page and the lobby.
+func (a *app) openingTopBar(c *ui.Context) {
+	o := a.opening
+	WindowChrome(c.Key("study-top-bar"), subpageChrome, func() {
+		subpageHeaderRow(c, "opening-top-row", func() {
+			a.studyBackButton(c)
+			studyMediaTitle(c, o.item.Title, o.show.Title)
+		}, nil, func() { a.vibrantTaskPill(c) })
+	})
+}
+
+// openingLane is the practice column of the page that waits for an episode:
+// the way back, its title, source and cover, and where the preparing stands.
+// It becomes the study card without moving.
+func (a *app) openingLane(c *ui.Context) {
 	o := a.opening
 	viewport, height := c.Size()
 	height -= studyHeaderInset(c) - studyTopInset
-	practiceColumn(c, min(pictureLaneWidth(height, stageRatio), studyAudioLaneWidth(viewport)), 0, a.listClearance(c), space4, func() {
-		if vibrantOn {
-			WindowChrome(c.Key("study-top-bar"), studyChrome, func() {
-				a.studyBackButton(c)
-				studyMediaTitle(c, o.item.Title, o.show.Title)
-				a.vibrantTaskPill(c)
-			})
-		}
+	practiceColumn(c, min(pictureLaneWidth(height, stageRatio), studyAudioLaneWidth(viewport)), 0, 0, space4, func() {
 		if !vibrantOn {
 			ui.Row(c.Key("opening-header")).FillWidth().Height(topBarHeight).Shrink(0).Gap(space2 + 2).AlignItems(ui.Center).DragWindow().Children(func() {
 				if a.withShortcut(quietBackButton(c, "back", "返回"), scBack, "返回").Clicked() {
@@ -132,6 +153,50 @@ func (a *app) openingPage(c *ui.Context) {
 			a.downloadStatus(c, o.show, o.item)
 			openingSkeleton(c)
 		})
+	})
+}
+
+// openingWorkbench keeps the workbench in place while an episode is prepared.
+// Its tabs and text will fill in when the transcript arrives; until then the
+// pane is a quiet skeleton, not a hole in the page.
+func (a *app) openingWorkbench(c *ui.Context) {
+	panel := ui.Column(c.Key("opening-workbench")).FillWidth().Grow(1).MinHeight(sentenceListMinHeight).Gap(space3).Label("学习工作台加载中")
+	if !vibrantOn {
+		panel.Background(sidebarBg).Padding(0, space4)
+	}
+	panel.Children(func() {
+		head := ui.Row(c.Key("opening-workbench-head")).FillWidth().Height(topBarHeight).Shrink(0).Gap(space1).AlignItems(ui.Center).DragWindow()
+		if vibrantOn {
+			head.Padding(0, space4)
+		}
+		head.Children(func() {
+			ui.Row(c.Key("opening-workbench-tabs")).Height(32).Padding(3).Gap(2).Radius(radiusControl + 3).Background(well).AlignItems(ui.Center).Children(func() {
+				for _, width := range []float32{58, 58, 58} {
+					ui.Box(c).Width(width).Height(26).Radius(radiusControl).Background(surface).IgnoreInput(true)
+				}
+			})
+		})
+		content := ui.Column(c.Key("opening-workbench-content")).FillWidth().Grow(1).MinHeight(0).Gap(space4).Padding(space3, space4).Radius(radiusControl + space4).Background(sidebarBg)
+		if appDark {
+			content.Border(1, line)
+		}
+		content.Children(func() { openingWorkbenchSkeleton(c) })
+	})
+}
+
+// openingWorkbenchSkeleton is the shape of the sentence list to come: the
+// search field and a few rows, quiet enough that the real list arriving is the
+// only thing that stands out.
+func openingWorkbenchSkeleton(c *ui.Context) {
+	ui.Column(c.Key("opening-workbench-skeleton")).FillWidth().Gap(space5).IgnoreInput(true).Children(func() {
+		ui.Box(c.Key("opening-search-skeleton")).FillWidth().Height(36).Radius(radiusControl).Background(well)
+		for i := range 4 {
+			ui.Column(c.Key(fmt.Sprintf("opening-workbench-row-%d", i))).FillWidth().Gap(space3).Children(func() {
+				ui.Box(c).Width(36).Height(8).Radius(4).Background(well)
+				ui.Box(c).FillWidth().Height(16).Radius(8).Background(well)
+				ui.Box(c).FillWidth().MaxWidth(260).Height(12).Radius(6).Background(well)
+			})
+		}
 	})
 }
 

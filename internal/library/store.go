@@ -31,7 +31,7 @@ var schemaTables = []string{
 	`CREATE TABLE IF NOT EXISTS sentence_reviews(episode_id TEXT NOT NULL, version TEXT NOT NULL, segment_id TEXT NOT NULL, document TEXT NOT NULL, PRIMARY KEY(episode_id,version,segment_id))`,
 	`CREATE TABLE IF NOT EXISTS bookmarks(episode_id TEXT NOT NULL, version TEXT NOT NULL, segment_id TEXT NOT NULL, PRIMARY KEY(episode_id,version,segment_id))`,
 	`CREATE TABLE IF NOT EXISTS grammar_notes(episode_id TEXT NOT NULL, version TEXT NOT NULL, segment_id TEXT NOT NULL, document TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY(episode_id,version,segment_id))`,
-	`CREATE TABLE IF NOT EXISTS overview_picks(episode_id TEXT NOT NULL, kind TEXT NOT NULL, text TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', type TEXT NOT NULL DEFAULT '', segment_id TEXT NOT NULL DEFAULT '', source TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL, PRIMARY KEY(episode_id,kind,text))`,
+	`CREATE TABLE IF NOT EXISTS overview_picks(episode_id TEXT NOT NULL, kind TEXT NOT NULL, text TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', type TEXT NOT NULL DEFAULT '', segment_id TEXT NOT NULL DEFAULT '', source TEXT NOT NULL DEFAULT '', pattern TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL, PRIMARY KEY(episode_id,kind,text))`,
 	`CREATE TABLE IF NOT EXISTS ai_results(cache_key TEXT PRIMARY KEY, document TEXT NOT NULL, created_at INTEGER NOT NULL)`,
 	`CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT NOT NULL)`,
 	`CREATE TABLE IF NOT EXISTS transcript_versions(episode_id TEXT NOT NULL, version TEXT NOT NULL, document TEXT NOT NULL, PRIMARY KEY(episode_id,version))`,

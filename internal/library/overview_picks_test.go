@@ -20,7 +20,7 @@ func TestPicksKeepOrderAndAreRemovedWithTheEpisode(t *testing.T) {
 		t.Fatal(err)
 	}
 	first := Pick{EpisodeID: "e", Kind: "words", Text: "scorching", Note: "酷热的", SegmentID: "a"}
-	second := Pick{EpisodeID: "e", Kind: "grammar", Text: "Had I known", Note: "倒装"}
+	second := Pick{EpisodeID: "e", Kind: "grammar", Text: "Had I known", Note: "倒装", Pattern: "Had + subject + past participle"}
 	for _, p := range []Pick{first, second} {
 		if err := s.SetPick(p, true); err != nil {
 			t.Fatal(err)
@@ -82,5 +82,34 @@ func TestAllPicksListsOneKindNewestFirstAndOldTablesGainTheType(t *testing.T) {
 	got, err := s.AllPicks("difficulties")
 	if err != nil || !reflect.DeepEqual(got, []Pick{newer, older}) {
 		t.Fatalf("%+v, %v", got, err)
+	}
+}
+
+func TestAllPicksAcceptsSeveralKinds(t *testing.T) {
+	s, err := Open(filepath.Join(t.TempDir(), "library.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	for _, p := range []Pick{
+		{EpisodeID: "e", Kind: "key_words", Text: "glow"},
+		{EpisodeID: "e", Kind: "long_sentences", Text: "What matters is how it ends.", Pattern: "What ... is how ..."},
+		{EpisodeID: "e", Kind: "listening", Text: "would have", Type: "缩读"},
+		{EpisodeID: "e", Kind: "grammar", Text: "Had I known"},
+	} {
+		if err := s.SetPick(p, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := s.AllPicks("key_words", "long_sentences", "listening")
+	if err != nil || len(got) != 3 {
+		t.Fatalf("%+v, %v", got, err)
+	}
+	kinds := map[string]bool{}
+	for _, p := range got {
+		kinds[p.Kind] = true
+	}
+	if !kinds["key_words"] || !kinds["long_sentences"] || !kinds["listening"] || kinds["grammar"] {
+		t.Fatalf("unexpected kinds: %+v", got)
 	}
 }

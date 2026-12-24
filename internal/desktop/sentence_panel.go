@@ -94,7 +94,6 @@ func (a *app) sentencePanel(c *ui.Context) {
 				if !compact {
 					a.roundMenu(c)
 				}
-				a.foldToggle(c)
 				if tabsInTop && !vibrantOn {
 					a.studyMoreMenu(c)
 				}
@@ -198,7 +197,7 @@ type panelViews struct {
 }
 
 // panelTabs is the row of the workbench views: 练习, 字幕, and when the episode
-// has them, 总结 and 课后题. They are real tabs of one tab list, so the arrows
+// has them, 精听 and 课后题. They are real tabs of one tab list, so the arrows
 // and Home/End move between them and assistive technology sees the chosen view.
 func (a *app) panelTabs(c *ui.Context, v panelViews) {
 	type viewTab struct {
@@ -211,7 +210,7 @@ func (a *app) panelTabs(c *ui.Context, v panelViews) {
 	}
 	tabs = append(tabs, viewTab{tabSentences, "字幕"})
 	if v.overview {
-		tabs = append(tabs, viewTab{tabOverview, "总结"})
+		tabs = append(tabs, viewTab{tabOverview, "精听"})
 	}
 	if v.worksheet {
 		name := "练习"

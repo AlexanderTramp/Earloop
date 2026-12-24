@@ -109,6 +109,9 @@ func TestOpeningPageShowsTheRealEpisodeWhileItDownloads(t *testing.T) {
 				t.Fatalf("%v: the opening page lacks %q: %v", size, want, tt.Texts())
 			}
 		}
+		if _, ok := tt.Access("学习工作台加载中"); !ok {
+			t.Fatalf("%v: the opening page lost the workbench: %v", size, tt.Texts())
+		}
 		saveScreenshot(t, tt, "opening-download", size)
 		studyClick(t, tt, "返回")
 		if a.opening != nil || a.page == pageStudy {

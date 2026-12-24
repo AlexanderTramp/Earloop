@@ -133,7 +133,6 @@ func (a *app) posterNotice(c *ui.Context) {
 // studyPage follows the layout of a video page: a title bar, the video with
 // its controls laid over it and the caption below, and a sentence list.
 func (a *app) studyPage(c *ui.Context) {
-	a.applyWorkbenchState(c)
 	if a.shortcutPressed(c, scBack) && !a.anyMenuOpen() {
 		if a.phrase.active {
 			a.clearPhraseLoop()
@@ -166,9 +165,8 @@ func (a *app) studyPage(c *ui.Context) {
 }
 
 // studyHeader is the single-row top bar of the study page: back button,
-// single-line episode title + source side by side, and trailing actions.
-// When the workbench is folded it spans the full canvas width with the
-// workbench toggle; when expanded it aligns with the media stage column.
+// single-line episode title + source side by side. It aligns with the media
+// stage column.
 func (a *app) studyHeader(c *ui.Context) {
 	ep := a.item().Episode
 	ui.Row(c.Key("study-header")).FillWidth().Height(topBarHeight).Shrink(0).Gap(space2 + 2).AlignItems(ui.Center).DragWindow().Children(func() {
@@ -196,131 +194,7 @@ func (a *app) studyHeader(c *ui.Context) {
 			caption(c, sourceLabel(ep)).FontSize(fontBody).SingleLine().Shrink(0).MaxWidth(240)
 			a.episodeStarRow(c, "study-stars", ep.ID, 14)
 		})
-		if a.hideSidebar {
-			ui.Row(c.Key("minimal-top-actions")).Shrink(0).Gap(space2).AlignItems(ui.Center).Children(func() {
-				a.roundMenu(c)
-				a.foldToggle(c)
-				a.studyMoreMenu(c)
-			})
-		}
 	})
-}
-
-// studyMinimalTopBar spans the full canvas top when the right workbench is
-// folded (immersive state), sharing the vertical centre line of the window controls.
-func (a *app) studyMinimalTopBar(c *ui.Context) {
-	ui.Row(c.Key("study-top-bar")).FillWidth().Height(topBarHeight).Shrink(0).
-		Padding(0, space5+c.TitleBar().Right, 0, space5).AlignItems(ui.Center).DragWindow().Children(func() {
-		a.studyHeader(c)
-	})
-}
-
-// The study workbench states saved in prefs.Workbench. workbenchAuto is the
-// zero value: the learner has not chosen yet, so the page picks from the mode
-// and the window width.
-const (
-	workbenchAuto   = ""
-	workbenchOpen   = "open"
-	workbenchFolded = "folded"
-)
-
-// workbenchWideWidth is the narrowest window whose 观看聆听 page keeps the
-// sentence list beside the picture. Narrower windows give the picture the
-// room and leave the list behind the 工作台 toggle.
-const workbenchWideWidth float32 = 1280
-
-// applyWorkbenchState sets whether the workbench is folded for this frame in
-// 观看聆听 (and the pages that stand in for it). A saved choice always holds;
-// with none, the list opens on windows at least workbenchWideWidth wide and
-// stays folded below that. The practice modes unfold the list as they are
-// entered (see setMode), so their toggle stays where the learner put it.
-func (a *app) applyWorkbenchState(c *ui.Context) {
-	mode := study.Watch
-	if a.opening == nil && a.item() != nil {
-		mode = a.item().Session.Mode
-	}
-	if mode != study.Watch {
-		return
-	}
-	folded := false
-	switch a.prefs.Workbench {
-	case workbenchOpen:
-		folded = false
-	case workbenchFolded:
-		folded = true
-	default:
-		viewport, _ := c.Size()
-		folded = viewport < workbenchWideWidth
-	}
-	a.setWorkbenchFolded(folded)
-}
-
-// setWorkbenchFolded changes the workbench state for the frame, sliding the
-// list in as it opens.
-func (a *app) setWorkbenchFolded(folded bool) {
-	if folded == a.hideSidebar {
-		return
-	}
-	if !folded {
-		a.workbenchOpenSeq++
-	}
-	a.hideSidebar = folded
-}
-
-// chooseWorkbench sets the workbench state by the learner's own action and
-// remembers it, so that the next launch and the next 观看聆听 keep it.
-func (a *app) chooseWorkbench(folded bool) {
-	a.prefs.Workbench = workbenchOpen
-	if folded {
-		a.prefs.Workbench = workbenchFolded
-	}
-	a.savePreferences()
-	a.setWorkbenchFolded(folded)
-}
-
-// foldToggle folds or expands the right study workbench. When folded it is a
-// gray-filled pill reading 工作台 in the minimal top bar; when expanded it is a
-// compact icon button at the trailing end of the workbench header.
-func (a *app) foldToggle(c *ui.Context) {
-	label := "收起句子列表"
-	tipText := "收起工作台"
-	if a.hideSidebar {
-		label = "展开句子列表"
-		tipText = "展开工作台"
-	}
-	var b ui.Element
-	if a.hideSidebar {
-		b = ui.ButtonBase(c.Key("toggle-sentences")).Label(label).Height(30).Padding(0, space3).Gap(space1 + 2).Radius(radiusControl).Background(well).TextColor(ink).Shrink(0).Transition(colorTransition)
-		if b.Hovered() {
-			b.Background(pressed)
-		}
-		if b.Pressed() {
-			b.Background(mix(pressed, ink, .08))
-		}
-		b.Children(func() {
-			icon(c, "sidebar", 15)
-			ui.Text(c, "工作台").FontSize(fontSmall).SingleLine()
-		})
-	} else {
-		tone := onCanvas()
-		b = ui.ButtonBase(c.Key("toggle-sentences")).Label(label).Size(36, 36).Radius(radiusControl).Background(well).TextColor(tone.rest).Shrink(0).Transition(colorTransition)
-		if b.Hovered() {
-			b.Background(tone.hoverFill).TextColor(tone.hover)
-		}
-		b.Children(func() {
-			icon(c, "sidebar", 16)
-		})
-	}
-	b.Description(tipText)
-	ui.TooltipBase(c, b, func(tip ui.Element) {
-		tip.MaxWidth(320).Padding(space1+1, space2).Radius(space1 + 1).Background(ink).TextColor(onInk).FontSize(fontSmall)
-		tip.Shadow(0, 2, 8, 0, shadowOf(.2))
-		tip.Children(func() { ui.Text(c, tipText) })
-		tip.AttachTo(b, ui.AnchorBottom, ui.AnchorTop).Margin(space1+2, 0, 0, 0)
-	})
-	if b.Clicked() {
-		a.chooseWorkbench(!a.hideSidebar)
-	}
 }
 
 // studyTopInset is the top padding of the study pane. The study top bar sits
@@ -388,6 +262,11 @@ func (a *app) showStudy() {
 	a.page = pageStudy
 	if a.item() != nil {
 		a.item().Session.Opened = true
+		if mode := a.item().Session.Mode; mode == study.Dictation || mode == study.Shadow {
+			// The 练习 tab holds the task of a practice mode; returning to the
+			// page must not land on the masked reading area with no input.
+			a.sidebarTab = tabPractice
+		}
 		// The page practises by whole sentences in some modes, which have
 		// drafts of their own.
 		a.loadDraft()
@@ -425,9 +304,6 @@ func (a *app) studyLaneWidth(viewport, window float32) float32 {
 	if !ok {
 		ratio = stageRatio
 	}
-	if a.foldedWatchPicture() {
-		return max(a.pictureHeightLimit(window)*ratio, studyControlsMinWidth)
-	}
 	return pictureLaneWidth(window, ratio)
 }
 
@@ -444,38 +320,20 @@ func (a *app) studyCard(c *ui.Context) {
 	viewport, height := c.Size()
 	height -= studyHeaderInset(c) - studyTopInset
 	mode := a.item().Session.Mode
-	a.watchReserve = 0
-	if a.foldedWatchPicture() {
-		a.watchReserve = a.foldedWatchReserve(c, height)
-	}
 	// Keep the editor and its actions visible even when the controls use two rows.
 	taskMinHeight := float32(150)
 	if mode != study.Watch {
 		taskMinHeight = studyTaskMinHeight
 	}
-	// The sentence list has its own edge. With the list folded the column is
-	// centred in the room left of the rail, matching the opening page and
-	// keeping clear of the round menu and unfold button in the top band.
-	top, right := float32(0), float32(0)
-	if a.hideSidebar {
-		right = space5
-		if !vibrantOn {
-			top = space3
-		}
-	}
-	practiceColumn(c, a.studyLaneWidth(viewport, height), top, right, space4, func() {
+	practiceColumn(c, a.studyLaneWidth(viewport, height), 0, 0, space4, func() {
 		a.studyLane(c, height, mode, taskMinHeight)
 	})
 }
 
 // listClearance is the width the sentence list and its divider take at the right
-// of the study page, or what the folded list's tools take: the room a page
-// that stands in for the study page keeps free, so that its lane lies where
-// the study page's does.
+// of the study page: the room a page that stands in for the study page keeps
+// free, so that its lane lies where the study page's does.
 func (a *app) listClearance(c *ui.Context) float32 {
-	if a.hideSidebar {
-		return space5
-	}
 	viewport, _ := c.Size()
 	width := a.sidePanel.width
 	if width == 0 {
@@ -504,16 +362,11 @@ func practiceColumn(c *ui.Context, width, top, right, bottom float32, body func(
 
 // studyLane fills the practice column.
 func (a *app) studyLane(c *ui.Context, height float32, mode study.Mode, taskMinHeight float32) {
-	if vibrantOn {
-		a.vibrantStudyTopBar(c)
-	} else if !a.hideSidebar {
+	if !vibrantOn {
 		a.studyHeader(c)
 	}
 	window := height + studyHeaderInset(c) - studyTopInset
-	foldedAudio := a.audioFoldedPlayback()
-	if foldedAudio {
-		a.audioPlayerStage(c, window, mode == study.Watch)
-	} else if a.vinylStage() && mode == study.Watch {
+	if a.vinylStage() && mode == study.Watch {
 		// Share the extra height of tall windows between the record and the
 		// reading area. The compact layout keeps its original spacing.
 		extra := max(window-760, 0)
@@ -528,9 +381,7 @@ func (a *app) studyLane(c *ui.Context, height float32, mode study.Mode, taskMinH
 	}
 	stageBar := ui.Column(c.Key("stage-bar")).FillWidth().Shrink(0).Gap(space2).Transition(studyBarGlide)
 	stageBar.Children(func() {
-		if !foldedAudio {
-			a.stageControls(c)
-		}
+		a.stageControls(c)
 		if vibrantOn && !a.practice.RoundEnd {
 			a.vibrantQuickControls(c)
 		}
@@ -549,17 +400,10 @@ func (a *app) studyLane(c *ui.Context, height float32, mode study.Mode, taskMinH
 	workbench := a.workbenchPracticeActive()
 	justify, top, fit := ui.Center, float32(0), min(area, studyTaskStageMax)
 	sentenceMode := mode == study.Watch || mode == study.Shadow
-	if workbench {
-		justify, top, fit = ui.Start, space3, area
-	}
 	if sentenceMode && !a.practice.RoundEnd && !a.practiceFinished() {
 		// Watching and shadowing share one place and height for the sentence
 		// card, whether the workbench or the subtitle list sits beside it.
-		if foldedAudio {
-			justify, top, fit = ui.Start, space5*2, area
-		} else {
-			justify, top, fit = ui.Start, space2, area
-		}
+		justify, top, fit = ui.Start, space2, area
 	} else if mode == study.Dictation && !a.practice.RoundEnd && !a.practiceFinished() {
 		justify, top, fit = ui.Start, space3, area
 	}
@@ -572,36 +416,30 @@ func (a *app) studyLane(c *ui.Context, height float32, mode study.Mode, taskMinH
 	captionWidth := max(taskWidth-2*space5, 0)
 	ui.Scroll(c.Key("study-task")).Bind(&a.studyTask).Grow(1).MinHeight(0).FillWidth().Children(func() {
 		ui.Column(c).FillWidth().MinHeight(fit).Padding(top, space2, space3, space2).Gap(space3).AlignItems(ui.Center).Justify(justify).Children(func() {
-			if workbench && !sentenceMode {
+			roundEnd := a.practice.RoundEnd
+			finished := a.practiceFinished()
+			if !sentenceMode && !roundEnd && !finished {
+				// The dictation task belongs to the 练习 workbench; the media
+				// lane only keeps the quiet masked reading area.
 				a.blindReadingZone(c, mode)
 				return
 			}
-			roundEnd := a.practice.RoundEnd
-			finished := a.practiceFinished()
 			if sentenceMode && !roundEnd && !finished {
 				// One unkeyed card for both modes: switching between watching and
 				// shadowing must keep the sentence in place, not fade it in again.
-				if a.audioFoldedPlayback() {
-					a.listeningPrompt(c, func() { a.captionArea(c, taskWidth) })
-				} else if workbench && a.concealsPracticeAnswer() {
+				if workbench && a.concealsPracticeAnswer() {
 					a.blindReadingZone(c, mode)
 				} else {
 					original := a.subtitleView == 0 || a.subtitleView == 1 || mode == study.Shadow || a.blindListeningActive()
 					showTranslation := a.subtitleView == 0 || a.subtitleView == 2 || mode == study.Shadow
-					metrics := captionStageMetrics(c, mode == study.Shadow, a.foldedWatchPicture() && !a.vinylStage(), false, captionWidth)
+					metrics := captionStageMetrics()
 					readingZone(c, 2*space4+metrics.blockHeight(original, showTranslation), func() {
 						a.listeningPrompt(c, func() { a.captionArea(c, captionWidth) })
 					})
 				}
-				if mode == study.Shadow && !workbench {
-					a.shadowPanel(c, false)
-				}
 				return
 			}
 			key := "study-task-view-" + string(mode)
-			if mode == study.Shadow && a.listening.ShadowMethod == shadowRepeat {
-				key += "-repeat"
-			}
 			switch {
 			case roundEnd:
 				key = "study-task-round-end"
@@ -614,26 +452,7 @@ func (a *app) studyLane(c *ui.Context, height float32, mode study.Mode, taskMinH
 					a.roundCompletion(c)
 					return
 				}
-				if finished {
-					a.practiceCompletion(c)
-					return
-				}
-				switch mode {
-				case study.Dictation:
-					a.dictationPrompt(c)
-					a.dictationFeedback(c)
-					// The actions stay at the foot of the visible task while a long
-					// sentence scrolls under them.
-					dictationActions := ui.Row(c.Key("dictation-actions")).FillWidth().Wrap().Justify(ui.Center).Gap(space2).AlignItems(ui.Center).Padding(space2, 0).Sticky().Bottom(0)
-					if !vibrantOn {
-						dictationActions.Background(canvas)
-					}
-					dictationActions.Children(func() {
-						a.dictationPrimary(c)
-						a.dictationSecondary(c)
-						a.studyReviewAction(c)
-					})
-				}
+				a.practiceCompletion(c)
 			})
 		})
 	})
@@ -652,15 +471,7 @@ func studyStageTransition(episodeID string) ui.ElementTransition {
 }
 
 var (
-	studyBarGlide   = ui.ElementTransition{Animation: &ui.Smooth, Position: true, Size: true}
-	workbenchSlideX = []ui.Keyframe{
-		{Value: 20},
-		{At: 260 * time.Millisecond, Value: 0, Ease: ui.EaseOut},
-	}
-	workbenchSlideOpacity = []ui.Keyframe{
-		{Value: 0},
-		{At: 220 * time.Millisecond, Value: 1, Ease: ui.EaseOut},
-	}
+	studyBarGlide = ui.ElementTransition{Animation: &ui.Smooth, Position: true, Size: true}
 )
 
 // pictureStage is the box of a video, or of the stage that stands in for one
@@ -676,7 +487,7 @@ func (a *app) pictureStage(c *ui.Context, height float32) {
 	}
 	// The stage is the picture's own size, so no empty band is left above
 	// or below it.
-	stage.FillWidth().MaxWidth(a.pictureHeightLimit(height) * ratio).AspectRatio(ratio).AlignSelf(ui.Center).MinHeight(0).Shrink(0).Background(fill)
+	stage.FillWidth().MaxWidth(videoStageMaxHeight(height) * ratio).AspectRatio(ratio).AlignSelf(ui.Center).MinHeight(0).Shrink(0).Background(fill)
 	hovered := stage.Hovered()
 	stage.Children(func() {
 		a.mediaStage(c)
@@ -715,7 +526,7 @@ const studyStageReserve float32 = 352 + studyTopInset
 const studyTaskStageMax float32 = 320
 
 // studyTaskMinHeight is the least height of the task area of a practice mode:
-// the prompt, one line of the answer and the sticky row of actions.
+// the prompt, one line of the answer and the row of actions.
 const studyTaskMinHeight float32 = 170
 
 // stageMaxHeight is the tallest the picture of a window of this height may be:
@@ -727,67 +538,6 @@ func stageMaxHeight(window float32) float32 {
 		reserve += 108
 	}
 	return max(window-reserve, 120)
-}
-
-func (a *app) foldedWatchPicture() bool {
-	return vibrantOn && a.hideSidebar && a.item().Session.Mode == study.Watch
-}
-
-// In folded Watch the caption replaces the editor and its feedback. The
-// picture gives the caption the room its words wrap to, so the task under it
-// never shows a scroll bar; the transport keeps the same width budget.
-func (a *app) pictureHeightLimit(window float32) float32 {
-	if !a.foldedWatchPicture() {
-		return videoStageMaxHeight(window)
-	}
-	reserve := a.watchReserve
-	if reserve == 0 {
-		reserve = foldedWatchChrome
-	}
-	return max(window-reserve, 120)
-}
-
-// foldedWatchChrome is the room the folded Watch page keeps outside the
-// caption and the picture: the header, the two control rows under the picture
-// and the gaps between them.
-const foldedWatchChrome float32 = 260
-
-// foldedWatchReserve is the height the picture and everything above and below
-// it outside the caption take, leaving the stacked bilingual caption exactly
-// the room it needs at the lane width that picture height gives.
-func (a *app) foldedWatchReserve(c *ui.Context, window float32) float32 {
-	ratio, ok := a.pictureRatio()
-	if !ok {
-		ratio = stageRatio
-	}
-	extra := float32(0)
-	if recognitionLabel(a.item().Episode, a.recognizing(a.item().Episode.ID)) != "" {
-		extra = 28 + space2
-	}
-	room := float32(0)
-	for range 3 {
-		lane := max(max(window-(foldedWatchChrome+extra+room), 120)*ratio, studyControlsMinWidth)
-		next := a.foldedWatchCaptionRoom(c, lane)
-		if math.Abs(float64(next-room)) <= .5 {
-			room = next
-			break
-		}
-		room = next
-	}
-	return foldedWatchChrome + extra + room + 6
-}
-
-// foldedWatchCaptionRoom is the stable height the caption stage under the
-// picture reserves: the task's own padding and the reading-zone card with its
-// two English lines and two Chinese lines when shown. It depends on the lane
-// width and the layout only, never on the sentence, so the picture and the
-// card keep their size while the learner moves from sentence to sentence.
-func (a *app) foldedWatchCaptionRoom(c *ui.Context, lane float32) float32 {
-	width := max(lane-2*space2-2*space5, 0)
-	m := captionStageMetrics(c, false, true, false, width)
-	original := a.subtitleView == 0 || a.subtitleView == 1 || a.blindListeningActive()
-	showTranslation := a.subtitleView == 0 || a.subtitleView == 2
-	return space4 + space3 + 2*space4 + m.blockHeight(original, showTranslation)
 }
 
 // captionStage is the stable type scale and line slots of the caption area.
@@ -813,30 +563,11 @@ func (m captionStage) blockHeight(original, showTranslation bool) float32 {
 	return h
 }
 
-// captionStageMetrics sizes the caption stage for the current layout. width is
-// the reading width inside the caption card.
-func captionStageMetrics(c *ui.Context, shadow, cinema, foldedAudio bool, width float32) captionStage {
+// captionStageMetrics is the caption type scale of the study page.
+func captionStageMetrics() captionStage {
 	m := captionStage{
 		english: fontHeading, minEnglish: 15, englishLine: lineHeight,
 		translation: fontTitle, minTranslation: 12, translationLine: lineHeight,
-	}
-	if foldedAudio {
-		m.englishLine = 1.4
-		if !shadow {
-			_, h := c.Size()
-			m.english = min(30, max(26, 26+(h-760)/35))
-			m.minEnglish = max(18, m.english*.68)
-		}
-	} else if cinema {
-		w := width
-		if w <= 0 {
-			w = 640
-		}
-		m.english = min(36, max(fontHeading, w/25))
-		m.minEnglish = min(m.english, max(18, w/34))
-		m.englishLine = 1.35
-		m.translation = min(20, max(fontTitle, w/46))
-		m.minTranslation = max(12, m.translation*.8)
 	}
 	m.englishSlot = 2 * m.english * m.englishLine
 	m.translationSlot = max(translationLineHeight, 2*m.translation*m.translationLine)
@@ -885,7 +616,7 @@ func fitCaptionSize(c *ui.Context, text string, base, smallest float32, weight i
 	return lo
 }
 
-// Reserve space for compact answer feedback above the sticky actions in every
+// Reserve space for compact answer feedback above the actions in every
 // video mode, so neither switching modes nor checking an answer moves the picture.
 func videoStageMaxHeight(window float32) float32 {
 	if vibrantOn {
@@ -946,9 +677,18 @@ func readingZone(c *ui.Context, minHeight float32, body func()) {
 // workbench hides the sentence (dictation or blind listening), so the layout
 // holds steady and fades smoothly into reading-zone when revealed.
 func (a *app) blindReadingZone(c *ui.Context, mode study.Mode) {
-	title := "当前句已隐藏 · 听完在右侧输入"
-	if mode != study.Dictation {
-		title = "当前句已隐藏 · 专注听原声"
+	title := "当前句已隐藏 · 专注听原声"
+	dictation := mode == study.Dictation
+	inPractice := dictation && a.workbenchPracticeActive()
+	if inPractice {
+		title = "当前句已隐藏 · 听完在右侧输入"
+	} else if dictation {
+		// The subtitles are open beside the masked sentence: point to the tab
+		// that now holds the task instead of asking for input on this side.
+		title = "当前句已隐藏 · 在「练习」里输入"
+		if a.listTextShown(a.index(), true) {
+			title = "原句已显示 · 在「练习」里继续"
+		}
 	}
 	playKey := "空格"
 	if combo, ok := a.comboFor(scPlay); ok {
@@ -959,7 +699,7 @@ func (a *app) blindReadingZone(c *ui.Context, mode study.Mode) {
 		replayKey = comboText(combo)
 	}
 	hint := fmt.Sprintf("%s 播放 / 暂停  ·  %s 重听本句", playKey, replayKey)
-	if mode == study.Dictation {
+	if inPractice {
 		hint += "  ·  Tab 切换词槽"
 	}
 	ui.Column(c.Key("reading-zone-blind")).FillWidth().Padding(space4, space5).Gap(space2).AlignItems(ui.Center).Radius(radiusCard).Background(sidebarBg).Transition(practiceSwap).Children(func() {
@@ -982,25 +722,16 @@ func (a *app) captionArea(c *ui.Context, width float32) {
 	showTranslation := a.subtitleView == 0 || a.subtitleView == 2 || shadow
 	translation := showTranslation && s.Translation != ""
 	align := ui.Center
-	cinema := a.foldedWatchPicture() && !a.vinylStage()
-	foldedAudio := a.audioFoldedPlayback()
-	m := captionStageMetrics(c, shadow, cinema, foldedAudio, width)
+	m := captionStageMetrics()
 	englishSize := fitCaptionSize(c, s.Text, m.english, m.minEnglish, 500, width, 2)
 	translationSize := fitCaptionSize(c, s.Translation, m.translation, m.minTranslation, 400, width, 2)
-	if foldedAudio {
-		align = ui.Start
-	}
 	// The block reserves room for two English lines and two Chinese lines and
 	// centres what is actually written in it, so the caption card keeps one
 	// height while the English and Chinese stay right next to each other.
 	ui.Column(c).FillWidth().MinHeight(m.blockHeight(original, showTranslation)).Justify(ui.Center).Gap(space2).AlignItems(ui.Center).Children(func() {
 		if original {
 			a.englishLine(c, "caption", s, func(line ui.Element) {
-				if foldedAudio || cinema {
-					line.LineHeight(m.englishLine)
-				} else {
-					line.LineHeight(m.englishLine).Balance()
-				}
+				line.LineHeight(m.englishLine).Balance()
 				line.FillWidth().FontWeight(500).FontSize(englishSize).LetterSpacing(trackingFor(englishSize, s.Text)).TextAlign(align)
 			})
 		}
@@ -1025,8 +756,7 @@ func (a *app) captionArea(c *ui.Context, width float32) {
 
 // captionSize is the size of the English line under the picture: the same in
 // watching and shadowing, so the sentence reads as one subtitle style in both
-// modes. The folded watching page scales it up to its lane in
-// captionStageMetrics.
+// modes.
 func captionSize(string, bool) float32 {
 	return fontHeading
 }
@@ -1036,36 +766,24 @@ func captionSize(string, bool) float32 {
 const studyCardMinWidth float32 = 484
 
 // studyBody is the task and, beside it, the sentence list, with a divider the
-// learner drags to give one or the other more room. The list is folded away
-// on request, and then the task has the page.
+// learner drags to give one or the other more room.
 func (a *app) studyBody(c *ui.Context) {
 	body := ui.Column(c.Key("study-body")).Grow(1).FillWidth()
 	if vibrantOn && !(a.practice.RoundEnd && a.item().Session.Round != nil) {
 		// Keep both panes in one composition on wide displays.
 		body.MaxWidth(studyWorkspaceMaxWidth).AlignSelf(ui.Center).MinHeight(0)
-		if !a.hideSidebar {
-			body.Padding(0, space5, 0, 0)
-		}
+		body.Padding(0, space5, 0, 0)
 	}
+	body.Gap(space3)
 	body.Children(func() {
-		if vibrantOn {
-			if a.practice.RoundEnd && a.item().Session.Round != nil {
-				a.vibrantRoundResult(c)
-				return
-			}
-			if a.hideSidebar {
-				a.studyCard(c)
-			} else {
-				a.studySplit(c, body)
-			}
+		if vibrantOn && a.practice.RoundEnd && a.item().Session.Round != nil {
+			a.vibrantRoundResult(c)
 			return
 		}
-		if a.hideSidebar {
-			a.studyMinimalTopBar(c)
-			a.studyCard(c)
-		} else {
-			a.studySplit(c, body)
+		if vibrantOn {
+			a.vibrantStudyTopBar(c)
 		}
+		a.studySplit(c, body)
 	})
 }
 
@@ -1075,23 +793,23 @@ func (a *app) vibrantTaskPill(c *ui.Context) {
 	a.vibrantTasksPill(c, 36)
 }
 
-// The media header shares the lane edges with the video and transport.
+// The study top band spans the window like the lobby navigation: it shares
+// the window controls' centre line and puts the mode switch at its centre.
 func (a *app) vibrantStudyTopBar(c *ui.Context) {
 	ep := a.item().Episode
-	WindowChrome(c.Key("study-top-bar"), studyChrome, func() {
-		a.studyBackButton(c)
-		studyMediaTitle(c, ep.Title, sourceLabel(ep))
+	WindowChrome(c.Key("study-top-bar"), subpageChrome, func() {
+		start := func() {
+			a.studyBackButton(c)
+			studyMediaTitle(c, ep.Title, sourceLabel(ep))
+		}
+		var middle func()
 		if isEnglish(ep) {
-			a.modeSwitch(c)
+			middle = func() { a.modeSwitch(c) }
 		}
-		a.vibrantTaskPill(c)
-		if a.hideSidebar {
-			a.roundMenu(c)
-		}
-		a.studyMoreMenu(c)
-		if a.hideSidebar {
-			a.foldToggle(c)
-		}
+		subpageHeaderRow(c, "study-top-row", start, middle, func() {
+			a.vibrantTaskPill(c)
+			a.studyMoreMenu(c)
+		})
 	})
 }
 
@@ -1111,7 +829,7 @@ func (a *app) studyBackButton(c *ui.Context) {
 }
 
 func studyMediaTitle(c *ui.Context, title, source string) {
-	ui.Column(c.Key("study-header")).Grow(1).MinWidth(0).Children(func() {
+	ui.Column(c.Key("study-header")).Shrink(1).MinWidth(0).Children(func() {
 		ui.Text(c, title).FontSize(fontTitle).Bold().SingleLine().Tooltip(title)
 		if source != "" && source != title {
 			caption(c, source).SingleLine().Tooltip(source)
@@ -1120,6 +838,18 @@ func studyMediaTitle(c *ui.Context, title, source string) {
 }
 
 func (a *app) studySplit(c *ui.Context, body ui.Element) {
+	a.studySplitWith(c, body, true, func() { a.studyCard(c) }, func() { a.sentencePanel(c) })
+}
+
+// openingSplit is the same working surface for the page that waits for an
+// episode: the practice lane is still on the left and the workbench still has
+// its place on the right, so the page becomes the episode without a second
+// layout appearing.
+func (a *app) openingSplit(c *ui.Context, body ui.Element) {
+	a.studySplitWith(c, body, false, func() { a.openingLane(c) }, func() { a.openingWorkbench(c) })
+}
+
+func (a *app) studySplitWith(c *ui.Context, body ui.Element, follow bool, first, second func()) {
 	viewport, _ := c.Size()
 	s := &a.sidePanel
 	if s.width == 0 {
@@ -1128,7 +858,9 @@ func (a *app) studySplit(c *ui.Context, body ui.Element) {
 	if s.width == 0 {
 		s.width = sentencePanelWidth
 	}
-	s.follow(a.sidebarTab == tabGrammar && a.grammarPossible(), max(sentencePanelWidth, min(grammarPanelWidth, viewport*0.30)))
+	if follow {
+		s.follow(a.sidebarTab == tabGrammar && a.grammarPossible(), max(sentencePanelWidth, min(grammarPanelWidth, viewport*0.30)))
+	}
 	panelMax := sidePanelMaxWidth
 	if vibrantOn {
 		panelMax = studyPanelWidthLimit(viewport)
@@ -1137,17 +869,12 @@ func (a *app) studySplit(c *ui.Context, body ui.Element) {
 	// at its edge; it sits in the gap before the list, found from the list's
 	// bounds of the frame before.
 	var list ui.Element
-	split := ui.Split(c.Key("study-split"), &s.width, func() { a.studyCard(c) }, func() {
+	split := ui.Split(c.Key("study-split"), &s.width, first, func() {
 		list = ui.Column(c.Key("sentence-pane")).FillWidth().FillHeight()
 		if vibrantOn {
-			list.Padding(studyChromeTop(c.TitleBar()), 0, space4, 0)
+			list.Padding(0, 0, space4, 0)
 		}
-		if a.workbenchOpenSeq > 0 {
-			dx := list.Keyframes("workbench-slide-x", workbenchSlideX, ui.KeyframeOptions{Run: a.workbenchOpenSeq})
-			op := list.Keyframes("workbench-slide-op", workbenchSlideOpacity, ui.KeyframeOptions{Run: a.workbenchOpenSeq})
-			list.Translate(dx, 0).Opacity(op)
-		}
-		list.Children(func() { a.sentencePanel(c) })
+		list.Children(second)
 	})
 	split.SplitSecond().SplitGap(studySplitGap).SplitReset(sentencePanelWidth).SplitLimits(ui.SplitLimits{
 		FirstMin: studyCardMinWidth, SecondMin: 320, SecondMax: panelMax,
@@ -1231,17 +958,15 @@ func (a *app) stageControls(c *ui.Context) {
 					a.seek(a.index(), true)
 				}
 			}
-			if !a.audioFoldedPlayback() {
-				if item.Session.Mode == study.Watch && !a.blindListeningActive() && a.rng.state != rangeOff {
-					a.rangeButton(c)
-				}
-				if item.Session.Mode == study.Watch {
-					a.difficultyButton(c, item.Episode)
-				}
-				a.speedMenuButton(c)
-				if !a.concealsPracticeAnswer() && item.Session.Mode != study.Dictation {
-					a.subtitleDisplayMenu(c)
-				}
+			if item.Session.Mode == study.Watch && !a.blindListeningActive() && a.rng.state != rangeOff {
+				a.rangeButton(c)
+			}
+			if item.Session.Mode == study.Watch {
+				a.difficultyButton(c, item.Episode)
+			}
+			a.speedMenuButton(c)
+			if !a.concealsPracticeAnswer() && item.Session.Mode != study.Dictation {
+				a.subtitleDisplayMenu(c)
 			}
 		}
 	})
@@ -1269,17 +994,15 @@ func (a *app) playbackClock() (pos, dur float64) {
 	return pos, dur
 }
 
-// studyAuxControls renders secondary controls only when needed (blind reveal,
-// pending transcription, non-workbench replay, or folded audio menus) so
-// normal playback stays a clean single row.
+// studyAuxControls renders secondary controls only when needed (a blind
+// reveal or a pending transcription), so normal playback stays a clean row.
 func (a *app) studyAuxControls(c *ui.Context) {
 	item := a.item()
 	recLabel := recognitionLabel(item.Episode, a.recognizing(item.Episode.ID))
 	// The vibrant quick row carries the blind reveal beside the loop and method
 	// pills; only the classic toolbar keeps it in this row.
 	needBlind := a.blindListeningActive() && !a.workbenchPracticeActive() && !vibrantOn
-	needAudioMenus := a.audioFoldedPlayback()
-	if recLabel == "" && !needBlind && !needAudioMenus {
+	if recLabel == "" && !needBlind {
 		return
 	}
 	ui.Row(c.Key("study-controls")).FillWidth().Shrink(0).Wrap().Justify(ui.SpaceBetween).Padding(0, space1).Gap(space1).AlignItems(ui.Center).Children(func() {
@@ -1293,22 +1016,12 @@ func (a *app) studyAuxControls(c *ui.Context) {
 					a.toggleBlindReveal()
 				}
 			}
-			if needAudioMenus {
-				a.rangeButton(c)
-			}
 		})
 		ui.Row(c.Key("option-buttons")).Shrink(0).MinHeight(28).Gap(space1).AlignItems(ui.Center).Children(func() {
 			if recLabel != "" {
 				busy := a.recognizing(item.Episode.ID)
 				if a.withShortcut(button(c, "recognize-rest", recognitionShortLabel(busy), "", groupedButton).Height(28).Padding(0, space2).Label(recLabel).Tooltip(recLabel).Disabled(busy), scRecognize, recLabel).Clicked() {
 					a.queueRecognition(item.Episode.ID)
-				}
-			}
-			if needAudioMenus {
-				a.difficultyButton(c, item.Episode)
-				a.speedMenuButton(c)
-				if !a.concealsPracticeAnswer() {
-					a.subtitleDisplayMenu(c)
 				}
 			}
 		})
@@ -1424,19 +1137,17 @@ func (a *app) vibrantQuickControls(c *ui.Context) {
 		ui.Box(c).Grow(1)
 
 		// Right group: the aids and display.
-		if !a.audioFoldedPlayback() {
-			if item.Session.Mode == study.Watch && !a.blindListeningActive() && a.rng.state != rangeOff {
-				a.rangePill(c)
+		if item.Session.Mode == study.Watch && !a.blindListeningActive() && a.rng.state != rangeOff {
+			a.rangePill(c)
+		}
+		if item.Session.Mode == study.Watch {
+			if verdict, ok := a.difficultyOf(item.Episode); ok {
+				a.difficultyMenuButton(c, item.Episode, verdict, groupedButton)
 			}
-			if item.Session.Mode == study.Watch {
-				if verdict, ok := a.difficultyOf(item.Episode); ok {
-					a.difficultyMenuButton(c, item.Episode, verdict, groupedButton)
-				}
-			}
-			a.speedMenuButtonIn(c, groupedButton)
-			if !a.concealsPracticeAnswer() && item.Session.Mode != study.Dictation {
-				a.subtitleDisplayMenuIn(c, groupedButton)
-			}
+		}
+		a.speedMenuButtonIn(c, groupedButton)
+		if !a.concealsPracticeAnswer() && item.Session.Mode != study.Dictation {
+			a.subtitleDisplayMenuIn(c, groupedButton)
 		}
 	})
 }

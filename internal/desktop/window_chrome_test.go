@@ -2,7 +2,6 @@ package desktop
 
 import (
 	"fmt"
-	"math"
 	"testing"
 	"time"
 
@@ -55,7 +54,7 @@ func TestMacWindowButtonPlacement(t *testing.T) {
 }
 
 func TestWindowChromeSafeArea(t *testing.T) {
-	for _, kind := range []chromeKind{navigationChrome, studyChrome, resultChrome, grammarChrome, reviewChrome, wordReviewChrome, detailChrome} {
+	for _, kind := range []chromeKind{navigationChrome, studyChrome, subpageChrome, grammarChrome, reviewChrome, wordReviewChrome, detailChrome} {
 		for _, bar := range []ui.TitleBar{macBar, macTitleBar(12), {Height: 106, Left: 152, Bottom: 61}, {Height: 32, Right: 138, Bottom: 32}, {}} {
 			detail := kind == reviewChrome || kind == wordReviewChrome || kind == detailChrome
 			below := detail || kind == studyChrome
@@ -92,67 +91,8 @@ func TestWindowChromeSafeArea(t *testing.T) {
 	}
 }
 
-func TestWideWindowsStudyAudioLaneGrowsWithFoldedPanel(t *testing.T) {
-	a := laneApp(t, study.Watch, audioLaneVariants["plain"])
-	a.prefs.Workbench = workbenchFolded
-	a.hideSidebar = true
-	var previousWidth, previousY float32
-	for _, size := range [][2]int{{1120, 760}, {1340, 900}, {1920, 1032}} {
-		tt := newTester(a, size[0], size[1])
-		tt.SetTitleBar(ui.TitleBar{Height: 32, Right: 138, Bottom: 32})
-		settle(tt)
-		play, ok := tt.AccessByRole(ui.RoleButton, "播放")
-		if !ok || play.Bounds.W < 44 || play.Bounds.H < 44 {
-			t.Fatalf("%v: play target is smaller than 44 DIP: %+v", size, play.Bounds)
-		}
-		seek, ok := tt.Find("播放位置")
-		if !ok || seek.W <= previousWidth || seek.Y <= previousY {
-			t.Fatalf("%v: expected the seek bar below %.0f and wider than %.0f, got %+v", size, previousY, previousWidth, seek)
-		}
-		previousWidth, previousY = seek.W, seek.Y
-		saveScreenshot(t, tt, "study-responsive-windows", size)
-	}
-}
-
-func TestStudyPanelToolsStayFixedAcrossToggle(t *testing.T) {
-	for _, bar := range []ui.TitleBar{macBar, {Height: 32, Right: 138, Bottom: 32}} {
-		for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
-			a := laneApp(t, study.Watch, audioLaneVariants["plain"])
-			a.prefs.Workbench = workbenchOpen
-			tt := newTester(a, size[0], size[1])
-			tt.SetTitleBar(bar)
-			settle(tt)
-			for i, fold := range []string{"收起句子列表", "展开句子列表", "收起句子列表"} {
-				settle(tt)
-				for _, label := range []string{fold} {
-					r, found := tt.Find(label)
-					if !found || right(r) > float32(size[0])-space5 || r.Y < bar.Bottom || bottom(r) > studyChromeTop(bar)+topBarHeight {
-						t.Fatalf("%v %v %s outside title safe area: %v", size, bar, label, r)
-					}
-					if a.hideSidebar {
-						if r.W <= 40 {
-							t.Fatalf("%v %v %s has no room for the panel icon and 工作台: %v", size, bar, label, r)
-						}
-						text, shown := tt.Find("工作台")
-						if !shown || text.X < r.X || right(text) > right(r) || text.Y < r.Y || bottom(text) > bottom(r) {
-							t.Fatalf("%v %v: the folded toggle does not show 工作台 beside its icon: %v in %v", size, bar, text, r)
-						}
-					} else if r.W != 36 || r.H != 36 {
-						t.Fatalf("%v %v %s should be a 36x36 icon button when expanded: %v", size, bar, label, r)
-					}
-				}
-				saveScreenshot(t, tt, fmt.Sprintf("panel-anchor-%v-%d", bar.Right, i), size)
-				if i < 2 {
-					studyClick(t, tt, fold)
-				}
-			}
-		}
-	}
-}
-
-// The expanded workbench offers 练习, 字幕, 总结 (and 课后题 when available) as
-// segmented tabs alongside the workbench controls below the traffic lights, while the
-// folded page shows a single minimal top bar with the 工作台 toggle.
+// The workbench is always beside the stage, with its tabs and tools aligned in
+// the header below the window controls at both supported sizes.
 func TestStudySentencePanelTabsAndAnchorAtBothSizes(t *testing.T) {
 	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
 		a := docsApp(t)
@@ -160,24 +100,19 @@ func TestStudySentencePanelTabsAndAnchorAtBothSizes(t *testing.T) {
 		ep.SourceURL = bbcEpisodeURL
 		a.worksheet = worksheetState{episode: ep.ID}
 		a.media = mediaUsable
-		a.prefs.Workbench = workbenchOpen
 		a.showStudy()
 		tt := newTester(a, size[0], size[1])
 		tt.SetTitleBar(macBar)
 		settle(tt)
-		toggle, ok := tt.AccessByRole(ui.RoleButton, "收起句子列表")
-		if !ok || toggle.Bounds.W != 36 || toggle.Bounds.H != 36 {
-			t.Fatalf("%v: the expanded toggle should be a 36x36 icon button: %+v %v", size, toggle.Bounds, ok)
-		}
 		var first ui.Rect
 		lastRight := float32(-1)
-		for i, name := range []string{"练习", "字幕", "总结"} {
+		for i, name := range []string{"练习", "字幕", "精听"} {
 			info, ok := tt.AccessByRole(ui.RoleTab, name)
 			if !ok {
 				t.Fatalf("%v: the %s tab is missing", size, name)
 			}
 			tab := info.Bounds
-			if tab.X < 0 || right(tab) >= toggle.Bounds.X || math.Abs(float64(centreY(tab)-centreY(toggle.Bounds))) > 1 {
+			if tab.X < 0 || right(tab) > float32(size[0])-space5 {
 				t.Fatalf("%v: the %s tab is outside the workbench header: %+v", size, name, tab)
 			}
 			if i == 0 {
@@ -194,15 +129,6 @@ func TestStudySentencePanelTabsAndAnchorAtBothSizes(t *testing.T) {
 			t.Fatalf("%v: the subtitle menu is missing", size)
 		}
 		saveScreenshot(t, tt, "study-tabs-expanded", size)
-		studyClick(t, tt, "收起句子列表")
-		settle(tt)
-		if fold, ok := tt.AccessByRole(ui.RoleButton, "展开句子列表"); !ok || fold.Bounds.W <= 40 || fold.Bounds.Y < macBar.Bottom || bottom(fold.Bounds) > studyChromeTop(macBar)+topBarHeight {
-			t.Fatalf("%v: the folded toggle is misplaced or lost its label: %+v", size, fold.Bounds)
-		}
-		if !tt.HasText("工作台") {
-			t.Fatalf("%v: the folded toggle does not say 工作台", size)
-		}
-		saveScreenshot(t, tt, "study-tabs-folded", size)
 	}
 }
 

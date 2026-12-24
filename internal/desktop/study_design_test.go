@@ -123,13 +123,5 @@ func TestPlaybackPageFollowsTheDesign(t *testing.T) {
 		if _, ok := tt.AccessByRole(ui.RoleMenuButton, "更多"); !ok {
 			t.Fatalf("%v: the more menu is missing", size)
 		}
-
-		// With the list folded the round entry stays at the top.
-		studyClick(t, tt, "收起句子列表")
-		tt.Advance(time.Second)
-		if !tt.HasText("本轮 4 / 10") {
-			t.Fatalf("%v: folding the list lost the round entry", size)
-		}
-		saveScreenshot(t, tt, "design-folded", size)
 	}
 }

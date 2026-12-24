@@ -17,7 +17,6 @@ func TestVideoDictationShowsShortResultAboveActions(t *testing.T) {
 		// Exercise the 16:9 video stage without requiring native decoding.
 		a.item().Episode.MediaPath = "fixture.mp4"
 		a.item().Episode.Segments[a.index()].Text = original
-		a.prefs.Workbench = workbenchOpen
 		a.setMode(study.Dictation)
 		tt := newTester(a, size[0], size[1])
 		tt.Advance(time.Second)
@@ -162,25 +161,23 @@ func TestDictationBackspaceDeletesContinuouslyAcrossSlots(t *testing.T) {
 	}
 }
 
-func TestStudyWorkbenchAndFoldedCinemaLayout(t *testing.T) {
+func TestStudyWorkbenchLayoutForDictation(t *testing.T) {
 	a := studyApp(t)
-	a.prefs.Workbench = workbenchFolded
-	a.hideSidebar = true
 	tt := ui.NewTester(a.view, 1340, 900)
 	tt.Frame()
 
-	// Folded Watch state: floating bottom mode dock is visible.
+	// Watching keeps the mode tabs and the listening method in view.
 	for _, want := range []string{"观看聆听", "口语跟读", "听写练习", "带字幕听"} {
 		if !tt.HasText(want) {
-			t.Fatalf("folded cinema state missing %q", want)
+			t.Fatalf("watching page missing %q", want)
 		}
 	}
 
 	// Clicking 听写练习 opens the right workbench on 练习 tab.
 	studyClick(t, tt, "听写练习")
 	tt.Frame()
-	if a.hideSidebar || a.sidebarTab != tabPractice {
-		t.Fatalf("expected right workbench on 练习 tab, got hideSidebar=%v tab=%d", a.hideSidebar, a.sidebarTab)
+	if a.sidebarTab != tabPractice {
+		t.Fatalf("expected right workbench on 练习 tab, got tab=%d", a.sidebarTab)
 	}
 	seek, ok := tt.Find("播放位置")
 	if !ok {

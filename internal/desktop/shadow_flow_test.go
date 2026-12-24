@@ -26,6 +26,7 @@ func shadowTestApp(t *testing.T) *app {
 	}
 	a.current = 0
 	a.items = []library.Item{{Episode: ep, Session: study.Session{Mode: study.Shadow, SegmentID: "a", Rate: 1}}}
+	a.sidebarTab = tabPractice
 	unlockAll(t, a)
 	t.Cleanup(a.resetShadow)
 	return a
@@ -91,6 +92,26 @@ func TestShadowRecordingEndsByItself(t *testing.T) {
 	a.shadowTick(func(time.Duration) {})
 	if a.shadow.stage != shadowDone {
 		t.Fatalf("a recording past its limit must be scored: stage %v, err %q", a.shadow.stage, a.err)
+	}
+}
+
+// A recogniser's bracketed silence marker is not a word the learner said. It
+// must not be graded as the answer or shown as their speech.
+func TestRecognizedWordsDropsNonSpeechCues(t *testing.T) {
+	heard := recognizedWords([]study.Segment{
+		{Text: "[BLANK_AUDIO]", Start: 0, End: 1},
+		{Text: "Spoken", Start: 1, End: 1.5},
+		{Text: "（静音）", Start: 1.5, End: 2},
+		{Text: "line.", Start: 2, End: 2.5},
+	})
+	if got := heardText(heard); got != "Spoken line." {
+		t.Fatalf("cues leaked into speech: %q", got)
+	}
+	if len(heard) != 2 || heard[0].Start != 1 || heard[1].End != 2.5 {
+		t.Fatalf("kept speech timing changed: %+v", heard)
+	}
+	if isRecognitionCue("Learning (English) is fun.") {
+		t.Fatal("a sentence containing brackets was taken for a cue")
 	}
 }
 

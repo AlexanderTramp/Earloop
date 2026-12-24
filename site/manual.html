@@ -45,7 +45,7 @@
       <a class="brand" href="index.html">
         <img src="assets/icon.svg" alt="Earloop" width="32" height="32">
         <span>Earloop</span>
-        <span class="ver-badge" data-version>v1.2.13</span>
+        <span class="ver-badge" data-version>v1.2.14</span>
       </a>
       <div class="nav-links">
         <a href="index.html#sandbox">交互沙盒</a>
@@ -292,12 +292,12 @@
 
           <div id="modes" class="manual-block" data-keywords="播放页 观看聆听 盲听 带字幕听 关键词盲听 完全盲听 每轮练习 本轮进度 单句循环 AB循环 划词局部循环 局部循环 连读 微退 慢听 倍速 工作台 沉浸态">
             <h3>播放页与每轮练习</h3>
-            <p>播放页支持<strong>左右双栏学习工作台</strong>与<strong>极简沉浸态</strong>：展开右栏时顶部提供「练习 / 字幕 / 总结」标签与本轮进度条；收起右栏后，视频居中大画幅展示，底部悬浮模式胶囊可随时在<strong>观看聆听</strong>、<strong>口语跟读</strong>和<strong>听写练习</strong>之间切换。观看聆听提供三档难度：<strong>带字幕听</strong> → <strong>关键词盲听</strong> → <strong>完全盲听</strong>（完全盲听仅隐藏文字，保留视频画面）。</p>
+            <p>播放页使用<strong>左右双栏学习工作台</strong>：标题、<strong>观看聆听</strong> / <strong>口语跟读</strong> / <strong>听写练习</strong>学习方式和操作在横跨窗口的顶栏，右栏顶部提供「练习 / 字幕 / 精听」标签与本轮进度条。观看聆听提供三档难度：<strong>带字幕听</strong> → <strong>关键词盲听</strong> → <strong>完全盲听</strong>（完全盲听仅隐藏文字，保留视频画面）。</p>
             <ul class="bullet-list">
               <li><strong>按轮推进：</strong>右上角「本轮 a / b」菜单支持以 5 句或 10 句为一轮，练完本轮后展示完成小结与下一轮入口；也可以随时切换到自由练习。</li>
               <li><strong>点击字幕即跳转：</strong>点击右侧字幕列表中的任意一句，音视频立即跳到该句开头播放。配合<strong>单句循环</strong>、<strong>AB 循环</strong>与<strong>倍速</strong>，无需反复拖进度条。</li>
               <li><strong>划词局部循环与连读精听：</strong>在主字幕上横向拖选没听清的连续词组，松手即进入浅蓝无缝选区的<strong>局部循环</strong>，下方浮条可一键切换 <strong>0.75× 慢听</strong> 或按 <kbd>Esc</kbd> 退出；按住 <kbd>Option</kbd> 点击任意单词可直接从该词起播。带官方字幕的英文素材会在本地模型就绪时于后台静默对齐词级时间戳，保留官方原文与标点不变。</li>
-              <li><strong>调整工作台宽度：</strong>拖动画面与右侧工作台之间的分隔条可自由调整宽度，双击分隔条恢复默认，或点击右上角折叠按钮进入极简沉浸态。</li>
+              <li><strong>调整工作台宽度：</strong>拖动画面与右侧工作台之间的分隔条可自由调整宽度，双击分隔条恢复默认；工作台始终显示在画面右侧。</li>
             </ul>
             <div class="manual-pair">
               <figure class="manual-figure">
@@ -365,7 +365,7 @@
         <!-- 4. 字幕、查词与工具 -->
         <section id="tools" class="manual-section">
           <h2>字幕、查词与进阶工具</h2>
-          <p class="section-lead">字幕提取、离线翻译与查词均可在本地完成；如果你接入了自己的 AI 服务，还可以进一步做句子语法分析与整集总结。</p>
+          <p class="section-lead">字幕提取、离线翻译与查词均可在本地完成；如果你接入了自己的 AI 服务，还可以进一步做句子语法分析与整集精听。</p>
 
           <div id="subtitles" class="manual-block" data-keywords="字幕 转写 Whisper OCR 断句 纠正 重新转写">
             <h3>字幕提取、本地转写与断句纠正</h3>
@@ -382,12 +382,12 @@
             <p>未配置在线 AI 服务时，默认使用本机 <strong>Hy-MT2 离线翻译模型</strong>（首次使用时提示约 1.1 GB 大小，确认后下载，支持断点续传）。盲听与听写作答期间不会显示译文，避免提前剧透答案。</p>
           </div>
 
-          <div id="lookup" class="manual-block" data-keywords="查词 词典 CEFR 收藏 生词 表达 语法分析 内容总结">
-            <h3>点词查词、收藏与内容分析</h3>
+          <div id="lookup" class="manual-block" data-keywords="查词 词典 CEFR 收藏 生词 表达 语法分析 精听">
+            <h3>点词查词、收藏与精听</h3>
             <p>点击字幕中的任意单词或高亮表达，立即弹出离线词典卡片，显示按常用度排序的释义、美音音标、CEFR 等级与双语例句，并可一键收藏。点击高亮表达中的任意单词，会优先展示整条表达的用法，也可以切回单独查词。</p>
             <ul class="bullet-list">
               <li><strong>统一收藏页：</strong>左侧「收藏」按<strong>生词、语法、表达、难点</strong>分类汇总，点击条目可直接播放对应原句音频，不会打断当前播放进度。</li>
-              <li><strong>语法分析与内容总结（需配置 AI 服务）：</strong>点击单句的「分析」按钮可拆解主干、词组与长句结构；在字幕面板切到「总结」标签，可一次性梳理整集的重点词、地道表达、语法、难点与概要，随时点击时间跳回原句。</li>
+              <li><strong>语法分析与精听（需配置 AI 服务）：</strong>点击单句的「分析」按钮可拆解主干、词组与长句结构；在字幕面板切到「精听」标签，可整理整集的重点词汇、难点词汇、专业词汇、长难句、固定搭配/惯用表达、口语/非正式表达和听音难点。点击带播放标记的时间可听原句，展开词条或搭配后可用喇叭单独听读音。听写里写错的词会标出「听错过」，并排在各分区前面。</li>
             </ul>
             <div class="manual-pair">
               <figure class="manual-figure">
@@ -397,10 +397,10 @@
                 <figcaption>「生词宝库 / 收藏」页：集中管理生词、语法、表达与难点，随时朗读或发起生词复习。</figcaption>
               </figure>
               <figure class="manual-figure">
-                <button class="shot-trigger" type="button" aria-label="放大查看句子语法分析与 AI 总结设计稿">
-                  <img src="assets/manual-grammar.png" width="1340" height="900" loading="lazy" decoding="async" alt="句子语法分析与 AI 总结面板，标出主干成分与常用表达">
+                <button class="shot-trigger" type="button" aria-label="放大查看句子语法分析与 AI 精听设计稿">
+                  <img src="assets/manual-grammar.png" width="1340" height="900" loading="lazy" decoding="async" alt="句子语法分析与 AI 精听面板，标出主干成分与常用表达">
                 </button>
-                <figcaption>语法分析与 AI 总结：直观标出句子主干与常用搭配，支持一键加入错句复习。</figcaption>
+                <figcaption>语法分析与 AI 精听：直观标出句子主干与常用搭配，支持一键加入错句复习。</figcaption>
               </figure>
             </div>
           </div>
@@ -578,7 +578,7 @@
               </div>
               <div class="guide-item">
                 <h4>AI 服务与密钥安全</h4>
-                <p>AI 服务完全可选。在「设置 → AI 服务」接入兼容接口后，可按翻译、语法分析、总结分别分配模型；API 密钥仅保存在系统钥匙串中。</p>
+                <p>AI 服务完全可选。在「设置 → AI 服务」接入兼容接口后，可按翻译、语法分析、精听分别分配模型；API 密钥仅保存在系统钥匙串中。</p>
               </div>
               <div class="guide-item">
                 <h4>组件按需下载与后台任务</h4>
@@ -604,7 +604,7 @@
                 <summary>不配置 AI 服务，Earloop 能正常使用吗？</summary>
                 <div class="faq-answer">
                   <p>完全可以。视频下载、画面硬字幕提取、本机 Whisper 语音转写、Hy-MT2 离线翻译、Kokoro 离线朗读、离线词典查词，以及所有聆听、跟读、听写与复习功能都不依赖外部 AI 服务。</p>
-                  <p>只有「句子语法分析」「整集内容总结」和「BBC 口头回答点评」需要你自行配置 AI 服务。</p>
+                  <p>只有「句子语法分析」「整集精听」和「BBC 口头回答点评」需要你自行配置 AI 服务。</p>
                 </div>
               </details>
               <details>

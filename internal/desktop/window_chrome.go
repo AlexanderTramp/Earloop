@@ -27,11 +27,11 @@ type chromeKind uint8
 const (
 	navigationChrome chromeKind = iota
 	studyChrome
-	resultChrome
 	grammarChrome
 	reviewChrome
 	wordReviewChrome
 	detailChrome
+	subpageChrome
 )
 
 // WindowChrome owns the draggable frame. Page callbacks supply only content.
@@ -62,8 +62,8 @@ func WindowChrome(c *ui.Context, kind chromeKind, content func()) {
 	switch kind {
 	case navigationChrome:
 		top, inset, bottom, height, pad = 20, vibrantPageInset(c), space2, 62, 18
-	case resultChrome:
-		top, inset, height, pad = 20, 40, 58, 16
+	case subpageChrome:
+		top, inset, bottom, height, pad = 20, vibrantPageInset(c), space2, topBarHeight, 18
 	case grammarChrome:
 		// The detail shell has already reserved the top and side margins.
 		height, pad = 56, 16
@@ -91,8 +91,6 @@ func WindowChrome(c *ui.Context, kind chromeKind, content func()) {
 				bg, border, shadow = withAlpha(ui.Hex("#FFFFFF"), .08), withAlpha(ui.Hex("#FFFFFF"), .16), withAlpha(ui.Hex("#000000"), .35)
 			}
 			row.Radius(999).Background(bg).Border(1, border).Shadow(0, 10, 28, 0, shadow)
-		case resultChrome:
-			softCard(row.Radius(22))
 		case grammarChrome:
 			row.Background(surface).Radius(22)
 		}
@@ -100,7 +98,8 @@ func WindowChrome(c *ui.Context, kind chromeKind, content func()) {
 	})
 }
 
-// Study panes share a header baseline under both kinds of native controls.
+// studyChromeTop keeps the round result's toolbar below the native controls.
+// The study and opening pages use the window-level subpageChrome band instead.
 func studyChromeTop(bar ui.TitleBar) float32 {
 	return max(space3, bar.Bottom+space1)
 }

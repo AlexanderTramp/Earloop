@@ -3,6 +3,7 @@ package desktop
 import (
 	"strings"
 
+	"earloop/internal/assistant"
 	"earloop/internal/grammar"
 	"earloop/internal/study"
 	"github.com/egoist/mygo/ui"
@@ -70,14 +71,18 @@ func (a *app) subtitleMarks(seg study.Segment, spans [][]int) map[int]subtitleHi
 	applies := func(line int) bool {
 		return line == 0 || line > 0 && line <= len(lines) && lines[line-1].ID == seg.ID
 	}
-	for _, entry := range o.data.Words {
-		if applies(entry.Line) {
-			add(entry.Text, nil)
+	for _, section := range [][]assistant.OverviewItem{o.data.KeyWords, o.data.HardWords, o.data.TechnicalWords} {
+		for _, entry := range section {
+			if applies(entry.Line) {
+				add(entry.Text, nil)
+			}
 		}
 	}
-	for _, entry := range o.data.Expressions {
-		if applies(entry.Line) {
-			add(entry.Text, &grammar.Expression{Text: entry.Text, Meaning: entry.Note})
+	for _, section := range [][]assistant.OverviewItem{o.data.Collocations, o.data.Informal} {
+		for _, entry := range section {
+			if applies(entry.Line) {
+				add(entry.Text, &grammar.Expression{Text: entry.Text, Meaning: entry.Note})
+			}
 		}
 	}
 	return marks

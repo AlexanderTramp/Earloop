@@ -360,11 +360,32 @@ func (a *app) recognizeRecording(ctx context.Context, path string) ([]study.Time
 	if err != nil {
 		return nil, err
 	}
-	heard := make([]study.TimedWord, len(segments))
-	for i, s := range segments {
-		heard[i] = study.TimedWord{Text: s.Text, Start: s.Start, End: s.End}
+	return recognizedWords(segments), nil
+}
+
+// recognizedWords drops the bracketed non-speech markers (such as
+// [BLANK_AUDIO]) that a recogniser writes for a silent or noisy clip. They are
+// not words the learner said: grading them would fail the sentence and the
+// result would show the raw marker as what they said.
+func recognizedWords(segments []study.Segment) []study.TimedWord {
+	heard := make([]study.TimedWord, 0, len(segments))
+	for _, s := range segments {
+		if isRecognitionCue(s.Text) {
+			continue
+		}
+		heard = append(heard, study.TimedWord{Text: s.Text, Start: s.Start, End: s.End})
 	}
-	return heard, nil
+	return heard
+}
+
+func isRecognitionCue(text string) bool {
+	t := strings.TrimSpace(text)
+	if len(t) < 3 {
+		return false
+	}
+	first, last := t[0], t[len(t)-1]
+	return first == '[' && last == ']' || first == '(' && last == ')' ||
+		strings.HasPrefix(t, "（") && strings.HasSuffix(t, "）")
 }
 
 // heardText is what was said, as a line.

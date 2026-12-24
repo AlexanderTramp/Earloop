@@ -545,19 +545,22 @@ func (a *app) atEpisodeEnd() bool {
 // vibrantRoundResult keeps the completion actions available even on short windows.
 func (a *app) vibrantRoundResult(c *ui.Context) {
 	_, height := c.Size()
-	WindowChrome(c.Key("round-result-toolbar"), resultChrome, func() {
-		backButton(c, "round-back", "返回").OnClick(a.leaveStudy)
-		ui.Text(c, "本轮练习结算").FontSize(16).Bold()
-		ui.Box(c).Grow(1)
-		button(c, "result-subtitles", "查看字幕", "captions", secondaryButton).OnClick(func() {
-			a.practice.RoundEnd = false
-			a.sidebarTab = tabSentences
-			a.chooseWorkbench(false)
+	ui.Column(c.Key("round-result")).FillWidth().Grow(1).MaxWidth(680).AlignSelf(ui.Center).DragWindow().Children(func() {
+		WindowChrome(c.Key("round-result-toolbar"), studyChrome, func() {
+			subpageHeaderRow(c, "round-result-row", func() {
+				a.studyBackButton(c)
+				ui.Text(c, "本轮练习结算").FontSize(fontTitle).Bold().SingleLine()
+			}, nil, func() {
+				button(c, "result-subtitles", "查看字幕", "captions", secondaryButton).OnClick(func() {
+					a.practice.RoundEnd = false
+					a.sidebarTab = tabSentences
+				})
+				button(c, "result-done", "本轮已完成", "check", secondaryButton).Disabled(true)
+			})
 		})
-		button(c, "result-done", "本轮已完成", "check", secondaryButton).Disabled(true)
-	})
-	ui.Scroll(c.Key("round-result-scroll")).Grow(1).FillWidth().Children(func() {
-		ui.Column(c).FillWidth().Padding(max(24, (height-696)/2), space5, space5, space5).AlignItems(ui.Center).Children(func() { a.roundCompletion(c) })
+		ui.Scroll(c.Key("round-result-scroll")).Grow(1).FillWidth().Children(func() {
+			ui.Column(c).FillWidth().Padding(max(24, (height-696)/2), 0, space5, 0).AlignItems(ui.Center).Children(func() { a.roundCompletion(c) })
+		})
 	})
 }
 

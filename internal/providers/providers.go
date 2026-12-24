@@ -27,7 +27,7 @@ var TaskNames = []struct{ ID, Name, Hint string }{
 	{TaskGrammar, "语法分析", "一句一句分析字幕的句子结构，要写得准，用够聪明的模型"},
 	{TaskAsk, "节目摘要", "把订阅单集的简介概括成一句话"},
 	{TaskFeedback, "回答点评", "给口头回答打分、指出问题，要写得准，用够聪明的模型"},
-	{TaskOverview, "内容分析", "总结整集的重点、难点、单词、语法和表达，要写得准，用够聪明的模型"},
+	{TaskOverview, "精听", "整理整集的重点词汇、难点词汇、专业词汇、长难句、表达和听音难点，要写得准，用够聪明的模型"},
 }
 
 // Provider is one configured AI service speaking OpenAI Chat Completions.

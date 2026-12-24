@@ -67,16 +67,18 @@ func (a *app) expressionBlindPage(c *ui.Context, state *expressionLinks, link st
 	a.detailPage(c, m, detailPageSpec{
 		key: "links-detail",
 		header: func(c *ui.Context) {
-			if detailBack(c, "links-show", "返回出处", "返回出处").Clicked() {
-				a.stopWordAudio()
-				state.blind = nil
-			}
-			ui.Text(c, "原声复听").FontSize(fontHeading).Bold().LetterSpacing(trackingFor(fontHeading, "原声复听")).SingleLine()
-			ui.Box(c).Grow(1)
-			detailProgress(c, "links-progress", fmt.Sprintf("%d / %d", used, total), total, func(n int) (bool, bool, bool) {
-				s := status[n]
-				return s.done, s.current, state.revealed
-			})
+			subpageHeaderRow(c, "links-detail-header-row", func() {
+				if detailBack(c, "links-show", "返回出处", "返回出处").Clicked() {
+					a.stopWordAudio()
+					state.blind = nil
+				}
+				ui.Text(c, "原声复听").FontSize(fontHeading).Bold().LetterSpacing(trackingFor(fontHeading, "原声复听")).SingleLine()
+			}, func() {
+				detailProgress(c, "links-progress", fmt.Sprintf("%d / %d", used, total), total, func(n int) (bool, bool, bool) {
+					s := status[n]
+					return s.done, s.current, state.revealed
+				})
+			}, nil)
 		},
 		card: func(c *ui.Context, width, height float32) {
 			a.detailMediaCard(c, m, detailMediaCardSpec{

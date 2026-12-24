@@ -197,8 +197,6 @@ func TestRoundCompletionButtonsDoWhatTheySay(t *testing.T) {
 func TestRoundCompletionCenteredVisibleAndScrollable(t *testing.T) {
 	a, _ := longRoundApp(t)
 	a.item().Episode.MediaPath = "demo.mp4"
-	a.prefs.Workbench = workbenchFolded
-	a.hideSidebar = true
 	a.prefs.RoundSize = 5
 	a.seek(11, false)
 	a.startRound(5, false)
@@ -242,5 +240,46 @@ func TestRoundCompletionCenteredVisibleAndScrollable(t *testing.T) {
 	after, _ := short.Find("本轮完成")
 	if after.Y >= before.Y {
 		t.Fatalf("round completion card did not scroll on short window: before %.1f -> after %.1f", before.Y, after.Y)
+	}
+}
+
+// The result page shares the study page's header: it starts below the native
+// window controls and lines its tools up with the 680-wide result card rather
+// than floating a full-width bar over the window's top edge.
+func TestRoundResultHeaderSharesTheStudyLayout(t *testing.T) {
+	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
+		t.Run(fmt.Sprintf("%dx%d", size[0], size[1]), func(t *testing.T) {
+			a, _ := longRoundApp(t)
+			a.prefs.RoundSize = 5
+			a.startRound(5, false)
+			a.seek(4, false)
+			a.advanceSentence(false)
+			tt := newTester(a, size[0], size[1])
+			tt.SetTitleBar(macBar)
+			settle(tt)
+			if !a.practice.RoundEnd {
+				t.Fatal("the round did not end")
+			}
+			back, ok := tt.AccessByRole(ui.RoleButton, "返回")
+			if !ok {
+				t.Fatal("the result header lost its back control")
+			}
+			if back.Bounds.Y < macBar.Bottom {
+				t.Fatalf("the header starts under the window controls: %+v, title bar bottom %.0f", back.Bounds, macBar.Bottom)
+			}
+			subtitles, ok := tt.AccessByRole(ui.RoleButton, "查看字幕")
+			if !ok {
+				t.Fatal("the result header lost 查看字幕")
+			}
+			left := (float32(size[0]) - 680) / 2
+			if back.Bounds.X < left || right(subtitles.Bounds) > left+680 {
+				t.Fatalf("the header does not share the result card's column: back %+v, subtitles %+v", back.Bounds, subtitles.Bounds)
+			}
+			title, ok := tt.Find("本轮练习结算")
+			if !ok || title.Y < macBar.Bottom {
+				t.Fatalf("the title is not below the window controls: %+v", title)
+			}
+			saveScreenshot(t, tt, "round-result-header", size)
+		})
 	}
 }

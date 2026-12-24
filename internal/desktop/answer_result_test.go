@@ -390,17 +390,15 @@ func wordForTest(id, sentence string) wordbook.Word {
 	return wordbook.Word{ID: id, Word: id, Sentence: sentence}
 }
 
-// The results read in the dark appearance, with the sentence list folded and
-// dragged wide, and with a long sentence; the screens are kept for the eye.
-func TestResultScreensInDarkFoldedAndWide(t *testing.T) {
+// The results read in the dark appearance, with the workbench dragged wide,
+// and with a long sentence; the screens are kept for the eye.
+func TestResultScreensInDarkAndWide(t *testing.T) {
 	for _, size := range homeSizes {
-		for _, scene := range []string{"dark", "folded", "wide", "long"} {
+		for _, scene := range []string{"dark", "wide", "long"} {
 			a, tt, _ := resultApp(t, size)
 			switch scene {
 			case "dark":
 				tt.SetDark(true)
-			case "folded":
-				studyClick(t, tt, "收起句子列表")
 			case "wide":
 				a.prefs.SidePanelWidth = sidePanelMaxWidth
 			case "long":

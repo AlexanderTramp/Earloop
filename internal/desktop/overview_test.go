@@ -1,6 +1,7 @@
 package desktop
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -16,12 +17,12 @@ import (
 	"earloop/internal/study"
 )
 
-// overviewTestApp is a study page whose "episode_overview" requests go to a
+// overviewTestApp is a study page whose "listening_notes" requests go to a
 // fake model; asked counts them and reply is what the model answers.
 func overviewTestApp(t *testing.T) (a *app, asked *atomic.Int32, reply *atomic.Value) {
 	t.Helper()
 	asked, reply = new(atomic.Int32), new(atomic.Value)
-	reply.Store(`{"summary":"两句话的练习。","points":[{"text":"第二句说再来一个","line":2}],"words":[{"text":"another","note":"另一个","line":2}],"expressions":[{"text":"Another one","note":"再来一个","line":9}]}`)
+	reply.Store(`{"key_words":[{"text":"another","type":"determiner","note":"另一个","line":2}],"collocations":[{"text":"Another one","note":"再来一个","line":2}]}`)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		asked.Add(1)
 		io.Copy(io.Discard, r.Body)
@@ -42,7 +43,6 @@ func overviewTestApp(t *testing.T) (a *app, asked *atomic.Int32, reply *atomic.V
 	}
 	a.current = 0
 	a.items = []library.Item{{Episode: ep, Session: study.Session{Mode: study.Watch, SegmentID: "a", Rate: 1}}}
-	a.prefs.Workbench = workbenchOpen
 	return a, asked, reply
 }
 
@@ -51,7 +51,7 @@ func TestOverviewTabAsksForTheModelFirst(t *testing.T) {
 	a.prov.settings = providers.Settings{}
 	tt := newTester(a, 1340, 900)
 	tt.Frame()
-	choosePanelView(t, tt, "内容总结")
+	choosePanelView(t, tt, "精听")
 	tt.Frame()
 	if a.sidebarTab != tabOverview || !tt.HasText("去添加模型") || asked.Load() != 0 {
 		t.Fatalf("tab %d, asked %d", a.sidebarTab, asked.Load())
@@ -66,13 +66,13 @@ func TestFailedOverviewRefreshPreservesEveryCachedPart(t *testing.T) {
 			http.Error(w, "down", http.StatusBadRequest)
 			return
 		}
-		io.WriteString(w, `data: {"choices":[{"delta":{"content":"{\"summary\":\"new\"}"},"finish_reason":"stop"}]}`+"\n\ndata: [DONE]\n\n")
+		io.WriteString(w, `data: {"choices":[{"delta":{"content":"{\"key_words\":[{\"text\":\"new\",\"line\":1}]}"},"finish_reason":"stop"}]}`+"\n\ndata: [DONE]\n\n")
 	}))
 	defer srv.Close()
 	config := assistant.Config{BaseURL: srv.URL, Model: "m"}
 	p := providers.Provider{ID: "p", BaseURL: srv.URL}
 	requests := assistant.OverviewRequests("long", []string{strings.Repeat("a", 12000), "end"})
-	const old = `{"summary":"old"}`
+	const old = `{"key_words":[{"text":"old","line":1}]}`
 	for _, r := range requests {
 		if err := a.store.SaveAIResult(assistant.CacheKey(config, r), old); err != nil {
 			t.Fatal(err)
@@ -92,9 +92,9 @@ func TestOverviewIsGeneratedCachedAndLeadsToItsLines(t *testing.T) {
 	a, asked, reply := overviewTestApp(t)
 	tt := newTester(a, 1340, 900)
 	tt.Frame()
-	choosePanelView(t, tt, "内容总结")
+	choosePanelView(t, tt, "精听")
 	tt.Frame()
-	if asked.Load() != 0 || !tt.HasText("还没有分析这一期。") {
+	if asked.Load() != 0 || !tt.HasText("还没有精听笔记。") {
 		t.Fatalf("opening the tab must not spend a request: asked %d", asked.Load())
 	}
 	if err := tt.Click("生成"); err != nil {
@@ -105,18 +105,20 @@ func TestOverviewIsGeneratedCachedAndLeadsToItsLines(t *testing.T) {
 	if asked.Load() != 1 {
 		t.Fatalf("asked %d times", asked.Load())
 	}
-	if tt.HasText("两句话的练习。") || tt.HasText("第二句说再来一个") {
-		t.Fatal("the summary and the key points are folded away until they are asked for")
-	}
-	for _, text := range []string{"单词", "表达", "another", "AI 生成"} {
+	for _, text := range []string{"重点词汇", "固定搭配/惯用表达", "another", "AI 生成"} {
 		if !tt.HasText(text) {
 			t.Fatalf("missing %q", text)
+		}
+	}
+	for _, gone := range []string{"概要", "语法", "听音难点"} {
+		if tt.HasText(gone) {
+			t.Fatalf("an empty or removed section is still shown: %q", gone)
 		}
 	}
 	if tt.HasText("另一个") {
 		t.Fatal("an entry shows its explanation only once it is opened")
 	}
-	if err := tt.Click("单词 another"); err != nil {
+	if err := tt.Click("重点词汇 another"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(500 * time.Millisecond)
@@ -126,37 +128,23 @@ func TestOverviewIsGeneratedCachedAndLeadsToItsLines(t *testing.T) {
 	if a.item().Session.SegmentID == "b" {
 		t.Fatal("opening an entry must not move the playback")
 	}
-	if tt.HasText("难点") {
-		t.Fatal("an empty section must not draw its heading")
-	}
-	for _, name := range []string{"概要", "重点"} {
-		if err := tt.Click(name); err != nil {
-			t.Fatal(err)
-		}
+	if err := tt.Click("固定搭配/惯用表达"); err != nil {
+		t.Fatal(err)
 	}
 	tt.Advance(500 * time.Millisecond)
-	for _, text := range []string{"两句话的练习。", "第二句说再来一个"} {
-		if !tt.HasText(text) {
-			t.Fatalf("missing %q", text)
-		}
-	}
-	// An entry with a subtitle line takes the playback there; one whose line
-	// does not exist is text only.
-	if err := tt.Click("定位句子 b：第二句说再来一个"); err != nil {
+	// An entry with a subtitle line takes the playback there.
+	if err := tt.Click("播放原句 b：Another one"); err != nil {
 		t.Fatal(err)
 	}
 	if a.item().Session.SegmentID != "b" {
 		t.Fatalf("playback is at %q", a.item().Session.SegmentID)
-	}
-	if tt.HasText("定位句子 b：Another one") {
-		t.Fatal("an entry whose line is outside the episode must not lead anywhere")
 	}
 
 	// Leaving and coming back, and a new session, read the saved overview.
 	a.overview = overviewState{}
 	a.sidebarTab = tabSentences
 	tt.Frame()
-	choosePanelView(t, tt, "内容总结")
+	choosePanelView(t, tt, "精听")
 	tt.Frame()
 	tt.Frame()
 	if asked.Load() != 1 || !tt.HasText("another") {
@@ -177,19 +165,33 @@ func TestOverviewIsGeneratedCachedAndLeadsToItsLines(t *testing.T) {
 
 func TestOverviewCardsShowContext(t *testing.T) {
 	a, _, reply := overviewTestApp(t)
-	reply.Store(`{"summary":"两句话的练习。","words":[{"text":"another","type":"noun","note":"另一个","line":2}],"grammar":[{"text":"Another one","pattern":"another + 名词","note":"用 another 加名词表示再来一个","line":2}]}`)
+	reply.Store(`{"key_words":[{"text":"another","type":"determiner","note":"另一个","line":2}],"long_sentences":[{"text":"Another one","pattern":"another + noun","note":"省略了名词","line":2}],"listening":[{"text":"Another one","type":"连读","note":"读得很快","line":2}]}`)
 	tt := newTester(a, 1340, 900)
 	tt.Frame()
-	choosePanelView(t, tt, "内容总结")
+	choosePanelView(t, tt, "精听")
 	if err := tt.Click("生成"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
 	tt.Frame()
-	if !tt.HasText("noun") || !tt.HasText("another + 名词") {
-		t.Fatal("a word must show its part of speech and a grammar point its pattern")
+	if !tt.HasText("determiner") {
+		t.Fatal("a word must show its part of speech")
 	}
-	if err := tt.Click("单词 another"); err != nil {
+	if err := tt.Click("长难句"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(500 * time.Millisecond)
+	if !tt.HasText("another + noun") || !tt.HasText("省略了名词") {
+		t.Fatal("a long sentence must show its structure and note")
+	}
+	if err := tt.Click("听音难点"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(500 * time.Millisecond)
+	if !tt.HasText("连读") || !tt.HasText("读得很快") {
+		t.Fatal("a sound difficulty must show its type and note")
+	}
+	if err := tt.Click("重点词汇 another"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(500 * time.Millisecond)
@@ -201,39 +203,66 @@ func TestOverviewCardsShowContext(t *testing.T) {
 	}
 }
 
+func TestOverviewMarksAndOrdersWhatTheLearnerMissed(t *testing.T) {
+	a, _, reply := overviewTestApp(t)
+	reply.Store(`{"key_words":[{"text":"spoken","type":"adjective","note":"口头的","line":1},{"text":"another","type":"determiner","note":"另一个","line":2}],"collocations":[{"text":"Another one","note":"再来一个","line":2}]}`)
+	a.review.cards = append(a.review.cards, study.SentenceReview{
+		ReviewKey: study.ReviewKey{EpisodeID: "e", Version: "1", SegmentID: "b"},
+		Baseline:  &study.Grade{Expected: 2, Changes: []study.WordChange{{Kind: "missing", Text: "another"}}},
+	})
+	tt := newTester(a, 1340, 900)
+	tt.Frame()
+	choosePanelView(t, tt, "精听")
+	if err := tt.Click("生成"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	tt.Frame()
+	saveScreenshot(t, tt, "overview-missed", [2]int{1340, 900})
+	cards := a.overviewCards(&a.overview, "key_words", a.overviewMissedWords())
+	if len(cards) != 2 || cards[0].text != "another" || !cards[0].missed || cards[1].text != "spoken" || cards[1].missed {
+		t.Fatalf("a missed word must come first and carry the mark: %+v", cards)
+	}
+	if !tt.HasText("听错过") {
+		t.Fatal("the missed word is not marked in the 精听 tab")
+	}
+	if err := tt.Click("重点词汇 another"); err != nil {
+		t.Fatal(err)
+	}
+	if !tt.HasText("另一个") {
+		t.Fatal("a marked entry still opens")
+	}
+}
+
 func TestOverviewFailureOffersRetryAndNewTranscriptStartsAgain(t *testing.T) {
 	a, asked, reply := overviewTestApp(t)
 	reply.Store("")
 	tt := newTester(a, 1340, 900)
 	tt.Frame()
-	choosePanelView(t, tt, "内容总结")
+	choosePanelView(t, tt, "精听")
 	tt.Frame()
 	if err := tt.Click("生成"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
 	tt.Frame()
-	if !tt.HasText("这一期的分析没有完成。") || !tt.HasText("重试") {
+	if !tt.HasText("这一期没有整理完。") || !tt.HasText("重试") {
 		t.Fatal("a failure must say so and offer a retry")
 	}
-	reply.Store(`{"summary":"好了。"}`)
+	reply.Store(`{"key_words":[{"text":"another","note":"另一个","line":2}]}`)
 	if err := tt.Click("重试"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
 	tt.Frame()
-	if err := tt.Click("概要"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if !tt.HasText("好了。") || asked.Load() != 2 {
+	if !tt.HasText("another") || asked.Load() != 2 {
 		t.Fatalf("asked %d", asked.Load())
 	}
 	// A corrected transcript is another version: the overview made from the
 	// old one is no longer shown.
 	a.items[0].Episode.TranscriptVersion = "2"
 	tt.Frame()
-	if tt.HasText("好了。") || !strings.Contains(a.overview.key, "@2") {
+	if tt.HasText("another") || !strings.Contains(a.overview.key, "@2") {
 		t.Fatal("the overview of an older transcript must not be shown")
 	}
 	a.items[0].Episode.TranscriptVersion = "1"
@@ -252,12 +281,12 @@ func TestCollectedWordKeepsSourceAfterSubtitleCorrection(t *testing.T) {
 	a, _, _ := overviewTestApp(t)
 	tt := newTester(a, 1120, 760)
 	tt.Frame()
-	choosePanelView(t, tt, "内容总结")
+	choosePanelView(t, tt, "精听")
 	if err := tt.Click("生成"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if err := tt.Click("收藏单词 another"); err != nil {
+	if err := tt.Click("收藏重点词汇 another"); err != nil {
 		t.Fatal(err)
 	}
 	a.items[0].Episode.Segments = []study.Segment{{ID: "merged", Text: "Spoken line. Another one."}}
@@ -273,10 +302,11 @@ func TestCollectedWordKeepsSourceAfterSubtitleCorrection(t *testing.T) {
 func TestOverviewFitsBothWindowSizes(t *testing.T) {
 	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
 		a, _, reply := overviewTestApp(t)
-		reply.Store(`{"summary":"两个人聊起了天气和周末的计划，一个想去爬山，另一个更愿意待在家里看书。","points":[{"text":"天气预报说周末会放晴","line":1},{"text":"第二个人更愿意待在家里","line":2}],"difficulties":[{"text":"Spoken line","type":"speech","note":"语速快，连读较多，I'd've 读成 I-duv","line":1},{"text":"Another one","note":"口语里的省略说法","line":2}],"words":[{"text":"another","type":"noun","note":"另一个","line":2}],"grammar":[{"text":"Another one","pattern":"another + 名词","note":"省略了动词的简短回应","line":2}],"expressions":[{"text":"Another one","note":"再来一个，点餐或请求时常说","line":2}]}`)
+		a.speak = func(context.Context, string) error { return nil }
+		reply.Store(`{"key_words":[{"text":"another","type":"determiner","note":"另一个","line":2}],"hard_words":[{"text":"Spoken","type":"adjective","note":"弱读后容易听漏","line":1}],"technical_words":[{"text":"line","note":"台词","line":1}],"long_sentences":[{"text":"Spoken line","pattern":"adjective + noun","note":"短句作例","line":1}],"collocations":[{"text":"Another one","note":"再来一个，点餐或请求时常说","line":2}],"informal":[{"text":"Spoken","note":"口语里常这么说","line":1}],"listening":[{"text":"Spoken line","type":"连读","note":"语速快，连读较多，I'd've 读成 I-duv","line":1}]}`)
 		tt := newTester(a, size[0], size[1])
 		tt.Frame()
-		choosePanelView(t, tt, "内容总结")
+		choosePanelView(t, tt, "精听")
 		tt.Frame()
 		saveScreenshot(t, tt, "overview-empty", size)
 		if err := tt.Click("生成"); err != nil {
@@ -288,10 +318,22 @@ func TestOverviewFitsBothWindowSizes(t *testing.T) {
 			t.Fatalf("%v: the overview is not shown", size)
 		}
 		saveScreenshot(t, tt, "overview", size)
-		if err := tt.Click("收藏单词 another"); err != nil {
+		if err := tt.Click("重点词汇 another"); err != nil {
 			t.Fatal(err)
 		}
-		if err := tt.Click("难点"); err != nil {
+		tt.Advance(500 * time.Millisecond)
+		if !tt.HasText("播放单词 another") {
+			t.Fatalf("%v: the opened word has no speaker", size)
+		}
+		saveScreenshot(t, tt, "overview-speaking", size)
+		if err := tt.Click("重点词汇 another"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Advance(500 * time.Millisecond)
+		if err := tt.Click("收藏重点词汇 another"); err != nil {
+			t.Fatal(err)
+		}
+		if err := tt.Click("听音难点"); err != nil {
 			t.Fatal(err)
 		}
 		tt.Advance(500 * time.Millisecond)
@@ -301,26 +343,23 @@ func TestOverviewFitsBothWindowSizes(t *testing.T) {
 
 func TestOverviewEntriesCanBeCollectedAndStayCollected(t *testing.T) {
 	a, asked, reply := overviewTestApp(t)
-	reply.Store(`{"words":[{"text":"another","note":"另一个","line":2}],"difficulties":[{"text":"Spoken line","note":"语速快","line":1}],"points":[{"text":"一个要点","line":1}]}`)
+	reply.Store(`{"key_words":[{"text":"another","note":"另一个","line":2}],"listening":[{"text":"Spoken line","type":"连读","note":"语速快","line":1}],"collocations":[{"text":"Another one","note":"再来一个","line":2}]}`)
 	tt := newTester(a, 1340, 900)
 	tt.Frame()
-	choosePanelView(t, tt, "内容总结")
+	choosePanelView(t, tt, "精听")
 	if err := tt.Click("生成"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
 	tt.Frame()
-	if tt.HasText("收藏点") || tt.HasText("收藏重点") {
-		t.Fatal("a key point is not collected")
-	}
-	if err := tt.Click("收藏单词 another"); err != nil {
+	if err := tt.Click("收藏重点词汇 another"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if len(a.overview.picks) != 1 || a.overview.picks[0].SegmentID != "b" {
+	if len(a.overview.picks) != 1 || a.overview.picks[0].SegmentID != "b" || a.overview.picks[0].Kind != "key_words" {
 		t.Fatalf("picks: %+v", a.overview.picks)
 	}
-	if !tt.HasText("取消收藏单词 another") {
+	if !tt.HasText("取消收藏重点词汇 another") {
 		t.Fatal("a collected entry must offer to be taken back")
 	}
 
@@ -329,16 +368,16 @@ func TestOverviewEntriesCanBeCollectedAndStayCollected(t *testing.T) {
 	a.overview = overviewState{}
 	tt.Frame()
 	tt.Frame()
-	if picks := a.syncOverview().picks; len(picks) != 1 || tt.HasText("收藏  1") || !tt.HasText("取消收藏单词 another") {
+	if picks := a.syncOverview().picks; len(picks) != 1 || tt.HasText("收藏  1") || !tt.HasText("取消收藏重点词汇 another") {
 		t.Fatalf("picks after a new session: %+v", picks)
 	}
-	if err := tt.Click("定位句子 b：another"); err != nil {
+	if err := tt.Click("播放原句 b：another"); err != nil {
 		t.Fatal(err)
 	}
 	if a.item().Session.SegmentID != "b" {
 		t.Fatalf("an entry must lead to its line, playback is at %q", a.item().Session.SegmentID)
 	}
-	if err := tt.Click("取消收藏单词 another"); err != nil {
+	if err := tt.Click("取消收藏重点词汇 another"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -353,13 +392,13 @@ func TestOverviewFoldedEntryOpensAndLeads(t *testing.T) {
 		a, _, _ := overviewTestApp(t)
 		tt := newTester(a, size[0], size[1])
 		tt.Frame()
-		choosePanelView(t, tt, "内容总结")
+		choosePanelView(t, tt, "精听")
 		if err := tt.Click("生成"); err != nil {
 			t.Fatal(err)
 		}
 		tt.Frame()
 		tt.Frame()
-		if err := tt.Click("单词 another"); err != nil {
+		if err := tt.Click("重点词汇 another"); err != nil {
 			t.Fatal(err)
 		}
 		tt.Advance(500 * time.Millisecond)
@@ -368,18 +407,71 @@ func TestOverviewFoldedEntryOpensAndLeads(t *testing.T) {
 			t.Fatalf("%v: the explanation is not shown", size)
 		}
 		// Folding it again, and leading to its line, are two buttons.
-		if err := tt.Click("单词 another"); err != nil {
+		if err := tt.Click("重点词汇 another"); err != nil {
 			t.Fatal(err)
 		}
 		tt.Advance(500 * time.Millisecond)
 		if tt.HasText("另一个") {
 			t.Fatalf("%v: the explanation stays after folding", size)
 		}
-		if err := tt.Click("定位句子 b：another"); err != nil {
+		if err := tt.Click("播放原句 b：another"); err != nil {
 			t.Fatal(err)
 		}
 		if a.item().Session.SegmentID != "b" {
 			t.Fatalf("%v: playback is at %q", size, a.item().Session.SegmentID)
 		}
+	}
+}
+
+func TestOverviewSpeaksWordAndPhraseWithoutMovingPlayback(t *testing.T) {
+	a, _, _ := overviewTestApp(t)
+	var spoken []string
+	a.speak = func(_ context.Context, text string) error {
+		spoken = append(spoken, text)
+		return nil
+	}
+	a.playWhenReady = true
+	tt := newTester(a, 1340, 900)
+	tt.Frame()
+	choosePanelView(t, tt, "精听")
+	if err := tt.Click("生成"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	tt.Frame()
+	if tt.HasText("播放单词 another") {
+		t.Fatal("a folded entry shows its speaker before its note is opened")
+	}
+	if err := tt.Click("重点词汇 another"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(500 * time.Millisecond)
+	if err := tt.Click("播放单词 another"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if len(spoken) != 1 || spoken[0] != "another" {
+		t.Fatalf("spoken %v", spoken)
+	}
+	if !a.playWhenReady || a.item().Session.SegmentID != "a" {
+		t.Fatal("speaking a word must not seek or pause the episode")
+	}
+	if err := tt.Click("固定搭配/惯用表达"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(500 * time.Millisecond)
+	if err := tt.Click("固定搭配/惯用表达 Another one"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(500 * time.Millisecond)
+	if err := tt.Click("播放搭配 Another one"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if len(spoken) != 2 || spoken[1] != "Another one" {
+		t.Fatalf("spoken %v", spoken)
+	}
+	if !a.playWhenReady || a.item().Session.SegmentID != "a" {
+		t.Fatal("speaking a phrase must not seek or pause the episode")
 	}
 }
