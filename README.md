@@ -11,6 +11,7 @@
     &nbsp;·&nbsp; <a href="#抖音博主变成你的英语听力库">抖音精听</a>
     &nbsp;·&nbsp; <a href="#由易到难练透每一句">练习方式</a>
     &nbsp;·&nbsp; <a href="#安装与开发">安装与开发</a>
+    &nbsp;·&nbsp; <a href="#交流与反馈">交流群</a>
     &nbsp;·&nbsp; <a href="docs/details.md">详细手册</a>
   </p>
   <p align="center" style="text-align: center;">
@@ -107,6 +108,13 @@ uv tool install "whisperx==3.8.6" --python 3.12
 首次使用 WhisperX 转写或词级对齐时，所选 Whisper 模型和对齐模型会从 Hugging Face 下载，无需账号或登录；应用会先在现有组件确认框中说明大小并等待确认，提前准备全部组件时除外。官方字幕的后台词级对齐只在对应模型已经确认下载后运行；若本机模型缓存已缺失，运行时仍会重新下载所需模型。
 
 更多说明（CEFR 分级表、复习机制、快捷键、打包与发版）见 [详细手册](docs/details.md)。macOS 读取浏览器 Cookie 仅涉及「文件与文件夹」中的其他 App 数据访问（不是自动化控制 Chrome）；使用 Developer ID 稳定签名有助于减少升级后的重复授权，但不能保证系统永不重新询问。
+
+## 交流与反馈
+
+- **QQ 交流群**：`795249199`
+- **问题反馈**：[GitHub Issues](https://github.com/AlexanderTramp/Earloop/issues)
+
+<img src="assets/qq-group-qr.jpg" width="220" alt="Earloop QQ 交流群二维码（群号 795249199）">
 
 ## Star 增长
 
