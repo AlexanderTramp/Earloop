@@ -47,16 +47,20 @@ func TestPlaybackControlsUseTheHighEnergyTheme(t *testing.T) {
 		t.Fatalf("the back pill does not sit on the floating surface: %v", got)
 	}
 	// The chosen mode and tab carry the coral-to-rose gradient, not a flat
-	// accent fill: their two sides differ.
-	for _, name := range []string{"观看聆听", "字幕"} {
-		b, ok := tt.Find(name)
-		if !ok {
-			t.Fatalf("missing %q", name)
-		}
-		left := img.At(int(b.X+8), int(b.Y+4))
-		rightSide := img.At(int(b.X+b.W-8), int(b.Y+4))
+	// accent fill: their two sides differ. Sample the horizontal padding of
+	// each control so font hinting cannot land on the white label text.
+	for _, c := range []struct {
+		role ui.Role
+		name string
+	}{
+		{ui.RoleRadio, "观看聆听"},
+		{ui.RoleTab, "字幕"},
+	} {
+		b := control(c.role, c.name)
+		left := img.At(int(b.X+6), int(b.Y+b.H/2))
+		rightSide := img.At(int(b.X+b.W-6), int(b.Y+b.H/2))
 		if left == rightSide {
-			t.Fatalf("%s is filled flat instead of the high-energy gradient: %v %v", name, left, rightSide)
+			t.Fatalf("%s is filled flat instead of the high-energy gradient: %v %v", c.name, left, rightSide)
 		}
 	}
 	play := control(ui.RoleButton, "播放")
