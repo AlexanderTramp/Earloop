@@ -168,7 +168,7 @@ func (a *app) taskStageView(c *ui.Context, g taskGroup, s taskStage) {
 		}
 		_, system := source.BrowserAccessSettingsURL(s.detail)
 		if len(s.extras) > 0 || system || s.state == taskFailed {
-			ui.Row(c).FillWidth().Gap(space1).Wrap().Children(func() {
+			ui.Row(c).FillWidth().Gap(space2).Wrap().Children(func() {
 				for i, extra := range s.extras {
 					button(c, fmt.Sprintf("%s-extra-%d", key, i), extra.label, "", groupedButton).Height(28).Padding(0, space2).OnClick(func() {
 						a.tasksOpen = false

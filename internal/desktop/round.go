@@ -456,7 +456,7 @@ func completionCard(c *ui.Context, body func()) {
 }
 
 func completionActions(c *ui.Context, actions func()) {
-	ui.Row(c.Key("round-completion-actions")).FillWidth().Margin(space1, 0, 0, 0).Wrap().Gap(space2).Justify(ui.Center).AlignItems(ui.Center).Children(actions)
+	ui.Row(c.Key("round-completion-actions")).FillWidth().Margin(space2, 0, space1, 0).Wrap().Gap(space3).Justify(ui.Center).AlignItems(ui.Center).Children(actions)
 }
 
 // roundCompletion is the task area when a round is done: what it came to,

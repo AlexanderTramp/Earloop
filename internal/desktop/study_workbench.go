@@ -111,9 +111,9 @@ func (a *app) practicePane(c *ui.Context) {
 
 			if vibrantOn && !roundEnd && !finished && mode == study.Shadow {
 				sh := a.shadowOf(a.segment())
-				ui.Column(c.Key("shadow-actions")).FillWidth().Shrink(0).AlignItems(ui.Center).Gap(space2).Children(func() {
+				ui.Column(c.Key("shadow-actions")).FillWidth().Shrink(0).AlignItems(ui.Center).Gap(space4).Padding(space2, 0, space1, 0).Children(func() {
 					a.shadowButtons(c, sh, true)
-					ui.Row(c).FillWidth().Justify(ui.Center).AlignItems(ui.Center).Wrap().Gap(space1).Children(func() {
+					ui.Row(c).FillWidth().Justify(ui.Center).AlignItems(ui.Center).Wrap().Gap(space3).Children(func() {
 						a.shadowNext(c, sh, secondaryButton)
 						a.studyReviewAction(c)
 					})
@@ -125,12 +125,12 @@ func (a *app) practicePane(c *ui.Context) {
 					a.studyReviewAction(c)
 				}
 				if vibrantOn && !a.fillActive() {
-					ui.Column(c.Key("dictation-actions")).FillWidth().Shrink(0).Gap(space2).Padding(space2, 0, 0, 0).Children(func() {
+					ui.Column(c.Key("dictation-actions")).FillWidth().Shrink(0).Gap(space4).Padding(space2, 0, space1, 0).Children(func() {
 						a.dictationPrimary(c)
-						ui.Row(c).FillWidth().Justify(ui.Center).AlignItems(ui.Center).Wrap().Gap(space2).Children(secondary)
+						ui.Row(c).FillWidth().Justify(ui.Center).AlignItems(ui.Center).Wrap().Gap(space3).Children(secondary)
 					})
 				} else {
-					ui.Row(c.Key("dictation-actions")).FillWidth().Shrink(0).Wrap().Justify(ui.Center).Gap(space1).AlignItems(ui.Center).Padding(space2, 0, 0, 0).Children(func() {
+					ui.Row(c.Key("dictation-actions")).FillWidth().Shrink(0).Wrap().Justify(ui.Center).Gap(space3).AlignItems(ui.Center).Padding(space2, 0, space1, 0).Children(func() {
 						a.dictationPrimary(c)
 						secondary()
 					})

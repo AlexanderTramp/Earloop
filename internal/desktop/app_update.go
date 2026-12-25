@@ -71,7 +71,7 @@ func (a *app) appUpdateSettings(c *ui.Context) {
 			label = "正在检查…"
 		}
 		settingRow(c, "检查新版本", "", func() {
-			ui.Row(c).Gap(space2).Children(func() {
+			ui.Row(c).Gap(space3).Children(func() {
 				if button(c, "check-app-update", label, "refresh", primaryButton).Height(heightControl).Disabled(state.checking || state.installing).Clicked() {
 					a.checkAppUpdate()
 				}

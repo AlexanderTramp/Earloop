@@ -129,7 +129,7 @@ func (a *app) microphoneDialog(c *ui.Context) {
 		ui.Column(c).Width(360).Gap(space3).Children(func() {
 			ui.Text(c, title).Bold()
 			note(c, msg).FillWidth()
-			ui.Row(c).Gap(space2).Justify(ui.End).Children(func() {
+			ui.Row(c).Gap(space3).Justify(ui.End).Children(func() {
 				if button(c, "close-microphone-dialog", "关闭", "", secondaryButton).Clicked() {
 					open = false
 				}
@@ -331,7 +331,7 @@ func (a *app) youSaid(c *ui.Context, sh *shadow) {
 	playing := sh.play != nil
 	comparing := sh.stage == shadowComparing
 	ui.Column(c.Key("you-said-block")).FillWidth().Gap(space2).Children(func() {
-		ui.Row(c.Key("you-said")).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
+		ui.Row(c.Key("you-said")).FillWidth().Gap(space3).AlignItems(ui.Center).Children(func() {
 			playLabel, compareLabel := "回放我的录音", "对比播放"
 			if playing {
 				playLabel = "停止回放"

@@ -141,7 +141,7 @@ func (a *app) aboutSettings(c *ui.Context) {
 func (a *app) communitySettings(c *ui.Context) {
 	settingsSection(c, "交流与反馈", func() {
 		settingRow(c, "QQ 交流群", qqGroupNumber, func() {
-			ui.Row(c).Gap(space2).Children(func() {
+			ui.Row(c).Gap(space3).Children(func() {
 				if button(c, "copy-qq-group", "复制群号", "", secondaryButton).Clicked() {
 					c.WriteClipboard(qqGroupNumber)
 					a.notice = "已复制 QQ 群号：" + qqGroupNumber
@@ -167,7 +167,7 @@ func (a *app) qqGroupDialog(c *ui.Context) {
 				ui.Image(c, bmp).Size(220, 332).Fit(ui.Contain).Radius(16)
 			}
 			ui.Text(c, "群号："+qqGroupNumber).Font("monospace").FontSize(fontBody).TextColor(muted)
-			ui.Row(c).Gap(space2).Children(func() {
+			ui.Row(c).Gap(space3).Children(func() {
 				if button(c, "qq-dialog-copy", "复制群号", "", primaryButton).Clicked() {
 					c.WriteClipboard(qqGroupNumber)
 					a.notice = "已复制 QQ 群号：" + qqGroupNumber

@@ -232,7 +232,7 @@ func reviewTaskBody(c *ui.Context, key string, body func()) {
 }
 
 func reviewActions(c *ui.Context, actions func()) {
-	ui.Row(c.Key("review-actions")).FillWidth().Gap(space2).AlignItems(ui.Center).Wrap().Margin(0, 0, space4, 0).Children(actions)
+	ui.Row(c.Key("review-actions")).FillWidth().Gap(space3).AlignItems(ui.Center).Wrap().Margin(0, 0, space4, 0).Children(actions)
 }
 
 // reviewMediaSpec describes one dark media card of a review round: its

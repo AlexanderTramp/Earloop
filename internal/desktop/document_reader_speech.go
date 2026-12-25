@@ -142,7 +142,7 @@ func (a *app) documentSpeechAction(c *ui.Context) {
 		})
 	case failure != "":
 		column(func() {
-			ui.Row(c.Key("document-speech-failure-actions")).FillWidth().Gap(space1).Children(func() {
+			ui.Row(c.Key("document-speech-failure-actions")).FillWidth().Gap(space2).Children(func() {
 				button(c, "document-speech-retry", "重试", "", secondaryButton).
 					Grow(1).Basis(0).Height(actionHeight).Label("重试生成朗读").OnClick(func() { a.retryNarration(r.id) })
 				button(c, "document-speech-choose", "换音色", "", secondaryButton).
