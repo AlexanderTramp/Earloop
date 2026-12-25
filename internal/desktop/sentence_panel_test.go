@@ -294,14 +294,8 @@ func clickPanelTab(t *testing.T, tt *ui.Tester, name string) {
 func choosePanelView(t *testing.T, tt *ui.Tester, item string) {
 	t.Helper()
 	switch {
-	case strings.HasPrefix(item, "精听"):
-		clickPanelTab(t, tt, "精听")
 	case strings.HasPrefix(item, "练习"):
-		if _, ok := tt.AccessByRole(ui.RoleTab, "课后题"); ok {
-			clickPanelTab(t, tt, "课后题")
-		} else {
-			clickPanelTab(t, tt, "练习")
-		}
+		clickPanelTab(t, tt, "练习")
 	case strings.HasPrefix(item, "字幕"):
 		clickPanelTab(t, tt, "字幕")
 		want := "全部字幕" + strings.TrimPrefix(item, "字幕")

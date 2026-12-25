@@ -62,7 +62,7 @@ func TestStudyWorkbenchControlsFollowTheirPaneOnWindows(t *testing.T) {
 
 			studyClick(t, tt, "字幕搜索")
 			tt.Type("simple")
-			studyClick(t, tt, "精听")
+			studyClick(t, tt, "练习")
 			settle(tt)
 			studyClick(t, tt, "字幕")
 			settle(tt)

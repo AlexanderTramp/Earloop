@@ -107,7 +107,7 @@ func TestStudySentencePanelTabsAndAnchorAtBothSizes(t *testing.T) {
 		settle(tt)
 		var first ui.Rect
 		lastRight := float32(-1)
-		for i, name := range []string{"练习", "字幕", "精听"} {
+		for i, name := range []string{"练习", "字幕"} {
 			info, ok := tt.AccessByRole(ui.RoleTab, name)
 			if !ok {
 				t.Fatalf("%v: the %s tab is missing", size, name)
