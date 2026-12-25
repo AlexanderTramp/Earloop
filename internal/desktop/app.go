@@ -680,7 +680,7 @@ func (a *app) tick(c *ui.Context) {
 		// seek target cannot leave its endpoint just beyond that target.
 		if a.wrapPhraseLoop(pos) {
 			// Back at the start of the chosen phrase.
-		} else if !a.phraseLoopActive() && (blind || a.stopAfterCaption || item.Session.Mode != study.Watch || item.Session.Loop) && p.Position() >= seconds(s.End) {
+		} else if !a.phraseLoopActive() && (a.stopAfterCaption || item.Session.Mode != study.Watch || item.Session.Loop) && p.Position() >= seconds(s.End) {
 			if item.Session.Loop && !a.stopAfterCaption {
 				a.seek(a.index(), true)
 			} else {
@@ -691,7 +691,7 @@ func (a *app) tick(c *ui.Context) {
 			}
 		} else if !a.phraseLoopActive() && !blind && a.wrapRange(pos) {
 			// Back at the start of the chosen range.
-		} else if !a.phraseLoopActive() && !blind && item.Session.Mode == study.Watch && !item.Session.Loop && !a.stopAfterCaption {
+		} else if !a.phraseLoopActive() && item.Session.Mode == study.Watch && !item.Session.Loop && !a.stopAfterCaption {
 			i := study.SegmentAt(item.Episode.Segments, pos)
 			if i >= 0 && item.Session.SegmentID != item.Episode.Segments[i].ID {
 				before := a.segment().ID
@@ -699,6 +699,7 @@ func (a *app) tick(c *ui.Context) {
 				item.Session.SegmentID = item.Episode.Segments[i].ID
 				if a.segment().ID != before {
 					a.clearTemporaryPlayback()
+					a.listening.hideRevealedAnswers()
 					a.loadDraft()
 					a.grade = nil
 					a.revealed = false

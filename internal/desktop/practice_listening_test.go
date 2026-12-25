@@ -48,13 +48,14 @@ func TestPracticeListeningModes(t *testing.T) {
 				t.Fatal("blind repeat did not wrap at the current sentence boundary")
 			}
 			studyClick(t, tt, "循环本句")
-			a.player.Seek(seconds(seg.End))
+			a.player.Seek(seconds(seg.End + 0.2))
 			a.seekSettles = time.Time{}
 			tt.Frame()
-			if a.player.Playing() || a.segment().ID != seg.ID {
-				t.Fatal("blind listening did not stop on the current sentence")
+			if !a.player.Playing() || a.segment().ID == seg.ID {
+				t.Fatal("blind listening must continue into the next sentence with the loop off")
 			}
 
+			a.seek(3, false)
 			chooseStudyMode(t, tt, "听写练习")
 			studyClick(t, tt, "第 1 个词")
 			tt.Type("my draft")
@@ -139,13 +140,18 @@ func TestStudyListeningPractice(t *testing.T) {
 			}
 			tt.Advance(200 * time.Millisecond)
 			saveScreenshot(t, tt, "study-blind-shared", size)
-			studyClick(t, tt, "听本句")
+			studyClick(t, tt, "查看原句")
+			studyClick(t, tt, "播放")
 			a.player.Seek(seconds(seg.End))
 			a.seekSettles = time.Time{}
 			tt.Frame()
-			if a.player.Playing() || a.segment().ID != seg.ID {
-				t.Fatal("whole-episode blind listening must stop at the current sentence")
+			if !a.player.Playing() || a.segment().ID == seg.ID {
+				t.Fatal("whole-episode blind listening must continue into the next sentence")
 			}
+			if a.listening.BlindReveal || !tt.HasText("字幕已隐藏") {
+				t.Fatal("blind reveal must reset when advancing to the next sentence")
+			}
+			a.seek(1, false)
 			studyClick(t, tt, "查看原句")
 			studyClick(t, tt, "重新隐藏原句")
 			chooseStudyMode(t, tt, "听写练习")
@@ -211,7 +217,7 @@ func TestListeningLoopIsSharedAcrossMethods(t *testing.T) {
 				}
 			}
 			saveScreenshot(t, tt, "blind-loop-on", size)
-			studyClick(t, tt, "听本句")
+			studyClick(t, tt, "播放")
 			seg := a.segment()
 			a.player.Seek(seconds(seg.End))
 			a.seekSettles = time.Time{}
@@ -227,8 +233,8 @@ func TestListeningLoopIsSharedAcrossMethods(t *testing.T) {
 			a.player.Seek(seconds(seg.End))
 			a.seekSettles = time.Time{}
 			tt.Frame()
-			if a.player.Playing() || a.segment().ID != seg.ID {
-				t.Fatal("blind listening did not stop on the hidden sentence with the loop off")
+			if !a.player.Playing() || a.segment().ID == seg.ID {
+				t.Fatal("blind listening must continue to the next sentence with the loop off")
 			}
 			chooseMethod(t, a, tt, "带字幕听")
 			settle(tt)

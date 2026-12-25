@@ -234,7 +234,7 @@ func (a *app) stopRoundPlayback(position float64, ended bool) {
 	for i := span.cur; i <= span.last && played(units[i]); i++ {
 		a.noteRoundHeard(units[i].Segment.ID)
 	}
-	if !a.practiceUnitsActive() && played(units[span.last]) {
+	if item.Session.Mode == study.Watch && played(units[span.last]) {
 		a.completeRound()
 	}
 }

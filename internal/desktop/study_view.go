@@ -1079,9 +1079,6 @@ func (a *app) stepButton(c *ui.Context, next bool) {
 func (a *app) stagePlayAction(c *ui.Context, ready bool) {
 	p := a.player
 	label, name := "播放", "play"
-	if a.blindListeningActive() {
-		label = "听本句"
-	}
 	if p != nil && p.Playing() {
 		label, name = "暂停", "pause"
 	}
@@ -1290,7 +1287,7 @@ func (a *app) togglePlay() {
 	}
 	s := a.segment()
 	current := p.Position()
-	if (a.blindListeningActive() || item.Session.Mode != study.Watch || item.Session.Loop) && (current < seconds(s.Start) || current >= seconds(s.End)) {
+	if (item.Session.Mode != study.Watch || item.Session.Loop) && (current < seconds(s.Start) || current >= seconds(s.End)) {
 		a.seek(a.index(), true)
 	} else if a.practiceFinished() {
 		a.replayPractice()
@@ -1403,7 +1400,7 @@ func (a *app) seekToPosition(pos float64) {
 	a.clearTemporaryPlayback()
 	a.diagHookResetPlaySample()
 	i := study.SegmentAt(item.Episode.Segments, pos)
-	if a.blindListeningActive() || item.Session.Mode != study.Watch || item.Session.Loop {
+	if item.Session.Mode != study.Watch || item.Session.Loop {
 		a.seek(i, false)
 		return
 	}

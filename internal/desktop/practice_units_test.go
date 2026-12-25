@@ -298,19 +298,26 @@ func TestPracticeUnitsBlindListeningPlaysTheCompleteSentence(t *testing.T) {
 	if !tt.HasText(study.ListeningHints(prompt.Text)) {
 		t.Fatal("blind listening must show the cues of the complete sentence")
 	}
-	studyClick(t, tt, "听本句")
+	studyClick(t, tt, "播放")
 	a.player.Seek(seconds(8))
 	a.seekSettles = time.Time{}
 	tt.Frame()
 	if !a.player.Playing() || a.segment().ID != prompt.ID {
-		t.Fatal("blind listening stopped at an interior caption")
+		t.Fatal("blind listening left the complete sentence at an interior caption")
 	}
 	a.player.Seek(seconds(prompt.End))
 	a.seekSettles = time.Time{}
 	tt.Frame()
-	if a.player.Playing() || a.segment().ID != prompt.ID {
-		t.Fatal("blind listening must stop at the end of the complete sentence")
+	if !a.player.Playing() {
+		t.Fatal("blind listening must not pause at the end of the complete sentence")
 	}
+	a.player.Seek(seconds(prompt.End + 0.2))
+	a.seekSettles = time.Time{}
+	tt.Frame()
+	if !a.player.Playing() || a.segment().ID == prompt.ID {
+		t.Fatal("blind listening must continue past the end of the complete sentence")
+	}
+	a.seek(3, false)
 	studyClick(t, tt, "下一句")
 	if a.index() != 7 || a.segment().Text != "Thank you." || a.practicePositionLabel() != "第 3 / 4 句" {
 		t.Fatal("next did not go to the following independent short reply")
