@@ -1,15 +1,22 @@
 #!/usr/bin/env bash
-# Runs the exact checks CI requires before pushing a release tag.
-# Usage: ./scripts/pre-release.sh [--quick]
-#   --quick  Skips the full native race suite (checks version, changelog, gofmt, vet, and targeted tests).
+# Runs the checks CI requires before pushing a release tag.
+# Usage: ./scripts/pre-release.sh [--quick|--full]
+#   --quick  Skips tests (checks version, changelog, gofmt, vet).
+#   --full   Runs the full native race suite instead of the fast smoke checks.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-quick=0
-if [[ "${1:-}" == "--quick" ]]; then
-  quick=1
-fi
+mode="smoke"
+case "${1:-}" in
+  --quick) mode="quick" ;;
+  --full) mode="full" ;;
+  "") ;;
+  *)
+    echo "Unknown option: $1 (expected --quick or --full)" >&2
+    exit 1
+    ;;
+esac
 
 echo "==> 1/5 Check version sync (mygo.json vs fallbackAppVersion) and CHANGELOG.md"
 python3 - <<'PY'
@@ -51,11 +58,23 @@ GOOS=windows GOARCH=amd64 go vet ./...
 GOOS=darwin GOARCH=amd64 go vet ./...
 echo "OK: cross-vet clean"
 
-if [[ "$quick" -eq 1 ]]; then
-  echo "==> 5/5 Skipped full native race suite (--quick)"
-  exit 0
-fi
-
-echo "==> 5/5 Run full native race test suite (matches CI)"
-python3 scripts/test-shard.py native 4
+case "$mode" in
+  quick)
+    echo "==> 5/5 Skipped tests (--quick)"
+    exit 0
+    ;;
+  full)
+    echo "==> 5/5 Run full native race test suite (--full)"
+    python3 scripts/test-shard.py native 4
+    ;;
+  smoke)
+    echo "==> 5/5 Run critical core package and desktop smoke tests (matches CI)"
+    packages=()
+    while IFS= read -r pkg; do
+      [[ -n "$pkg" ]] && packages+=("$pkg")
+    done < <(go list ./... | grep -v '/internal/desktop$')
+    go test -timeout 5m "${packages[@]}"
+    python3 scripts/test-shard.py smoke
+    ;;
+esac
 echo "ALL CHECKS PASSED. Safe to commit, tag, and push!"

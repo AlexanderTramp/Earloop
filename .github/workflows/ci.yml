@@ -5,6 +5,12 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      suite:
+        description: "Test suite: smoke (fast critical checks), full (portable -race), or native (macOS -race)"
+        type: choice
+        default: smoke
+        options: [smoke, full, native]
   workflow_call:
 
 permissions:
@@ -17,12 +23,13 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Nothing here needs macOS, and the runners for it are the scarce ones, so the
-  # static checks run on Linux.
+  # Fast static checks and cross-platform compile/vet run on Linux.
+  # go tool mygo vet is pure static analysis and also runs here so routine
+  # pushes and releases never wait in the macOS runner queue.
   static:
     name: Format, vet and cross-compile
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     defaults:
       run:
         shell: bash
@@ -54,13 +61,69 @@ jobs:
       - name: Validate GitHub Actions workflows
         run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 -color
 
+      - name: Check native UI lifetimes
+        run: go tool mygo vet .
+
       - name: Check that Windows and Intel Mac builds compile and vet
         run: |
           GOOS=windows GOARCH=amd64 go vet ./...
           GOOS=darwin GOARCH=amd64 go vet ./...
 
+  # All non-desktop core packages without -race complete in ~20s on Linux.
+  test_packages:
+    name: Core package tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+
+      - name: Run core package tests
+        run: |
+          mapfile -t packages < <(go list ./... | grep -v '/internal/desktop$')
+          go test -timeout 5m "${packages[@]}"
+
+  # Fast critical desktop user-journey tests without -race (~1m on Linux).
+  test_smoke:
+    name: Critical desktop smoke tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+
+      - name: Install headless text rendering dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libpangocairo-1.0-0 fonts-noto-cjk fonts-dejavu-core fonts-liberation
+
+      - name: Run critical desktop smoke tests
+        run: python3 scripts/test-shard.py smoke
+
+  # Full portable -race suite: manual opt-in via workflow_dispatch (suite=full).
   test:
     name: Tests with race detection (${{ matrix.slice }})
+    if: github.event_name == 'workflow_dispatch' && inputs.suite == 'full'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     defaults:
@@ -80,7 +143,6 @@ jobs:
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: go.mod
-          # Keep the race build cache separate from cross-vet and packaging.
           cache-dependency-path: |
             go.mod
             go.sum
@@ -93,12 +155,11 @@ jobs:
       - name: Run race tests
         run: python3 scripts/test-shard.py "${{ matrix.slice }}" "${{ strategy.job-total }}"
 
-  # The native tests prefer the self-hosted Mac (label earloop-native, see
-  # scripts/setup-macos-runner.sh) and fall back to a hosted runner when it
-  # is offline. A pull request from a fork never runs on the self-hosted
-  # machine: this repository is public and fork code is untrusted.
+  # Full native macOS -race suite: manual opt-in via workflow_dispatch (suite=native).
+  # Prefers the self-hosted Mac (label earloop-native) and falls back to macos-15.
   native_runner:
     name: Choose the native test runner
+    if: github.event_name == 'workflow_dispatch' && inputs.suite == 'native'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -126,6 +187,7 @@ jobs:
   test_native:
     name: Tests with race detection (native)
     needs: native_runner
+    if: github.event_name == 'workflow_dispatch' && inputs.suite == 'native'
     runs-on: ${{ fromJSON(needs.native_runner.outputs.runner) }}
     timeout-minutes: 30
     defaults:
@@ -144,9 +206,6 @@ jobs:
           cache-dependency-path: |
             go.mod
             go.sum
-
-      - name: Check native UI lifetimes
-        run: go tool mygo vet
 
       - name: Run race tests
         run: python3 scripts/test-shard.py native 4

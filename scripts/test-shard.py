@@ -1,4 +1,10 @@
-"""Run native or portable race tests. Usage: test-shard.py native|1..N N"""
+"""Run smoke, portable race, or native race tests.
+
+Usage:
+  test-shard.py smoke        Run the critical desktop smoke suite (no -race)
+  test-shard.py 1..N N       Run shard i of N portable desktop -race tests
+  test-shard.py native N     Run non-portable desktop and package -race tests
+"""
 
 import re
 import subprocess
@@ -8,6 +14,15 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DESKTOP = ROOT / "internal/desktop"
+
+# Critical desktop user-journey files that run on every push/PR/release without
+# -race so CI stays around a minute. Every entry must be in PORTABLE.
+SMOKE = (
+    "app_update", "round", "round_ui", "review",
+    "lookup", "collection", "overview", "ai_providers",
+    "dictation_slots", "practice_listening", "answer_result",
+    "review_feedback", "acquire",
+)
 
 # Approximate seconds from a local -race run, by portable test file. New
 # files stay on macOS until checked on Linux. Weights affect placement only.
@@ -49,12 +64,26 @@ def balance(weights, count):
     return groups
 
 
-def select(tests, shard, count):
-    portable = {}
-    for stem in PORTABLE:
+def collect_names(stems):
+    by_stem = {}
+    for stem in stems:
         path = DESKTOP / (stem + "_test.go")
         if path.exists():
-            portable[stem] = set(re.findall(r"^func (Test\w+)\(", path.read_text(), re.M)) - {"TestMain"}
+            by_stem[stem] = set(re.findall(r"^func (Test\w+)\(", path.read_text(), re.M)) - {"TestMain"}
+    return by_stem
+
+
+def select(tests, shard, count):
+    if shard == "smoke":
+        missing_from_portable = set(SMOKE) - set(PORTABLE)
+        if missing_from_portable:
+            raise SystemExit(f"SMOKE files must be listed in PORTABLE: {sorted(missing_from_portable)}")
+        smoke = collect_names(SMOKE)
+        names = set().union(*smoke.values())
+        if names - tests:
+            raise SystemExit(f"Smoke tests missing from Linux binary: {sorted(names - tests)}")
+        return [names]
+    portable = collect_names(PORTABLE)
     names = set().union(*portable.values())
     if shard == "native":
         return balance({t: NATIVE_HEAVY.get(t, 1) for t in tests - names}, 3)
@@ -80,7 +109,12 @@ def run(binary, shard, count):
         jobs.append(subprocess.Popen(["go", "test", "-race", "-timeout", "20m", *others], cwd=ROOT))
     # Go applies the timeout to the entire shard. Leave setup time within
     # the native job's 30-minute budget for the macOS race build.
-    timeout = "26m" if shard == "native" else "20m"
+    if shard == "smoke":
+        timeout = "5m"
+    elif shard == "native":
+        timeout = "26m"
+    else:
+        timeout = "20m"
     for group in groups:
         pattern = "^(" + "|".join(sorted(group)) + ")$"
         print(f"Running {len(group)} desktop tests", flush=True)
@@ -91,8 +125,13 @@ def run(binary, shard, count):
 
 
 if __name__ == "__main__":
+    shard = sys.argv[1]
+    count = 1 if shard == "smoke" else int(sys.argv[2])
     with tempfile.TemporaryDirectory() as tmp:
         binary = Path(tmp) / "desktop.test"
-        subprocess.run(["go", "test", "-race", "-c", "-o", binary, "./internal/desktop"],
-                       cwd=ROOT, check=True)
-        run(binary, sys.argv[1], int(sys.argv[2]))
+        build_cmd = ["go", "test"]
+        if shard != "smoke":
+            build_cmd.append("-race")
+        build_cmd.extend(["-c", "-o", str(binary), "./internal/desktop"])
+        subprocess.run(build_cmd, cwd=ROOT, check=True)
+        run(binary, shard, count)
