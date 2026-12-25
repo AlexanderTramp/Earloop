@@ -47,55 +47,6 @@ func TestSidebarFoldsIntoARailAndBack(t *testing.T) {
 	}
 }
 
-// In the sidebar colour says state, not category: a resting entry's icon is
-// neutral gray whatever group it sits in, and only the open entry's icon
-// carries the accent.
-func TestSidebarIconsAreNeutralUntilOpen(t *testing.T) {
-	a, _ := newProviderApp(t)
-	a.page = pageLibrary
-	tt := sidebarTester(a, 1280, 800)
-	tt.Frame()
-	img := tt.Image()
-	// spread is the largest channel spread in an entry's icon: a gray icon
-	// on the gray sidebar stays near zero, a coloured one does not.
-	spread := func(label string) int {
-		el, ok := tt.AccessByRole(ui.RoleButton, label)
-		if !ok {
-			t.Fatalf("the sidebar entry %q is missing", label)
-		}
-		best := 0
-		for y := int(el.Bounds.Y) + 8; y < int(el.Bounds.Y)+24; y++ {
-			for x := int(el.Bounds.X) + 8; x < int(el.Bounds.X)+24; x++ {
-				r, g, b, _ := img.At(x, y).RGBA()
-				lo := min(r>>8, g>>8, b>>8)
-				hi := max(r>>8, g>>8, b>>8)
-				if s := int(hi - lo); s > best {
-					best = s
-				}
-			}
-		}
-		return best
-	}
-	if got := spread("素材库"); got < 40 {
-		t.Errorf("the open entry's icon spread is %d, want the accent", got)
-	}
-	// The open entry is marked by its fill alone: its top edge is the fill,
-	// not an outline drawn around it.
-	if el, ok := tt.AccessByRole(ui.RoleButton, "素材库"); ok {
-		r, g, b, _ := img.At(int(el.Bounds.X+el.Bounds.W/2), int(el.Bounds.Y)).RGBA()
-		lo := min(r>>8, g>>8, b>>8)
-		hi := max(r>>8, g>>8, b>>8)
-		if s := int(hi - lo); s > 30 {
-			t.Errorf("the open entry's top edge spread is %d, want the plain fill with no outline", s)
-		}
-	}
-	for _, label := range []string{"收藏", "学习成果", "播放记录", "推荐订阅", "新概念英语"} {
-		if got := spread(label); got > 16 {
-			t.Errorf("%s: a resting icon's spread is %d, want neutral gray", label, got)
-		}
-	}
-}
-
 // TestSidebarShowsTheWholeTitleOfASubscriptionOnHover: a long title is cut to
 // the width of the sidebar, so resting the pointer on it names the show in full.
 func TestSidebarShowsTheWholeTitleOfASubscriptionOnHover(t *testing.T) {

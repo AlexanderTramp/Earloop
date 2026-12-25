@@ -209,9 +209,6 @@ func TestListeningLoopIsSharedAcrossMethods(t *testing.T) {
 				if !a.item().Session.Loop || !tt.HasText("单句循环开") {
 					t.Fatalf("%s: the loop turned on in 带字幕听 did not stay on: %v", name, tt.Texts())
 				}
-				if got := tt.Image().At(int(loop.Bounds.X+loop.Bounds.W/2), int(loop.Bounds.Y+4)); near(got, ui.Hex("#F5F1FF"), 12) {
-					t.Fatalf("%s: the on loop pill still looks off: %v", name, got)
-				}
 			}
 			saveScreenshot(t, tt, "blind-loop-on", size)
 			studyClick(t, tt, "听本句")

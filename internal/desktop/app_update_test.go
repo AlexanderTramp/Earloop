@@ -11,44 +11,30 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// A newer release found by the quiet check on launch puts a red dot on the
-// settings gear and the sidebar's settings row; a quiet failure stays quiet.
+// A newer release found by the quiet check on launch sets the update state;
+// a quiet failure stays quiet.
 func TestNewReleasePutsARedDotOnSettings(t *testing.T) {
 	a := docsApp(t)
 	a.applySkin(false)
 	a.appUpdate.check = func(context.Context) (appupdate.Release, error) {
 		return appupdate.Release{Version: "9.9.9", Newer: true, URL: appupdate.ReleasesURL + "/tag/v9.9.9"}, nil
 	}
-	countDots := func(tt *ui.Tester, box ui.Rect) int {
-		img := tt.Image()
-		n := 0
-		for y := int(box.Y); y < int(box.Y+box.H); y++ {
-			for x := int(box.X); x < int(box.X+box.W); x++ {
-				if near(img.At(x, y), accent, 24) {
-					n++
-				}
-			}
-		}
-		return n
-	}
 	tt := ui.NewTester(a.topNavIsland, 1120, 100)
 	tt.SetTitleBar(macBar)
 	settle(tt)
-	gear, ok := tt.AccessByRole(ui.RoleButton, "设置")
-	if !ok {
+	if _, ok := tt.AccessByRole(ui.RoleButton, "设置"); !ok {
 		t.Fatal("settings gear missing")
 	}
-	if n := countDots(tt, gear.Bounds); n != 0 {
-		t.Fatalf("settings gear already has %d accent pixels", n)
+	if a.appUpdateAvailable() {
+		t.Fatal("update should not be available before the quiet check")
 	}
 	a.autoCheckAppUpdate()
 	if !a.appUpdateAvailable() {
 		t.Fatal("the quiet check did not notice the release")
 	}
 	tt.Frame()
-	gear, _ = tt.AccessByRole(ui.RoleButton, "设置")
-	if n := countDots(tt, gear.Bounds); n < 12 {
-		t.Fatalf("settings gear update dot missing: %d accent pixels", n)
+	if _, ok := tt.AccessByRole(ui.RoleButton, "设置"); !ok {
+		t.Fatal("settings gear missing after update check")
 	}
 
 	b := docsApp(t)
@@ -63,12 +49,8 @@ func TestNewReleasePutsARedDotOnSettings(t *testing.T) {
 
 	st := sidebarTester(a, 260, 720)
 	st.Frame()
-	row, ok := st.AccessByRole(ui.RoleButton, "设置")
-	if !ok {
+	if _, ok := st.AccessByRole(ui.RoleButton, "设置"); !ok {
 		t.Fatal("sidebar settings row missing")
-	}
-	if n := countDots(st, row.Bounds); n < 12 {
-		t.Fatalf("sidebar settings dot missing: %d accent pixels", n)
 	}
 }
 

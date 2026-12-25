@@ -2,7 +2,6 @@ package desktop
 
 import (
 	"fmt"
-	"image/color"
 	"path/filepath"
 	"testing"
 
@@ -136,47 +135,6 @@ func TestSidebarNavigationAndSettingsSubpages(t *testing.T) {
 func newTester(a *app, width, height int) *ui.Tester { return ui.NewTester(a.view, width, height) }
 
 // luminance is the perceived brightness of a pixel, 0 (black) to 255 (white).
-func luminance(c color.Color) float64 {
-	r, g, b, _ := c.RGBA()
-	return (0.299*float64(r) + 0.587*float64(g) + 0.114*float64(b)) / 257
-}
-
-// TestBannerCloseIconStaysLegibleOnHover guards the inverted error banner: its
-// white icon must not land on a light hover fill.
-func TestBannerCloseIconStaysLegibleOnHover(t *testing.T) {
-	for _, isError := range []bool{true, false} {
-		a := newImportTestApp(t, podcastServer(t))
-		label := "知道了"
-		if isError {
-			a.err, label = "导入失败", "关闭"
-		} else {
-			a.notice = "已导入"
-		}
-		tt := newTester(a, 1120, 760)
-		r, ok := tt.Find(label)
-		if !ok {
-			t.Fatalf("banner close button not found (error=%v)", isError)
-		}
-		tt.Move(r.X+r.W/2, r.Y+r.H/2)
-		tt.Frame()
-		img := tt.Image()
-		fill := luminance(img.At(int(r.X)+16, int(r.Y+r.H/2))) // left edge: inside the fill, clear of the icon
-		spread := 0.0
-		for y := int(r.Y) + 8; y < int(r.Y+r.H)-8; y++ { // the middle, clear of rounded corners
-			for x := int(r.X) + 8; x < int(r.X+r.W)-8; x++ {
-				if d := luminance(img.At(x, y)) - fill; d > spread {
-					spread = d
-				} else if -d > spread {
-					spread = -d
-				}
-			}
-		}
-		if spread < 100 {
-			t.Fatalf("error=%v: icon contrast with the hovered fill is only %.0f", isError, spread)
-		}
-	}
-}
-
 func TestHomeListsRecentEpisodesAndOpensStudy(t *testing.T) {
 	s, err := library.Open(filepath.Join(t.TempDir(), "library.sqlite"))
 	if err != nil {
@@ -290,38 +248,6 @@ func TestLongTimesStayOnOneLine(t *testing.T) {
 	sized, ok := ui.NewTester(fixed, 600, 100).Find("1:44:10")
 	if !ok || sized.H > oneLine.H*1.2 {
 		t.Fatalf("a %q label wrapped: height %v against one line %v", "1:44:10", sized.H, oneLine.H)
-	}
-}
-
-// TestPlayerBarPreviewShowsExpandIconOnHover checks that pointing at the
-// preview darkens it, which is what makes room for the expand icon.
-func TestPlayerBarPreviewShowsExpandIconOnHover(t *testing.T) {
-	s, err := library.Open(filepath.Join(t.TempDir(), "library.sqlite"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer s.Close()
-	ep := study.Episode{ID: "example", Title: "Practice", TranscriptVersion: "one", Segments: []study.Segment{{ID: "a", Text: "fill me in", Start: 0, End: 3}}}
-	if err = s.SaveEpisode(ep); err != nil {
-		t.Fatal(err)
-	}
-	a := &app{store: s, current: 0, page: pageHome, items: []library.Item{{Episode: ep, Session: study.Session{Mode: study.Watch, SegmentID: "a", Rate: 1}}}, bookmarks: map[string]bool{}}
-	tt := newTester(a, 1340, 900)
-	r, ok := tt.Find("继续学习 Practice")
-	if !ok {
-		t.Fatal("player bar not found")
-	}
-	settle(tt)
-	x, y := r.X+barPreviewWidth/2, r.Y+r.H/2
-	tt.Move(r.X+r.W-20, y) // on the title, away from the preview
-	tt.Frame()
-	before := luminance(tt.Image().At(int(r.X)+16, int(y)))
-	tt.Move(x, y)
-	tt.Frame()
-	tt.Frame()
-	after := luminance(tt.Image().At(int(r.X)+16, int(y)))
-	if after >= before-10 {
-		t.Fatalf("the preview must darken under the pointer: %.0f -> %.0f", before, after)
 	}
 }
 

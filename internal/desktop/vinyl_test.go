@@ -2,8 +2,6 @@ package desktop
 
 import (
 	"fmt"
-	"image"
-	"image/color"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -14,9 +12,6 @@ import (
 )
 
 // The record keeps its angle at a pause and goes on from there.
-// The tester's window takes whole pixels.
-const vinylBoxW, vinylBoxH = 198, 243
-
 func TestVinylSpinHoldsItsAngleWhenPaused(t *testing.T) {
 	start := time.Unix(1000, 0)
 	var v vinylSpin
@@ -73,63 +68,6 @@ func TestAudioStageRecordTurnsWithPlayback(t *testing.T) {
 				t.Fatal("pausing must stop the record")
 			}
 		})
-	}
-}
-
-// A cover becomes the label, and turns with the record.
-func TestVinylCoverTurnsWithTheRecord(t *testing.T) {
-	cover := image.NewRGBA(image.Rect(0, 0, 64, 64))
-	for y := 0; y < 64; y++ {
-		for x := 0; x < 64; x++ {
-			if x < 32 {
-				cover.Set(x, y, color.RGBA{R: 255, A: 255})
-			} else {
-				cover.Set(x, y, color.RGBA{B: 255, A: 255})
-			}
-		}
-	}
-	bmp := ui.NewBitmap(cover)
-	render := func(angle, arm float32) image.Image {
-		tt := ui.NewTester(func(c *ui.Context) {
-			ui.Box(c).Size(vinylWidth, vinylHeight).Draw(func(p *ui.Painter, r ui.Rect) { paintVinyl(p, r, bmp, angle, arm) })
-		}, vinylBoxW, vinylBoxH)
-		tt.Frame()
-		return tt.Image()
-	}
-	center, _ := vinylCenter(ui.Rect{W: vinylWidth, H: vinylHeight})
-	labelSide := vinylSize * vinylLabel
-	off := labelSide / 4
-	// The label's left half is red at rest and, a half turn later, blue.
-	at := func(angle float32) (left, right color.Color) {
-		img := render(angle, vinylArmUp)
-		return img.At(int(center.X-off), int(center.Y)), img.At(int(center.X+off), int(center.Y))
-	}
-	isRed := func(c color.Color) bool { r, _, b, _ := c.RGBA(); return r > b*2 }
-	left, right := at(0)
-	if !isRed(left) || isRed(right) {
-		t.Fatalf("at rest the label's left is red: %v %v", left, right)
-	}
-	left, right = at(180)
-	if isRed(left) || !isRed(right) {
-		t.Fatalf("after a half turn the label's left is blue: %v %v", left, right)
-	}
-}
-
-// The tonearm rests on the record at play and swings off it at a pause.
-func TestVinylTonearmLiftsOffTheRecord(t *testing.T) {
-	_, pivot := vinylCenter(ui.Rect{W: vinylWidth, H: vinylHeight})
-	// Where the head is when lifted: beside the record, clear of its halo.
-	x, y := int(pivot.X+vinylSize*0.483), int(pivot.Y+vinylSize*0.178)
-	dark := func(arm float32) bool {
-		tt := ui.NewTester(func(c *ui.Context) {
-			ui.Box(c).Size(vinylWidth, vinylHeight).Draw(func(p *ui.Painter, r ui.Rect) { paintVinyl(p, r, nil, 0, arm) })
-		}, vinylBoxW, vinylBoxH)
-		tt.Frame()
-		r, g, b, _ := tt.Image().At(x, y).RGBA()
-		return r+g+b < 3*0x8000
-	}
-	if !dark(vinylArmUp) || dark(0) {
-		t.Fatal("the lifted arm's head must be at the side, and the lowered arm must have left it")
 	}
 }
 

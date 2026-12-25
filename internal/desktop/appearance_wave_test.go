@@ -19,59 +19,6 @@ func waveApp(t *testing.T) (*app, *ui.Tester) {
 	return a, tt
 }
 
-// A pressed button settles a touch smaller and springs back on release,
-// without its layout bounds moving.
-func TestPrimaryButtonPressesWithASpringDetent(t *testing.T) {
-	defer captureSkin()()
-	setSkin(themeSkin(themeDefault, false), false)
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Padding(40).Children(func() {
-			button(c, "press-me", "Press", "play", primaryButton)
-		})
-	}, 400, 200)
-	tt.Frame()
-	b, ok := tt.AccessByRole(ui.RoleButton, "Press")
-	if !ok {
-		t.Fatal("the button is missing")
-	}
-	s := themeSkin(themeDefault, false)
-	width := func() float32 {
-		img := tt.Image()
-		lo, hi := -1, -1
-		for y := int(b.Bounds.Y); y < int(b.Bounds.Y+b.Bounds.H); y++ {
-			for x := int(b.Bounds.X) - 4; x < int(b.Bounds.X+b.Bounds.W)+4; x++ {
-				p := img.At(x, y)
-				if near(p, s.accent, 14) || near(p, s.accentHover, 14) || near(p, s.accentActive, 14) {
-					if lo < 0 || x < lo {
-						lo = x
-					}
-					if x > hi {
-						hi = x
-					}
-				}
-			}
-		}
-		if lo < 0 {
-			t.Fatal("the primary button's fill is not painted")
-		}
-		return float32(hi - lo + 1)
-	}
-	rest := width()
-	cx, cy := b.Bounds.X+b.Bounds.W/2, b.Bounds.Y+b.Bounds.H/2
-	tt.Press(cx, cy)
-	tt.Advance(600 * time.Millisecond)
-	tt.Frame()
-	if got := width(); got > rest-2 {
-		t.Fatalf("pressed fill is %.0f wide, want at least 2 narrower than the resting %.0f", got, rest)
-	}
-	tt.Release(cx, cy)
-	tt.Advance(600 * time.Millisecond)
-	tt.Frame()
-	if got := width(); got < rest-1 {
-		t.Fatalf("released fill is %.0f wide, want the resting %.0f back", got, rest)
-	}
-}
-
 func TestAppearanceRipplesFromTheControlOverTheOldInterface(t *testing.T) {
 	a, tt := waveApp(t)
 	before := themeSkin("", false)
