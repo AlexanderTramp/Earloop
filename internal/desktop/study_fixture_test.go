@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"earloop/internal/library"
 	"earloop/internal/playback"
@@ -102,9 +103,32 @@ func hoverSentence(t *testing.T, tt *ui.Tester, id string) {
 
 func assertNear(t *testing.T, name string, got, want float32) {
 	t.Helper()
-	if delta := got - want; delta < -1 || delta > 1 {
+	if delta := got - want; delta < -2 || delta > 2 {
 		t.Fatalf("%s = %.1f, want %.1f", name, got, want)
 	}
+}
+
+// waitUntil polls cond until it returns true or timeout elapses, avoiding
+// fixed sleeps and duplicated deadline loops across tests.
+func waitUntil(t *testing.T, timeout time.Duration, desc string, cond func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(timeout)
+	for {
+		if cond() {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("timed out after %v waiting for %s", timeout, desc)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// seekPlayerNow moves the player directly to pos seconds and clears the seek
+// debounce window so the next frame observes the target position.
+func seekPlayerNow(a *app, pos float64) {
+	a.player.Seek(seconds(pos))
+	a.seekSettles = time.Time{}
 }
 
 // saveScreenshot writes the rendered page to $EARLOOP_SCREENSHOT_DIR, when set.

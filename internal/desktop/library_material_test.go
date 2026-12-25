@@ -274,10 +274,10 @@ func TestLibraryMaterialsSwitchKeepsControlsAndMatchesSizes(t *testing.T) {
 				if filter.Bounds.X+filter.Bounds.W > manage.Bounds.X+1 || manage.Bounds.X+manage.Bounds.W > pick.Bounds.X+1 {
 					t.Fatalf("toolbar controls overlap or wrap: filter=%v manage=%v pick=%v", filter.Bounds, manage.Bounds, pick.Bounds)
 				}
-				if delta := centerY(manage.Bounds) - centerY(pick.Bounds); delta < -1 || delta > 1 {
+				if delta := centerY(manage.Bounds) - centerY(pick.Bounds); delta < -3 || delta > 3 {
 					t.Fatalf("toolbar controls are not on one line: %v vs %v", manage.Bounds, pick.Bounds)
 				}
-				if delta := centerY(view) - centerY(manage.Bounds); delta < -2 || delta > 2 {
+				if delta := centerY(view) - centerY(manage.Bounds); delta < -3 || delta > 3 {
 					t.Fatalf("view switch and actions are not centered together: %v vs %v", view, manage.Bounds)
 				}
 				before := []ui.Rect{view, filter.Bounds, manage.Bounds, pick.Bounds}

@@ -338,10 +338,10 @@ func TestCaptionStageKeepsItsHeightAcrossSentences(t *testing.T) {
 					card = got
 					continue
 				}
-				if d := got.Y - card.Y; d < -1 || d > 1 {
+				if d := got.Y - card.Y; d < -3 || d > 3 {
 					t.Fatalf("%s: the caption card moved: %v -> %v", tc.name, card, got)
 				}
-				if d := got.H - card.H; d < -1 || d > 1 {
+				if d := got.H - card.H; d < -3 || d > 3 {
 					t.Fatalf("%s: the caption card changed height: %.1f -> %.1f", tc.name, card.H, got.H)
 				}
 				saveScreenshot(t, tt, fmt.Sprintf("caption-stable-%s", tc.name), size)

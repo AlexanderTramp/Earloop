@@ -26,8 +26,8 @@ PORTABLE = {
 # These exercise speaking mode and native layout. Keep the two largest
 # matrices in separate processes on the same Mac.
 NATIVE_HEAVY = {
-    "TestAudioPlaybackRowsStayApartAtEverySize": 122,
-    "TestPicturePlaybackRowsStayApartAtEverySize": 53,
+    "TestAudioPlaybackRowsStayApartAtEverySize": 25,
+    "TestPicturePlaybackRowsStayApartAtEverySize": 18,
     "TestSeekingAfterARoundRestoresPractice": 28,
     "TestContinuousShadowFollowsAndScoresOnlyVisitedSentences": 26,
     "TestStagePictureIsTheSameInEveryMode": 14,

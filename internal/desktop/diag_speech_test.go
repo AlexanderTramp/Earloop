@@ -318,18 +318,11 @@ func TestDiagSpeechNoProgressStaysUnconfirmedThenLateProgressWins(t *testing.T) 
 	tr.noteCache()
 	tr.requestPlay()
 
-	deadline := time.Now().Add(2 * time.Second)
 	var op diagOp
-	for {
+	waitUntil(t, 2*time.Second, "no-progress state", func() bool {
 		op = diagSpeechTestOp(t, a, id)
-		if op.Code == diagSpeechCodeNoProgress {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("no-progress state never recorded: %+v", op)
-		}
-		time.Sleep(2 * time.Millisecond)
-	}
+		return op.Code == diagSpeechCodeNoProgress
+	})
 	ev, _ := diagEvidenceFor(diagSpeechCodeNoProgress)
 	if op.Status != "waiting" || op.Stage != ev.Stage {
 		t.Fatalf("unconfirmed operation = %+v", op)
@@ -366,17 +359,10 @@ func TestDiagSpeechClipExtractionDoesNotCountAsWait(t *testing.T) {
 	}
 	tr.noteOriginalClip()
 	tr.requestPlay()
-	deadline := time.Now().Add(2 * time.Second)
-	for {
+	waitUntil(t, 2*time.Second, "no-progress state after playback request", func() bool {
 		op = diagSpeechTestOp(t, a, id)
-		if op.Code == diagSpeechCodeNoProgress {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("no-progress state never recorded after playback request: %+v", op)
-		}
-		time.Sleep(2 * time.Millisecond)
-	}
+		return op.Code == diagSpeechCodeNoProgress
+	})
 	// A natural end still confirms progress even without a notify tick.
 	tr.finish(nil)
 	op = diagSpeechTestOp(t, a, id)
@@ -551,20 +537,16 @@ func TestDiagSpeechPlaybackProgressBinding(t *testing.T) {
 	go func() {
 		errs <- playback.PlaySound(diagSpeechWithProgress(ctx), sound, diagSpeechPlayStarted(ctx, nil))
 	}()
-	deadline := time.Now().Add(2 * time.Second)
-	for {
+	waitUntil(t, 2*time.Second, "position progress notification", func() bool {
 		op := diagSpeechTestOp(t, a, id)
-		if op.Stage == diagHookStagePlaying {
-			if op.Code != "" || op.Status != "ok" {
-				t.Fatalf("progress operation = %+v", op)
-			}
-			break
+		if op.Stage != diagHookStagePlaying {
+			return false
 		}
-		if time.Now().After(deadline) {
-			t.Fatalf("position progress never notified: %+v", op)
+		if op.Code != "" || op.Status != "ok" {
+			t.Fatalf("progress operation = %+v", op)
 		}
-		time.Sleep(5 * time.Millisecond)
-	}
+		return true
+	})
 	tr.stop()
 	cancel()
 	select {

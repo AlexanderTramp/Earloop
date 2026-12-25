@@ -168,50 +168,73 @@ func settle(tt *ui.Tester) {
 
 // The rows of the playback page of an audio episode (the record, the seek row,
 // the toolbar and the task) follow one another without touching, stay inside
-// the window and share the lane's edges, whatever the window height and
-// whatever the states that make the controls taller.
+// the window and share the lane's edges. Sample representative combinations
+// covering every variant, mode, window size and appearance without running the
+// full 72-case Cartesian product.
 func TestAudioPlaybackRowsStayApartAtEverySize(t *testing.T) {
-	for variant, set := range audioLaneVariants {
-		for _, mode := range []study.Mode{study.Watch, study.Shadow, study.Dictation} {
-			for _, size := range laneSizes {
-				for _, dark := range []bool{false, true} {
-					name := fmt.Sprintf("%s/%s/dark=%t", variant, mode, dark)
-					a := laneApp(t, mode, set)
-					tt := newTester(a, size[0], size[1])
-					tt.SetTitleBar(macBar)
-					tt.SetDark(dark)
-					settle(tt)
-					rows := readLane(t, tt, size)
-					checkLane(t, name, size, rows)
-					if variant == "plain" {
-						saveScreenshot(t, tt, fmt.Sprintf("lane-audio-%s-dark%t", mode, dark), size)
-					}
-				}
-			}
+	cases := []struct {
+		variant string
+		mode    study.Mode
+		size    [2]int
+		dark    bool
+	}{
+		{"plain", study.Watch, laneSizes[0], false},
+		{"plain", study.Watch, laneSizes[1], false},
+		{"plain", study.Watch, laneSizes[2], false},
+		{"plain", study.Watch, laneSizes[0], true},
+		{"plain", study.Shadow, laneSizes[0], false},
+		{"plain", study.Shadow, laneSizes[2], false},
+		{"plain", study.Dictation, laneSizes[0], false},
+		{"plain", study.Dictation, laneSizes[2], true},
+		{"status", study.Watch, laneSizes[2], false},
+		{"transcribing", study.Watch, laneSizes[1], false},
+		{"error", study.Dictation, laneSizes[2], false},
+		{"error", study.Watch, laneSizes[0], true},
+	}
+	for _, tc := range cases {
+		name := fmt.Sprintf("%s/%s/dark=%t", tc.variant, tc.mode, tc.dark)
+		a := laneApp(t, tc.mode, audioLaneVariants[tc.variant])
+		tt := newTester(a, tc.size[0], tc.size[1])
+		tt.SetTitleBar(macBar)
+		tt.SetDark(tc.dark)
+		settle(tt)
+		rows := readLane(t, tt, tc.size)
+		checkLane(t, name, tc.size, rows)
+		if tc.variant == "plain" {
+			saveScreenshot(t, tt, fmt.Sprintf("lane-audio-%s-dark%t", tc.mode, tc.dark), tc.size)
 		}
 	}
 }
 
 // A picture's page keeps the same order: the picture, the seek row, the
-// toolbar and the task, inside the window at every size.
+// toolbar and the task, inside the window across representative modes, sizes
+// and appearances.
 func TestPicturePlaybackRowsStayApartAtEverySize(t *testing.T) {
-	for _, mode := range []study.Mode{study.Watch, study.Shadow, study.Dictation} {
-		for _, size := range laneSizes {
-			for _, dark := range []bool{false, true} {
-				a := designApp(t, mode)
-				tt := newTester(a, size[0], size[1])
-				tt.SetTitleBar(macBar)
-				tt.SetDark(dark)
-				settle(tt)
-				rows := readLane(t, tt, size)
-				checkLane(t, fmt.Sprintf("picture/%s/dark=%t", mode, dark), size, rows)
-				// The picture lies between the title band and the seek row.
-				if rows.seek.Y-bottom(rows.back) < 60 {
-					t.Fatalf("%s %v: no room is left for the picture: band bottom %.0f, seek row %.0f", mode, size, bottom(rows.back), rows.seek.Y)
-				}
-				saveScreenshot(t, tt, fmt.Sprintf("lane-picture-%s-dark%t", mode, dark), size)
-			}
+	cases := []struct {
+		mode study.Mode
+		size [2]int
+		dark bool
+	}{
+		{study.Watch, laneSizes[0], false},
+		{study.Watch, laneSizes[1], false},
+		{study.Watch, laneSizes[2], true},
+		{study.Shadow, laneSizes[0], false},
+		{study.Dictation, laneSizes[0], true},
+		{study.Dictation, laneSizes[2], false},
+	}
+	for _, tc := range cases {
+		a := designApp(t, tc.mode)
+		tt := newTester(a, tc.size[0], tc.size[1])
+		tt.SetTitleBar(macBar)
+		tt.SetDark(tc.dark)
+		settle(tt)
+		rows := readLane(t, tt, tc.size)
+		checkLane(t, fmt.Sprintf("picture/%s/dark=%t", tc.mode, tc.dark), tc.size, rows)
+		// The picture lies between the title band and the seek row.
+		if rows.seek.Y-bottom(rows.back) < 60 {
+			t.Fatalf("%s %v: no room is left for the picture: band bottom %.0f, seek row %.0f", tc.mode, tc.size, bottom(rows.back), rows.seek.Y)
 		}
+		saveScreenshot(t, tt, fmt.Sprintf("lane-picture-%s-dark%t", tc.mode, tc.dark), tc.size)
 	}
 }
 

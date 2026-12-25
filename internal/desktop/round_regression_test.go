@@ -490,14 +490,13 @@ func TestRoundEndsWhenTheMediaEndedBetweenTwoTicks(t *testing.T) {
 	a, tt := roundApp(t)
 	a.startRound(5, false)
 	a.seek(4, false)
-	a.player.Seek(26900 * time.Millisecond)
+	seekPlayerNow(a, 26.9)
 	a.playMedia()
-	a.seekSettles = time.Time{}
 	// No tick looks while the last 100 ms play; the audio device may take a
 	// moment to start, so wait until the player has stopped on its own.
-	for waited := 0; a.player.Playing() && waited < 3000; waited += 20 {
-		time.Sleep(20 * time.Millisecond)
-	}
+	waitUntil(t, 3*time.Second, "player to stop at end of media", func() bool {
+		return !a.player.Playing()
+	})
 	tt.Frame()
 	if !a.practice.RoundEnd || a.item().Session.Rounds != 1 || a.item().Session.Finishes != 1 {
 		t.Fatalf("an end between ticks is missed: %+v at %v playing=%v", a.item().Session, a.player.Position(), a.player.Playing())

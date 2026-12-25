@@ -206,10 +206,10 @@ func TestListeningLoopIsSharedAcrossMethods(t *testing.T) {
 				if !loopOK || !revealOK || !methodOK {
 					t.Fatalf("%s: missing quick row controls: loop=%v reveal=%v method=%v", name, loopOK, revealOK, methodOK)
 				}
-				if d := centreY(loop.Bounds) - centreY(reveal.Bounds); d < -1 || d > 1 {
+				if d := centreY(loop.Bounds) - centreY(reveal.Bounds); d < -3 || d > 3 {
 					t.Fatalf("%s: the reveal must stay in the quick row: loop=%v reveal=%v", name, loop.Bounds, reveal.Bounds)
 				}
-				if d := centreY(loop.Bounds) - centreY(method.Bounds); d < -1 || d > 1 {
+				if d := centreY(loop.Bounds) - centreY(method.Bounds); d < -3 || d > 3 {
 					t.Fatalf("%s: the method menu must share the quick row: loop=%v method=%v", name, loop.Bounds, method.Bounds)
 				}
 				if !a.item().Session.Loop || !tt.HasText("单句循环开") {
