@@ -116,6 +116,9 @@ jobs:
 
   package:
     needs: version
+    permissions:
+      actions: read
+      contents: read
     uses: ./.github/workflows/package.yml
     secrets:
       MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}

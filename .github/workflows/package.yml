@@ -28,9 +28,40 @@ permissions:
   contents: read
 
 jobs:
+  # Prefer the self-hosted Apple silicon Mac (label earloop-native) when online
+  # for zero-queue releases without copying secrets locally. Fall back to
+  # hosted macos-26 (which cross-builds both arm64 and amd64 fast). Never run
+  # a pull request from a fork on the self-hosted runner.
+  macos_runner:
+    name: Choose the macOS package runner
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      runner: ${{ steps.choose.outputs.runner }}
+    steps:
+      - name: Prefer the self-hosted Mac when it is online
+        id: choose
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          runner='["macos-26"]'
+          if [[ "$GITHUB_EVENT_NAME" != "pull_request" || "$HEAD_REPO" == "$GH_REPO" ]]; then
+            online=$(gh api "repos/$GH_REPO/actions/runners" --jq '[.runners[] | select(.status == "online") | select([.labels[].name] | index("earloop-native"))] | length' 2>/dev/null || true)
+            if [[ "$online" =~ ^[1-9][0-9]*$ ]]; then
+              runner='["self-hosted", "macOS", "ARM64", "earloop-native"]'
+            fi
+          fi
+          echo "runner=$runner" >> "$GITHUB_OUTPUT"
+
   package:
     name: Package ${{ matrix.name }}
-    runs-on: ${{ matrix.os }}
+    needs: macos_runner
+    runs-on: ${{ matrix.os == 'macos' && fromJSON(needs.macos_runner.outputs.runner) || matrix.os }}
     timeout-minutes: 45
     defaults:
       run:
@@ -40,7 +71,7 @@ jobs:
       matrix:
         include:
           - name: Apple silicon
-            os: macos-26
+            os: macos
             command: ./scripts/package-macos.sh arm64
             artifact: earloop-macos-arm64
             files: |
@@ -49,7 +80,7 @@ jobs:
               build/earloop-*-darwin-arm64.delta
               build/update-darwin-arm64.json
           - name: Intel Mac
-            os: macos-15-intel
+            os: macos
             command: ./scripts/package-macos.sh amd64
             artifact: earloop-macos-x86_64
             files: |
@@ -132,3 +163,12 @@ jobs:
           # Installers and update archives are already compressed.
           compression-level: 0
           retention-days: 7
+
+      - name: Remove temporary signing keychain
+        if: always() && runner.os == 'macOS'
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          if [[ -f "$keychain" ]]; then
+            security delete-keychain "$keychain" || true
+          fi
+          rm -f "$RUNNER_TEMP/certificate.p12"
