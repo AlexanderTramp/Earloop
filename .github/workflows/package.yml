@@ -40,7 +40,7 @@ jobs:
       matrix:
         include:
           - name: Apple silicon
-            os: macos-15
+            os: macos-26
             command: ./scripts/package-macos.sh arm64
             artifact: earloop-macos-arm64
             files: |
@@ -49,7 +49,7 @@ jobs:
               build/earloop-*-darwin-arm64.delta
               build/update-darwin-arm64.json
           - name: Intel Mac
-            os: macos-15
+            os: macos-15-intel
             command: ./scripts/package-macos.sh amd64
             artifact: earloop-macos-x86_64
             files: |
