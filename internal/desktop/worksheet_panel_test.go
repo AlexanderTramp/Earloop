@@ -81,11 +81,9 @@ func TestWorksheetTabIsOnlyForBBCWorksheets(t *testing.T) {
 
 func TestWorksheetPracticeIsAnsweredAndKept(t *testing.T) {
 	a := worksheetApp(t)
+	a.openSummaryWorksheet()
 	// Tall enough to show every task without scrolling.
-	tt := ui.NewTester(a.sentencePanel, 340, 3600)
-	tt.Frame()
-	// The menu lists the work to do.
-	choosePanelView(t, tt, "练习  0/9")
+	tt := ui.NewTester(a.summaryPage, 1120, 3600)
 	tt.Frame()
 	for _, text := range []string{"听主旨", "词汇", "小测", "配对", "补字母", "已完成 0 / 9 · 答对 0", "下载原 PDF"} {
 		if !tt.HasText(text) {
@@ -153,11 +151,10 @@ func TestWorksheetPracticeIsAnsweredAndKept(t *testing.T) {
 		t.Fatalf("gap was not checked: %v", tt.Texts())
 	}
 
-	// Leaving the tab and the episode keeps the work.
-	choosePanelView(t, tt, "字幕  7")
+	// Leaving the page and the episode keeps the work.
+	a.closeSummary()
 	a.selectEpisode(0)
-	tt.Frame()
-	choosePanelView(t, tt, "练习  4/9")
+	a.openSummaryWorksheet()
 	tt.Frame()
 	if !tt.HasText("react with anger") || a.worksheet.typed[0] != "Shipping" {
 		t.Fatal("what was shown and typed is not back")
@@ -226,7 +223,6 @@ func TestWorksheetTabGoesWhileAnswersAreHidden(t *testing.T) {
 	if _, ok := tt.AccessByRole(ui.RoleTab, "字幕"); !ok {
 		t.Fatal("the tabs do not come back")
 	}
-	choosePanelView(t, tt, "练习  0/9")
 }
 
 func TestWorksheetFetchFailures(t *testing.T) {

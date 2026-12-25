@@ -179,7 +179,7 @@ func TestSentencePanelTabsAndSubtitleFilters(t *testing.T) {
 	tt.Frame()
 	var first ui.Rect
 	lastRight := float32(-1)
-	for i, name := range []string{"练习", "字幕", "精听", "课后题"} {
+	for i, name := range []string{"练习", "字幕"} {
 		info, ok := tt.AccessByRole(ui.RoleTab, name)
 		if !ok {
 			t.Fatalf("the %s tab is not a real tab", name)
@@ -223,20 +223,16 @@ func TestSentencePanelTabsAndSubtitleFilters(t *testing.T) {
 	}
 	tt.Frame()
 	assertPanelRows(t, tt, []string{"a", "f"}, []string{"b", "c", "d", "e"})
-	// The tabs keep their roles and switching back to 字幕 keeps the filter;
-	// choosing all subtitles in the menu clears it.
-	choosePanelView(t, tt, "精听")
-	tt.Frame()
-	if sel, ok := tt.AccessByRole(ui.RoleTab, "精听"); !ok || !sel.Selected {
-		t.Fatalf("精听 is not the chosen tab: %+v %v", sel, ok)
+	// The playback workbench stays focused on 练习 and 字幕; 精听 and 课后题
+	// now live on the full-width 本期总结 page.
+	if _, ok := tt.AccessByRole(ui.RoleTab, "精听"); ok {
+		t.Fatal("精听 must no longer clutter the playback sidebar")
+	}
+	if _, ok := tt.AccessByRole(ui.RoleTab, "课后题"); ok {
+		t.Fatal("课后题 must live on the 本期总结 page")
 	}
 	choosePanelView(t, tt, "字幕  7")
 	assertPanelRows(t, tt, []string{"a", "b", "c", "d", "e", "f", "g"}, nil)
-	choosePanelView(t, tt, "练习  0/9")
-	tt.Frame()
-	if sel, ok := tt.AccessByRole(ui.RoleTab, "课后题"); !ok || !sel.Selected {
-		t.Fatalf("课后题 is not the chosen tab: %+v %v", sel, ok)
-	}
 	saveScreenshot(t, tt, "sentence-panel-practice-340", [2]int{340, 800})
 }
 
@@ -274,7 +270,7 @@ func TestSentencePanelDictationPrivacy(t *testing.T) {
 func TestSentencePanelHeaderWrap(t *testing.T) {
 	a := panelApp(t)
 	tt := ui.NewTester(a.sentencePanel, 390, 800)
-	for _, label := range []string{"字幕", "精听", "更多字幕操作", "字幕搜索"} {
+	for _, label := range []string{"字幕", "练习", "更多字幕操作", "字幕搜索"} {
 		r, ok := tt.Find(label)
 		if !ok || r.X < 0 || r.Y < 0 || r.X+r.W > 390 || r.Y+r.H > 800 {
 			t.Fatalf("header control %q overflows the compact column: %+v", label, r)

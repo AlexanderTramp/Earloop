@@ -130,6 +130,42 @@ func TestMergeOverviewsJoinsPartsWithoutRepeats(t *testing.T) {
 	}
 }
 
+func TestParseOverviewSanitizesStructuredSpans(t *testing.T) {
+	raw := `{
+		"long_sentences":[{
+			"text":"People remember that it matters.",
+			"pattern":"People remember that …",
+			"spans":[
+				{"text":"People remember","kind":"core"},
+				{"text":"that","kind":"link"},
+				{"text":"it matters.","kind":"bogus"}
+			],
+			"core":"People remember that …",
+			"trap":"嵌套从句",
+			"meaning":"人们记得这很重要。",
+			"line":1
+		}],
+		"listening":[{
+			"text":"get excited about",
+			"type":"连读",
+			"spans":[{"text":"get ‿ excited ‿ about","kind":"sound"}],
+			"heard":"ge-texcited-about",
+			"note":"辅元连读",
+			"line":1
+		}]
+	}`
+	o, err := ParseOverview(raw, 1, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(o.LongSentences) != 1 || o.LongSentences[0].Core == "" || o.LongSentences[0].Spans[2].Kind != "plain" {
+		t.Fatalf("unexpected long sentence parse: %+v", o.LongSentences)
+	}
+	if len(o.Listening) != 1 || o.Listening[0].Heard != "ge-texcited-about" || o.Listening[0].Spans[0].Kind != "sound" {
+		t.Fatalf("unexpected listening parse: %+v", o.Listening)
+	}
+}
+
 func TestOverviewRequestKeysDifferByPart(t *testing.T) {
 	c := Config{"https://x/v1", "m"}
 	one := Request{Kind: "listening_notes", Lines: []string{"a"}}

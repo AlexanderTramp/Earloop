@@ -36,6 +36,19 @@ type overviewState struct {
 	picks []library.Pick
 	// unfold is which folded entries are opened, by kind and text.
 	unfold map[string]*bool
+	// filter is the active category group in the 精听 tab.
+	filter int
+	// summaryTab switches between 总结笔记 and 课后练习 on pageSummary.
+	summaryTab int
+	// summaryFilter selects the category pill on pageSummary.
+	summaryFilter int
+	// summaryFrom remembers where pageSummary was opened from.
+	summaryFrom page
+	// linkSig, linkGen and linkCounts cache cross-material match counts for
+	// the current episode and library state.
+	linkSig    string
+	linkGen    int
+	linkCounts map[string]int
 }
 
 // unfolded is whether a folded entry is open, as a value the fold can set.
@@ -52,9 +65,92 @@ func (o *overviewState) unfolded(entry string) *bool {
 // overviewSectionCount is how many sections the overview has.
 const overviewSectionCount = 7
 
-// overviewOpenAtFirst is which sections are unfolded when an overview first
-// appears: the three word sections, the ones to study first.
-var overviewOpenAtFirst = [overviewSectionCount]bool{true, true, true}
+// Filter groups for the 精听 tab (方案 B).
+const (
+	overviewFilterAll = iota
+	overviewFilterWords
+	overviewFilterExpressions
+	overviewFilterSentences
+)
+
+var overviewFilterNames = [...]string{
+	overviewFilterAll:         "全部",
+	overviewFilterWords:       "词汇",
+	overviewFilterExpressions: "表达",
+	overviewFilterSentences:   "句子",
+}
+
+func overviewFilterFor(key string) int {
+	switch key {
+	case "key_words", "hard_words", "technical_words":
+		return overviewFilterWords
+	case "collocations", "informal":
+		return overviewFilterExpressions
+	case "long_sentences", "listening":
+		return overviewFilterSentences
+	default:
+		return overviewFilterAll
+	}
+}
+
+// overviewDefaultOpen opens the first non-empty section, plus any section
+// containing a word the learner missed in dictation.
+func (a *app) overviewDefaultOpen(o *overviewState) [overviewSectionCount]bool {
+	var open [overviewSectionCount]bool
+	missed := a.overviewMissedWords()
+	openedFirst := false
+	for i, kind := range overviewKinds {
+		cards := a.overviewCards(o, kind.key, missed)
+		if len(cards) == 0 {
+			continue
+		}
+		if !openedFirst {
+			open[i] = true
+			openedFirst = true
+			continue
+		}
+		for _, card := range cards {
+			if card.missed {
+				open[i] = true
+				break
+			}
+		}
+	}
+	return open
+}
+
+// syncOverviewLinkCounts refreshes cross-material occurrence counts for the
+// current episode's expressions in the background when the library changes.
+func (a *app) syncOverviewLinkCounts(o *overviewState) {
+	if o.data == nil {
+		return
+	}
+	sig := expressionLibrarySignature(a.items)
+	if o.linkSig == sig {
+		return
+	}
+	o.linkSig = sig
+	o.linkGen++
+	gen, key := o.linkGen, o.key
+	epID := a.item().Episode.ID
+	seen := map[string]bool{}
+	var queries []linkCountQuery
+	for _, list := range [][]assistant.OverviewItem{o.data.Collocations, o.data.Informal} {
+		for _, item := range list {
+			if item.Text == "" || seen[item.Text] {
+				continue
+			}
+			seen[item.Text] = true
+			queries = append(queries, linkCountQuery{key: item.Text, text: item.Text, origin: epID})
+		}
+	}
+	o.linkCounts = map[string]int{}
+	a.countExpressionLinksAsync(queries, func(counts map[string]int) {
+		if a.overview.key == key && a.overview.linkGen == gen && a.overview.linkSig == sig {
+			a.overview.linkCounts = counts
+		}
+	})
+}
 
 // overviewKey identifies the transcript an overview is made from.
 func overviewKey(ep study.Episode) string { return ep.ID + "@" + ep.TranscriptVersion }
@@ -67,7 +163,8 @@ func (a *app) syncOverview() *overviewState {
 	provider, model, _ := a.prov.settings.Resolve(providers.TaskOverview)
 	config := assistant.Config{BaseURL: provider.BaseURL, Model: model}
 	if key := overviewKey(ep); o.key != key || o.config != config {
-		*o = overviewState{key: key, config: config}
+		from, tab := o.summaryFrom, o.summaryTab
+		*o = overviewState{key: key, config: config, summaryFrom: from, summaryTab: tab}
 		picks, err := a.store.Picks(ep.ID)
 		if err != nil {
 			a.reportError("收藏无法读取：" + err.Error())
@@ -130,10 +227,13 @@ func (a *app) requestOverview(generate, fresh bool) {
 			o.state, o.err = noteFailed, failed.Error()
 		case len(parts) == len(requests):
 			merged := assistant.MergeOverviews(parts)
-			if o.data == nil {
-				o.open = overviewOpenAtFirst
-			}
+			firstLoad := o.data == nil
 			o.data = &merged
+			o.linkSig, o.linkCounts = "", nil
+			o.linkGen++
+			if firstLoad {
+				o.open = a.overviewDefaultOpen(o)
+			}
 		}
 	})
 }
@@ -196,9 +296,29 @@ func (a *app) overviewPane(c *ui.Context) {
 			a.overviewMissing(c, o)
 			return
 		}
+		a.syncOverviewLinkCounts(o)
+		missed := a.overviewMissedWords()
+		available, selected, groupNames := a.overviewFilterOptions(o, missed)
+		if len(available) > 2 {
+			ui.Row(c.Key("overview-filter-row")).FillWidth().Shrink(0).Padding(0, 0, space1).Children(func() {
+				if clicked := segmented(c, "overview-filter", groupNames, selected); clicked >= 0 {
+					next := available[clicked]
+					if next != o.filter {
+						o.filter = next
+						if next != overviewFilterAll {
+							for i, kind := range overviewKinds {
+								if overviewFilterFor(kind.key) == next {
+									o.open[i] = true
+								}
+							}
+						}
+					}
+				}
+			})
+		}
 		ui.Scroll(c.Key("overview-scroll")).FillWidth().Grow(1).Children(func() {
 			ui.Column(c).FillWidth().Padding(0, 0, space2).Children(func() {
-				a.overviewBody(c, o)
+				a.overviewBody(c, o, missed)
 			})
 		})
 		divider(c)
@@ -209,6 +329,29 @@ func (a *app) overviewPane(c *ui.Context) {
 			}
 		})
 	})
+}
+
+func (a *app) overviewFilterOptions(o *overviewState, missed map[int]map[string]bool) ([]int, int, []string) {
+	var has [4]bool
+	for _, kind := range overviewKinds {
+		if len(a.overviewCards(o, kind.key, missed)) > 0 {
+			has[overviewFilterFor(kind.key)] = true
+		}
+	}
+	available := []int{overviewFilterAll}
+	names := []string{overviewFilterNames[overviewFilterAll]}
+	for _, g := range []int{overviewFilterWords, overviewFilterExpressions, overviewFilterSentences} {
+		if has[g] {
+			available = append(available, g)
+			names = append(names, overviewFilterNames[g])
+		}
+	}
+	selected := slices.Index(available, o.filter)
+	if selected < 0 {
+		o.filter = overviewFilterAll
+		selected = 0
+	}
+	return available, selected, names
 }
 
 // overviewMissing is the tab while there is no overview: no model chosen yet,
@@ -250,6 +393,10 @@ type overviewCard struct {
 	typ string
 	// pattern is the main clause skeleton of a long sentence; empty otherwise.
 	pattern string
+	// spans optionally highlight exact slices of text.
+	spans []assistant.OverviewSpan
+	// Structured takeaways for long sentences and listening difficulties.
+	core, trap, meaning, heard string
 	// source is the subtitle line the entry comes from, shown under the
 	// explanation so that the entry is read in its context.
 	source string
@@ -268,33 +415,41 @@ var difficultyLabels = map[string]string{"speech": "语速连读", "structure": 
 
 // overviewKind is a section of the overview.
 type overviewKind struct {
-	key, name string
+	key, name, short string
 	// pickable is whether an entry can be collected.
 	pickable bool
 	// fold is whether an entry with an explanation is folded to one line.
 	fold bool
 }
 
+func (k overviewKind) heading() string {
+	if k.short != "" {
+		return k.short
+	}
+	return k.name
+}
+
 // overviewKinds are the sections in the order they are shown: what is to be
 // learned first, then what is hard to hear and the sounds behind it. The
-// index of a kind is the index of its fold in overviewState.open.
+// index of a kind is the index of its fold in overviewState.open. name is kept
+// for saved picks in 收藏; short keeps the 精听 section headers compact.
 var overviewKinds = [...]overviewKind{
-	{"key_words", "重点词汇", true, true},
-	{"hard_words", "难点词汇", true, true},
-	{"technical_words", "专业词汇", true, true},
-	{"long_sentences", "长难句", true, false},
-	{"collocations", "固定搭配/惯用表达", true, true},
-	{"informal", "口语/非正式表达", true, true},
-	{"listening", "听音难点", true, false},
+	{"key_words", "重点词汇", "重点词汇", true, true},
+	{"hard_words", "难点词汇", "难点词汇", true, true},
+	{"technical_words", "专业词汇", "专业词汇", true, true},
+	{"long_sentences", "长难句", "长难句", true, true},
+	{"collocations", "固定搭配/惯用表达", "固定搭配", true, true},
+	{"informal", "口语/非正式表达", "口语表达", true, true},
+	{"listening", "听音难点", "听音难点", true, true},
 }
 
 // legacyOverviewKinds are the sections entries collected by an older version
 // of the overview belong to. They are still shown in 收藏.
 var legacyOverviewKinds = [...]overviewKind{
-	{"words", "单词", true, true},
-	{"expressions", "表达", true, true},
-	{"grammar", "语法", true, false},
-	{"difficulties", "难点", true, false},
+	{"words", "单词", "单词", true, true},
+	{"expressions", "表达", "表达", true, true},
+	{"grammar", "语法", "语法", true, false},
+	{"difficulties", "难点", "难点", true, false},
 }
 
 // overviewKindFor finds the section an entry of 收藏 belongs to.
@@ -369,7 +524,11 @@ func (a *app) overviewCards(o *overviewState, kind string, missed map[int]map[st
 		if index < 0 || index >= len(segments) {
 			index = -1
 		}
-		card := overviewCard{text: item.Text, note: item.Note, typ: item.Type, pattern: item.Pattern, index: index}
+		card := overviewCard{
+			text: item.Text, note: item.Note, typ: item.Type, pattern: item.Pattern,
+			spans: item.Spans, core: item.Core, trap: item.Trap, meaning: item.Meaning, heard: item.Heard,
+			index: index,
+		}
 		if index >= 0 {
 			card.source = segments[index].Text
 			for _, word := range study.Words(card.text) {
@@ -424,11 +583,10 @@ func (a *app) overviewMissedWords() map[int]map[string]bool {
 	return missed
 }
 
-// overviewBody is the sections of the overview in an accordion, each a list
-// of cards that can be folded away; one without entries is not there. The
-// accordion has no box of its own and the cards no indent, so that they are as
-// wide as the tabs above them.
-func (a *app) overviewBody(c *ui.Context, o *overviewState) {
+// overviewBody is the sections of the overview in an accordion, each a quiet
+// borderless list separated by inset hairlines. Empty sections and sections
+// outside the selected filter group are skipped.
+func (a *app) overviewBody(c *ui.Context, o *overviewState, missed map[int]map[string]bool) {
 	acc := ui.AccordionBase(c.Key("overview-sections"))
 	acc.Root.FillWidth().Gap(space2).Children(func() {
 		section := func(key, name string, count int, open *bool, build func()) {
@@ -438,28 +596,29 @@ func (a *app) overviewBody(c *ui.Context, o *overviewState) {
 				item.Trigger.Background(well)
 			}
 			item.Trigger.Children(func() {
-				ui.Icon(c, icons["chevron"]).Size(12, 12).Rotate(90 * item.Progress())
-				ui.Text(c, name).FontSize(fontBody).Bold().SingleLine()
+				ui.Icon(c, icons["chevron"]).Size(11, 11).TextColor(muted).Rotate(90 * item.Progress())
+				ui.Text(c, name).FontSize(fontSmall).Bold().TextColor(muted).SingleLine()
 				if count > 0 {
 					caption(c, fmt.Sprint(count))
 				}
 			})
 			item.Panel(func() {
-				gap := space2
-				if kind, ok := overviewKindFor(key); ok && kind.fold {
-					gap = space1
-				}
-				ui.Column(c.Key("overview-panel-"+key)).FillWidth().Gap(gap).Padding(space1, 0, space3).Children(build)
+				ui.Column(c.Key("overview-panel-"+key)).FillWidth().Padding(0, 0, space2).Children(build)
 			})
 		}
-		missed := a.overviewMissedWords()
 		for i, kind := range overviewKinds {
+			if o.filter != overviewFilterAll && overviewFilterFor(kind.key) != o.filter {
+				continue
+			}
 			cards := a.overviewCards(o, kind.key, missed)
 			if len(cards) == 0 {
 				continue
 			}
-			section(kind.key, kind.name, len(cards), &o.open[i], func() {
+			section(kind.key, kind.heading(), len(cards), &o.open[i], func() {
 				for j, card := range cards {
+					if j > 0 {
+						overviewEntryDivider(c)
+					}
 					a.overviewEntry(c, fmt.Sprintf("overview-%s-%d", kind.key, j), kind, card)
 				}
 			})
@@ -467,76 +626,98 @@ func (a *app) overviewBody(c *ui.Context, o *overviewState) {
 	})
 }
 
-// Sizes of an entry's corner: the width of the button that leads to the
-// subtitle line, and the height of a folded entry's one line, in which the
-// buttons of the corner are centred.
+// overviewEntryDivider is the quiet hairline between adjacent overview rows,
+// indented to match the entry text past the chevron.
+func overviewEntryDivider(c *ui.Context) {
+	ui.Column(c).FillWidth().Padding(0, space2, 0, space2+foldedChevron+space2).Children(func() {
+		ui.Box(c).FillWidth().Height(1).Background(line)
+	})
+}
+
+// Sizes of an entry's corner controls. The timestamp button is quiet text at
+// rest so it uses far less width than a boxed chip; the bookmark appears on
+// hover, focus, when opened or when already saved.
 const (
-	jumpButtonWidth float32 = 48
+	jumpButtonWidth float32 = 42
 	pickButtonSize  float32 = 24
-	foldedEntryLine float32 = pickButtonSize + 2*space1
-	foldedChevron   float32 = 12
+	foldedEntryLine float32 = 34
+	foldedChevron   float32 = 11
 )
 
-// overviewEntry is one entry of a section, a card as in the analysis of a
-// sentence. A word, expression or key point with an explanation is folded to
-// its one line, which opens to the explanation; the button with the time of
-// its subtitle line takes the playback there. Any other entry is a button
-// that does so itself. The buttons in the corner are beside the card, not
-// inside it, so that folding or collecting does not move the playback.
+func (a *app) overviewEntryLinkCount(kind overviewKind, text string) int {
+	if a.concealsPracticeAnswer() {
+		return 0
+	}
+	if kind.key != "collocations" && kind.key != "informal" && kind.key != "expressions" {
+		return 0
+	}
+	return a.overview.linkCounts[text]
+}
+
+// overviewEntry renders one row of a section as a borderless item that opens
+// on click to reveal its explanation, audio pronunciation, source sentence and
+// (only when matches exist) cross-material occurrences.
 func (a *app) overviewEntry(c *ui.Context, key string, kind overviewKind, card overviewCard) {
 	segments := a.item().Episode.Segments
-	links := (kind.key == "collocations" || kind.key == "informal" || kind.key == "expressions") && !a.concealsPracticeAnswer()
-	folded := kind.fold && (card.note != "" || links || overviewSpeaks(kind) && a.canSpeak())
-	ui.Box(c.Key(key)).FillWidth().Children(func() {
-		switch {
-		case folded:
-			a.foldedEntry(c, key, kind, card, links)
-		case card.index < 0:
-			ui.Column(c).FillWidth().Gap(space1).Padding(space2, space3).Background(well).Radius(space2).Children(func() {
-				cardBody(c, kind, card, "", cornerWidth(kind, false), false)
+	linkCount := a.overviewEntryLinkCount(kind, card.text)
+	hasNote := card.note != ""
+	hasSpeak := overviewSpeaks(kind) && a.canSpeak()
+	hasPattern := isQuoteKind(kind.key) && card.pattern != ""
+	hasSource := card.source != "" && card.source != card.text
+	expandable := hasNote || hasSpeak || linkCount > 0 || hasPattern || (isQuoteKind(kind.key) && hasSource)
+	saved := a.overview.picked(kind.key, card.text)
+	open := a.overview.unfolded(kind.key + "|" + card.text)
+	row := ui.Box(c.Key(key)).FillWidth().Radius(space2)
+	showPick := kind.pickable && (saved || *open || row.Hovered() || row.FocusWithin())
+	hasJump := card.index >= 0
+	corner := overviewCornerWidth(showPick, hasJump)
+	row.Children(func() {
+		if expandable {
+			a.foldedEntry(c, key, kind, card, linkCount, corner, open, row.Hovered())
+		} else if !hasJump {
+			ui.Row(c).FillWidth().MinHeight(foldedEntryLine).Padding(space1, space2).Gap(space2).AlignItems(ui.Center).Children(func() {
+				overviewEntryInline(c, kind, card)
+				if corner > 0 {
+					ui.Box(c).Width(corner).Height(pickButtonSize).Shrink(0)
+				}
 			})
-		default:
+		} else {
 			seg := segments[card.index]
-			b := ui.ButtonBase(c.Key(key+"-go")).Label("播放原句 "+seg.ID+"："+card.text).FillWidth().Padding(space2, space3).Background(well).Radius(space2)
+			b := ui.ButtonBase(c.Key(key+"-go")).Label("播放原句 "+seg.ID+"："+card.text).FillWidth().MinHeight(foldedEntryLine).Padding(space1, space2).Radius(space2).Gap(space2).AlignItems(ui.Center).TextColor(ink)
 			if b.Hovered() {
-				b.Background(pressed)
+				b.Background(well)
 			}
 			b.Children(func() {
-				ui.Column(c).FillWidth().Gap(space1).AlignItems(ui.Start).Children(func() {
-					cardBody(c, kind, card, clock(seg.Start), cornerWidth(kind, false), true)
-				})
+				ui.Box(c).Width(foldedChevron).Shrink(0)
+				overviewEntryInline(c, kind, card)
+				if corner > 0 {
+					ui.Box(c).Width(corner).Height(pickButtonSize).Shrink(0)
+				}
 			}).OnClick(func() { a.jump(card.index) })
 		}
-		top := space2
-		if folded {
-			top = space1
-		}
-		if folded && card.index >= 0 || kind.pickable {
-			ui.Row(c).Absolute().Right(space3).Top(top).Gap(space2).AlignItems(ui.Center).Children(func() {
-				if folded && card.index >= 0 {
-					a.jumpButton(c, key+"-go", segments[card.index], card)
-				}
-				if kind.pickable {
+		if showPick || (expandable && hasJump) {
+			ui.Row(c).Absolute().Right(space2).Top((foldedEntryLine - pickButtonSize) / 2).Gap(space1).AlignItems(ui.Center).Children(func() {
+				if showPick {
 					a.pickButton(c, key+"-pick", kind, card)
+				}
+				if expandable && hasJump {
+					a.jumpButton(c, key+"-go", segments[card.index], card)
 				}
 			})
 		}
 	})
 }
 
-// cornerWidth is the width the corner buttons take at the end of an entry's
-// first line, which its text leaves free. jump is whether the entry has the
-// button with the time, which only a folded entry has.
-func cornerWidth(kind overviewKind, jump bool) float32 {
+func overviewCornerWidth(showPick, hasJump bool) float32 {
 	width := float32(0)
-	if kind.pickable {
-		width = pickButtonSize
-	}
-	if jump {
-		if width > 0 {
-			width += space2
-		}
+	if hasJump {
 		width += jumpButtonWidth
+	}
+	if showPick {
+		if width > 0 {
+			width += space1
+		}
+		width += pickButtonSize
 	}
 	return width
 }
@@ -551,19 +732,17 @@ func (a *app) jump(index int) {
 	a.seek(index, true)
 }
 
-// jumpButton is the time of an entry's subtitle line, as a button that takes
-// the playback there.
+// jumpButton is the quiet monospace timestamp at the right of an entry row;
+// hovering gives it a light fill so it reads as clickable without adding box
+// noise across every resting row.
 func (a *app) jumpButton(c *ui.Context, key string, seg study.Segment, card overviewCard) {
-	b := ui.ButtonBase(c.Key(key)).Label("播放原句 " + seg.ID + "：" + card.text).Width(jumpButtonWidth).Height(20).Radius(space2).Background(pressed).TextColor(muted)
+	b := ui.ButtonBase(c.Key(key)).Label("播放原句 " + seg.ID + "：" + card.text).Width(jumpButtonWidth).Height(22).Radius(radiusControl).TextColor(muted)
 	if b.Hovered() {
-		b.Background(line).TextColor(ink)
+		b.Background(pressed).TextColor(ink)
 	}
 	b.Tooltip("播放原句")
 	b.Children(func() {
-		ui.Row(c).FillWidth().Gap(2).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-			ui.Icon(c, icons["play"]).Size(8, 8)
-			ui.Text(c, clock(seg.Start)).Font("monospace").FontSize(fontCaption).SingleLine()
-		})
+		ui.Text(c, clock(seg.Start)).Font("monospace").FontSize(fontCaption).SingleLine()
 	})
 	if b.Clicked() {
 		a.jump(card.index)
@@ -571,57 +750,89 @@ func (a *app) jumpButton(c *ui.Context, key string, seg study.Segment, card over
 }
 
 func overviewEntryTitle(c *ui.Context, kind overviewKind, text string) {
-	title := ui.Text(c, text).Grow(1).FontSize(fontBody).LineHeight(lineHeight).TextAlign(ui.Start)
-	if kind.fold {
-		title.FontSize(fontReading).FontWeight(500)
+	title := ui.Text(c, text).Grow(1).MinWidth(0).TextAlign(ui.Start)
+	if isQuoteKind(kind.key) {
+		title.FontSize(fontBody).FontWeight(500).SingleLine().Ellipsis("…")
+	} else if kind.fold {
+		title.FontSize(fontReading).FontWeight(500).SingleLine().Ellipsis("…")
 	} else {
-		title.Bold()
+		title.FontSize(fontBody).Bold().LineHeight(lineHeight)
 	}
 }
 
-// foldedEntry is an entry that shows its text on one line and its
-// explanation once opened, in a card that is as wide as the unfolded ones. The
-// end of the line is left free for the buttons of the corner.
-func (a *app) foldedEntry(c *ui.Context, key string, kind overviewKind, card overviewCard, links bool) {
-	open := a.overview.unfolded(kind.key + "|" + card.text)
-	acc := ui.AccordionBase(c.Key(key + "-fold"))
-	acc.Root.FillWidth().Background(well).Radius(space2).Children(func() {
-		item := acc.Item(open)
-		item.Trigger.Label(kind.name+" "+card.text).FillWidth().MinHeight(foldedEntryLine).Padding(space1, space3).Radius(space2).Gap(space2).AlignItems(ui.Center).TextColor(ink)
-		if item.Trigger.Hovered() {
-			item.Trigger.Background(pressed)
+// overviewEntryInline shows the compact single-line summary of an entry: its
+// text, an optional semantic 听错过 badge, and plain muted metadata (part of
+// speech or sound difficulty type) without a nested pill background.
+func overviewEntryInline(c *ui.Context, kind overviewKind, card overviewCard) {
+	ui.Row(c).Grow(1).MinWidth(0).Gap(space2).AlignItems(ui.Center).Children(func() {
+		if isQuoteKind(kind.key) && card.typ != "" {
+			ui.Text(c, card.typ).FontSize(fontCaption).TextColor(muted).SingleLine().Shrink(0)
 		}
+		overviewEntryTitle(c, kind, card.text)
+		if card.missed {
+			missedChip(c)
+		}
+		if isWordKind(kind.key) && card.typ != "" {
+			ui.Text(c, card.typ).FontSize(fontCaption).TextColor(muted).SingleLine().Shrink(0)
+		}
+	})
+}
+
+// foldedEntry is a quiet single-line row that expands with a soft wash to keep
+// its explanation, pronunciation, source context and cross-material link grouped.
+func (a *app) foldedEntry(c *ui.Context, key string, kind overviewKind, card overviewCard, linkCount int, corner float32, open *bool, hovered bool) {
+	acc := ui.AccordionBase(c.Key(key + "-fold"))
+	if *open {
+		acc.Root.FillWidth().Background(well).Radius(space2)
+	} else if hovered {
+		acc.Root.FillWidth().Background(well).Radius(space2)
+	} else {
+		acc.Root.FillWidth()
+	}
+	acc.Root.Children(func() {
+		item := acc.Item(open)
+		label := kind.heading() + " " + card.text
+		item.Trigger.Label(label).FillWidth().MinHeight(foldedEntryLine).Padding(space1, space2).Radius(space2).Gap(space2).AlignItems(ui.Center).TextColor(ink)
 		item.Trigger.Children(func() {
-			ui.Icon(c, icons["chevron"]).Size(foldedChevron, foldedChevron).TextColor(muted).Rotate(90 * item.Progress())
-			overviewEntryTitle(c, kind, card.text)
-			if card.missed {
-				missedChip(c)
+			ui.Icon(c, icons["chevron"]).Size(foldedChevron, foldedChevron).TextColor(muted).Rotate(90 * item.Progress()).Shrink(0)
+			overviewEntryInline(c, kind, card)
+			if corner > 0 {
+				ui.Box(c).Width(corner).Height(pickButtonSize).Shrink(0)
 			}
-			if isWordKind(kind.key) && card.typ != "" {
-				labelChip(c, card.typ)
-			}
-			ui.Box(c).Width(cornerWidth(kind, card.index >= 0)).Height(pickButtonSize)
 		})
 		item.Panel(func() {
 			ui.Column(c).FillWidth().AlignItems(ui.Start).Gap(space2).
-				Padding(space1, space3, space2, space3+foldedChevron+space2).Children(func() {
-				switch {
-				case overviewSpeaks(kind) && a.canSpeak():
-					ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Start).Children(func() {
-						a.overviewSpeakButton(c, key, kind, card)
-						if card.note != "" {
-							ui.Text(c, card.note).Grow(1).FontSize(fontBody).LineHeight(lineHeight).TextAlign(ui.Start)
-						}
+				Padding(space1, space3, space3, space2+foldedChevron+space2).Children(func() {
+				if isQuoteKind(kind.key) {
+					ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Stretch).Children(func() {
+						ui.Box(c).Width(2).Background(muted).Radius(1)
+						ui.Text(c, card.text).Grow(1).FontSize(fontBody).LineHeight(lineHeight).TextAlign(ui.Start)
 					})
-				case card.note != "":
-					ui.Text(c, card.note).FillWidth().FontSize(fontBody).LineHeight(lineHeight).TextAlign(ui.Start)
+					if kind.key == "long_sentences" && card.pattern != "" {
+						ui.Row(c).FillWidth().Children(func() { labelChip(c, card.pattern) })
+					}
+					if card.note != "" {
+						ui.Text(c, card.note).FillWidth().FontSize(fontBody).LineHeight(lineHeight).TextColor(muted).TextAlign(ui.Start)
+					}
+				} else {
+					switch {
+					case overviewSpeaks(kind) && a.canSpeak():
+						ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Start).Children(func() {
+							a.overviewSpeakButton(c, key, kind, card)
+							if card.note != "" {
+								ui.Text(c, card.note).Grow(1).FontSize(fontBody).LineHeight(lineHeight).TextAlign(ui.Start)
+							}
+						})
+					case card.note != "":
+						ui.Text(c, card.note).FillWidth().FontSize(fontBody).LineHeight(lineHeight).TextAlign(ui.Start)
+					}
 				}
 				if card.source != "" && card.source != card.text {
 					sourceQuote(c, card.source)
 				}
-				if links {
+				if linkCount > 0 {
 					origin := a.item().Episode.ID
-					button(c, key+"-links", "跨素材出处", "", secondaryButton).
+					button(c, key+"-links", fmt.Sprintf("另见 %d 处", linkCount), "", secondaryButton).
 						Label("跨素材出处 " + card.text).OnClick(func() { a.openExpressionLinks(card.text, origin) })
 				}
 			})
@@ -663,9 +874,10 @@ func (o *overviewState) picked(kind, text string) bool {
 // collected, a filled bookmark on a dark square once it is.
 func (a *app) pickButton(c *ui.Context, key string, kind overviewKind, card overviewCard) {
 	saved := a.overview.picked(kind.key, card.text)
-	label, name := "收藏"+kind.name+" "+card.text, "bookmark"
+	name := kind.heading()
+	label, iconName := "收藏"+name+" "+card.text, "bookmark"
 	if saved {
-		label, name = "取消收藏"+kind.name+" "+card.text, "bookmark-on"
+		label, iconName = "取消收藏"+name+" "+card.text, "bookmark-on"
 	}
 	b := ui.ButtonBase(c.Key(key)).Label(label).Size(pickButtonSize, pickButtonSize).Radius(radiusControl).TextColor(muted)
 	switch {
@@ -675,7 +887,7 @@ func (a *app) pickButton(c *ui.Context, key string, kind overviewKind, card over
 		b.Background(pressed).TextColor(ink)
 	}
 	b.Tooltip("收藏或取消收藏")
-	b.Children(func() { icon(c, name, 14) })
+	b.Children(func() { icon(c, iconName, 14) })
 	if b.Clicked() {
 		a.togglePick(kind.key, card)
 	}

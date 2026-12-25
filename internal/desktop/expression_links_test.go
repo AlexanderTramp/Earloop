@@ -33,28 +33,20 @@ func TestExpressionLinksBrowseListenRevealAndReturn(t *testing.T) {
 				tt.Advance(400 * time.Millisecond)
 				tt.Frame()
 			}
-			choosePanelView(t, tt, "精听")
+			click("本期总结")
 			click("生成")
-			click("固定搭配/惯用表达")
-			if _, ok := tt.Find("跨素材出处 Another one"); ok {
-				t.Fatal("folded expression exposed its source action")
-			}
-			click("固定搭配/惯用表达 Another one")
-			wantTexts(t, tt, "再来一个", "跨素材出处")
-			saveScreenshot(t, tt, "overview-expression-source", size)
-			click("固定搭配/惯用表达 Another one")
-			if _, ok := tt.Find("跨素材出处 Another one"); ok {
-				t.Fatal("collapsing the expression did not hide its source action")
-			}
-			click("固定搭配/惯用表达 Another one")
+			click("表达")
+			wantTexts(t, tt, "再来一个", "另见 1 处", "跨素材出处")
+			saveScreenshot(t, tt, "summary-expression-source", size)
 			click("跨素材出处 Another one")
 			wantTexts(t, tt, "Another one came by.")
 			click("返回")
-			if a.page != pageStudy || a.sidebarTab != tabOverview || a.item().Episode.ID != "e" {
-				t.Fatal("backlinks must return to the same overview")
+			if a.page != pageSummary || a.item().Episode.ID != "e" {
+				t.Fatal("backlinks must return to the same summary page")
 			}
 			a.openCollection(collectExpressions)
 			tt.Frame()
+			wantTexts(t, tt, "另见 1 处")
 			click("跨素材出处 Another one")
 			wantTexts(t, tt, "Another one came by.", "又来了一个。")
 			saveScreenshot(t, tt, "expression-links", size)
@@ -73,6 +65,61 @@ func TestExpressionLinksBrowseListenRevealAndReturn(t *testing.T) {
 				t.Fatal("opening a source must locate its subtitle")
 			}
 			saveScreenshot(t, tt, "expression-link-study", size)
+		})
+	}
+}
+
+func TestExpressionLinksHiddenWhenNoMatchEverywhere(t *testing.T) {
+	oldVibrant := vibrantOn
+	t.Cleanup(func() { vibrantOn = oldVibrant })
+	for _, vibrant := range []bool{true, false} {
+		name := "classic"
+		if vibrant {
+			name = "vibrant"
+		}
+		t.Run(name, func(t *testing.T) {
+			vibrantOn = vibrant
+			a, _, reply := overviewTestApp(t)
+			reply.Store(`{"collocations":[{"text":"no note phrase","line":2}]}`)
+			if err := a.store.SetPick(library.Pick{EpisodeID: "e", Kind: "expressions", Text: "Another one", SegmentID: "b"}, true); err != nil {
+				t.Fatal(err)
+			}
+			tt := newTester(a, 1340, 900)
+			tt.Frame()
+			if err := tt.Click("本期总结"); err != nil {
+				t.Fatal(err)
+			}
+			tt.Frame()
+			if err := tt.Click("生成"); err != nil {
+				t.Fatal(err)
+			}
+			tt.Frame()
+			if _, ok := tt.Find("跨素材出处 no note phrase"); ok {
+				t.Fatal("summary page must hide cross-material link when there are no matches")
+			}
+			a.openCollection(collectExpressions)
+			tt.Frame()
+			if _, ok := tt.Find("跨素材出处 Another one"); ok {
+				t.Fatal("collection must hide cross-material link when there are no matches")
+			}
+			// Adding a matching episode refreshes counts on both pages.
+			a.items = append(a.items, library.Item{Episode: study.Episode{
+				ID: "other", Title: "Interview", MediaPath: "missing-expression-test.wav", TranscriptVersion: "1",
+				Segments: []study.Segment{
+					{ID: "match", Text: "Another one, plus no note phrase here.", Start: 0, End: 3},
+				},
+			}})
+			tt.Frame()
+			wantTexts(t, tt, "另见 1 处")
+			if _, ok := tt.Find("跨素材出处 Another one"); !ok {
+				t.Fatal("collection did not refresh link count after library changed")
+			}
+			a.openSummary()
+			tt.Frame()
+			wantTexts(t, tt, "另见 1 处")
+			if _, ok := tt.Find("跨素材出处 no note phrase"); !ok {
+				t.Fatal("summary page did not refresh link count after library changed")
+			}
 		})
 	}
 }

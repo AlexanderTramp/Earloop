@@ -3,7 +3,6 @@ package desktop
 import (
 	"context"
 	"fmt"
-	"slices"
 	"time"
 
 	"earloop/internal/library"
@@ -46,6 +45,8 @@ type collectionState struct {
 	list       [collectCount]ui.ListState
 	links      *expressionLinks
 	linkCounts map[string]int
+	linkSig    string
+	linkGen    int
 }
 
 // openCollection shows the 收藏 page on a category, reading the collection
@@ -72,25 +73,31 @@ func (a *app) loadCollection() {
 		}
 		a.collection.picks[tab] = picks
 	}
+	a.refreshCollectionLinkCounts()
+}
+
+func (a *app) refreshCollectionLinkCounts() {
+	exprs := a.collection.picks[collectExpressions]
+	sig := expressionLibrarySignature(a.items)
+	queries := make([]linkCountQuery, 0, len(exprs))
+	for _, p := range exprs {
+		queries = append(queries, linkCountQuery{key: pickID(p), text: p.Text, origin: p.EpisodeID})
+	}
+	a.collection.linkSig = sig
+	a.collection.linkGen++
+	gen := a.collection.linkGen
 	a.collection.linkCounts = map[string]int{}
-	exprs := slices.Clone(a.collection.picks[collectExpressions])
-	if len(exprs) > 0 && len(a.items) > 1 {
-		episodes := make([]study.Episode, len(a.items))
-		for i, item := range a.items {
-			episodes[i] = item.Episode
-			episodes[i].Segments = slices.Clone(item.Episode.Segments)
-		}
-		var counts map[string]int
-		a.background(func() {
-			counts = make(map[string]int, len(exprs))
-			for _, p := range exprs {
-				if n := len(study.ExpressionLinks(p.Text, p.EpisodeID, episodes)); n > 0 {
-					counts[pickID(p)] = n
-				}
-			}
-		}, func() {
+	a.countExpressionLinksAsync(queries, func(counts map[string]int) {
+		if a.collection.linkGen == gen && a.collection.linkSig == sig {
 			a.collection.linkCounts = counts
-		})
+		}
+	})
+}
+
+func (a *app) expressionLinksButton(c *ui.Context, p library.Pick) {
+	if n := a.collection.linkCounts[pickID(p)]; n > 0 {
+		button(c, "expression-links-"+pickID(p), fmt.Sprintf("另见 %d 处", n), "", secondaryButton).
+			Label("跨素材出处 " + p.Text).OnClick(func() { a.openExpressionLinks(p.Text, p.EpisodeID) })
 	}
 }
 
@@ -101,6 +108,9 @@ func (a *app) collectionPage(c *ui.Context) {
 	if links := a.collection.links; links != nil {
 		a.expressionLinksPage(c, links)
 		return
+	}
+	if a.collection.loaded && a.collection.linkSig != expressionLibrarySignature(a.items) {
+		a.refreshCollectionLinkCounts()
 	}
 	if detail := a.grammar.detail; detail != nil && a.collectTab == collectGrammar {
 		a.grammarDetailPage(c, *detail)
@@ -396,10 +406,7 @@ func (a *app) pickRow(c *ui.Context, el ui.Element, tab int, p library.Pick) {
 				caption(c, episode.Title).SingleLine()
 			}
 			if tab == collectExpressions {
-				if n := a.collection.linkCounts[pickID(p)]; n > 0 {
-					button(c, "expression-links-"+pickID(p), fmt.Sprintf("另见 %d 处", n), "", secondaryButton).
-						Label("跨素材出处 " + p.Text).OnClick(func() { a.openExpressionLinks(p.Text, p.EpisodeID) })
-				}
+				a.expressionLinksButton(c, p)
 			}
 			return
 		}
@@ -411,8 +418,7 @@ func (a *app) pickRow(c *ui.Context, el ui.Element, tab int, p library.Pick) {
 			caption(c, episode.Title).SingleLine()
 		}
 		if tab == collectExpressions {
-			button(c, "expression-links-"+pickID(p), "跨素材出处", "", secondaryButton).
-				Label("跨素材出处 " + p.Text).OnClick(func() { a.openExpressionLinks(p.Text, p.EpisodeID) })
+			a.expressionLinksButton(c, p)
 		}
 		rightOff, topOff := float32(0), space3
 		if vibrantOn {

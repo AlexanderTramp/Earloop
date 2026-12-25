@@ -50,8 +50,9 @@ func (a *app) sentencePanel(c *ui.Context) {
 	if a.sidebarTab == tabWorksheet && !worksheetTab {
 		a.sidebarTab = tabSentences
 	}
-	overviewTab := !concealed && isEnglish(a.item().Episode)
-	if a.sidebarTab == tabOverview && !overviewTab {
+	// 精听 now lives on the full-width 本期总结 page (pageSummary), so the
+	// playback workbench stays focused on 练习 and 字幕.
+	if a.sidebarTab == tabOverview {
 		a.sidebarTab = tabSentences
 	}
 	marked, analysed := 0, 0
@@ -66,7 +67,7 @@ func (a *app) sentencePanel(c *ui.Context) {
 	// The workbench header groups its tabs, round and fold control.
 	views := panelViews{
 		all: len(segments), marked: marked, analysed: analysed,
-		practice: practiceTab, analysis: isEnglish(a.item().Episode), overview: overviewTab, worksheet: worksheetTab,
+		practice: practiceTab, analysis: isEnglish(a.item().Episode), overview: false, worksheet: worksheetTab,
 	}
 	panelCol := ui.Column(c).FillWidth().Grow(1).MinHeight(sentenceListMinHeight).Gap(space3)
 	panelWidth := panelCol.Bounds().W
@@ -213,16 +214,6 @@ func (a *app) panelTabs(c *ui.Context, v panelViews) {
 		tabs = append(tabs, viewTab{tabPractice, "练习"})
 	}
 	tabs = append(tabs, viewTab{tabSentences, "字幕"})
-	if v.overview {
-		tabs = append(tabs, viewTab{tabOverview, "精听"})
-	}
-	if v.worksheet {
-		name := "练习"
-		if v.practice {
-			name = "课后题"
-		}
-		tabs = append(tabs, viewTab{tabWorksheet, name})
-	}
 	selected := 0
 	for i, t := range tabs {
 		if t.tab == tabSentences && a.inTranscript() {

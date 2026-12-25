@@ -28,6 +28,7 @@ const (
 	pageReviews
 	pageDiscover
 	pageDocument
+	pageSummary
 )
 
 // settingsTab 表示「设置」下的二级页面；常用的在前：外观、学习、快捷键和订阅，

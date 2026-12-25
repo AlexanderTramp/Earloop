@@ -35,12 +35,18 @@ Return only a JSON object with the keys "key_words", "hard_words", "technical_wo
 - "key_words": at most 8 general words worth actively learning at an intermediate level: words likely to be useful again whose meaning in this line is worth remembering. Each has "text" (the word as it appears), "type" (its part of speech in English, such as noun, verb, adjective or adverb; leave it out when unsure), "note" (its meaning in this line, briefly) and "line".
 - "hard_words": at most 8 words a learner is likely to miss or mistake when hearing these lines: a weak or linked pronunciation, a near-homophone, or a familiar word used in an unfamiliar sense. Do not repeat a "key_words" entry. Each has "text", "type", "note" (why it is hard to hear and what it means here) and "line".
 - "technical_words": at most 5 terms specific to this subject or field: jargon, names of methods, products or roles. Explain the term in plain Chinese and say what it refers to here. Skip ordinary words. Each has "text", "note" and "line".
-- "long_sentences": at most 3 sentences that are hard to follow by ear because they are long, nested, inverted or elliptical. "text" is the sentence or its core stretch, quoted verbatim (at most 40 words); "pattern" is its main clause skeleton as a short formula such as "What matters is ..."; "note" explains its meaning, how the clauses fit and why it is hard; "line".
+- "long_sentences": at most 3 sentences that are hard to follow by ear because they are long, nested, inverted or elliptical. "text" is the sentence or its core stretch, quoted verbatim (at most 40 words); "pattern" is its main clause skeleton as a short formula such as "What matters is ..."; "spans" breaks "text" in exact reading order into {"text":"...","kind":"..."} pieces using only kinds "core" (main clause), "trap" (nested or easy-to-miss clause), "link" (connector/signpost word such as that/and/so/if), "weak" (secondary aside) or "plain"; "core" is a very short main-clause summary; "trap" is one short sentence explaining why it is easy to miss by ear; "meaning" is one short Chinese translation; "note" may still hold a brief fallback note; "line".
 - "collocations": at most 8 reusable fixed combinations, phrasal verbs, idioms and conversational formulas worth saying aloud. "text" is a 2 to 6 word chunk, copied verbatim. "note" gives its meaning here and when to use it. Include "line".
 - "informal": at most 6 colloquial or informal expressions: slang, fillers, hedges, discourse markers or casual shortened forms. "note" gives the meaning, the tone and when it is natural to say it. Include "line".
-- "listening": at most 5 stretches where the sound itself is hard to catch, even when the words are known. "text" is the English span, copied verbatim (at most 12 words); "type" is exactly one of "连读", "弱读", "省音", "同化", "缩读", "重音" or "语速"; "note" describes what happens in the sound and how it comes out; "line".
+- "listening": at most 5 stretches where the sound itself is hard to catch, even when the words are known. "text" is the English span, copied verbatim (at most 12 words); "type" is exactly one of "连读", "弱读", "省音", "同化", "缩读", "重音" or "语速"; "spans" breaks "text" in order into {"text":"...","kind":"..."} pieces using only kinds "sound" (linked/elided/assimilated span, join linked words with ‿), "weak" (reduced words), "stress" (stressed words) or "plain"; "heard" is how it actually sounds (e.g. "ge-texcited-about" or "/əvðə/ 轻带而过"); "note" is one concise sentence describing the sound change; "line".
 
 Escape inner double quotes in strings as \".`
+
+// OverviewSpan marks one annotated slice of a long sentence or listening stretch.
+type OverviewSpan struct {
+	Text string `json:"text"`
+	Kind string `json:"kind"`
+}
 
 // OverviewItem is one entry of an Overview section.
 type OverviewItem struct {
@@ -57,6 +63,14 @@ type OverviewItem struct {
 	// Pattern is the main clause skeleton of a long sentence; empty for the
 	// other sections.
 	Pattern string `json:"pattern,omitempty"`
+	// Spans optionally annotate exact segments of Text for scannable highlights.
+	Spans []OverviewSpan `json:"spans,omitempty"`
+	// Core, Trap and Meaning provide concise structured takeaways for a long sentence.
+	Core    string `json:"core,omitempty"`
+	Trap    string `json:"trap,omitempty"`
+	Meaning string `json:"meaning,omitempty"`
+	// Heard states what a listening difficulty actually sounds like.
+	Heard string `json:"heard,omitempty"`
 }
 
 // Overview is the 精听 notes the model made of an episode: what is worth
@@ -159,6 +173,9 @@ func tidyItems(items []OverviewItem, first, last, limit int) []OverviewItem {
 	for _, item := range items {
 		item.Text, item.Note = strings.TrimSpace(item.Text), strings.TrimSpace(item.Note)
 		item.Type, item.Pattern = strings.TrimSpace(item.Type), strings.TrimSpace(item.Pattern)
+		item.Core, item.Trap = strings.TrimSpace(item.Core), strings.TrimSpace(item.Trap)
+		item.Meaning, item.Heard = strings.TrimSpace(item.Meaning), strings.TrimSpace(item.Heard)
+		item.Spans = tidySpans(item.Spans)
 		if item.Text == "" {
 			continue
 		}
@@ -169,6 +186,29 @@ func tidyItems(items []OverviewItem, first, last, limit int) []OverviewItem {
 		if len(kept) == limit {
 			break
 		}
+	}
+	if len(kept) == 0 {
+		return nil
+	}
+	return kept
+}
+
+func tidySpans(spans []OverviewSpan) []OverviewSpan {
+	if len(spans) == 0 {
+		return nil
+	}
+	kept := make([]OverviewSpan, 0, len(spans))
+	for _, s := range spans {
+		s.Text = strings.TrimSpace(s.Text)
+		if s.Text == "" {
+			continue
+		}
+		switch s.Kind {
+		case "core", "trap", "link", "weak", "sound", "stress", "plain":
+		default:
+			s.Kind = "plain"
+		}
+		kept = append(kept, s)
 	}
 	if len(kept) == 0 {
 		return nil

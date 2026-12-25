@@ -828,9 +828,38 @@ func (a *app) vibrantStudyTopBar(c *ui.Context) {
 		}
 		subpageHeaderRow(c, "study-top-row", start, middle, func() {
 			a.vibrantTaskPill(c)
+			if isEnglish(ep) && !a.concealsPracticeAnswer() {
+				a.studySummaryPill(c)
+			}
 			a.studyMoreMenu(c)
 		})
 	})
+}
+
+// studySummaryPill opens the full-width 本期总结 detail page (Artboard 21).
+func (a *app) studySummaryPill(c *ui.Context) {
+	o := a.syncOverview()
+	label := "本期总结"
+	if n := o.totalCount(); n > 0 {
+		label = fmt.Sprintf("本期总结 · %d", n)
+	}
+	b := ui.ButtonBase(c.Key("open-summary")).Label(label).Height(34).Padding(0, 14).Gap(6).
+		Radius(vibrantPillRadius()).Shrink(0).Transition(colorTransition)
+	bg, fg, border := vibrantLavender, vibrantViolet, ui.Hex("#D8D0FA")
+	if appDark {
+		bg, fg, border = withAlpha(vibrantViolet, .22), ui.Hex("#C4B5FD"), withAlpha(vibrantViolet, .45)
+	}
+	b.Background(bg).Border(1, border).TextColor(fg)
+	if b.Hovered() {
+		b.Background(pressed)
+	}
+	pressFeedback(b, b.Pressed())
+	if b.Children(func() {
+		icon(c, "spark", 14)
+		ui.Text(c, label).FontSize(12).Bold().SingleLine()
+	}).Clicked() {
+		a.openSummary()
+	}
 }
 
 func (a *app) studyBackButton(c *ui.Context) {

@@ -32,7 +32,7 @@ var playerBarSwap = ui.ElementTransition{
 // playerBar draws the bar, and the playlist when it is open.
 func (a *app) playerBar(c *ui.Context) {
 	recent := a.recentItems(playlistMax)
-	if a.page == pageStudy || len(recent) == 0 {
+	if a.isFullSubpage() || len(recent) == 0 {
 		a.playlistOpen = false
 		return
 	}

@@ -28,7 +28,7 @@ func (a *app) view(c *ui.Context) {
 	}
 	// The player bar spans the whole window under the sidebar and the page.
 	rootCol := ui.Column(c).Fill().Background(canvas).TextColor(ink)
-	if vibrantOn && (a.page != pageStudy || a.review.open) {
+	if vibrantOn && (!a.isFullSubpage() || a.review.open) {
 		rootCol.LinearGradient(vibrantCanvasGrad())
 	} else if vibrantOn && vibrantDefaultTheme && !appDark {
 		rootCol.Background(mix(canvas, surface, .72))
@@ -42,7 +42,7 @@ func (a *app) view(c *ui.Context) {
 			ui.Box(c.Key("rainbow-bar")).FillWidth().Height(4).LinearGradient(rainbowGradient(90))
 		}
 		a.windowBody(c)
-		if vibrantOn && a.importing && (a.review.open || a.collectionDetailActive() || a.page == pageStudy) {
+		if vibrantOn && a.importing && (a.review.open || a.collectionDetailActive() || a.isFullSubpage()) {
 			a.floatingImportPill(c)
 		}
 		a.toast(c)
@@ -99,20 +99,20 @@ func (a *app) windowBody(c *ui.Context) {
 		}
 		ui.Column(c.Key("vibrant-shell")).Grow(1).FillWidth().Children(func() {
 			page := ui.Column(c.Key(a.pageSwapKey())).Grow(1).FillWidth()
-			if !(a.page == pageStudy && !a.review.open) {
+			if !(a.isFullSubpage() && !a.review.open) {
 				page.Padding(0, space5, space5, space5).Gap(space4)
 			}
 			if a.pageSwapped {
 				page.Transition(studyPageSwap)
 			}
 			page.Children(func() {
-				if !(a.page == pageStudy && !a.review.open) {
+				if !(a.isFullSubpage() && !a.review.open) {
 					mainTopBand(c, space4)
 				}
 				a.content(c)
 			})
 		})
-		if !detail {
+		if !detail && a.page != pageSummary {
 			a.playerBar(c)
 		}
 		return
@@ -127,7 +127,7 @@ func (a *app) windowBody(c *ui.Context) {
 			// The study page runs to the window's edges: its practice column
 			// and its sentence list pad themselves.
 			page := ui.Column(c.Key(a.pageSwapKey())).Grow(1).FillWidth()
-			bleed := a.page == pageStudy && !a.review.open
+			bleed := a.isFullSubpage() && !a.review.open
 			if !bleed {
 				page.Padding(0, space5, space5, space5).Gap(space4)
 			}
@@ -148,10 +148,16 @@ func (a *app) windowBody(c *ui.Context) {
 	a.playerBar(c)
 }
 
+// isFullSubpage reports whether the page owns the full window chrome without
+// the browsing navigation island or persistent bottom player bar.
+func (a *app) isFullSubpage() bool {
+	return a.page == pageStudy || a.page == pageSummary
+}
+
 // floatingChrome reports whether the browsing page shows under the floating
 // navigation island and player bar of the vibrant theme.
 func (a *app) floatingChrome() bool {
-	return vibrantOn && !a.review.open && !a.collectionDetailActive() && a.page != pageStudy
+	return vibrantOn && !a.review.open && !a.collectionDetailActive() && !a.isFullSubpage()
 }
 
 // floatingScrolledPage reports whether the page scrolls in one box that runs
@@ -196,10 +202,14 @@ var studyPageSwap = ui.ElementTransition{
 // pageSwapKey names the box the main area is built in: the study page has one
 // of its own, every browsing page shares another.
 func (a *app) pageSwapKey() string {
-	if a.page == pageStudy {
+	switch a.page {
+	case pageStudy:
 		return "page-study"
+	case pageSummary:
+		return "page-summary"
+	default:
+		return "page-browse"
 	}
-	return "page-browse"
 }
 
 // content 根据侧边栏选中的入口渲染主区域。
@@ -252,6 +262,8 @@ func (a *app) content(c *ui.Context) {
 		a.discoverPage(c)
 	case pageCollection:
 		a.collectionPage(c)
+	case pageSummary:
+		a.summaryPage(c)
 	case pageProfile:
 		a.profilePage(c)
 	}

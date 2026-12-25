@@ -3,9 +3,13 @@ package desktop
 import (
 	"context"
 	"fmt"
+	"hash/fnv"
+	"io"
 	"slices"
+	"strconv"
 	"time"
 
+	"earloop/internal/library"
 	"earloop/internal/study"
 	"github.com/egoist/mygo/ui"
 )
@@ -29,18 +33,68 @@ func expressionLinkID(link study.ExpressionLink) string {
 	return "expression:" + link.EpisodeID + ":" + link.Version + ":" + link.Segment.ID
 }
 
+type linkCountQuery struct {
+	key, text, origin string
+}
+
+// expressionEpisodesSnapshot clones episodes and their subtitle slices on the
+// UI thread so background matching never races with in-place translation edits.
+func (a *app) expressionEpisodesSnapshot() []study.Episode {
+	episodes := make([]study.Episode, len(a.items))
+	for i, item := range a.items {
+		episodes[i] = item.Episode
+		episodes[i].Segments = slices.Clone(item.Episode.Segments)
+	}
+	return episodes
+}
+
+// expressionLibrarySignature summarizes the episodes eligible for cross-material
+// matching so cached counts refresh whenever media is added, removed or revised.
+func expressionLibrarySignature(items []library.Item) string {
+	h := fnv.New64a()
+	for _, item := range items {
+		ep := item.Episode
+		if ep.MediaPath == "" {
+			continue
+		}
+		_, _ = io.WriteString(h, ep.ID)
+		_, _ = h.Write([]byte{0})
+		_, _ = io.WriteString(h, ep.TranscriptVersion)
+		_, _ = h.Write([]byte{0})
+		_, _ = io.WriteString(h, strconv.Itoa(len(ep.Segments)))
+		_, _ = h.Write([]byte{'\n'})
+	}
+	return strconv.FormatUint(h.Sum64(), 36)
+}
+
+// countExpressionLinksAsync counts cross-material matches off the UI thread and
+// reports only entries with at least one match (n > 0).
+func (a *app) countExpressionLinksAsync(queries []linkCountQuery, done func(counts map[string]int)) {
+	if len(queries) == 0 || len(a.items) < 2 {
+		done(map[string]int{})
+		return
+	}
+	episodes := a.expressionEpisodesSnapshot()
+	var counts map[string]int
+	a.background(func() {
+		counts = make(map[string]int, len(queries))
+		for _, q := range queries {
+			if n := len(study.ExpressionLinks(q.text, q.origin, episodes)); n > 0 {
+				counts[q.key] = n
+			}
+		}
+	}, func() {
+		done(counts)
+	})
+}
+
 func (a *app) openExpressionLinks(text, origin string) {
 	a.stopWordAudio()
 	state := &expressionLinks{text: text, returnTo: a.page, loading: true, used: map[string]bool{}}
 	a.collection.links = state
 	a.page, a.collectTab = pageCollection, collectExpressions
 	a.pageSwapped = true
-	// Subtitle translations can be changed in place on the UI thread.
-	episodes := make([]study.Episode, len(a.items))
-	for i, item := range a.items {
-		episodes[i] = item.Episode
-		episodes[i].Segments = slices.Clone(item.Episode.Segments)
-	}
+	episodes := a.expressionEpisodesSnapshot()
 	var matches []study.ExpressionLink
 	a.background(func() { matches = study.ExpressionLinks(text, origin, episodes) }, func() {
 		if a.collection.links == state && a.page == pageCollection {
