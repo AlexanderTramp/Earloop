@@ -4,10 +4,28 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"sync"
 
+	"earloop/assets"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 )
+
+const qqGroupNumber = "795249199"
+
+var (
+	qqGroupQROnce sync.Once
+	qqGroupQRBmp  *ui.Bitmap
+)
+
+func qqGroupQR() *ui.Bitmap {
+	qqGroupQROnce.Do(func() {
+		if bmp, err := ui.DecodeBitmapScaled(assets.QQGroupQR, 560); err == nil {
+			qqGroupQRBmp = bmp
+		}
+	})
+	return qqGroupQRBmp
+}
 
 // Keep the horizontal category strip fixed while the form scrolls.
 func (a *app) settingsPage(c *ui.Context) {
@@ -114,8 +132,52 @@ func (a *app) aboutSettings(c *ui.Context) {
 		settingRow(c, "应用版本", "", func() { ui.Text(c, appVersion()).Font("monospace").FontSize(fontSmall) })
 		settingRow(c, "MyGo", "", func() { ui.Text(c, mygoVersion()).Font("monospace").FontSize(fontSmall) })
 	})
+	a.communitySettings(c)
 	dictionarySources(c)
 	a.appUpdateSettings(c)
+	a.qqGroupDialog(c)
+}
+
+func (a *app) communitySettings(c *ui.Context) {
+	settingsSection(c, "交流与反馈", func() {
+		settingRow(c, "QQ 交流群", qqGroupNumber, func() {
+			ui.Row(c).Gap(space2).Children(func() {
+				if button(c, "copy-qq-group", "复制群号", "", secondaryButton).Clicked() {
+					c.WriteClipboard(qqGroupNumber)
+					a.notice = "已复制 QQ 群号：" + qqGroupNumber
+				}
+				if button(c, "open-qq-group", "查看二维码", "", secondaryButton).Clicked() {
+					a.qqGroupOpen = true
+				}
+			})
+		})
+		settingRow(c, "GitHub Issues", "", func() {
+			if button(c, "open-github-issues", "反馈问题", "", secondaryButton).Clicked() {
+				c.OpenURLThen("https://github.com/AlexanderTramp/Earloop/issues", func(error) {})
+			}
+		})
+	})
+}
+
+func (a *app) qqGroupDialog(c *ui.Context) {
+	appDialog(c, &a.qqGroupOpen, func() {
+		ui.Column(c).Gap(space4).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, "Earloop QQ 交流群").FontSize(fontTitle).Bold()
+			if bmp := qqGroupQR(); bmp != nil {
+				ui.Image(c, bmp).Size(220, 332).Fit(ui.Contain).Radius(16)
+			}
+			ui.Text(c, "群号："+qqGroupNumber).Font("monospace").FontSize(fontBody).TextColor(muted)
+			ui.Row(c).Gap(space2).Children(func() {
+				if button(c, "qq-dialog-copy", "复制群号", "", primaryButton).Clicked() {
+					c.WriteClipboard(qqGroupNumber)
+					a.notice = "已复制 QQ 群号：" + qqGroupNumber
+				}
+				if button(c, "qq-dialog-close", "关闭", "", secondaryButton).Clicked() {
+					a.qqGroupOpen = false
+				}
+			})
+		})
+	})
 }
 
 // dictionarySources credits the data behind the word card: CC BY-SA 4.0 asks

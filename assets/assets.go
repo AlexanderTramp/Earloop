@@ -8,3 +8,8 @@ import _ "embed"
 //
 //go:embed logo/earloop-mark.svg
 var Mark []byte
+
+// QQGroupQR is the QR card for the Earloop QQ group (795249199).
+//
+//go:embed qq-group-qr.jpg
+var QQGroupQR []byte

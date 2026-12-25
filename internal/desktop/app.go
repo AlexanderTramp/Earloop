@@ -46,8 +46,9 @@ type app struct {
 	opening *opening
 	// failures are the stages of the background that stopped, kept until they
 	// are retried or dismissed; tasksOpen shows the task centre.
-	failures  []taskFailure
-	tasksOpen bool
+	failures    []taskFailure
+	tasksOpen   bool
+	qqGroupOpen bool
 	// diag keeps the local diagnostic operation summaries and the 60-second
 	// reproduction window, with the diagnosis panel's state.
 	diag diagnosticState

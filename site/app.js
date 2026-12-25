@@ -352,3 +352,28 @@ async function syncRelease() {
   });
 }
 syncRelease().catch(() => {});
+
+// 9. QQ Group QR Dialog
+function initQQDialog() {
+  const dialog = document.getElementById("qq-dialog");
+  if (!dialog) return;
+  document.querySelectorAll("[data-qq-open]").forEach(btn => {
+    btn.addEventListener("click", () => dialog.showModal());
+  });
+  dialog.querySelector("[data-qq-close]")?.addEventListener("click", () => dialog.close());
+  const copyBtn = dialog.querySelector("[data-qq-copy]");
+  copyBtn?.addEventListener("click", async () => {
+    const num = copyBtn.dataset.qqCopy || "";
+    try {
+      await navigator.clipboard.writeText(num);
+      copyBtn.textContent = "已复制";
+      setTimeout(() => { copyBtn.textContent = "复制群号"; }, 1800);
+    } catch {
+      copyBtn.textContent = num;
+    }
+  });
+  dialog.addEventListener("click", (e) => {
+    if (e.target === dialog) dialog.close();
+  });
+}
+initQQDialog();

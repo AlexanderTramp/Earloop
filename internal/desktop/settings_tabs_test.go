@@ -46,6 +46,40 @@ func TestSettingsTabsAreOneBandAboveTheForm(t *testing.T) {
 	}
 }
 
+func TestAboutQQGroupCopyAndDialog(t *testing.T) {
+	a, _ := newProviderApp(t)
+	a.openSettings(settingsAbout)
+	tt := newTester(a, 1340, 900)
+	tt.Frame()
+	if !tt.HasText("交流与反馈") || !tt.HasText(qqGroupNumber) {
+		t.Fatalf("QQ group row missing on About page: %v", tt.Texts())
+	}
+	if err := tt.Click("复制群号"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if got := tt.Clipboard(); got != qqGroupNumber {
+		t.Fatalf("clipboard = %q, want %q", got, qqGroupNumber)
+	}
+	if err := tt.Click("查看二维码"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !a.qqGroupOpen || !tt.HasText("Earloop QQ 交流群") {
+		t.Fatalf("QQ QR dialog did not open: open=%v texts=%v", a.qqGroupOpen, tt.Texts())
+	}
+	if qqGroupQR() == nil {
+		t.Fatal("embedded QQ group QR image failed to decode")
+	}
+	if err := tt.Click("关闭"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if a.qqGroupOpen {
+		t.Fatal("QQ QR dialog did not close")
+	}
+}
+
 func TestToolSettingsRowSpacing(t *testing.T) {
 	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
 		a := newImportTestApp(t, podcastServer(t))

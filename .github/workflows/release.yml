@@ -178,6 +178,8 @@ jobs:
 
           已安装 Earloop 的用户可在「设置 → 关于」中点击「检查更新」。更新后会保留本地学习记录。离线翻译模型约 1.1 GB，首次使用时按提示下载。
 
+          使用交流与问题反馈：QQ 群 `795249199`，或提交 [GitHub Issues](https://github.com/AlexanderTramp/Earloop/issues)。
+
           ## Downloads
           - macOS, Apple silicon (M1 and later): Earloop-*-macos-arm64.dmg
           - macOS, Intel: Earloop-*-macos-x86_64.dmg
