@@ -1,6 +1,7 @@
 package desktop
 
 import (
+	"slices"
 	"strings"
 
 	"earloop/internal/assistant"
@@ -46,7 +47,17 @@ func (a *app) subtitleMarks(seg study.Segment, spans [][]int) map[int]subtitleHi
 			}
 		}
 	}
-	if note := a.grammar.notes[seg.Text]; note != nil && note.state == noteReady && a.analysed[seg.ID] != "" {
+	sourceIDs := a.exerciseSourceIDs(seg.ID)
+	analysed := a.analysed[seg.ID] != ""
+	if !analysed {
+		for _, id := range sourceIDs {
+			if a.analysed[id] != "" {
+				analysed = true
+				break
+			}
+		}
+	}
+	if note := a.grammar.notes[seg.Text]; note != nil && note.state == noteReady && analysed {
 		for i := range note.analysis.Expressions {
 			expr := &note.analysis.Expressions[i]
 			add(expr.Text, expr)
@@ -69,7 +80,13 @@ func (a *app) subtitleMarks(seg study.Segment, spans [][]int) map[int]subtitleHi
 	}
 	lines := item.Episode.Segments
 	applies := func(line int) bool {
-		return line == 0 || line > 0 && line <= len(lines) && lines[line-1].ID == seg.ID
+		if line == 0 {
+			return true
+		}
+		if line < 0 || line > len(lines) {
+			return false
+		}
+		return slices.Contains(sourceIDs, lines[line-1].ID)
 	}
 	for _, section := range [][]assistant.OverviewItem{o.data.KeyWords, o.data.HardWords, o.data.TechnicalWords} {
 		for _, entry := range section {

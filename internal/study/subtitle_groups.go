@@ -345,6 +345,7 @@ func mergeSubtitleCues(segments []Segment) Segment {
 	}
 	merged := Segment{Start: segments[0].Start, End: segments[len(segments)-1].End, Speaker: segments[0].Speaker, SourceCues: make([]SubtitleCue, 0, cueCount)}
 	var text, translation strings.Builder
+	var seenHighlights map[string]struct{}
 	hash := sha256.New()
 	hash.Write([]byte("earloop:subtitle-group:v1\x00"))
 	for i, segment := range segments {
@@ -356,6 +357,20 @@ func mergeSubtitleCues(segments []Segment) Segment {
 		}
 		text.WriteString(segment.Text)
 		translation.WriteString(segment.Translation)
+		for _, h := range segment.Highlights {
+			h = strings.TrimSpace(h)
+			if h == "" {
+				continue
+			}
+			if seenHighlights == nil {
+				seenHighlights = make(map[string]struct{})
+			}
+			if _, ok := seenHighlights[h]; ok {
+				continue
+			}
+			seenHighlights[h] = struct{}{}
+			merged.Highlights = append(merged.Highlights, h)
+		}
 		// Imported groups can themselves become part of a derived practice unit.
 		// Flatten references only; their prompt text/times remain untouched.
 		if len(segment.SourceCues) != 0 {

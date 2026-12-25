@@ -1,6 +1,7 @@
 package desktop
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -133,6 +134,55 @@ func TestExpressionLookupFromCaptionAndList(t *testing.T) {
 		tt.Frame()
 		if a.lookup.target != nil {
 			t.Fatal("stale expression card")
+		}
+	}
+}
+
+func TestMergedPracticeUnitPreservesHighlights(t *testing.T) {
+	a := studyApp(t)
+	a.prefs.Lookup = true
+	ep := &a.item().Episode
+	ep.Segments = []study.Segment{
+		{
+			ID: "cue-1", Start: 62, End: 67,
+			Text:        "I've had some years where I haven't felt very Christmassy at all,",
+			Translation: "有些年份，我完全没有感受到圣诞节的氛围。",
+			Highlights:  []string{"felt very"},
+		},
+		{
+			ID: "cue-2", Start: 67, End: 73,
+			Text:        "and some years where I can feel that magic.",
+			Translation: "有些年份里，我能感受到那种魔力。",
+			Highlights:  []string{"magic"},
+		},
+	}
+	a.item().Session.Mode = study.Shadow
+	a.invalidatePracticeUnits()
+	a.seek(0, false)
+	a.overview = overviewState{
+		key: overviewKey(*ep),
+		data: &assistant.Overview{
+			KeyWords: []assistant.OverviewItem{
+				{Text: "Christmassy", Line: 1},
+			},
+		},
+	}
+	seg := a.segment()
+	if !strings.HasPrefix(seg.ID, "focus-v1-") {
+		t.Fatalf("expected merged practice unit ID, got %q", seg.ID)
+	}
+	spans := study.SpokenWordSpans(seg.Text)
+	marks := a.subtitleMarks(seg, spans)
+	found := map[string]bool{}
+	for idx, m := range marks {
+		if m.kind != 0 {
+			word := seg.Text[spans[idx][0]:spans[idx][1]]
+			found[word] = true
+		}
+	}
+	for _, want := range []string{"Christmassy", "felt", "very", "magic"} {
+		if !found[want] {
+			t.Fatalf("merged unit lost highlight for %q: found=%v highlights=%v", want, found, seg.Highlights)
 		}
 	}
 }

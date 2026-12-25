@@ -1,6 +1,8 @@
 package desktop
 
 import (
+	"fmt"
+
 	"earloop/internal/study"
 
 	"github.com/egoist/mygo/ui"
@@ -84,15 +86,20 @@ func (a *app) practicePane(c *ui.Context) {
 							a.practiceCompletion(c)
 							return
 						}
+						if label := a.mergedUnitLabel(); label != "" {
+							ui.Text(c.Key("merged-unit-badge"), label).FontSize(fontSmall).TextColor(muted).
+								Padding(2, space2).Background(well).Radius(999)
+						}
 						switch mode {
 						case study.Dictation:
 							a.dictationPrompt(c)
 							a.dictationFeedback(c)
 						case study.Shadow:
-							if vibrantOn {
-								ui.Column(c).FillWidth().Padding(space3).Background(well).Radius(radiusControl).Children(func() { a.captionArea(c, captionWidth-2*space3) })
-							} else {
-								a.captionArea(c, captionWidth)
+							// The media lane already renders the live sentence and
+							// translation in shadowing; keep this card focused on
+							// the recording controls, status and score.
+							if sh := a.shadowOf(a.segment()); (sh.stage == shadowIdle || sh.stage == shadowListening) && sh.speech == nil && a.listening.ShadowMethod == shadowContinuous {
+								note(c, "听原声，然后点「开始跟读」。").FillWidth().FontSize(fontTitle).TextAlign(ui.Center)
 							}
 							a.shadowPanel(c, vibrantOn)
 						default:
@@ -131,6 +138,16 @@ func (a *app) practicePane(c *ui.Context) {
 			}
 		})
 	})
+}
+
+// mergedUnitLabel summarizes when multiple subtitle cues were merged into the
+// current practice sentence.
+func (a *app) mergedUnitLabel() string {
+	unit, ok := a.practiceUnitAt(a.index())
+	if !ok || unit.First == unit.Last {
+		return ""
+	}
+	return fmt.Sprintf("合并 %d 句 · %s–%s", unit.Last-unit.First+1, clock(unit.Segment.Start), clock(unit.Segment.End))
 }
 
 var modeDockSwap = ui.ElementTransition{

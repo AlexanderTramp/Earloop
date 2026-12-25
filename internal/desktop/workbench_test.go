@@ -144,3 +144,43 @@ func TestReturningToAPracticeSessionOpensItsTask(t *testing.T) {
 		}
 	}
 }
+
+func TestShadowWorkbenchShowsMergedBadgeWithoutDuplicatingCaption(t *testing.T) {
+	a := designApp(t, study.Shadow)
+	ep := &a.item().Episode
+	ep.Segments = []study.Segment{
+		{
+			ID: "cue-1", Start: 62, End: 67,
+			Text:        "I've had some years where I haven't felt very Christmassy at all,",
+			Translation: "有些年份，我完全没有感受到圣诞节的氛围。",
+		},
+		{
+			ID: "cue-2", Start: 67, End: 73,
+			Text:        "and some years where I can feel that magic.",
+			Translation: "有些年份里，我能感受到那种魔力。",
+		},
+	}
+	a.invalidatePracticeUnits()
+	a.seek(0, false)
+	tt := newTester(a, 1340, 900)
+	tt.SetTitleBar(macBar)
+	settle(tt)
+
+	if !tt.HasText("合并 2 句 · 01:02–01:13") {
+		t.Fatalf("merged range badge missing: %v", tt.Texts())
+	}
+	// The full translation only appears once (in the media lane, not repeated inside the right card).
+	mergedZh := "有些年份，我完全没有感受到圣诞节的氛围。 有些年份里，我能感受到那种魔力。"
+	count := 0
+	for _, txt := range tt.Texts() {
+		if txt == mergedZh {
+			count++
+		}
+	}
+	if count != 1 {
+		t.Fatalf("shadow translation rendered %d times, want 1", count)
+	}
+	if a.listening.ShadowMethod == shadowContinuous && !tt.HasText("听原声，然后点「开始跟读」。") {
+		t.Fatalf("continuous shadow prompt missing: %v", tt.Texts())
+	}
+}
