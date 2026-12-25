@@ -10,8 +10,8 @@ import (
 )
 
 const (
-	shadowContinuous = iota
-	shadowRepeat
+	shadowRepeat = iota
+	shadowContinuous
 )
 
 // A passage follows the player's clock without seeking at sentence boundaries.

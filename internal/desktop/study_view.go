@@ -702,7 +702,11 @@ func (a *app) blindReadingZone(c *ui.Context, mode study.Mode) {
 	if inPractice {
 		hint += "  ·  Tab 切换词槽"
 	}
-	ui.Column(c.Key("reading-zone-blind")).FillWidth().Padding(space4, space5).Gap(space2).AlignItems(ui.Center).Radius(radiusCard).Background(sidebarBg).Transition(practiceSwap).Children(func() {
+	zone := ui.Column(c.Key("reading-zone-blind")).FillWidth().Padding(space4, space5).Gap(space2).AlignItems(ui.Center).Transition(practiceSwap)
+	if !vibrantOn {
+		zone.Radius(radiusCard).Background(sidebarBg)
+	}
+	zone.Children(func() {
 		ui.Text(c, title).FontSize(fontBody).FontWeight(500).TextColor(muted)
 		ui.Text(c, hint).FontSize(fontSmall).TextColor(muted).Opacity(0.78)
 	})

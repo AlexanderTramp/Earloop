@@ -96,7 +96,7 @@ func TestPracticeTaskStaysInThePracticeWorkbench(t *testing.T) {
 			label string
 		}{
 			{study.Dictation, "检查答案"},
-			{study.Shadow, "开始跟读"},
+			{study.Shadow, "跟读本句"},
 		} {
 			t.Run(fmt.Sprintf("%s-%dx%d", tc.mode, size[0], size[1]), func(t *testing.T) {
 				a := designApp(t, tc.mode)
@@ -180,7 +180,10 @@ func TestShadowWorkbenchShowsMergedBadgeWithoutDuplicatingCaption(t *testing.T) 
 	if count != 1 {
 		t.Fatalf("shadow translation rendered %d times, want 1", count)
 	}
-	if a.listening.ShadowMethod == shadowContinuous && !tt.HasText("听原声，然后点「开始跟读」。") {
-		t.Fatalf("continuous shadow prompt missing: %v", tt.Texts())
+	if a.listening.ShadowMethod != shadowRepeat {
+		t.Fatalf("shadow must default to 逐句跟读, got %d", a.listening.ShadowMethod)
+	}
+	if !tt.HasText("听原句") {
+		t.Fatalf("repeat shadow step line missing: %v", tt.Texts())
 	}
 }

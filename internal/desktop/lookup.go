@@ -261,20 +261,11 @@ func (a *app) englishLine(c *ui.Context, scope string, seg study.Segment, style 
 		}
 	}
 	line.Children(func() {
-		padding := space1
-		if scope == "list" {
-			padding = space1 / 2
-		}
 		gap := func(text string, previous int, nextKey string) {
 			if text == "" {
 				return
 			}
 			mark := ui.Text(c, text)
-			// The capsule padding already supplies most of the space.
-			// Keep the original break opportunity and selectable text.
-			if karaoke >= 0 && text == " " {
-				mark.LetterSpacing(-padding * .75)
-			}
 			if !captionDrag && previous >= 0 && previous+1 < len(spans) &&
 				a.phraseWordSelected(seg.ID, previous) && a.phraseWordSelected(seg.ID, previous+1) {
 				mark.Background(phraseBg).Radius(0)
@@ -301,7 +292,7 @@ func (a *app) englishLine(c *ui.Context, scope string, seg study.Segment, style 
 			gap(seg.Text[last:start], index-1, key)
 			last = end
 			word := ui.Text(c.Key(key), seg.Text[start:end])
-			karaokeWord(word, index, karaoke, padding)
+			karaokeWord(word, index, karaoke)
 			reading := index == karaoke
 			phraseSel := a.phraseWordSelected(seg.ID, index)
 			phraseRadius := radiusControl
@@ -390,11 +381,13 @@ const karaokeUpcoming float32 = .4
 // reads at a glance on the canvas and on the current sentence's tint alike.
 // The colour eases over a moment, so the voice seems to sweep across the
 // line.
-func karaokeWord(word ui.Element, index, current int, padding float32) {
+func karaokeWord(word ui.Element, index, current int) {
 	if current < 0 {
 		return
 	}
-	word.Transition(colorTransition).Padding(0, padding)
+	// Keep horizontal padding at zero so line wrapping and word positions match
+	// the idle caption identically when playing, paused, recording or scoring.
+	word.Transition(colorTransition)
 	switch {
 	case index == current:
 		word.Background(accent).TextColor(onAccent).Radius(radiusControl)

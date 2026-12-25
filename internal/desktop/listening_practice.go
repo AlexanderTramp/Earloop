@@ -261,7 +261,7 @@ func (a *app) practiceMethod() (practiceMethod, bool) {
 			}
 		}}, true
 	case study.Shadow:
-		return practiceMethod{"跟读方式", []string{"连续跟读", "逐句跟读"}, &a.listening.ShadowMethod, func() {
+		return practiceMethod{"跟读方式", []string{"逐句跟读", "连续跟读"}, &a.listening.ShadowMethod, func() {
 			a.resetShadow()
 			a.playWhenReady = false
 			if a.player != nil {

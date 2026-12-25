@@ -287,6 +287,8 @@ func TestContinuousShadowFollowsAndScoresOnlyVisitedSentences(t *testing.T) {
 		}
 		tt := newTester(a, size[0], size[1])
 		settle(tt)
+		chooseMethod(t, a, tt, "连续跟读")
+		settle(tt)
 		studyClick(t, tt, "开始跟读")
 		tt.Frame()
 		if a.shadow.stage != shadowRecording || !a.player.Playing() {
@@ -349,6 +351,7 @@ func TestContinuousShadowStopsAtBoundary(t *testing.T) {
 	for _, gap := range []bool{false, true} {
 		a := studyApp(t)
 		a.setMode(study.Shadow)
+		a.listening.ShadowMethod = shadowContinuous
 		if gap {
 			a.practiceUnits()[2].GapAfter = true
 		} else {
