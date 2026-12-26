@@ -17,9 +17,9 @@ import (
 )
 
 const (
-	modelConnections   = 4
-	modelStallTimeout  = 30 * time.Second
-	modelPartMaxTries  = 3
+	modelConnections  = 4
+	modelStallTimeout = 30 * time.Second
+	modelPartMaxTries = 3
 )
 
 var (

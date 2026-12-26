@@ -85,15 +85,15 @@ func TestParseMacOSProxy(t *testing.T) {
 func TestMatchesBypass(t *testing.T) {
 	rules := []string{"<local>", "*.corp.example", "169.254/16", "10.0.0.0/8", ".direct.org"}
 	cases := map[string]bool{
-		"intranet":           true,
-		"api.corp.example":   true,
-		"corp.example":       true,
-		"sub.direct.org":     true,
-		"169.254.12.34":      true,
-		"10.2.3.4":           true,
-		"feeds.bbci.co.uk":   false,
-		"www.youtube.com":    false,
-		"8.8.8.8":            false,
+		"intranet":         true,
+		"api.corp.example": true,
+		"corp.example":     true,
+		"sub.direct.org":   true,
+		"169.254.12.34":    true,
+		"10.2.3.4":         true,
+		"feeds.bbci.co.uk": false,
+		"www.youtube.com":  false,
+		"8.8.8.8":          false,
 	}
 	for host, want := range cases {
 		if got := matchesBypass(host, rules); got != want {
