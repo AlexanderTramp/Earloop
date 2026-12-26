@@ -385,12 +385,12 @@ func karaokeWord(word ui.Element, index, current int) {
 	if current < 0 {
 		return
 	}
-	// Keep horizontal padding at zero so line wrapping and word positions match
-	// the idle caption identically when playing, paused, recording or scoring.
 	word.Transition(colorTransition)
 	switch {
 	case index == current:
-		word.Background(accent).TextColor(onAccent).Radius(radiusControl)
+		// Reserve real horizontal room so the rounded accent capsule does not
+		// expand over the adjacent spaces and touch neighboring words.
+		word.Background(accent).TextColor(onAccent).Padding(0, space1).Radius(radiusControl)
 	case index < current:
 		word.TextColor(ink)
 	default:
