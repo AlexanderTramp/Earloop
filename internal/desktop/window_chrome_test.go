@@ -150,6 +150,18 @@ func TestRightWindowControlsKeepSidebarToggleInPlace(t *testing.T) {
 						t.Fatalf("%q overlaps the Windows caption buttons: %+v", node.Name, b)
 					}
 				}
+				imp, ok := tt.AccessByRole(ui.RoleButton, "添加素材")
+				if !ok {
+					t.Fatal("missing import button on top island")
+				}
+				if imp.Bounds.Y < bar.Bottom {
+					t.Fatalf("import button should sit below Windows caption buttons: %+v (bar.Bottom=%v)", imp.Bounds, bar.Bottom)
+				}
+				inset := min(40, max(space5, (float32(size[0])-1040)/7.5))
+				wantRight := float32(size[0]) - inset - 18
+				if math.Abs(float64(right(imp.Bounds)-wantRight)) > 1 {
+					t.Fatalf("import button should align with the island right padding: got %.1f, want %.1f", right(imp.Bounds), wantRight)
+				}
 				saveScreenshot(t, tt, "chrome-windows-island", size)
 				return
 			}

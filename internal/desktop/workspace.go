@@ -174,11 +174,7 @@ func (a *app) floatingScrolledPage() bool {
 // navigationIslandHeight is the full height of the navigation island with its
 // padding, as WindowChrome lays it out.
 func navigationIslandHeight(c *ui.Context) float32 {
-	top := float32(20)
-	if bar := c.TitleBar(); bar.Left > 0 {
-		top = max(0, (bar.Height-62)/2)
-	}
-	return top + 62 + space2
+	return navigationIslandTop(c.TitleBar()) + navigationIslandBarHeight + space2
 }
 
 // floatingNavClear is the room a page keeps at its top to start below the

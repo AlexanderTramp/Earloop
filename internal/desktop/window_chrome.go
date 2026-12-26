@@ -11,7 +11,10 @@ import (
 //
 // topBarHeight is that band, as tall as a page's own header so the controls,
 // the sidebar actions and a page header share one centre line.
-const topBarHeight = heightLarge + space2
+const (
+	topBarHeight              = heightLarge + space2
+	navigationIslandBarHeight = 62
+)
 
 // Native controls live in window coordinates. Their anchor must never
 // depend on a theme, the width of a page or the height of a toolbar.
@@ -69,7 +72,7 @@ func windowChrome(c *ui.Context, kind chromeKind, gutter float32, content func()
 	var top, inset, bottom, height, pad float32
 	switch kind {
 	case navigationChrome:
-		top, inset, bottom, height, pad = 20, vibrantPageInset(c), space2, 62, 18
+		top, inset, bottom, height, pad = navigationIslandTop(bar), vibrantPageInset(c), space2, navigationIslandBarHeight, 18
 	case subpageChrome:
 		top, inset, bottom, height, pad = 20, vibrantPageInset(c), space2, topBarHeight, 18
 	case grammarChrome:
@@ -89,7 +92,10 @@ func windowChrome(c *ui.Context, kind chromeKind, gutter float32, content func()
 		edge = inset
 	}
 	left := max(pad, bar.Left-edge+controlGap)
-	right := max(pad, bar.Right+space4-edge-gutter)
+	right := pad
+	if top < bar.Bottom {
+		right = max(pad, bar.Right+space4-edge-gutter)
+	}
 	ui.Column(c).FillWidth().Shrink(0).Padding(top, inset, bottom, inset).DragWindow().Children(func() {
 		row := ui.Row(c).FillWidth().Height(height).Shrink(0).Padding(0, right, 0, left).Gap(space3).AlignItems(ui.Center).DragWindow()
 		switch kind {
@@ -104,6 +110,20 @@ func windowChrome(c *ui.Context, kind chromeKind, gutter float32, content func()
 		}
 		row.Children(content)
 	})
+}
+
+// navigationIslandTop is the top offset of the floating navigation island.
+// When native window controls sit on the top-right edge (Windows), the island
+// drops below them so they share no vertical band and trailing actions stay
+// aligned to the island's own padding.
+func navigationIslandTop(bar ui.TitleBar) float32 {
+	if bar.Left > 0 {
+		return max(0, (bar.Height-navigationIslandBarHeight)/2)
+	}
+	if bar.Right > 0 && bar.Bottom > 0 {
+		return max(20, bar.Bottom+space1)
+	}
+	return 20
 }
 
 // studyChromeTop keeps the round result's toolbar below the native controls.
