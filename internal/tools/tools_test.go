@@ -346,8 +346,9 @@ func TestUsesLegacyCrispASR(t *testing.T) {
 func TestLegacyCrispASRAsset(t *testing.T) {
 	legacy := crispASRWindowsAsset(true)
 	standard := crispASRWindowsAsset(false)
-	if len(legacy.URLs) != 1 || legacy.URLs[0] != "https://github.com/CrispStrobe/CrispASR/releases/download/v0.8.54/crispasr-windows-x86_64-cpu-legacy.zip" {
-		t.Fatalf("legacy URLs = %v", legacy.URLs)
+	wantLegacy := githubReleaseURLs("CrispStrobe", "CrispASR", "v0.8.54", "crispasr-windows-x86_64-cpu-legacy.zip")
+	if len(legacy.URLs) != len(wantLegacy) || legacy.URLs[0] != wantLegacy[0] || legacy.URLs[1] != wantLegacy[1] {
+		t.Fatalf("legacy URLs = %v, want %v", legacy.URLs, wantLegacy)
 	}
 	if legacy.SHA256 != "0c2c7968e0a35d5919707933dfed2e334d94f371dd451556f74ee3ee1e29234d" {
 		t.Fatalf("legacy SHA256 = %q", legacy.SHA256)

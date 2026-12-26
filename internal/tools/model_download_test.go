@@ -262,3 +262,30 @@ func TestModelCancellationPreservesResumeData(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestModelPartRetriesTransientDrop(t *testing.T) {
+	oldDelay := modelRetryDelay
+	modelRetryDelay = func(int) time.Duration { return time.Millisecond }
+	t.Cleanup(func() { modelRetryDelay = oldDelay })
+
+	body := bytes.Repeat([]byte("retry-ok"), 256<<10)
+	var dropped atomic.Bool
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		start, end := serveRange(w, r, body)
+		if r.Header.Get("Range") != probeRange && start == 0 && !dropped.Swap(true) {
+			w.Write(body[start : start+64<<10])
+			return
+		}
+		w.Write(body[start : end+1])
+	}))
+	defer srv.Close()
+	m := modelManager(t, []string{srv.URL}, body)
+	path, err := m.Ensure(t.Context(), "model:test", nil)
+	if err != nil {
+		t.Fatalf("transient drop should recover via part retry: %v", err)
+	}
+	got, _ := os.ReadFile(path)
+	if !bytes.Equal(got, body) {
+		t.Fatal("recovered model content mismatch")
+	}
+}

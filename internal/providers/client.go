@@ -10,16 +10,24 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"earloop/internal/netx"
 )
 
 // maxReply bounds what is read from a service answering a probe.
 const maxReply = 4 << 20
 
+var defaultClient = func() *http.Client {
+	c := netx.NewClient()
+	c.Timeout = 30 * time.Second
+	return c
+}()
+
 func httpClient(h *http.Client) *http.Client {
 	if h != nil {
 		return h
 	}
-	return &http.Client{Timeout: 30 * time.Second}
+	return defaultClient
 }
 
 // endpoint joins a path onto a base address without doubling slashes.

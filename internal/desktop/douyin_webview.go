@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"earloop/internal/netx"
 	"earloop/internal/source"
 	"github.com/egoist/mygo"
 )
@@ -725,7 +726,7 @@ func isDouyinTrustedHost(rawURL string) bool {
 
 func douyinSafeClient(base *http.Client) *http.Client {
 	if base == nil {
-		base = http.DefaultClient
+		base = netx.NewClient()
 	}
 	clone := *base
 	clone.CheckRedirect = func(req *http.Request, via []*http.Request) error {

@@ -8,11 +8,13 @@ import (
 
 	"net/http"
 	"net/url"
+	"os"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
 
+	"earloop/internal/netx"
 	"earloop/internal/subprocess"
 )
 
@@ -166,6 +168,7 @@ func (r Resolver) biliPlaylist(ctx context.Context, link string, from int) (Feed
 		args = append(args, "--playlist-items", fmt.Sprintf("%d:%d", from, from+29))
 	}
 	cmd := subprocess.CommandContext(ctx, binary, append(args, "--", link)...)
+	cmd.Env = netx.ProxyEnv(os.Environ())
 	cancelDownloadProcessTree(cmd)
 	data, err := cmd.Output()
 	if ctx.Err() != nil {

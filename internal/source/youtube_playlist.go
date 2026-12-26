@@ -7,9 +7,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"os"
 	"strings"
 	"time"
 
+	"earloop/internal/netx"
 	"earloop/internal/subprocess"
 )
 
@@ -48,6 +50,7 @@ func ListPlaylist(ctx context.Context, ytdlp, playlistID string, from, count int
 		"--playlist-items", fmt.Sprintf("%d-%d", from, from+count-1),
 		"--extractor-args", "youtubetab:approximate_date",
 		"--", "https://www.youtube.com/playlist?list="+url.QueryEscape(playlistID))
+	cmd.Env = netx.ProxyEnv(os.Environ())
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()

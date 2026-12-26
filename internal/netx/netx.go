@@ -51,10 +51,12 @@ func NewDialer() *Dialer {
 	}
 }
 
-// NewClient returns an HTTP client using a fallback Dialer. It honours the
-// proxy environment like the default client.
+// NewClient returns an HTTP client using the system proxy (when configured)
+// and a fallback DoH Dialer when connecting directly. Explicit proxy
+// environment variables take precedence over the operating system proxy.
 func NewClient() *http.Client {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.Proxy = ProxyFunc
 	transport.DialContext = NewDialer().DialContext
 	return &http.Client{Transport: transport}
 }

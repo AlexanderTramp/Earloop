@@ -14,10 +14,13 @@ import (
 	"strings"
 	"time"
 
+	"earloop/internal/netx"
 	"earloop/internal/study"
 )
 
 const PromptVersion = "2026-12-18.1"
+
+var defaultHTTPClient = netx.NewClient()
 
 // TranslationContextPromptVersion identifies the experimental online
 // translation prompt that uses neighboring lines and episode terms.
@@ -114,7 +117,7 @@ func (c *Client) Generate(ctx context.Context, r Request, onText func(string)) (
 	}
 	h := c.HTTP
 	if h == nil {
-		h = http.DefaultClient
+		h = defaultHTTPClient
 	}
 	resp, err := h.Do(req)
 	if err != nil {

@@ -126,12 +126,20 @@ const (
 	RapidOCRKeys = "ocr:keys"
 )
 
+// githubMirrorURLs returns direct followed by GitHub download mirrors when
+// direct points at github.com.
+func githubMirrorURLs(direct string) []string {
+	if !strings.HasPrefix(direct, "https://github.com/") {
+		return []string{direct}
+	}
+	return []string{direct, "https://gh-proxy.com/" + direct, "https://ghproxy.net/" + direct}
+}
+
 // githubReleaseURLs returns a GitHub release asset followed by mirrors that
 // serve the same file. GitHub release downloads often fail on mainland China
 // networks, and the pinned SHA-256 verifies whichever source responds.
 func githubReleaseURLs(owner, repo, tag, file string) []string {
-	direct := "https://github.com/" + owner + "/" + repo + "/releases/download/" + tag + "/" + file
-	return []string{direct, "https://gh-proxy.com/" + direct, "https://ghproxy.net/" + direct}
+	return githubMirrorURLs("https://github.com/" + owner + "/" + repo + "/releases/download/" + tag + "/" + file)
 }
 
 func modelAsset(file, sha string, size int64) Asset {
@@ -148,7 +156,7 @@ const bunVersion = "1.4.5"
 // after the platform, with the program inside.
 func bunAsset(platform, sha, program string, size int64) Asset {
 	return Asset{
-		URLs:    []string{"https://github.com/oven-sh/bun/releases/download/bun-v" + bunVersion + "/bun-" + platform + ".zip"},
+		URLs:    githubReleaseURLs("oven-sh", "bun", "bun-v"+bunVersion, "bun-"+platform+".zip"),
 		SHA256:  sha,
 		Archive: Zip, Dir: "bun-" + bunVersion, Entry: "bun-" + platform + "/" + program, Check: []string{"--version"}, Executable: true, Size: size,
 	}
@@ -321,7 +329,7 @@ func addSherpaRuntime(assets map[string]Asset, goos, goarch string) {
 // call waiting about eleven seconds before it did anything.
 func addMacTools(assets map[string]Asset, goarch string) {
 	assets[YtDlp] = Asset{
-		URLs:         []string{"https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_macos.zip"},
+		URLs:         githubMirrorURLs("https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_macos.zip"),
 		ChecksumURL:  "https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS",
 		ChecksumFile: "yt-dlp_macos.zip",
 		Archive:      Zip, Whole: true,
@@ -338,7 +346,7 @@ func addMacTools(assets map[string]Asset, goarch string) {
 			System: []string{"ffmpeg"},
 		}
 		assets[CrispASR] = Asset{
-			URLs:    []string{"https://github.com/CrispStrobe/CrispASR/releases/download/v0.8.54/crispasr-macos-arm64.tar.gz"},
+			URLs:    githubReleaseURLs("CrispStrobe", "CrispASR", "v0.8.54", "crispasr-macos-arm64.tar.gz"),
 			SHA256:  "7b04a0ad344293f360636985e26a02efb8ef7f84fa2def991eaa3f4237f105dc",
 			Archive: TarGz, Dir: "crispasr-v0.8.54", Entry: "crispasr-macos-arm64/crispasr", Check: []string{"--version"}, Executable: true, Size: 18679584,
 		}
@@ -351,7 +359,7 @@ func addMacTools(assets map[string]Asset, goarch string) {
 			System: []string{"ffmpeg"},
 		}
 		assets[CrispASR] = Asset{
-			URLs:    []string{"https://github.com/CrispStrobe/CrispASR/releases/download/v0.8.54/crispasr-macos-x86_64.tar.gz"},
+			URLs:    githubReleaseURLs("CrispStrobe", "CrispASR", "v0.8.54", "crispasr-macos-x86_64.tar.gz"),
 			SHA256:  "b1f263696566de64f1a8d36ae4014acf8dcb2c6376431d0cb30a011d7bd7c5c6",
 			Archive: TarGz, Dir: "crispasr-v0.8.54", Entry: "crispasr-macos-x86_64/crispasr", Check: []string{"--version"}, Executable: true, Size: 19275032,
 		}
@@ -361,7 +369,7 @@ func addMacTools(assets map[string]Asset, goarch string) {
 // addWindowsTools adds the helper programs for Windows on x86-64.
 func addWindowsTools(assets map[string]Asset, legacyCrispASR bool) {
 	assets[YtDlp] = Asset{
-		URLs:         []string{"https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe"},
+		URLs:         githubMirrorURLs("https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe"),
 		ChecksumURL:  "https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS",
 		ChecksumFile: "yt-dlp.exe",
 		Dir:          "yt-dlp", Entry: "yt-dlp.exe", Check: []string{"--version"}, Executable: true, Size: 18000000,
@@ -369,7 +377,7 @@ func addWindowsTools(assets map[string]Asset, legacyCrispASR bool) {
 	}
 	assets[Bun] = bunAsset("windows-x64", "815ab45ec7f549abf87e6869584b506eab088e24225683957b7e150b47d6de30", "bun.exe", 54437990)
 	assets[FFmpeg] = Asset{
-		URLs:    []string{"https://github.com/GyanD/codexffmpeg/releases/download/7.1.1/ffmpeg-7.1.1-essentials_build.zip"},
+		URLs:    githubReleaseURLs("GyanD", "codexffmpeg", "7.1.1", "ffmpeg-7.1.1-essentials_build.zip"),
 		SHA256:  "04861d3339c5ebe38b56c19a15cf2c0cc97f5de4fa8910e4d47e5e6404e4a2d4",
 		Archive: Zip, Dir: "ffmpeg-7.1.1", Entry: "ffmpeg-7.1.1-essentials_build/bin/ffmpeg.exe", Check: []string{"-version"}, Executable: true, Size: 92234348,
 		System: []string{"ffmpeg"},
@@ -380,13 +388,13 @@ func addWindowsTools(assets map[string]Asset, legacyCrispASR bool) {
 func crispASRWindowsAsset(legacy bool) Asset {
 	if legacy {
 		return Asset{
-			URLs:    []string{"https://github.com/CrispStrobe/CrispASR/releases/download/v0.8.54/crispasr-windows-x86_64-cpu-legacy.zip"},
+			URLs:    githubReleaseURLs("CrispStrobe", "CrispASR", "v0.8.54", "crispasr-windows-x86_64-cpu-legacy.zip"),
 			SHA256:  "0c2c7968e0a35d5919707933dfed2e334d94f371dd451556f74ee3ee1e29234d",
 			Archive: Zip, Whole: true, Dir: "crispasr-v0.8.54-cpu-legacy", Entry: "crispasr-windows-x86_64-cpu-legacy/crispasr.exe", Check: []string{"--version"}, Executable: true, Size: 8899393,
 		}
 	}
 	return Asset{
-		URLs:    []string{"https://github.com/CrispStrobe/CrispASR/releases/download/v0.8.54/crispasr-windows-x86_64-cpu.zip"},
+		URLs:    githubReleaseURLs("CrispStrobe", "CrispASR", "v0.8.54", "crispasr-windows-x86_64-cpu.zip"),
 		SHA256:  "7bfb1f91babc278032235b9210c2b867f6968152b70a9eccc615db488a8a6c1e",
 		Archive: Zip, Whole: true, Dir: "crispasr-v0.8.54", Entry: "crispasr-windows-x86_64-cpu/crispasr.exe", Check: []string{"--version"}, Executable: true, Size: 9480964,
 	}
@@ -597,12 +605,32 @@ func (m *Manager) expectedSum(ctx context.Context, a Asset) (string, error) {
 	if a.SHA256 != "" {
 		return a.SHA256, nil
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, a.ChecksumURL, nil)
+	var lastErr error
+	for _, raw := range githubMirrorURLs(a.ChecksumURL) {
+		if ctx.Err() != nil {
+			return "", ctx.Err()
+		}
+		sum, err := m.fetchChecksum(ctx, raw, a.ChecksumFile)
+		if err == nil {
+			return sum, nil
+		}
+		lastErr = err
+	}
+	return "", lastErr
+}
+
+func (m *Manager) fetchChecksum(ctx context.Context, raw, file string) (string, error) {
+	reqCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, raw, nil)
 	if err != nil {
 		return "", err
 	}
 	resp, err := m.HTTP.Do(req)
 	if err != nil {
+		if ctx.Err() == nil && errors.Is(reqCtx.Err(), context.DeadlineExceeded) {
+			return "", errors.New("读取校验文件超时")
+		}
 		return "", err
 	}
 	defer resp.Body.Close()
@@ -614,14 +642,19 @@ func (m *Manager) expectedSum(ctx context.Context, a Asset) (string, error) {
 		return "", err
 	}
 	for _, line := range strings.Split(string(data), "\n") {
-		if fields := strings.Fields(line); len(fields) == 2 && fields[1] == a.ChecksumFile {
+		if fields := strings.Fields(line); len(fields) == 2 && fields[1] == file {
 			return fields[0], nil
 		}
 	}
-	return "", fmt.Errorf("校验文件中没有 %s", a.ChecksumFile)
+	return "", fmt.Errorf("校验文件中没有 %s", file)
 }
 
 func (m *Manager) fetch(ctx context.Context, url string, dst io.Writer, label string, size int64, progress Progress) (string, error) {
+	parent := ctx
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	timer := time.AfterFunc(modelStallTimeout, cancel)
+	defer timer.Stop()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return "", err
@@ -629,6 +662,9 @@ func (m *Manager) fetch(ctx context.Context, url string, dst io.Writer, label st
 	req.Header.Set("User-Agent", "Earloop/0.1")
 	resp, err := m.HTTP.Do(req)
 	if err != nil {
+		if parent.Err() == nil && ctx.Err() != nil {
+			return "", errSourceTimeout
+		}
 		return "", err
 	}
 	defer resp.Body.Close()
@@ -645,6 +681,7 @@ func (m *Manager) fetch(ctx context.Context, url string, dst io.Writer, label st
 	for {
 		n, err := resp.Body.Read(buf)
 		if n > 0 {
+			timer.Reset(modelStallTimeout)
 			h.Write(buf[:n])
 			if _, werr := dst.Write(buf[:n]); werr != nil {
 				return "", werr
@@ -658,6 +695,9 @@ func (m *Manager) fetch(ctx context.Context, url string, dst io.Writer, label st
 			break
 		}
 		if err != nil {
+			if parent.Err() == nil && ctx.Err() != nil {
+				return "", errSourceTimeout
+			}
 			return "", err
 		}
 	}
@@ -867,7 +907,9 @@ func (m *Manager) UpdateYtDlp(ctx context.Context) error {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
 	defer cancel()
-	if out, err := subprocess.CommandContext(ctx, m.path(a), "-U").CombinedOutput(); err != nil {
+	cmd := subprocess.CommandContext(ctx, m.path(a), "-U")
+	cmd.Env = netx.ProxyEnv(os.Environ())
+	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("更新 yt-dlp 失败：%s", strings.TrimSpace(string(out)))
 	}
 	return os.WriteFile(m.path(a)+".checked", nil, 0o600)

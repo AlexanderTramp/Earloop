@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"earloop/internal/netx"
 	"earloop/internal/subprocess"
 )
 
@@ -244,6 +245,7 @@ func runYtDlp(ctx context.Context, binary string, args, target []string, login Y
 		}
 		a = append(a, target...)
 		cmd := subprocess.CommandContext(ctx, binary, a...)
+		cmd.Env = netx.ProxyEnv(os.Environ())
 		// The downloader can launch helpers that inherit its output pipes.
 		cmd.WaitDelay = 250 * time.Millisecond
 		cancelDownloadProcessTree(cmd)

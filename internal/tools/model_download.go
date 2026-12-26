@@ -16,9 +16,20 @@ import (
 	"time"
 )
 
-const modelConnections = 4
+const (
+	modelConnections   = 4
+	modelStallTimeout  = 30 * time.Second
+	modelPartMaxTries  = 3
+)
 
-var errRangeUnsupported = errors.New("下载源不支持分片，改为单连接下载")
+var (
+	errRangeUnsupported = errors.New("下载源不支持分片，改为单连接下载")
+	errInvalidRange     = errors.New("下载源返回了无效的分片范围")
+	errSourceTimeout    = errors.New("下载源响应超时")
+	modelRetryDelay     = func(attempt int) time.Duration {
+		return time.Duration(attempt) * 750 * time.Millisecond
+	}
+)
 
 type modelSource struct {
 	url    string
@@ -55,10 +66,10 @@ func (m *Manager) modelSources(ctx context.Context, urls []string) []modelSource
 
 func (m *Manager) probeModel(ctx context.Context, raw string, timeout time.Duration) modelSource {
 	s := modelSource{url: raw}
-	ctx, cancel := context.WithTimeout(ctx, timeout)
+	reqCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	started := time.Now()
-	resp, err := m.modelRequest(ctx, raw, "bytes=0-262143")
+	resp, err := m.modelRequest(reqCtx, raw, "bytes=0-262143")
 	if err == nil {
 		defer resp.Body.Close()
 		s.size = resp.ContentLength
@@ -67,7 +78,7 @@ func (m *Manager) probeModel(ctx context.Context, raw string, timeout time.Durat
 			_, err = fmt.Sscanf(resp.Header.Get("Content-Range"), "bytes %d-%d/%d", &start, &end, &s.size)
 			s.ranges = err == nil && s.size > 0 && start == 0 && end == min(int64(262143), s.size-1)
 			if !s.ranges {
-				err = errors.New("下载源返回了无效的分片范围")
+				err = errInvalidRange
 			}
 		} else if resp.StatusCode != http.StatusOK {
 			err = fmt.Errorf("下载源返回 HTTP %d", resp.StatusCode)
@@ -79,6 +90,9 @@ func (m *Manager) probeModel(ctx context.Context, raw string, timeout time.Durat
 				err = readErr
 			}
 		}
+	}
+	if err != nil && ctx.Err() == nil && errors.Is(reqCtx.Err(), context.DeadlineExceeded) {
+		err = errSourceTimeout
 	}
 	s.err = err
 	return s
@@ -219,10 +233,60 @@ func (m *Manager) modelPart(ctx context.Context, source modelSource, path string
 	if source.ranges && offset == end-start+1 {
 		return nil
 	}
+	var lastErr error
+	for attempt := 1; attempt <= modelPartMaxTries; attempt++ {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if attempt > 1 {
+			timer := time.NewTimer(modelRetryDelay(attempt - 1))
+			select {
+			case <-ctx.Done():
+				timer.Stop()
+				return ctx.Err()
+			case <-timer.C:
+			}
+		}
+		nextOffset, err := m.modelPartOnce(ctx, source, path, start, end, offset, advance)
+		if err == nil {
+			return nil
+		}
+		if ctx.Err() != nil || !shouldRetryModelPart(err) {
+			return err
+		}
+		if source.ranges {
+			offset = nextOffset
+		}
+		lastErr = err
+	}
+	return lastErr
+}
+
+type fatalModelStatusError struct{ code int }
+
+func (e fatalModelStatusError) Error() string {
+	return fmt.Sprintf("下载源返回 HTTP %d", e.code)
+}
+
+func shouldRetryModelPart(err error) bool {
+	if errors.Is(err, errRangeUnsupported) || errors.Is(err, errInvalidRange) {
+		return false
+	}
+	var status fatalModelStatusError
+	if errors.As(err, &status) {
+		return status.code == http.StatusTooManyRequests || status.code >= 500
+	}
+	return true
+}
+
+func (m *Manager) modelPartOnce(ctx context.Context, source modelSource, path string, start, end, offset int64, advance func(int64)) (int64, error) {
+	if source.ranges && offset == end-start+1 {
+		return offset, nil
+	}
 	parent := ctx
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	timer := time.AfterFunc(20*time.Second, cancel)
+	timer := time.AfterFunc(modelStallTimeout, cancel)
 	defer timer.Stop()
 	byteRange := ""
 	if source.ranges {
@@ -231,32 +295,38 @@ func (m *Manager) modelPart(ctx context.Context, source modelSource, path string
 	resp, err := m.modelRequest(ctx, source.url, byteRange)
 	if err != nil {
 		if parent.Err() == nil && ctx.Err() != nil {
-			return errors.New("下载源响应超时")
+			return offset, errSourceTimeout
 		}
-		return err
+		return offset, err
 	}
 	defer resp.Body.Close()
 	if source.ranges {
 		if resp.StatusCode == http.StatusOK {
-			return errRangeUnsupported
+			return offset, errRangeUnsupported
 		}
 		var gotStart, gotEnd, total int64
 		if _, err := fmt.Sscanf(resp.Header.Get("Content-Range"), "bytes %d-%d/%d", &gotStart, &gotEnd, &total); err != nil || resp.StatusCode != http.StatusPartialContent || gotStart != start+offset || gotEnd != end || total != source.size {
-			return errors.New("下载源返回了无效的分片范围")
+			if resp.StatusCode != http.StatusPartialContent && resp.StatusCode != http.StatusOK {
+				return offset, fatalModelStatusError{code: resp.StatusCode}
+			}
+			return offset, errInvalidRange
 		}
 	} else if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("下载源返回 HTTP %d", resp.StatusCode)
+		return offset, fatalModelStatusError{code: resp.StatusCode}
 	}
 	file, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY, 0o600)
 	if err != nil {
-		return err
+		return offset, err
 	}
 	defer file.Close()
+	if !source.ranges {
+		offset = 0
+	}
 	if err = file.Truncate(offset); err != nil {
-		return err
+		return offset, err
 	}
 	if _, err = file.Seek(offset, io.SeekStart); err != nil {
-		return err
+		return offset, err
 	}
 	reader := io.Reader(resp.Body)
 	if source.size > 0 {
@@ -265,29 +335,29 @@ func (m *Manager) modelPart(ctx context.Context, source modelSource, path string
 	buf := make([]byte, 64<<10)
 	for {
 		if parent.Err() != nil {
-			return parent.Err()
+			return offset, parent.Err()
 		}
 		n, readErr := reader.Read(buf)
 		if n > 0 {
-			timer.Reset(20 * time.Second)
+			timer.Reset(modelStallTimeout)
 			written, err := file.Write(buf[:n])
 			advance(int64(written))
 			offset += int64(written)
 			if err != nil {
-				return err
+				return offset, err
 			}
 		}
 		if readErr == io.EOF {
 			if source.size > 0 && offset != end-start+1 {
-				return io.ErrUnexpectedEOF
+				return offset, io.ErrUnexpectedEOF
 			}
-			return file.Close()
+			return offset, file.Close()
 		}
 		if readErr != nil {
 			if parent.Err() == nil && ctx.Err() != nil {
-				return errors.New("下载源响应超时")
+				return offset, errSourceTimeout
 			}
-			return readErr
+			return offset, readErr
 		}
 	}
 }
