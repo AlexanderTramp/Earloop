@@ -178,6 +178,17 @@
     "cover": "https://bts-image.xyzcdn.net/aHR0cHM6Ly9zdGF0aWMubGlic3luLmNvbS9wL2Fzc2V0cy9hL2IvZC9kL2FiZGQxMjNiOGFkMTg0MTMvRkxBR19FQ1VCRURfRE9ORS5qcGc=.jpg"
   },
   {
+    "name": "Culips Everyday English Podcast",
+    "link": "https://www.xiaoyuzhoufm.com/podcast/5e37a291418a84a04687839c",
+    "region": "china",
+    "group": "learning",
+    "about": "加拿大团队录制的自然英语对话播客，涵盖 Simplified Speech 和日常闲聊。",
+    "cefr": "B1",
+    "listeningTip": "听两人自然对话，记下常用的口语回应",
+    "default": false,
+    "cover": "https://bts-image.xyzcdn.net/aHR0cHM6Ly9lc2wuY3VsaXBzLmNvbS93cC1jb250ZW50L3VwbG9hZHMvMjAyMy8wOS9jdWxpcHNhcnQyLTEtMS0xLmpwZw==.jpg?imageView2/2/w/320"
+  },
+  {
     "name": "IELTS TIME",
     "link": "https://www.ximalaya.com/album/86568091.xml",
     "region": "china",
@@ -222,6 +233,61 @@
     "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/1b/5a/a3/1b5aa322-6a8c-8d71-6ff6-947ccd9564fb/mza_15385242489380587709.jpeg/300x300bb.jpg"
   },
   {
+    "name": "EnglishSponge",
+    "link": "https://www.youtube.com/channel/UCn9osWKS6h4jVctxWElQvXg",
+    "region": "global",
+    "group": "learning",
+    "about": "英式英语实景可理解输入视频，覆盖 A0 到 B2，靠画面和慢速讲解理解内容。",
+    "cefr": "A2",
+    "listeningTip": "结合画面和手势听出高频动词和日常表达",
+    "default": false,
+    "cover": "https://yt3.googleusercontent.com/dcT7JD_Dnn_Tg5dZk-TjhSsZUPaAEyYahC4cYSFd3SN2BwtaTgwRLPsZcZVLIrTyIDYH_w3Ktg=s240-c-k-c0x00ffffff-no-rj"
+  },
+  {
+    "name": "Easy English",
+    "link": "https://www.youtube.com/channel/UCvgLaFuTGGRXl0eyvBRCifA",
+    "region": "global",
+    "group": "learning",
+    "about": "Easy Languages 旗下英语街头采访，展示真实日常对话。",
+    "cefr": "A2",
+    "listeningTip": "听路人回答，辨认常见寒暄和口语短句",
+    "default": false,
+    "cover": "https://yt3.googleusercontent.com/dyCNsBEz5ZMKmH8fawO6kvBaDRJEjVPyN9ttebuBS_1F4mJGba4ISZclvKFO4FEvGz9hQnAHlA=s240-c-k-c0x00ffffff-no-rj"
+  },
+  {
+    "name": "Learn English with Bob the Canadian",
+    "link": "https://www.youtube.com/channel/UCZJJTxA36ZPNTJ1WFIByaeA",
+    "region": "global",
+    "group": "learning",
+    "about": "加拿大教师 Bob 在日常场景里讲解词汇和生活英语，语速清楚。",
+    "cefr": "A2",
+    "listeningTip": "对照实景画面记住物品名称和动作表达",
+    "default": false,
+    "cover": "https://yt3.googleusercontent.com/ytc/AIdro_lMRW8LVTYxA-tVtwpTuFpmosup5x3-hJ5yWmL835zK8g=s240-c-k-c0x00ffffff-no-rj"
+  },
+  {
+    "name": "Speak English With Vanessa",
+    "link": "https://www.youtube.com/channel/UCxJGMJbjokfnr2-s4_RXPxQ",
+    "region": "global",
+    "group": "learning",
+    "about": "美国老师 Vanessa 讲解日常口语、发音和实用表达。",
+    "cefr": "B1",
+    "listeningTip": "跟读例句，留意美式口语中的连读和重音",
+    "default": false,
+    "cover": "https://yt3.googleusercontent.com/ytc/AIdro_kVsraP2aOOCCwX6FKamHjeC3aGT7AoYwAEf6MHHnW9mEE=s240-c-k-c0x00ffffff-no-rj"
+  },
+  {
+    "name": "Learn English With TV Series",
+    "link": "https://www.youtube.com/channel/UCKgpamMlm872zkGDcBJHYDg",
+    "region": "global",
+    "group": "learning",
+    "about": "结合美剧、英剧和电影片段讲解地道口语和连读弱读。",
+    "cefr": "B2",
+    "listeningTip": "先听原片片段，再对照讲解辨认吞音和连读",
+    "default": false,
+    "cover": "https://yt3.googleusercontent.com/ytc/AIdro_n6-w6FLV8bqbCARAQdcch-xOgjpwIZkAWxh2ZbuWnULQ=s240-c-k-c0x00ffffff-no-rj"
+  },
+  {
     "name": "TED Talks Daily",
     "link": "https://www.xiaoyuzhoufm.com/podcast/5e4b9067418a84a046e35aef",
     "region": "china",
@@ -231,6 +297,72 @@
     "listeningTip": "听演讲主体，区分论点和例证",
     "default": true,
     "cover": "https://bts-image.xyzcdn.net/aHR0cHM6Ly9hc3NldHMucGlwcGEuaW8vc2hvd3MvNjc1ODdlNzdjNzA1ZTQ0MTc5N2FmZjk2L3Nob3ctY292ZXIucG5n.png?imageView2/2/w/320"
+  },
+  {
+    "name": "Planet Money",
+    "link": "https://www.xiaoyuzhoufm.com/podcast/5e285856418a84a04627b9ac",
+    "region": "china",
+    "group": "podcast",
+    "about": "NPR 经济学播客，用故事讲清日常生活背后的经济规律。",
+    "cefr": "B2",
+    "listeningTip": "跟着故事线听出关键因果和数字变化",
+    "default": false,
+    "cover": "https://bts-image.xyzcdn.net/aHR0cHM6Ly9tZWRpYS5ucHIub3JnL2Fzc2V0cy9pbWcvMjAyMi8xMC8yNC9wbV9uZXdfdGlsZV8yMDIyX3NxLWU1NDNkZWRkZDBhNDZhOThiZTQ4MWI0NmU2YTcyZWZhNmI1MjIzNmYuanBnP3M9MTQwMCZjPTY2JmY9anBn.jpg?imageView2/2/w/320"
+  },
+  {
+    "name": "99% Invisible",
+    "link": "https://www.xiaoyuzhoufm.com/podcast/5e2864f1418a84a04628d0f1",
+    "region": "china",
+    "group": "podcast",
+    "about": "聊建筑、设计与日常器物背后的冷知识，叙事清楚。",
+    "cefr": "B2",
+    "listeningTip": "听主持人描述细节，还原事物的功能和由来",
+    "default": false,
+    "cover": "https://bts-image.xyzcdn.net/aHR0cHM6Ly9pbWFnZS5zaW1wbGVjYXN0Y2RuLmNvbS9pbWFnZXMvODQzNmUzYzEtMjQ3OS00NDY2LWFjNDgtZmE1ODI1OTk2MGJiL2E2ZDViMTc3LWFiNWQtNDMwZC1iM2YyLWIzOTNhMDlkODEwMS8zMDAweDMwMDAvc3htLWNvdmVyLTk5cGVyY2VudGludmlzaWJsZS1yMjAyNS0zMDAweDMwMDAtZmluYWwuanBnP2FpZD1yc3NfZmVlZA==.jpg?imageView2/2/w/320"
+  },
+  {
+    "name": "Stuff You Should Know",
+    "link": "https://www.xiaoyuzhoufm.com/podcast/5e283025418a84a04622e1e8",
+    "region": "china",
+    "group": "podcast",
+    "about": "两位主持人轻松对谈科普话题，语速自然，适合长听力。",
+    "cefr": "B2",
+    "listeningTip": "听双人一问一答，区分事实讲解和插科打诨",
+    "default": false,
+    "cover": "https://bts-image.xyzcdn.net/aHR0cHM6Ly93d3cub21ueWNvbnRlbnQuY29tL2QvcHJvZ3JhbXMvZTczYzk5OGUtNmU2MC00MzJmLTg2MTAtYWUyMTAxNDBjNWIxL2E5MTAxOGE0LWVhNGYtNDEzMC1iZjU1LWFlMjcwMTgwYzMyNy9pbWFnZS5qcGc_dD0xNzQ5NzU5NDE5JnNpemU9TGFyZ2U=.jpg?imageView2/2/w/320"
+  },
+  {
+    "name": "Hidden Brain",
+    "link": "https://www.xiaoyuzhoufm.com/podcast/5e284c62418a84a046264c7e",
+    "region": "china",
+    "group": "podcast",
+    "about": "心理学与行为科学播客，剖析人际关系和决策习惯。",
+    "cefr": "B2",
+    "listeningTip": "听实验案例，概括研究结论",
+    "default": false,
+    "cover": "https://bts-image.xyzcdn.net/aHR0cHM6Ly9pbWFnZS5zaW1wbGVjYXN0Y2RuLmNvbS9pbWFnZXMvNTk4MmUxYjctMjM5Yy00Yjg5LTgxZjktNDlkZjFmMzNmZGFlL2RkNzFiMTdjLTgyYmItNDQxZC1hOTc5LWUxNjk3NWFlYmMxYy8zMDAweDMwMDAvaGJ0aWxld3NoYW5rYXJmaW5hbF9yZ2JzaW1wbGVjYXN0LmpwZz9haWQ9cnNzX2ZlZWQ=.jpg?imageView2/2/w/320"
+  },
+  {
+    "name": "Radiolab",
+    "link": "https://www.xiaoyuzhoufm.com/podcast/5e650e68418a84a0461c0be6",
+    "region": "china",
+    "group": "podcast",
+    "about": "WNYC 出品的科学与调查叙事播客，声音设计丰富。",
+    "cefr": "C1",
+    "listeningTip": "在多人对话和音效切换中跟住核心问题",
+    "default": false,
+    "cover": "https://bts-image.xyzcdn.net/aHR0cHM6Ly9pbWFnZS5zaW1wbGVjYXN0Y2RuLmNvbS9pbWFnZXMvMmM5MTg3ZDYtOWRmZi00MjU3LWJjNTUtNDY5Y2YxM2FmZDQ4LzYwYTJjZmVkLWI4Y2EtNDYwYi1hYmI4LThhYjBhZmIzZmE4Yy8zMDAweDMwMDAvcmFkaW9sYWItc2hvd3NxdWFyZS0zMDAweDMwMDAuanBnP2FpZD1yc3NfZmVlZA==.jpg?imageView2/2/w/320"
+  },
+  {
+    "name": "This American Life",
+    "link": "https://www.xiaoyuzhoufm.com/podcast/5e2864f1418a84a04628d2e1",
+    "region": "china",
+    "group": "podcast",
+    "about": "每期围绕一个主题讲真实故事，口语化表达丰富。",
+    "cefr": "C1",
+    "listeningTip": "按幕梳理故事人物、冲突和转折",
+    "default": false,
+    "cover": "https://bts-image.xyzcdn.net/aHR0cHM6Ly90aGlzYW1lcmljYW5saWZlLm9yZy9zaXRlcy9hbGwvdGhlbWVzL3RoaXNsaWZlL2ltZy90YWwtbG9nby0zMDAweDMwMDAucG5n.png?imageView2/2/w/320"
   },
   {
     "name": "The Intelligence",
@@ -574,6 +706,39 @@
     "cover": "https://yt3.googleusercontent.com/dkJM_qfegh9jC6u_s4YIbH-Rga4_cUANA7GxynWowE__ejdhHIx6Lkz9l4HEN58u7Ed-KokTNrs=s240-c-k-c0x00ffffff-no-rj"
   },
   {
+    "name": "TED-Ed",
+    "link": "https://www.youtube.com/channel/UCsooa4yRKGN_zEE8iknghZA",
+    "region": "global",
+    "group": "podcast",
+    "about": "TED 出品的动画科普短片，讲解科学、历史和文化问题。",
+    "cefr": "B2",
+    "listeningTip": "听问题如何引出，理清讲解的因果顺序",
+    "default": false,
+    "cover": "https://yt3.googleusercontent.com/PKUi-Lc3VFjUfsIhjK3n-FJDNBf-XQLdg4G4bv4fPFF96D3MVnkbub9ePpLoWdmdFgl5I1Zd=s240-c-k-c0x00ffffff-no-rj"
+  },
+  {
+    "name": "BBC Ideas",
+    "link": "https://www.youtube.com/channel/UCDYT9mM3L_ByrPYMyl0MGGg",
+    "region": "global",
+    "group": "podcast",
+    "about": "BBC 短纪录片和科普视频，话题涵盖心理、社会与科学。",
+    "cefr": "B2",
+    "listeningTip": "听英式旁白，抓住每段的核心观点",
+    "default": false,
+    "cover": "https://yt3.googleusercontent.com/5WHFmAwJO1KXGUblwV9H7mCgo-6ffw24a_tnDJ6I20k3wc0N1z77ps0CJsc_XrCUTYH_nGi-Jw=s240-c-k-c0x00ffffff-no-rj"
+  },
+  {
+    "name": "CrashCourse",
+    "link": "https://www.youtube.com/channel/UCX6b17PVsYBQ0ip5gyeme-Q",
+    "region": "global",
+    "group": "podcast",
+    "about": "按学科分系列的知识科普视频，信息密度高、语速偏快。",
+    "cefr": "C1",
+    "listeningTip": "听清主题词和转折词，先抓框架再补细节",
+    "default": false,
+    "cover": "https://yt3.googleusercontent.com/E454zI2spNFZsN_wgJPTHjMsqs1fFqb_qp4PYanWuyaXQJp98wKEV1kIQYlR57epaweO5P8v=s240-c-k-c0x00ffffff-no-rj"
+  },
+  {
     "name": "The World Today",
     "link": "https://cgtn-radio-data.cgtn.com/rss/programother/673",
     "region": "china",
@@ -594,5 +759,16 @@
     "listeningTip": "分段听新闻综述，归纳各主题的要点",
     "default": false,
     "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts126/v4/08/f3/b6/08f3b6ee-e5c7-a0ce-19c1-c8a6a842366d/mza_12520058069258188771.jpg/300x300bb.jpg"
+  },
+  {
+    "name": "BBC Newsround",
+    "link": "https://www.xiaoyuzhoufm.com/podcast/686c9e76222ae2de21cce9a3",
+    "region": "china",
+    "group": "news",
+    "about": "BBC 面向青少年的英文新闻节目，用词清楚、篇幅短。",
+    "cefr": "B1",
+    "listeningTip": "听每条短新闻，找出时间、地点和事件结果",
+    "default": false,
+    "cover": "https://image.xyzcdn.net/ForbzqZ-r5BGjYcw3cWsiYyKrIcX.PNG?imageView2/2/w/320"
   }
 ]

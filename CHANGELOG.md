@@ -1,5 +1,10 @@
 # Earloop 更新日志
 
+## v1.2.22
+
+- 扩充「发现」推荐订阅：海外区新增 8 个活跃 YouTube 频道（EnglishSponge、Easy English、Learn English with Bob the Canadian、Speak English With Vanessa、Learn English With TV Series、TED-Ed、BBC Ideas、CrashCourse），补齐 A2 与科普内容；国内区新增 8 个小宇宙英语节目（Culips Everyday English Podcast、BBC Newsround、Planet Money、99% Invisible、Stuff You Should Know、Hidden Brain、Radiolab、This American Life）。
+- 首次选择「国内 / 国外」后不再在「发现」页显示地区切换入口，直接展示对应地区的推荐内容。
+
 ## v1.2.21
 
 - 优化 Windows 下顶部导航岛布局：整体下移到窗口右上角控制按钮下方，顶部留出独立拖动带，「外观」「设置」「导入素材」恢复正常贴右并与内容区对齐；macOS 布局不变。

@@ -13,6 +13,7 @@ import (
 
 	"earloop/internal/library"
 	"earloop/internal/source"
+	"github.com/egoist/mygo/ui"
 )
 
 // The embedded list is valid: every entry has a link, a known region and group.
@@ -347,38 +348,38 @@ func TestDiscoverRegionFilter(t *testing.T) {
 		saveScreenshot(t, tt, "settings-update", size)
 		studyClick(t, tt, "发现")
 		settle(tt)
-		wantTexts(t, tt, "国内", "国外", "CGTN Headline News")
+		for _, text := range tt.Texts() {
+			if text == "国内" || text == "国外" {
+				t.Fatalf("discover page still shows region switcher %q: %q", text, tt.Texts())
+			}
+		}
+		rejectTexts(t, tt, "BBC Global News Podcast")
+		wantTexts(t, tt, "CGTN Headline News", "BBC Newsround", "Planet Money", "This American Life")
 		saveScreenshot(t, tt, "discover-china", size)
 		studyClick(t, tt, "节目详情 CGTN Headline News")
 		settle(tt)
 		wantTexts(t, tt, "CEFR 听力参考 B1", "听新闻导语，找出人物和主要事件")
-		studyClick(t, tt, "节目详情 CGTN Headline News")
-		settle(tt)
-		studyClick(t, tt, "国外")
-		settle(tt)
-		wantTexts(t, tt, "BBC Global News Podcast")
-		rejectTexts(t, tt, "CGTN Headline News", "最新一集：Latest episode")
-		studyClick(t, tt, "节目详情 BBC Global News Podcast")
-		settle(tt)
-		wantTexts(t, tt, "最新一集：Latest episode", "CEFR 听力参考 B2", "听多条国际报道，辨认事件发生地")
-		if a.prefs.Region != regionChina || len(a.shows) != 0 {
-			t.Fatal("filter changed initial region or subscriptions")
-		}
 		studyClick(t, tt, "设置")
 		settle(tt)
 		studyClick(t, tt, "发现")
 		settle(tt)
-		wantTexts(t, tt, "BBC Global News Podcast")
-		if tt.HasText("CEFR 听力参考 B2") {
+		if tt.HasText("CEFR 听力参考 B1") {
 			t.Fatal("returning to the page should keep details closed")
 		}
+		a.prefs.Region = regionGlobal
+		a.discover.list = ui.ListState{}
+		a.loadRecommendations()
+		settle(tt)
+		for _, text := range tt.Texts() {
+			if text == "国内" || text == "国外" {
+				t.Fatalf("discover page still shows region switcher %q: %q", text, tt.Texts())
+			}
+		}
+		rejectTexts(t, tt, "CGTN Headline News")
+		wantTexts(t, tt, "BBC Global News Podcast")
 		studyClick(t, tt, "节目详情 BBC Global News Podcast")
 		settle(tt)
-		wantTexts(t, tt, "CEFR 听力参考 B2", "听多条国际报道，辨认事件发生地")
-		studyClick(t, tt, "国内")
-		settle(tt)
-		wantTexts(t, tt, "CGTN Headline News")
-		rejectTexts(t, tt, "BBC Global News Podcast")
+		wantTexts(t, tt, "最新一集：Latest episode", "CEFR 听力参考 B2", "听多条国际报道，辨认事件发生地")
 	}
 }
 

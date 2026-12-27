@@ -138,7 +138,6 @@ type discoverState struct {
 	mu      sync.Mutex
 	latest  map[string]latestEpisode
 	loading map[string]bool
-	region  string // Session-only filter, independent of the initial subscriptions.
 	list    ui.ListState
 	// details is the open state of each show's information popover.
 	details map[string]*bool
@@ -165,9 +164,6 @@ func resolveLatest(resolver source.Resolver) fetchLatest {
 }
 
 func (a *app) discoverRegion() string {
-	if a.discover.region != "" {
-		return a.discover.region
-	}
 	if a.prefs.Region != "" {
 		return a.prefs.Region
 	}
@@ -328,20 +324,6 @@ func (a *app) discoverPage(c *ui.Context) {
 				heading = "发现广场"
 			}
 			ui.Text(c, heading).FontSize(fontHeading).LetterSpacing(trackingFor(fontHeading, heading)).Bold().Grow(1).SingleLine()
-			region := a.discoverRegion()
-			names, selected := make([]string, len(regionChoices)), -1
-			for i, choice := range regionChoices {
-				names[i] = choice.name
-				if choice.id == region {
-					selected = i
-				}
-			}
-			if i := segmented(c, "discover-region", names, selected); i >= 0 && i != selected {
-				a.closeDiscoverDetails()
-				a.discover.region = regionChoices[i].id
-				a.discover.list = ui.ListState{}
-				a.loadRecommendations()
-			}
 		})
 		offered := a.regionRecommendations()
 		if len(offered) == 0 {
