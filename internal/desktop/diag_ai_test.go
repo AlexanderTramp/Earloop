@@ -64,6 +64,7 @@ func TestDiagAIErrorCodeMapsStreamErrors(t *testing.T) {
 		{"http", &assistant.StreamError{Kind: "http", Status: 502}, diagAICodeHTTP},
 		{"length", &assistant.StreamError{Kind: "length", Status: 200}, diagAICodeLength},
 		{"empty", &assistant.StreamError{Kind: "empty", Status: 200}, diagAICodeEmpty},
+		{"stream_timeout", &assistant.StreamError{Kind: "timeout", Status: 200, Err: context.DeadlineExceeded}, diagAICodeTimeout},
 		{"timeout", context.DeadlineExceeded, diagAICodeTimeout},
 		{"parse", errors.New("精听笔记格式无法识别"), diagAICodeParse},
 		{"canceled", context.Canceled, ""},

@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"mime"
@@ -85,9 +86,20 @@ type Usage struct{ Prompt, Completion int }
 // reasoning models that send ~300 B of JSON envelope per token can finish
 // without hitting a small cap; streamTextLimit bounds the output text kept
 // in memory.
+// streamIdleTimeout aborts a request only when no response headers or body
+// bytes arrive for that long, so actively streaming reasoning models are not
+// cut off by a short wall-clock deadline; streamTotalTimeout is the hard
+// safety cap against runaway streams.
 var (
-	streamReadLimit int64 = 64 << 20
-	streamTextLimit       = 4 << 20
+	streamReadLimit    int64 = 64 << 20
+	streamTextLimit          = 4 << 20
+	streamIdleTimeout        = 2 * time.Minute
+	streamTotalTimeout       = 10 * time.Minute
+)
+
+var (
+	errIdleTimeout  = fmt.Errorf("stream idle timeout: %w", context.DeadlineExceeded)
+	errTotalTimeout = fmt.Errorf("stream total timeout: %w", context.DeadlineExceeded)
 )
 
 // StreamError describes a streaming failure with safe structural metadata only
@@ -119,7 +131,11 @@ func (e *StreamError) Unwrap() error { return e.Err }
 
 func (e *StreamError) meta() string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "HTTP %d", e.Status)
+	if e.Status > 0 || e.Kind != "timeout" {
+		fmt.Fprintf(&b, "HTTP %d", e.Status)
+	} else {
+		b.WriteString("未收到响应头")
+	}
 	if e.ContentType != "" {
 		fmt.Fprintf(&b, "，ct=%s", e.ContentType)
 	}
@@ -192,7 +208,12 @@ func (e *StreamError) Error() string {
 		return "AI 连接提前结束，请重试"
 	case "empty":
 		return "AI 未返回正文，请重试"
+	case "timeout":
+		return "AI 响应超时，请重试或更换更快的模型"
 	case "scanner":
+		if errors.Is(e.Err, context.DeadlineExceeded) {
+			return "AI 响应超时，请重试或更换更快的模型"
+		}
 		if e.Err != nil {
 			return e.Err.Error()
 		}
@@ -211,6 +232,8 @@ func (e *StreamError) LogMessage() string {
 	base := e.Error()
 	if e.Kind == "json" && e.Err != nil {
 		base = fmt.Sprintf("AI 流式响应格式无效：%v", e.Err)
+	} else if e.Kind == "timeout" && e.Err != nil {
+		base = fmt.Sprintf("AI 响应超时：%v", e.Err)
 	}
 	if e.Kind == "http" && e.ContentType == "" && e.ElapsedMS == 0 {
 		return base
@@ -219,13 +242,17 @@ func (e *StreamError) LogMessage() string {
 }
 
 type countingReader struct {
-	r io.Reader
-	n int64
+	r      io.Reader
+	n      int64
+	onRead func()
 }
 
 func (c *countingReader) Read(p []byte) (int, error) {
 	n, err := c.r.Read(p)
 	c.n += int64(n)
+	if n > 0 && c.onRead != nil {
+		c.onRead()
+	}
 	return n, err
 }
 
@@ -264,9 +291,15 @@ func (c *Client) Generate(ctx context.Context, r Request, onText func(string)) (
 	if err != nil {
 		return Result{}, err
 	}
-	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
-	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint.String(), bytes.NewReader(body))
+	totalCtx, totalCancel := context.WithTimeoutCause(ctx, streamTotalTimeout, errTotalTimeout)
+	defer totalCancel()
+	reqCtx, reqCancel := context.WithCancelCause(totalCtx)
+	defer reqCancel(nil)
+	idleTimer := time.AfterFunc(streamIdleTimeout, func() {
+		reqCancel(errIdleTimeout)
+	})
+	defer idleTimer.Stop()
+	req, err := http.NewRequestWithContext(reqCtx, http.MethodPost, endpoint.String(), bytes.NewReader(body))
 	if err != nil {
 		return Result{}, err
 	}
@@ -282,15 +315,28 @@ func (c *Client) Generate(ctx context.Context, r Request, onText func(string)) (
 	started := time.Now()
 	resp, err := h.Do(req)
 	if err != nil {
+		if cause := context.Cause(reqCtx); errors.Is(cause, context.DeadlineExceeded) {
+			return Result{}, &StreamError{Kind: "timeout", ElapsedMS: time.Since(started).Milliseconds(), Err: cause}
+		}
 		return Result{}, err
 	}
 	defer resp.Body.Close()
+	if reqCtx.Err() == nil {
+		idleTimer.Reset(streamIdleTimeout)
+	}
 	ct := cleanContentType(resp.Header.Get("Content-Type"))
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return Result{}, &StreamError{Kind: "http", Status: resp.StatusCode, ContentType: ct, ElapsedMS: time.Since(started).Milliseconds()}
 	}
 	var text strings.Builder
-	counter := &countingReader{r: io.LimitReader(resp.Body, streamReadLimit)}
+	counter := &countingReader{
+		r: io.LimitReader(resp.Body, streamReadLimit),
+		onRead: func() {
+			if reqCtx.Err() == nil {
+				idleTimer.Reset(streamIdleTimeout)
+			}
+		},
+	}
 	scanner := bufio.NewScanner(counter)
 	scanner.Buffer(make([]byte, 8192), 1<<20)
 	done := false
@@ -397,6 +443,9 @@ func (c *Client) Generate(ctx context.Context, r Request, onText func(string)) (
 		}
 	}
 	if err := scanner.Err(); err != nil {
+		if cause := context.Cause(reqCtx); errors.Is(cause, context.DeadlineExceeded) {
+			return Result{Usage: usage}, makeErr("timeout", "", cause)
+		}
 		return Result{Usage: usage}, makeErr("scanner", "", err)
 	}
 	if !done {

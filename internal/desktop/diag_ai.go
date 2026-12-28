@@ -165,6 +165,8 @@ func diagAIErrorCode(err error) (code, dep string) {
 			return diagAICodeFinish, diagHookDepAI
 		case "empty":
 			return diagAICodeEmpty, diagHookDepAI
+		case "timeout":
+			return diagAICodeTimeout, diagHookDepNetwork
 		}
 	}
 	if errors.Is(err, context.DeadlineExceeded) {

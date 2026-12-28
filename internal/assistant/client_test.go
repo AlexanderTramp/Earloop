@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"earloop/internal/study"
 )
@@ -262,5 +263,122 @@ func TestStreamTextLimitStopsRunawayContent(t *testing.T) {
 	var se *StreamError
 	if !errors.As(err, &se) || se.Kind != "limit" {
 		t.Fatalf("expected limit StreamError, got %v", err)
+	}
+}
+
+func TestActiveStreamPastIdleTimeoutSucceeds(t *testing.T) {
+	oldIdle, oldTotal := streamIdleTimeout, streamTotalTimeout
+	streamIdleTimeout, streamTotalTimeout = 60*time.Millisecond, 2*time.Second
+	defer func() { streamIdleTimeout, streamTotalTimeout = oldIdle, oldTotal }()
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		flusher := w.(http.Flusher)
+		for range 5 {
+			fmt.Fprint(w, "data: {\"choices\":[{\"delta\":{\"reasoning_content\":\"thinking\"}}]}\n\n")
+			flusher.Flush()
+			time.Sleep(25 * time.Millisecond)
+		}
+		fmt.Fprint(w, "data: {\"choices\":[{\"delta\":{\"content\":\"done\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n")
+		flusher.Flush()
+	}))
+	defer server.Close()
+
+	client := Client{Config: Config{server.URL, "deepseek-reasoner"}}
+	out, err := client.Generate(context.Background(), Request{Kind: "blurb", Description: "text"}, nil)
+	if err != nil {
+		t.Fatalf("active stream longer than idle timeout failed: %v", err)
+	}
+	if out.Text != "done" {
+		t.Fatalf("unexpected text %q", out.Text)
+	}
+}
+
+func TestIdleStreamTimesOutWithFriendlyErrorAndMetadata(t *testing.T) {
+	oldIdle, oldTotal := streamIdleTimeout, streamTotalTimeout
+	streamIdleTimeout, streamTotalTimeout = 60*time.Millisecond, 2*time.Second
+	defer func() { streamIdleTimeout, streamTotalTimeout = oldIdle, oldTotal }()
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		fmt.Fprint(w, "data: {\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":3},\"choices\":[{\"delta\":{\"reasoning_content\":\"think\",\"content\":\"part\"}}]}\n\n")
+		w.(http.Flusher).Flush()
+		<-r.Context().Done()
+	}))
+	defer server.Close()
+
+	client := Client{Config: Config{server.URL, "deepseek-reasoner"}}
+	out, err := client.Generate(context.Background(), Request{Kind: "blurb", Description: "text"}, nil)
+	var se *StreamError
+	if !errors.As(err, &se) || se.Kind != "timeout" {
+		t.Fatalf("expected timeout StreamError, got %T: %v", err, err)
+	}
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("expected timeout to wrap context.DeadlineExceeded, got %v", err)
+	}
+	if out.Usage != (Usage{10, 3}) || out.Text != "" {
+		t.Fatalf("unexpected result on idle timeout: %+v", out)
+	}
+	if err.Error() != "AI 响应超时，请重试或更换更快的模型" {
+		t.Fatalf("unexpected UI error: %q", err.Error())
+	}
+	msg := se.LogMessage()
+	for _, want := range []string{"stream idle timeout", "context deadline exceeded", "HTTP 200", "已出字=4B", "思考=5B"} {
+		if !strings.Contains(msg, want) {
+			t.Errorf("log message %q missing %q", msg, want)
+		}
+	}
+}
+
+func TestHeaderTimeoutReturnsTimeoutStreamError(t *testing.T) {
+	oldIdle, oldTotal := streamIdleTimeout, streamTotalTimeout
+	streamIdleTimeout, streamTotalTimeout = 60*time.Millisecond, 2*time.Second
+	defer func() { streamIdleTimeout, streamTotalTimeout = oldIdle, oldTotal }()
+
+	release := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-release:
+		case <-r.Context().Done():
+		}
+	}))
+	defer server.Close()
+	defer close(release)
+
+	client := Client{Config: Config{server.URL, "model"}}
+	_, err := client.Generate(context.Background(), Request{Kind: "blurb", Description: "text"}, nil)
+	var se *StreamError
+	if !errors.As(err, &se) || se.Kind != "timeout" || !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("expected timeout StreamError, got %T: %v", err, err)
+	}
+	if !strings.Contains(se.LogMessage(), "未收到响应头") {
+		t.Fatalf("expected header-timeout marker in log message, got %q", se.LogMessage())
+	}
+}
+
+func TestTotalTimeoutStopsEndlessStream(t *testing.T) {
+	oldIdle, oldTotal := streamIdleTimeout, streamTotalTimeout
+	streamIdleTimeout, streamTotalTimeout = 500*time.Millisecond, 80*time.Millisecond
+	defer func() { streamIdleTimeout, streamTotalTimeout = oldIdle, oldTotal }()
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		flusher := w.(http.Flusher)
+		for r.Context().Err() == nil {
+			fmt.Fprint(w, ": keep-alive\n\n")
+			flusher.Flush()
+			time.Sleep(15 * time.Millisecond)
+		}
+	}))
+	defer server.Close()
+
+	client := Client{Config: Config{server.URL, "model"}}
+	_, err := client.Generate(context.Background(), Request{Kind: "blurb", Description: "text"}, nil)
+	var se *StreamError
+	if !errors.As(err, &se) || se.Kind != "timeout" || !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("expected total timeout StreamError, got %T: %v", err, err)
+	}
+	if !strings.Contains(se.LogMessage(), "stream total timeout") {
+		t.Fatalf("expected total-timeout marker in log message, got %q", se.LogMessage())
 	}
 }

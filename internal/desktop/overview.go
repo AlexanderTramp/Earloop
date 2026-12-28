@@ -403,9 +403,11 @@ func (a *app) overviewMissing(c *ui.Context, o *overviewState) {
 		case noteFailed:
 			note(c, "这一期没有整理完。").FillWidth()
 			caption(c, o.err).FillWidth().LineHeight(lineHeight)
-			if button(c, "overview-retry", "重试", "", secondaryButton).Clicked() {
-				a.requestOverview(true, false)
-			}
+			ui.Row(c).Children(func() {
+				if button(c, "overview-retry", "重试", "", secondaryButton).Clicked() {
+					a.requestOverview(true, false)
+				}
+			})
 		}
 	})
 }
