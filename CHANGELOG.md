@@ -1,5 +1,12 @@
 # Earloop 更新日志
 
+## v1.2.23
+
+- 修复使用 DeepSeek 等推理模型生成「本期总结」时因流式响应体超过 4 MiB 上限而中途截断报错的问题：原始 SSE 字节上限调整为 64 MiB，同时单独保留 4 MiB 正文内存上限。
+- 精简 AI 报错提示并补齐报错日志与诊断埋点：界面只显示简短易懂的中文提示，脱敏后的流式响应结构元数据（状态码、内容类型、字节数、帧数、思考字节与耗时等）仅写入本地报错日志；「问题反馈」新增「AI 功能」分类及对应错误码，覆盖本期总结、语法分析、词义解释、简介概括、口语点评、模型列表和单句翻译。
+- 「本期总结」顶栏新增常驻「暂停 / 播放」胶囊按钮并支持空格快捷键（输入框聚焦时不触发），浏览总结或做练习时可随时暂停或恢复播放。
+- 「本期总结」新增「主旨与脉络」卡片（主旨常驻展示，脉络默认收起并支持一键展开/收起和按时间戳跳转原句），并为所有导入素材开放「复述与思考」练习页签（复用录音、AI 点评和目标表达实时命中提示，优先关联听错过与已收藏表达）。
+
 ## v1.2.22
 
 - 扩充「发现」推荐订阅：海外区新增 8 个活跃 YouTube 频道（EnglishSponge、Easy English、Learn English with Bob the Canadian、Speak English With Vanessa、Learn English With TV Series、TED-Ed、BBC Ideas、CrashCourse），补齐 A2 与科普内容；国内区新增 8 个小宇宙英语节目（Culips Everyday English Podcast、BBC Newsround、Planet Money、99% Invisible、Stuff You Should Know、Hidden Brain、Radiolab、This American Life）。

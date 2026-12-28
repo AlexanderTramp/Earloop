@@ -352,13 +352,17 @@ func (a *app) fetchModels() {
 	var err error
 	key := modelsKey(p.ID)
 	a.startBusy(key, "正在获取模型…")
+	opID := a.diagHookStart("other", diagAISourceModels)
+	a.diagHookStep(opID, "请求中", "running", "", diagHookDepAI, "")
 	a.background(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		models, err = providers.FetchModels(ctx, nil, p.BaseURL, a.probeKey(p.ID, typed))
 	}, func() {
 		a.endBusy(key)
+		a.diagAIFinish(opID, err)
 		if err != nil {
+			recordError(a.dataDir, "获取模型列表失败："+err.Error())
 			a.setFailure(key, "获取失败："+err.Error())
 			return
 		}

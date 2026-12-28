@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"mime"
 	"net/http"
 	"net/url"
 	"strings"
@@ -80,6 +81,165 @@ type Result struct {
 // Usage is the token count of one generation.
 type Usage struct{ Prompt, Completion int }
 
+// streamReadLimit bounds the raw SSE wire bytes read from one response so
+// reasoning models that send ~300 B of JSON envelope per token can finish
+// without hitting a small cap; streamTextLimit bounds the output text kept
+// in memory.
+var (
+	streamReadLimit int64 = 64 << 20
+	streamTextLimit       = 4 << 20
+)
+
+// StreamError describes a streaming failure with safe structural metadata only
+// (no prompt, response text, URL, or credential).
+type StreamError struct {
+	Kind                 string
+	Status               int
+	ContentType          string
+	BytesRead            int64
+	LimitHit             bool
+	Lines                int
+	DataLines            int
+	ConsecutiveDataLines int
+	CommentLines         int
+	PayloadLen           int
+	TextBytes            int
+	ReasoningBytes       int
+	Chunks               int
+	SawDone              bool
+	SawFinish            bool
+	SawReasoning         bool
+	StartBrace           bool
+	EndBrace             bool
+	ElapsedMS            int64
+	Err                  error
+}
+
+func (e *StreamError) Unwrap() error { return e.Err }
+
+func (e *StreamError) meta() string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "HTTP %d", e.Status)
+	if e.ContentType != "" {
+		fmt.Fprintf(&b, "，ct=%s", e.ContentType)
+	}
+	if e.BytesRead > 0 || e.LimitHit {
+		fmt.Fprintf(&b, "，已读=%dB", e.BytesRead)
+		if e.LimitHit {
+			b.WriteString("（已达响应上限）")
+		}
+	}
+	if e.Lines > 0 || e.DataLines > 0 {
+		fmt.Fprintf(&b, "，行=%d，data=%d", e.Lines, e.DataLines)
+	}
+	if e.ConsecutiveDataLines > 1 {
+		fmt.Fprintf(&b, "，连续data=%d", e.ConsecutiveDataLines)
+	}
+	if e.CommentLines > 0 {
+		fmt.Fprintf(&b, "，注释帧=%d", e.CommentLines)
+	}
+	if e.PayloadLen > 0 {
+		fmt.Fprintf(&b, "，当前帧=%dB", e.PayloadLen)
+	}
+	if e.Chunks > 0 {
+		fmt.Fprintf(&b, "，已解析块=%d", e.Chunks)
+	}
+	if e.TextBytes > 0 {
+		fmt.Fprintf(&b, "，已出字=%dB", e.TextBytes)
+	}
+	if e.ReasoningBytes > 0 {
+		fmt.Fprintf(&b, "，思考=%dB", e.ReasoningBytes)
+	} else if e.SawReasoning {
+		b.WriteString("，含reasoning")
+	}
+	if e.SawFinish {
+		b.WriteString("，已见finish_reason")
+	}
+	if e.SawDone {
+		b.WriteString("，已见[DONE]")
+	}
+	if e.Kind == "json" {
+		start, end := "x", "x"
+		if e.StartBrace {
+			start = "{"
+		}
+		if e.EndBrace {
+			end = "}"
+		}
+		fmt.Fprintf(&b, "，首尾=%s/%s", start, end)
+	}
+	if e.ElapsedMS > 0 {
+		fmt.Fprintf(&b, "，耗时=%dms", e.ElapsedMS)
+	}
+	return b.String()
+}
+
+func (e *StreamError) Error() string {
+	switch e.Kind {
+	case "http":
+		return fmt.Sprintf("AI 服务返回 HTTP %d，请检查地址、模型、凭据或服务额度", e.Status)
+	case "json":
+		return "AI 返回内容格式异常，请重试"
+	case "service":
+		return "AI 服务中断了生成，请重试"
+	case "length":
+		return "模型输出达到长度上限，请重试或缩小范围"
+	case "finish":
+		return "模型未正常完成文本生成，请重试或更换模型"
+	case "limit":
+		return "模型响应过长，请重试或更换模型"
+	case "eof":
+		return "AI 连接提前结束，请重试"
+	case "empty":
+		return "AI 未返回正文，请重试"
+	case "scanner":
+		if e.Err != nil {
+			return e.Err.Error()
+		}
+		return "AI 读取响应失败，请重试"
+	default:
+		if e.Err != nil {
+			return e.Err.Error()
+		}
+		return "AI 请求失败，请重试"
+	}
+}
+
+// LogMessage returns the error message with safe structural metadata for
+// diagnostic error logs. Never show this string directly in the UI.
+func (e *StreamError) LogMessage() string {
+	base := e.Error()
+	if e.Kind == "json" && e.Err != nil {
+		base = fmt.Sprintf("AI 流式响应格式无效：%v", e.Err)
+	}
+	if e.Kind == "http" && e.ContentType == "" && e.ElapsedMS == 0 {
+		return base
+	}
+	return base + "（" + e.meta() + "）"
+}
+
+type countingReader struct {
+	r io.Reader
+	n int64
+}
+
+func (c *countingReader) Read(p []byte) (int, error) {
+	n, err := c.r.Read(p)
+	c.n += int64(n)
+	return n, err
+}
+
+func cleanContentType(raw string) string {
+	if raw == "" {
+		return ""
+	}
+	mt, _, err := mime.ParseMediaType(raw)
+	if err != nil {
+		return strings.TrimSpace(strings.Split(raw, ";")[0])
+	}
+	return mt
+}
+
 func (c *Client) Generate(ctx context.Context, r Request, onText func(string)) (Result, error) {
 	endpoint, err := url.Parse(strings.TrimRight(c.Config.BaseURL, "/"))
 	if err != nil || endpoint.Host == "" || (endpoint.Scheme != "https" && endpoint.Scheme != "http") {
@@ -119,36 +279,73 @@ func (c *Client) Generate(ctx context.Context, r Request, onText func(string)) (
 	if h == nil {
 		h = defaultHTTPClient
 	}
+	started := time.Now()
 	resp, err := h.Do(req)
 	if err != nil {
 		return Result{}, err
 	}
 	defer resp.Body.Close()
+	ct := cleanContentType(resp.Header.Get("Content-Type"))
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return Result{}, fmt.Errorf("AI 服务返回 HTTP %d，请检查地址、模型、凭据或服务额度", resp.StatusCode)
+		return Result{}, &StreamError{Kind: "http", Status: resp.StatusCode, ContentType: ct, ElapsedMS: time.Since(started).Milliseconds()}
 	}
 	var text strings.Builder
-	scanner := bufio.NewScanner(io.LimitReader(resp.Body, 4<<20))
+	counter := &countingReader{r: io.LimitReader(resp.Body, streamReadLimit)}
+	scanner := bufio.NewScanner(counter)
 	scanner.Buffer(make([]byte, 8192), 1<<20)
 	done := false
 	var usage Usage
+	var stats StreamError
+	stats.Status, stats.ContentType = resp.StatusCode, ct
+	makeErr := func(kind string, payload string, cause error) error {
+		se := stats
+		se.Kind = kind
+		se.BytesRead = counter.n
+		se.LimitHit = counter.n >= streamReadLimit
+		se.TextBytes = text.Len()
+		se.PayloadLen = len(payload)
+		se.StartBrace = strings.HasPrefix(payload, "{")
+		se.EndBrace = strings.HasSuffix(payload, "}")
+		se.ElapsedMS = time.Since(started).Milliseconds()
+		se.Err = cause
+		return &se
+	}
+	consecutiveData := 0
 	for scanner.Scan() {
+		stats.Lines++
 		line := scanner.Text()
-		if !strings.HasPrefix(line, "data:") {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" {
+			consecutiveData = 0
 			continue
+		}
+		if strings.HasPrefix(trimmed, ":") {
+			stats.CommentLines++
+			continue
+		}
+		if !strings.HasPrefix(line, "data:") {
+			consecutiveData = 0
+			continue
+		}
+		stats.DataLines++
+		consecutiveData++
+		if consecutiveData > stats.ConsecutiveDataLines {
+			stats.ConsecutiveDataLines = consecutiveData
 		}
 		payload := strings.TrimSpace(strings.TrimPrefix(line, "data:"))
 		if payload == "" {
 			continue // keep-alive or padding frame between chunks
 		}
 		if payload == "[DONE]" {
+			stats.SawDone = true
 			done = true
 			break
 		}
 		var chunk struct {
 			Choices []struct {
 				Delta struct {
-					Content string `json:"content"`
+					Content          string `json:"content"`
+					ReasoningContent string `json:"reasoning_content"`
 				} `json:"delta"`
 				FinishReason *string `json:"finish_reason"`
 			} `json:"choices"`
@@ -161,40 +358,55 @@ func (c *Client) Generate(ctx context.Context, r Request, onText func(string)) (
 			} `json:"usage"`
 		}
 		if err := json.Unmarshal([]byte(payload), &chunk); err != nil {
-			return Result{Usage: usage}, fmt.Errorf("AI 流式响应格式无效：%w", err)
+			if counter.n >= streamReadLimit {
+				return Result{Usage: usage}, makeErr("limit", payload, err)
+			}
+			return Result{Usage: usage}, makeErr("json", payload, err)
 		}
+		stats.Chunks++
 		if chunk.Usage != nil {
 			usage = Usage{chunk.Usage.Prompt, chunk.Usage.Completion}
 		}
 		if chunk.Error != nil {
-			return Result{Usage: usage}, fmt.Errorf("AI 服务中断了生成")
+			return Result{Usage: usage}, makeErr("service", payload, nil)
 		}
 		for _, choice := range chunk.Choices {
+			if choice.Delta.ReasoningContent != "" {
+				stats.SawReasoning = true
+				stats.ReasoningBytes += len(choice.Delta.ReasoningContent)
+			}
 			if choice.Delta.Content != "" {
+				if text.Len()+len(choice.Delta.Content) > streamTextLimit {
+					return Result{Usage: usage}, makeErr("limit", payload, nil)
+				}
 				text.WriteString(choice.Delta.Content)
 				if onText != nil {
 					onText(text.String())
 				}
 			}
 			if choice.FinishReason != nil {
+				stats.SawFinish = true
 				if *choice.FinishReason == "length" {
-					return Result{Usage: usage}, fmt.Errorf("模型输出达到长度上限，请重试或缩小范围")
+					return Result{Usage: usage}, makeErr("length", payload, nil)
 				}
 				if *choice.FinishReason != "stop" {
-					return Result{Usage: usage}, fmt.Errorf("模型未正常完成文本生成，请重试或更换模型")
+					return Result{Usage: usage}, makeErr("finish", payload, nil)
 				}
 				done = true
 			}
 		}
 	}
 	if err := scanner.Err(); err != nil {
-		return Result{Usage: usage}, err
+		return Result{Usage: usage}, makeErr("scanner", "", err)
 	}
 	if !done {
-		return Result{Usage: usage}, fmt.Errorf("AI 连接提前结束，请重试")
+		if counter.n >= streamReadLimit {
+			return Result{Usage: usage}, makeErr("limit", "", nil)
+		}
+		return Result{Usage: usage}, makeErr("eof", "", nil)
 	}
 	if strings.TrimSpace(text.String()) == "" {
-		return Result{Usage: usage}, fmt.Errorf("AI 未返回正文")
+		return Result{Usage: usage}, makeErr("empty", "", nil)
 	}
 	return Result{Text: text.String(), Usage: usage}, nil
 }

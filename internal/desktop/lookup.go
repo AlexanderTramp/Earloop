@@ -477,7 +477,7 @@ func (a *app) requestNote(token string, seg study.Segment) {
 	var result assistant.Result
 	var err error
 	a.background(func() {
-		result, err = a.generateText(provider, model, request, tidyNote)
+		result, err = a.generateTextWithDiag(diagAISourceLookup, provider, model, request, tidyNote)
 	}, func() {
 		if err != nil || result.Text == "" {
 			note.state = noteFailed

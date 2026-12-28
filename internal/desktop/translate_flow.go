@@ -585,9 +585,14 @@ func (a *app) translateEpisode(id string) {
 			if !current {
 				a.diagHookStep(opID, diagHookStageCancelled, "cancelled", "", "", "")
 			} else {
-				a.diagHookStep(opID, "翻译失败", "failed", diagHookCodeTrFail, diagHookDepTranslate, "")
-				message := fmt.Sprintf("中文翻译中断（%s）：%s", label, err.Error())
-				a.reportError(message)
+				code, dep := diagHookCodeTrFail, diagHookDepTranslate
+				if !useBundled {
+					if c, d := diagAIErrorCode(err); c != "" && c != diagAICodeFail {
+						code, dep = c, d
+					}
+				}
+				a.diagHookStep(opID, "翻译失败", "failed", code, dep, "")
+				a.reportAIError(fmt.Sprintf("中文翻译中断（%s）：", label), err)
 				a.noteFailure(failureKey{taskTranslate, id}, err.Error(), func() { a.translateFull(id) })
 			}
 		}

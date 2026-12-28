@@ -174,3 +174,79 @@ func TestParseFeedback(t *testing.T) {
 		t.Errorf("tidied reply does not parse back: %+v, %v", got, err)
 	}
 }
+
+func TestStreamErrorReportsSafeMetadataWithoutLeakingContent(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream; charset=utf-8")
+		fmt.Fprint(w, ": keep-alive\n\n")
+		fmt.Fprint(w, "data: {\"choices\":[{\"delta\":{\"reasoning_content\":\"secret-thinking\",\"content\":\"secret-output\"}}]}\n")
+		fmt.Fprint(w, "data: {\"choices\":[{\"delta\":{\"content\":\"broken\n")
+		fmt.Fprint(w, "data: \"}}]}\n\n")
+	}))
+	defer server.Close()
+	client := Client{Config: Config{server.URL, "deepseek-reasoner"}}
+	_, err := client.Generate(context.Background(), Request{Kind: "blurb", Description: "secret-prompt"}, nil)
+	var se *StreamError
+	if !errors.As(err, &se) {
+		t.Fatalf("expected *StreamError, got %T: %v", err, err)
+	}
+	if se.Kind != "json" || se.Status != 200 || se.ContentType != "text/event-stream" ||
+		se.ConsecutiveDataLines < 2 || se.CommentLines != 1 || !se.SawReasoning || !se.StartBrace || se.EndBrace {
+		t.Fatalf("unexpected StreamError metadata: %+v (%s)", se, err.Error())
+	}
+	uiMsg := err.Error()
+	if uiMsg != "AI 返回内容格式异常，请重试" {
+		t.Fatalf("user-facing error should stay concise, got %q", uiMsg)
+	}
+	msg := se.LogMessage()
+	for _, want := range []string{"HTTP 200", "ct=text/event-stream", "连续data=", "注释帧=1", "思考=15B", "首尾={/x"} {
+		if !strings.Contains(msg, want) {
+			t.Errorf("log message %q missing %q", msg, want)
+		}
+	}
+	for _, leak := range []string{"secret-thinking", "secret-output", "secret-prompt", "broken"} {
+		if strings.Contains(msg, leak) {
+			t.Errorf("log message %q leaked %q", msg, leak)
+		}
+	}
+}
+
+func TestReasoningStreamLargerThanOld4MiBLimitSucceeds(t *testing.T) {
+	// Simulate a DeepSeek reasoning stream whose raw SSE wire bytes exceed the
+	// old 4 MiB limit while the actual answer text stays tiny.
+	const frames = 14000
+	pad := strings.Repeat("r", 32)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		for range frames {
+			fmt.Fprintf(w, "data: {\"id\":\"chatcmpl-test\",\"object\":\"chat.completion.chunk\",\"model\":\"deepseek-reasoner\",\"choices\":[{\"index\":0,\"delta\":{\"reasoning_content\":\"%s\"},\"finish_reason\":null}]}\n\n", pad)
+		}
+		fmt.Fprint(w, "data: {\"choices\":[{\"delta\":{\"content\":\"ok\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n")
+	}))
+	defer server.Close()
+	client := Client{Config: Config{server.URL, "deepseek-reasoner"}}
+	out, err := client.Generate(context.Background(), Request{Kind: "blurb", Description: "text"}, nil)
+	if err != nil {
+		t.Fatalf("reasoning stream >4MiB failed: %v", err)
+	}
+	if out.Text != "ok" {
+		t.Fatalf("unexpected text %q", out.Text)
+	}
+}
+
+func TestStreamTextLimitStopsRunawayContent(t *testing.T) {
+	old := streamTextLimit
+	streamTextLimit = 10
+	defer func() { streamTextLimit = old }()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		fmt.Fprint(w, "data: {\"choices\":[{\"delta\":{\"content\":\"0123456789ab\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n")
+	}))
+	defer server.Close()
+	client := Client{Config: Config{server.URL, "model"}}
+	_, err := client.Generate(context.Background(), Request{Kind: "blurb", Description: "text"}, nil)
+	var se *StreamError
+	if !errors.As(err, &se) || se.Kind != "limit" {
+		t.Fatalf("expected limit StreamError, got %v", err)
+	}
+}

@@ -68,6 +68,7 @@ func (a *app) openSummaryWorksheet() {
 
 func (a *app) closeSummary() {
 	a.stopWordAudio()
+	a.cancelSummaryVoice()
 	back := a.overview.summaryFrom
 	if back == pageSummary || back == 0 && a.item() != nil {
 		back = pageStudy
@@ -81,6 +82,7 @@ func (a *app) summaryJumpToLine(index int) {
 		return
 	}
 	a.stopWordAudio()
+	a.cancelSummaryVoice()
 	a.page = pageStudy
 	a.pageSwapped = true
 	a.seek(index, true)
@@ -140,12 +142,16 @@ func (a *app) summaryPage(c *ui.Context) {
 	a.syncOverviewLinkCounts(o)
 	ep := a.item().Episode
 	hasWorksheet := a.worksheetOffered()
-	if !hasWorksheet {
+	hasPractice := !hasWorksheet && o.data != nil && len(o.data.Questions) > 0
+	if !hasWorksheet && !hasPractice {
 		o.summaryTab = summaryTabNotes
+	}
+	if a.shortcutPressed(c, scPlay) && a.player != nil && a.player.Ready() && a.media == mediaUsable {
+		a.togglePlay()
 	}
 
 	ui.Column(c.Key("summary-page")).FillWidth().Grow(1).MinHeight(0).Children(func() {
-		a.summaryTopBar(c, o, ep, hasWorksheet)
+		a.summaryTopBar(c, o, ep, hasWorksheet, hasPractice)
 
 		if o.summaryTab == summaryTabWorksheet && hasWorksheet {
 			ui.Column(c.Key("summary-worksheet-wrap")).FillWidth().Grow(1).MinHeight(0).Padding(space2, vibrantPageInset(c), space5, vibrantPageInset(c)).Children(func() {
@@ -154,18 +160,23 @@ func (a *app) summaryPage(c *ui.Context) {
 			})
 			return
 		}
+		if o.summaryTab == summaryTabWorksheet && hasPractice {
+			a.summaryPracticePane(c, o)
+			return
+		}
 
 		ui.Scroll(c.Key("summary-scroll")).FillWidth().Grow(1).Children(func() {
 			ui.Column(c.Key("summary-body")).FillWidth().Padding(space2, vibrantPageInset(c), space5, vibrantPageInset(c)).Gap(space4).Children(func() {
 				if o.data == nil {
-					a.summaryHeroCard(c, o, ep, summaryCounts{}, hasWorksheet)
+					a.summaryHeroCard(c, o, ep, summaryCounts{}, hasWorksheet, hasPractice)
 					a.summaryMissingState(c, o)
 					return
 				}
 				missed := a.overviewMissedWords()
 				counts, words, exprs, long, listening := a.summaryBuckets(o, missed)
 				if o.summaryFilter == summaryFilterAll {
-					a.summaryHeroCard(c, o, ep, counts, hasWorksheet)
+					a.summaryHeroCard(c, o, ep, counts, hasWorksheet, hasPractice)
+					a.summaryGistOutlineCard(c, o, ep)
 				}
 				a.summaryFilterBar(c, o, counts)
 
@@ -205,7 +216,7 @@ func (a *app) summaryPage(c *ui.Context) {
 	})
 }
 
-func (a *app) summaryTopBar(c *ui.Context, o *overviewState, ep study.Episode, hasWorksheet bool) {
+func (a *app) summaryTopBar(c *ui.Context, o *overviewState, ep study.Episode, hasWorksheet, hasPractice bool) {
 	gutter := float32(0)
 	title := "本期总结"
 	if o.summaryTab == summaryTabNotes && o.summaryFilter != summaryFilterAll {
@@ -234,11 +245,16 @@ func (a *app) summaryTopBar(c *ui.Context, o *overviewState, ep study.Episode, h
 			ui.Text(c, title).FontSize(15).Bold().SingleLine().Shrink(1).MinWidth(0).MaxWidth(340).Tooltip(title)
 		}
 		var middle func()
-		if hasWorksheet {
+		if hasWorksheet || hasPractice {
 			middle = func() {
-				wsLabel := "课后练习"
-				if a.worksheet.sheet != nil {
-					wsLabel = fmt.Sprintf("课后练习 · %d 题", a.worksheet.sheet.Total())
+				var secondLabel string
+				if hasWorksheet {
+					secondLabel = "课后练习"
+					if a.worksheet.sheet != nil {
+						secondLabel = fmt.Sprintf("课后练习 · %d 题", a.worksheet.sheet.Total())
+					}
+				} else {
+					secondLabel = fmt.Sprintf("复述与思考 · %d 题", len(o.data.Questions))
 				}
 				trackBg := well
 				if vibrantOn && !appDark {
@@ -247,7 +263,7 @@ func (a *app) summaryTopBar(c *ui.Context, o *overviewState, ep study.Episode, h
 					trackBg = withAlpha(ui.Hex("#FFFFFF"), .08)
 				}
 				ui.Row(c.Key("summary-tabs")).Padding(4).Gap(4).Radius(999).Background(trackBg).Shrink(0).Children(func() {
-					for i, name := range []string{"总结笔记", wsLabel} {
+					for i, name := range []string{"总结笔记", secondLabel} {
 						active := o.summaryTab == i
 						b := ui.ButtonBase(c.Key(fmt.Sprintf("summary-tab-%d", i))).Label(name).Height(28).Padding(0, 14).Radius(999).Shrink(0).Transition(colorTransition)
 						if active {
@@ -285,6 +301,7 @@ func (a *app) summaryTopBar(c *ui.Context, o *overviewState, ep study.Episode, h
 					ui.Text(c, "AI 生成 · 已缓存").FontSize(11).Bold().TextColor(muted).SingleLine()
 				})
 			}
+			a.summaryPlaybackPill(c)
 			if _, _, err := a.prov.settings.Resolve(providers.TaskOverview); err == nil {
 				label := "重新生成"
 				if o.state == noteLoading {
@@ -317,6 +334,43 @@ func (a *app) summaryTopBar(c *ui.Context, o *overviewState, ep study.Episode, h
 	})
 }
 
+func (a *app) summaryPlaybackPill(c *ui.Context) {
+	if a.player == nil || !a.player.Ready() || a.media != mediaUsable {
+		return
+	}
+	playing := a.player.Playing()
+	label, iconName, tip := "播放", "play", "继续播放"
+	if playing {
+		label, iconName, tip = "暂停", "pause", "暂停播放"
+	}
+	b := ui.ButtonBase(c.Key("summary-playback")).Label(tip).Height(34).Padding(0, 14).Gap(6).Radius(999).Shrink(0).Transition(colorTransition)
+	bg, fg := well, ink
+	if vibrantOn && !appDark {
+		bg = ui.Hex("#F4F1FC")
+		if playing {
+			bg, fg = vibrantLavender, vibrantViolet
+		}
+	} else if appDark {
+		bg = withAlpha(ui.Hex("#FFFFFF"), .10)
+		if playing {
+			bg, fg = withAlpha(vibrantViolet, .22), ui.Hex("#C4B5FD")
+		}
+	} else if playing {
+		bg, fg = accentSoft, accent
+	}
+	b.Background(bg).TextColor(fg)
+	if b.Hovered() {
+		b.Background(pressed)
+	}
+	pressFeedback(b, b.Pressed())
+	if a.withShortcut(b, scPlay, tip).Children(func() {
+		icon(c, iconName, 12)
+		ui.Text(c, label).FontSize(12).Bold().SingleLine()
+	}).Clicked() {
+		a.togglePlay()
+	}
+}
+
 func (a *app) summaryPrimaryPill(c *ui.Context, key, label, iconName string, height float32, onClick func()) {
 	b := ui.ButtonBase(c.Key(key)).Label(label).Height(height).Padding(0, 18).Gap(6).Radius(999).Shrink(0).Transition(colorTransition)
 	if vibrantOn {
@@ -345,7 +399,7 @@ func summaryEpisodeDuration(ep study.Episode) float64 {
 	return 0
 }
 
-func (a *app) summaryHeroCard(c *ui.Context, o *overviewState, ep study.Episode, counts summaryCounts, hasWorksheet bool) {
+func (a *app) summaryHeroCard(c *ui.Context, o *overviewState, ep study.Episode, counts summaryCounts, hasWorksheet, hasPractice bool) {
 	dur := summaryEpisodeDuration(ep)
 	card := softCard(ui.Row(c.Key("summary-hero")).FillWidth().Padding(16, 22).Gap(20).Radius(24).AlignItems(ui.Center))
 	card.Children(func() {
@@ -404,8 +458,12 @@ func (a *app) summaryHeroCard(c *ui.Context, o *overviewState, ep study.Episode,
 
 		// Right actions
 		ui.Row(c).Gap(10).Shrink(0).AlignItems(ui.Center).Children(func() {
-			if hasWorksheet {
-				b := ui.ButtonBase(c.Key("summary-go-worksheet")).Label("去做课后题").Height(40).Padding(0, 18).Radius(999).Shrink(0)
+			if hasWorksheet || hasPractice {
+				actionLabel := "去做课后题"
+				if !hasWorksheet {
+					actionLabel = "去复述练习"
+				}
+				b := ui.ButtonBase(c.Key("summary-go-worksheet")).Label(actionLabel).Height(40).Padding(0, 18).Radius(999).Shrink(0)
 				bg, fg := vibrantLavender, vibrantViolet
 				if !vibrantOn {
 					bg, fg = well, ink
@@ -416,7 +474,7 @@ func (a *app) summaryHeroCard(c *ui.Context, o *overviewState, ep study.Episode,
 				if b.Hovered() {
 					b.Background(pressed)
 				}
-				if b.Children(func() { ui.Text(c, "去做课后题").FontSize(13).Bold().SingleLine() }).Clicked() {
+				if b.Children(func() { ui.Text(c, actionLabel).FontSize(13).Bold().SingleLine() }).Clicked() {
 					o.summaryTab = summaryTabWorksheet
 				}
 			}

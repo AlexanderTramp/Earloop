@@ -233,6 +233,8 @@ func diagSummaryStageHint(stage string) string {
 		return "在后台任务中查看识别模型与字幕生成进度"
 	case "翻译失败", "正在翻译", "翻译中":
 		return "在后台任务中查看翻译任务状态"
+	case diagAIStageStreamBreak, diagAIStageEmpty:
+		return "重试一次；若仍失败，打开「报错日志」查看 AI 流式响应元数据"
 	case "无法播放", "失败":
 		return "换一段本地素材试听，确认是否为单个文件的问题"
 	}

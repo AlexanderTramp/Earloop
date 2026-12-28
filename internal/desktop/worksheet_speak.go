@@ -255,7 +255,7 @@ func (a *app) assessAnswer(question int) {
 	request := assistant.Request{Kind: "answer_feedback", Question: w.sheet.Speak.Questions[question], Answer: answer, Hints: w.sheet.Speak.Vocabulary}
 	var result assistant.Result
 	a.background(func() {
-		result, err = a.generateText(provider, model, request, assistant.TidyFeedback)
+		result, err = a.generateTextWithDiag(diagAISourceFeedback, provider, model, request, assistant.TidyFeedback)
 	}, func() {
 		w := &a.worksheet
 		if w.episode != episode {

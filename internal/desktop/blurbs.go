@@ -139,7 +139,7 @@ func (a *app) requestBlurb(key string, item library.ShowItem) {
 	a.background(func() {
 		b.inFlight <- struct{}{}
 		defer func() { <-b.inFlight }()
-		result, err = a.generateText(provider, model, request, strings.TrimSpace)
+		result, err = a.generateTextWithDiag(diagAISourceBlurb, provider, model, request, strings.TrimSpace)
 	}, func() {
 		if err != nil || result.Text == "" {
 			return

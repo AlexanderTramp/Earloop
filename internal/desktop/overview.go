@@ -2,6 +2,7 @@ package desktop
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 
@@ -49,6 +50,12 @@ type overviewState struct {
 	linkSig    string
 	linkGen    int
 	linkCounts map[string]int
+	// practice holds drafts, voice capture and AI feedback for pageSummary's
+	// universal 复述与思考 tab.
+	practice summaryPracticeState
+	// outlineOpen controls whether the episode outline rows under 主旨 are
+	// expanded on pageSummary (defaults to collapsed).
+	outlineOpen bool
 }
 
 // unfolded is whether a folded entry is open, as a value the fold can set.
@@ -163,6 +170,7 @@ func (a *app) syncOverview() *overviewState {
 	provider, model, _ := a.prov.settings.Resolve(providers.TaskOverview)
 	config := assistant.Config{BaseURL: provider.BaseURL, Model: model}
 	if key := overviewKey(ep); o.key != key || o.config != config {
+		a.cancelSummaryVoice()
 		from, tab := o.summaryFrom, o.summaryTab
 		*o = overviewState{key: key, config: config, summaryFrom: from, summaryTab: tab}
 		picks, err := a.store.Picks(ep.ID)
@@ -203,17 +211,28 @@ func (a *app) requestOverview(generate, fresh bool) {
 		requests[i].TranscriptVersion = ep.TranscriptVersion
 	}
 	o.request = &requests[0]
+	var opID string
+	if generate {
+		opID = a.diagHookStart("other", diagAISourceSummary)
+		a.diagHookStep(opID, "生成中", "running", "", diagHookDepAI, "")
+	}
 	var parts []assistant.Overview
 	var usage assistant.Usage
 	var failed error
 	a.background(func() {
 		parts, usage, failed = a.overviewParts(provider, config, requests, generate, fresh)
 	}, func() {
+		if opID != "" {
+			a.diagAIFinish(opID, failed)
+		}
 		o := &a.overview
 		if usage.Prompt+usage.Completion > 0 {
 			a.recordUsage(provider, model, providers.TaskOverview, usage.Prompt, usage.Completion)
 		}
 		if o.request != &requests[0] {
+			if failed != nil && !errors.Is(failed, context.Canceled) {
+				recordError(a.dataDir, "本期总结生成失败："+formatAIErrorForLog(failed))
+			}
 			return
 		}
 		o.request = nil
@@ -222,8 +241,9 @@ func (a *app) requestOverview(generate, fresh bool) {
 		}
 		switch {
 		case failed != nil && o.data != nil:
-			a.reportError("重新生成失败：" + failed.Error())
+			a.reportAIError("重新生成失败：", failed)
 		case failed != nil:
+			recordError(a.dataDir, "本期总结生成失败："+formatAIErrorForLog(failed))
 			o.state, o.err = noteFailed, failed.Error()
 		case len(parts) == len(requests):
 			merged := assistant.MergeOverviews(parts)
@@ -231,7 +251,11 @@ func (a *app) requestOverview(generate, fresh bool) {
 			o.data = &merged
 			o.linkSig, o.linkCounts = "", nil
 			o.linkGen++
-			if firstLoad {
+			if firstLoad || fresh {
+				if fresh {
+					a.cancelSummaryVoice()
+					o.practice = summaryPracticeState{}
+				}
 				o.open = a.overviewDefaultOpen(o)
 			}
 		}

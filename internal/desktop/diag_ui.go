@@ -52,19 +52,21 @@ type diagPhenomenon struct {
 	key, label string
 	kinds      []string // empty matches every kind
 	speech     bool     // match speech operations by their recorded source
+	ai         bool     // match AI operations by their recorded source
 }
 
 // diagPhenomena are the symptoms a learner can pick, in the order of the
 // panel. They are the only descriptions that can reach a feedback card.
 var diagPhenomena = []diagPhenomenon{
-	{"play", "播放不了", []string{"play"}, false},
-	{"sound", "没有声音", []string{"play"}, false},
-	{"sub", "字幕有问题", []string{"sub"}, false},
-	{"download", "下载不了", []string{"download"}, false},
-	{"import", "导入失败", []string{"download", "other"}, false},
-	{"speech", "听单词/朗读", []string{"play"}, true},
-	{"crash", "卡住或闪退", nil, false},
-	{"other", "其他", nil, false},
+	{"play", "播放不了", []string{"play"}, false, false},
+	{"sound", "没有声音", []string{"play"}, false, false},
+	{"sub", "字幕有问题", []string{"sub"}, false, false},
+	{"download", "下载不了", []string{"download"}, false, false},
+	{"import", "导入失败", []string{"download", "other"}, false, false},
+	{"speech", "听单词/朗读", []string{"play"}, true, false},
+	{"ai", "AI 功能", []string{"other", "sub"}, false, true},
+	{"crash", "卡住或闪退", nil, false, false},
+	{"other", "其他", nil, false, false},
 }
 
 // diagSpeechSources are the fixed source categories of local speech playback
@@ -86,6 +88,9 @@ func diagSpeechOp(op diagOp) bool {
 func diagPhenomenonMatches(p diagPhenomenon, op diagOp) bool {
 	if p.speech {
 		return diagSpeechOp(op)
+	}
+	if p.ai {
+		return diagAIOp(op)
 	}
 	if p.key == "sound" && diagSpeechOp(op) {
 		return true
@@ -514,8 +519,11 @@ func (a *app) diagCardTitle() string {
 	download := a.diag.uiKinds["download"] || a.diag.uiKinds["import"]
 	sub := a.diag.uiKinds["sub"]
 	speech := a.diag.uiKinds["speech"]
+	ai := a.diag.uiKinds["ai"]
 	play := a.diag.uiKinds["play"] || a.diag.uiKinds["sound"]
 	switch {
+	case ai && !download && !sub && !speech && !play:
+		return "AI 诊断"
 	case speech && !download && !sub && !a.diag.uiKinds["play"]:
 		return "朗读诊断"
 	case download && !sub && !play:
@@ -538,7 +546,7 @@ func (a *app) diagSnapshotWanted() bool {
 		if !a.diag.uiKinds[p.key] {
 			continue
 		}
-		if p.key != "download" && p.key != "import" && p.key != "speech" {
+		if p.key != "download" && p.key != "import" && p.key != "speech" && p.key != "ai" {
 			return true
 		}
 	}
@@ -551,14 +559,14 @@ func (a *app) diagSnapshotWanted() bool {
 func (a *app) diagPanelFactsWanted() bool {
 	if !a.diag.uiUnsure && a.diag.uiSelected != "" {
 		for _, op := range a.diagFilteredOps() {
-			if op.ID == a.diag.uiSelected && diagSpeechOp(op) {
+			if op.ID == a.diag.uiSelected && (diagSpeechOp(op) || diagAIOp(op)) {
 				return false
 			}
 		}
 	}
-	if a.diag.uiKinds["speech"] {
+	if a.diag.uiKinds["speech"] || a.diag.uiKinds["ai"] {
 		for _, p := range diagPhenomena {
-			if p.key == "speech" || p.key == "download" || p.key == "import" {
+			if p.key == "speech" || p.key == "ai" || p.key == "download" || p.key == "import" {
 				continue
 			}
 			if a.diag.uiKinds[p.key] {

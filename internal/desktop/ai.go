@@ -14,16 +14,33 @@ import (
 // generateText reuses cached text before reading a key or calling the model.
 // Call from a worker: the keychain and model can both block.
 func (a *app) generateText(provider providers.Provider, model string, request assistant.Request, tidy func(string) string) (assistant.Result, error) {
+	return a.generateTextWithDiag("", provider, model, request, tidy)
+}
+
+// generateTextWithDiag is generateText with diagnostic tracking and error
+// logging on cache misses. Pure cache hits record nothing.
+func (a *app) generateTextWithDiag(diagSource string, provider providers.Provider, model string, request assistant.Request, tidy func(string) string) (assistant.Result, error) {
 	config := assistant.Config{BaseURL: provider.BaseURL, Model: model}
 	cacheKey := assistant.CacheKey(config, request)
 	if cached, err := a.store.AIResult(cacheKey); err == nil && cached != "" {
 		return assistant.Result{Text: cached}, nil
+	}
+	var opID string
+	if diagSource != "" {
+		opID = a.diagHookStart("other", diagSource)
+		a.diagHookStep(opID, "请求中", "running", "", diagHookDepAI, "")
 	}
 	client := assistant.Client{Config: config, Key: a.providerKey(provider.ID)}
 	result, err := client.Generate(context.Background(), request, nil)
 	if err == nil {
 		result.Text = tidy(result.Text)
 		_ = a.store.SaveAIResult(cacheKey, result.Text)
+	}
+	if diagSource != "" {
+		a.diagAIFinish(opID, err)
+		if err != nil && !errors.Is(err, context.Canceled) {
+			recordError(a.dataDir, diagSource+"失败："+formatAIErrorForLog(err))
+		}
 	}
 	return result, err
 }

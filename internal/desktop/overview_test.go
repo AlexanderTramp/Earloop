@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -13,6 +15,7 @@ import (
 
 	"earloop/internal/assistant"
 	"earloop/internal/library"
+	"earloop/internal/playback"
 	"earloop/internal/providers"
 	"earloop/internal/study"
 )
@@ -497,5 +500,127 @@ func TestSummarySpeaksWordAndPhraseWithoutMovingPlayback(t *testing.T) {
 	}
 	if !a.playWhenReady || a.item().Session.SegmentID != "a" {
 		t.Fatal("speaking a phrase must not seek or pause the episode")
+	}
+}
+
+func TestSummaryPageCanPauseAndResumePlayback(t *testing.T) {
+	a, _, _ := overviewTestApp(t)
+	media := filepath.Join(t.TempDir(), "summary-play.wav")
+	if err := os.WriteFile(media, testWAV(), 0600); err != nil {
+		t.Fatal(err)
+	}
+	player, err := playback.Open(media)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(player.Close)
+	a.player = player
+	a.media = mediaUsable
+	a.items[0].Episode.MediaPath = media
+	a.playMedia()
+
+	tt := newTester(a, 1340, 900)
+	tt.Frame()
+	if err := tt.Click("本期总结"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !a.player.Playing() {
+		t.Fatal("opening summary stopped playback")
+	}
+	if err := tt.Click("暂停播放"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if a.player.Playing() {
+		t.Fatal("clicking 暂停播放 on summary page did not pause playback")
+	}
+	if !tt.HasText("播放") {
+		t.Fatal("paused summary page must keep the resume control visible")
+	}
+	if err := tt.Click("继续播放"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !a.player.Playing() {
+		t.Fatal("clicking 继续播放 on summary page did not resume playback")
+	}
+}
+
+func TestSummaryPageShowsGistOutlineAndPracticeWithHints(t *testing.T) {
+	a, _, reply := overviewTestApp(t)
+	reply.Store(`{
+		"gist":{"en":"We learn better when we turn input into our own words.","zh":"把输入变成自己的表达，学习才更扎实。"},
+		"outline":[
+			{"topic":"开篇观点","point":"为什么只听不够？","line":1},
+			{"topic":"关键转折","point":"输出暴露了盲点","line":2}
+		],
+		"questions":[
+			{"kind":"retell","prompt":"Summarize the main idea in one minute.","zh":"用自己的话复述主旨。"},
+			{"kind":"discuss","prompt":"Do you agree with this view?","zh":"你认同这个观点吗？"}
+		],
+		"collocations":[{"text":"Another one","note":"再来一个","line":2}]
+	}`)
+	a.review.cards = append(a.review.cards, study.SentenceReview{
+		ReviewKey: study.ReviewKey{EpisodeID: "e", Version: "1", SegmentID: "b"},
+		Baseline:  &study.Grade{Expected: 2, Changes: []study.WordChange{{Kind: "missing", Text: "another"}}},
+	})
+	tt := newTester(a, 1340, 900)
+	tt.Frame()
+	if err := tt.Click("本期总结"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.Click("生成"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	tt.Frame()
+	for _, want := range []string{"主旨与脉络", "We learn better when we turn input into our own words.", "展开脉络 · 2", "复述与思考 · 2 题", "去复述练习"} {
+		if !tt.HasText(want) {
+			t.Fatalf("summary page missing %q", want)
+		}
+	}
+	if tt.HasText("开篇观点") || tt.HasText("关键转折") {
+		t.Fatal("outline rows should start collapsed")
+	}
+	if err := tt.Click("展开脉络 · 2"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	for _, want := range []string{"收起脉络", "开篇观点", "关键转折"} {
+		if !tt.HasText(want) {
+			t.Fatalf("expanded outline missing %q", want)
+		}
+	}
+	if err := tt.Click("收起脉络"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if tt.HasText("开篇观点") {
+		t.Fatal("outline did not collapse")
+	}
+	if err := tt.Click("去复述练习"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	for _, want := range []string{"试着用上", "Another one", "复述", "思考", "Summarize the main idea in one minute."} {
+		if !tt.HasText(want) {
+			t.Fatalf("practice tab missing %q", want)
+		}
+	}
+	a.overview.practice.answers[0] = "I want to try another one in my own words."
+	if !summaryHintUsed(a.overview.practice.answers[0], "Another one") {
+		t.Fatal("hint detection failed")
+	}
+	reply.Store(`{"score":5,"comment":"表达很清晰，也用上了目标搭配。","fixes":[],"model":"Another one helps me remember better."}`)
+	if err := tt.Click("点评问题 1 的回答"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	tt.Frame()
+	for _, want := range []string{"评分 5 / 5", "表达很清晰，也用上了目标搭配。", "参考说法"} {
+		if !tt.HasText(want) {
+			t.Fatalf("practice feedback missing %q", want)
+		}
 	}
 }

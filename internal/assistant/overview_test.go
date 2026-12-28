@@ -130,6 +130,41 @@ func TestMergeOverviewsJoinsPartsWithoutRepeats(t *testing.T) {
 	}
 }
 
+func TestParseOverviewKeepsGistOutlineAndQuestions(t *testing.T) {
+	reply := `{
+		"gist":{"en":"  AI changes both output and what we value.  ","zh":"  AI 改变了产出和我们的价值判断。 "},
+		"outline":[
+			{"topic":" 承认误判 ","point":" 如何面对认知失效？ ","line":1},
+			{"topic":"  ","point":"ignored","line":1},
+			{"topic":" 瓶颈转移 ","point":" 什么变稀缺？ ","line":99}
+		],
+		"questions":[
+			{"kind":"retell","prompt":" Summarize the talk in your own words. ","zh":" 用自己的话复述 "},
+			{"kind":"other","prompt":" Do you agree with the speaker? ","zh":" 你同意吗？ "}
+		]
+	}`
+	o, err := ParseOverview(reply, 1, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o.Empty() {
+		t.Fatal("gist/outline/questions overview must not be empty")
+	}
+	if o.Gist == nil || o.Gist.En != "AI changes both output and what we value." || o.Gist.Zh != "AI 改变了产出和我们的价值判断。" {
+		t.Fatalf("unexpected gist: %+v", o.Gist)
+	}
+	if len(o.Outline) != 2 || o.Outline[0].Line != 1 || o.Outline[1].Line != 0 {
+		t.Fatalf("unexpected outline: %+v", o.Outline)
+	}
+	if len(o.Questions) != 2 || o.Questions[0].Kind != "retell" || o.Questions[1].Kind != "discuss" {
+		t.Fatalf("unexpected questions: %+v", o.Questions)
+	}
+	roundTrip, err := ParseOverview(o.Document(), 1, 2)
+	if err != nil || !reflect.DeepEqual(roundTrip, o) {
+		t.Fatalf("round trip mismatch: %+v, %v", roundTrip, err)
+	}
+}
+
 func TestParseOverviewSanitizesStructuredSpans(t *testing.T) {
 	raw := `{
 		"long_sentences":[{

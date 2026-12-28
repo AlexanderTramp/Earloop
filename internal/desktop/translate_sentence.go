@@ -2,6 +2,7 @@ package desktop
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -358,6 +359,8 @@ func (a *app) translateSentenceAs(segmentID string, again bool) {
 	request.cancel = cancel
 	var out []string
 	var err error
+	opID := a.diagHookStart("sub", diagAISourceTranslate)
+	a.diagHookStep(opID, diagHookStageTranslate, "running", "", "", "")
 	a.background(func() {
 		defer cancel()
 		if setupErr != nil {
@@ -391,17 +394,30 @@ func (a *app) translateSentenceAs(segmentID string, again bool) {
 			stale = true
 		}
 		if stale {
+			a.diagHookStep(opID, diagHookStageCancelled, "cancelled", "", "", "")
 			if a.tr.sentences[key] == request {
 				delete(a.tr.sentences, key)
 			}
 			return
 		}
 		switch {
+		case errors.Is(err, context.Canceled):
+			a.diagHookStep(opID, diagHookStageCancelled, "cancelled", "", "", "")
+			request.err = err.Error()
 		case err != nil:
+			code, dep := diagHookCodeTrFail, diagHookDepTranslate
+			if !useBundled {
+				code, dep = diagAIErrorCode(err)
+			}
+			a.diagHookStep(opID, "翻译失败", "failed", code, dep, "")
+			recordError(a.dataDir, fmt.Sprintf("单句翻译失败（%s）：%s", label, formatAIErrorForLog(err)))
 			request.err = err.Error()
 		case len(out) != 1 || strings.TrimSpace(out[0]) == "":
+			a.diagHookStep(opID, diagAIStageEmpty, "failed", diagAICodeEmpty, diagHookDepAI, "")
+			recordError(a.dataDir, fmt.Sprintf("单句翻译失败（%s）：模型返回了空译文", label))
 			request.err = "模型返回了空译文"
 		default:
+			a.diagHookStep(opID, diagHookStageDone, "ok", "", "", "")
 			if !again {
 				if a.tr.cache == nil {
 					a.tr.cache = map[string]string{}

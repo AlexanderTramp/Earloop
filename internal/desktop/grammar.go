@@ -123,6 +123,7 @@ func (a *app) requestGrammar(s study.Segment, enrich bool) {
 	var analysis grammar.Analysis
 	var document string
 	var failed error
+	var opID string
 	a.background(func() {
 		cacheKey := assistant.CacheKey(config, request)
 		if cached, err := a.store.AIResult(cacheKey); err == nil && cached != "" {
@@ -131,20 +132,26 @@ func (a *app) requestGrammar(s study.Segment, enrich bool) {
 				return
 			}
 		}
+		opID = a.diagHookStart("other", diagAISourceGrammar)
+		a.diagHookStep(opID, "分析中", "running", "", diagHookDepAI, "")
 		client := assistant.Client{Config: config, Key: a.providerKey(provider.ID)}
 		if result, failed = client.Generate(context.Background(), request, nil); failed != nil {
+			a.diagAIFinish(opID, failed)
 			return
 		}
 		analysis, failed = grammar.ParseAnalysis(s.Text, result.Text)
 		if failed != nil {
+			a.diagAIFinish(opID, failed)
 			return
 		}
 		if analysis.Legacy {
 			failed = fmt.Errorf("模型返回了旧版语法标注格式")
+			a.diagAIFinish(opID, failed)
 			return
 		}
 		document = result.Text
 		_ = a.store.SaveAIResult(cacheKey, document)
+		a.diagAIFinish(opID, nil)
 	}, func() {
 		a.grammar.busy = false
 		note.enriching = false
@@ -153,8 +160,9 @@ func (a *app) requestGrammar(s study.Segment, enrich bool) {
 		}
 		if failed != nil {
 			if enrich {
-				a.reportError("补充习惯用法失败：" + failed.Error())
+				a.reportAIError("补充习惯用法失败：", failed)
 			} else {
+				recordError(a.dataDir, "语法分析失败："+formatAIErrorForLog(failed))
 				note.state = noteFailed
 			}
 			return

@@ -99,7 +99,8 @@ var diagSources = map[string]bool{
 	"单词": true, "听单词": true, "单词朗读": true,
 	"例句朗读": true, "短语朗读": true,
 	"文档": true, "文档朗读": true,
-	"朗读": true, "跟读": true, "跟读录音": true, "翻译": true,
+	"朗读": true, "跟读": true, "跟读录音": true, "翻译": true, "单句翻译": true,
+	"AI 总结": true, "语法分析": true, "词义解释": true, "简介概括": true, "口语点评": true, "模型列表": true,
 	"共享组件": true, "组件": true, "模型": true,
 	"识别模型": true, "朗读模型": true, "翻译模型": true,
 	"下载工具": true, "媒体工具": true,
@@ -115,7 +116,7 @@ var diagDependencies = map[string]bool{
 	"识别模型": true, "朗读模型": true, "翻译模型": true,
 	"共享组件": true, "组件": true, "本地模型": true,
 	"ffmpeg": true, "yt-dlp": true, "bun": true,
-	"磁盘": true, "网络": true, "播放器": true, "本地引擎": true,
+	"磁盘": true, "网络": true, "AI 服务": true, "播放器": true, "本地引擎": true,
 	"音频输出": true, "麦克风": true, "文件": true, "数据库": true,
 	"系统": true, "缓存": true, "代理": true, "服务端": true,
 	"磁盘空间": true, "权限": true, "浏览器": true, "录音设备": true,
@@ -152,6 +153,7 @@ var diagStages = map[string]bool{
 	"已完成": true, "已失败": true, "已超时": true, "超时": true, "失败": true, "完成": true,
 	"已导入": true, "导入失败": true, "已分析": true, "分析中": true, "分析失败": true,
 	"未开始": true, "未完成": true, "未检测": true, "未确认": true, "未收到": true, "已记录": true,
+	"流式中断": true, "内容为空": true,
 	"未知": true,
 }
 
@@ -240,6 +242,9 @@ func diagEvidenceFor(code string) (diagEvidence, bool) {
 	if ev, ok := diagSubtitleEvidence[code]; ok && strings.TrimSpace(ev.Stage) != "" {
 		return ev, true
 	}
+	if ev, ok := diagAIEvidence[code]; ok && strings.TrimSpace(ev.Stage) != "" {
+		return ev, true
+	}
 	return diagEvidence{}, false
 }
 
@@ -281,6 +286,7 @@ func init() {
 	registerDiagEvidence(diagDownloadEvidence)
 	registerDiagEvidence(diagSpeechEvidence)
 	registerDiagEvidence(diagSubtitleEvidence)
+	registerDiagEvidence(diagAIEvidence)
 }
 
 // diagCodes is the exact classification-code whitelist used by the hooks and
