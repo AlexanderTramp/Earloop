@@ -1357,6 +1357,19 @@ func (a *app) subtitleDisplayMenu(c *ui.Context) {
 	a.subtitleDisplayMenuIn(c, groupedButton)
 }
 
+// toggleSubtitles switches between hidden captions and the last visible mode.
+func (a *app) toggleSubtitles() {
+	if a.subtitleView == 3 {
+		if a.lastSubtitleView < 0 || a.lastSubtitleView >= 3 {
+			a.lastSubtitleView = 0
+		}
+		a.subtitleView = a.lastSubtitleView
+		return
+	}
+	a.lastSubtitleView = a.subtitleView
+	a.subtitleView = 3
+}
+
 func (a *app) subtitleDisplayMenuIn(c *ui.Context, style buttonStyle) {
 	b := buttonFull(c, "subtitle-display", subtitleViews[a.subtitleView], "captions", style, false, "chevron-down")
 	if style == groupedButton {
@@ -1367,6 +1380,9 @@ func (a *app) subtitleDisplayMenuIn(c *ui.Context, style buttonStyle) {
 	a.withShortcut(b, scSubtitles, "").PopoverMenuButton(func(m *ui.Menu) {
 		for i, view := range subtitleViews {
 			if m.Item(view).Radio(a.subtitleView == i).Chosen() {
+				if i != 3 {
+					a.lastSubtitleView = i
+				}
 				a.subtitleView = i
 			}
 		}

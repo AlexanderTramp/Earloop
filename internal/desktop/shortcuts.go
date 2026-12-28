@@ -10,21 +10,22 @@ import (
 
 // Playback action ids, as stored in preferences.Shortcuts.
 const (
-	scBack       = "back"
-	scPlay       = "play"
-	scPrevious   = "previous"
-	scNext       = "next"
-	scLoop       = "loop"
-	scReplay     = "replay"
-	scRewind     = "rewind"
-	scSlowReplay = "slow-replay"
-	scReveal     = "reveal"
-	scRange      = "range"
-	scMethod     = "method"
-	scRecognize  = "recognize"
-	scDifficulty = "difficulty"
-	scRate       = "rate"
-	scSubtitles  = "subtitles"
+	scBack            = "back"
+	scPlay            = "play"
+	scPrevious        = "previous"
+	scNext            = "next"
+	scLoop            = "loop"
+	scReplay          = "replay"
+	scRewind          = "rewind"
+	scSlowReplay      = "slow-replay"
+	scReveal          = "reveal"
+	scRange           = "range"
+	scMethod          = "method"
+	scRecognize       = "recognize"
+	scDifficulty      = "difficulty"
+	scRate            = "rate"
+	scSubtitles       = "subtitles"
+	scToggleSubtitles = "toggle-subtitles"
 )
 
 // playbackAction is one function button of the playback area that a
@@ -56,6 +57,7 @@ var playbackActions = []playbackAction{
 	{scDifficulty, "难点", "level-fit", "d"},
 	{scRate, "倍速", "gauge", "p"},
 	{scSubtitles, "字幕显示", "captions", "t"},
+	{scToggleSubtitles, "显示 / 隐藏字幕", "captions", "c"},
 }
 
 // keyCombo is one shortcut: modifiers held with a key.
@@ -328,4 +330,7 @@ func (a *app) handlePlaybackShortcuts(c *ui.Context) {
 	a.openMenuByShortcut(c, scDifficulty, "difficulty", difficultyOK)
 	a.openMenuByShortcut(c, scRate, "rate", a.player != nil)
 	a.openMenuByShortcut(c, scSubtitles, "subtitle-display", !a.concealsPracticeAnswer())
+	if a.shortcutPressed(c, scToggleSubtitles) && !a.concealsPracticeAnswer() && item.Session.Mode != study.Shadow {
+		a.toggleSubtitles()
+	}
 }

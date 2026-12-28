@@ -114,6 +114,7 @@ type app struct {
 	libraryList         ui.ListState
 	query, libraryQuery string
 	subtitleView        int
+	lastSubtitleView    int
 	answer              string
 	slots               dictationSlots
 	draftID             string // identity of the answer currently loaded in the editor

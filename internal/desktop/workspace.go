@@ -49,6 +49,7 @@ func (a *app) view(c *ui.Context) {
 		a.suggestionCard(c)
 		if !a.review.open {
 			a.wordCard(c)
+			a.phraseCard(c)
 			a.microphoneDialog(c)
 		}
 		a.eggOverlay(c)

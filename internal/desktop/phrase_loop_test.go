@@ -199,12 +199,24 @@ func TestCaptionDragSelectStartsPhraseLoopAndEscExits(t *testing.T) {
 	}
 	tt.Release(aboutRect.X+aboutRect.W/2, aboutRect.Y+aboutRect.H/2)
 	tt.Frame()
+	tt.Frame() // second frame populates committed popover bounds
 
-	if !a.phraseLoopActive() {
-		t.Fatalf("expected phrase loop active after drag, state = %+v", a.phrase)
+	// Dragging selects the phrase and opens the lookup card without forcing a loop.
+	if a.phraseLoopActive() {
+		t.Fatalf("drag should not auto-start phrase loop, state = %+v", a.phrase)
+	}
+	if !a.phrase.card.open || a.phrase.card.from != 8 || a.phrase.card.to != 9 {
+		t.Fatalf("drag should open phrase card for [8..9], got %+v", a.phrase.card)
 	}
 	if a.lookup.target != nil {
 		t.Fatalf("drag should not open word lookup popover")
+	}
+	if err := tt.Click("循环听"); err != nil {
+		t.Fatalf("loop button missing on phrase card: %v", err)
+	}
+	tt.Frame()
+	if !a.phraseLoopActive() {
+		t.Fatalf("expected phrase loop active after clicking 循环听, state = %+v", a.phrase)
 	}
 	if a.phrase.fromWord != 8 || a.phrase.toWord != 9 {
 		t.Fatalf("phrase words = [%d..%d], want [8..9]", a.phrase.fromWord, a.phrase.toWord)
@@ -297,14 +309,12 @@ func TestPhraseLoopSavesAndRemovesExpression(t *testing.T) {
 		t.Fatalf("phraseLoopSpanText = %q, want %q", got, "saying about")
 	}
 
-	// Select two words ("saying about") -> bookmark button appears.
-	a.phrase.active = true
-	a.phrase.segmentID = seg.ID
-	a.phrase.fromWord, a.phrase.toWord = 8, 9
-	a.phrase.start, a.phrase.end = 12.76, 14.26
+	// Open phrase card for two words ("saying about") -> 收藏 saves it.
+	a.openPhraseCard(seg, 8, 9)
+	tt.Frame()
 	tt.Frame()
 
-	if err := tt.Click("收藏为表达"); err != nil {
+	if err := tt.Click("收藏"); err != nil {
 		t.Fatalf("save button missing or failed: %v", err)
 	}
 	tt.Frame()
@@ -317,7 +327,7 @@ func TestPhraseLoopSavesAndRemovesExpression(t *testing.T) {
 	}
 
 	// Clicking again removes it from the expression collection.
-	if err := tt.Click("取消收藏表达"); err != nil {
+	if err := tt.Click("已收藏"); err != nil {
 		t.Fatalf("unsave button missing or failed: %v", err)
 	}
 	tt.Frame()
@@ -329,10 +339,14 @@ func TestPhraseLoopSavesAndRemovesExpression(t *testing.T) {
 		t.Fatalf("picks after unsave = %+v, want empty", picks)
 	}
 
-	// Single-word selection should not offer "收藏为表达".
-	a.phrase.fromWord, a.phrase.toWord = 8, 8
+	// phraseLoopBar no longer carries a duplicate bookmark button.
+	a.phrase.card.open = false
+	a.phrase.active = true
+	a.phrase.segmentID = seg.ID
+	a.phrase.fromWord, a.phrase.toWord = 8, 9
+	a.phrase.start, a.phrase.end = 12.76, 14.26
 	tt.Frame()
 	if err := tt.Click("收藏为表达"); err == nil {
-		t.Fatal("single-word phrase loop should not show expression bookmark button")
+		t.Fatal("phrase loop bar should not duplicate the expression bookmark button")
 	}
 }

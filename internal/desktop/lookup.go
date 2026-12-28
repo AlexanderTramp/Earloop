@@ -192,7 +192,7 @@ func (a *app) englishLine(c *ui.Context, scope string, seg study.Segment, style 
 				}
 				endIdx := hitWordRects(rects, ev.X, ev.Y, true)
 				if endIdx >= 0 && endIdx != anchor {
-					a.startPhraseLoop(segCopy, anchor, endIdx)
+					a.openPhraseCard(segCopy, anchor, endIdx)
 					return true
 				}
 				if mods&ui.Alt != 0 {
@@ -213,13 +213,20 @@ func (a *app) englishLine(c *ui.Context, scope string, seg study.Segment, style 
 			return false
 		})
 	}
-	phraseBg, phraseFg := phraseSelectionColors()
+	phraseBg, phraseFg := phraseSelectionBandColors()
+	_ = phraseBg
 	draggingHere := captionDrag && a.phrase.dragging && a.phrase.dragSegID == seg.ID
+	cardAnchorIdx := -1
+	if a.phrase.card.open && a.phrase.card.segID == seg.ID {
+		cardAnchorIdx = a.phrase.card.from
+	}
 	if captionDrag {
 		selLo, selHi := -1, -1
 		if draggingHere && a.phrase.dragCurrent != a.phrase.dragAnchor {
 			selLo = min(a.phrase.dragAnchor, a.phrase.dragCurrent)
 			selHi = max(a.phrase.dragAnchor, a.phrase.dragCurrent)
+		} else if a.phrase.card.open && a.phrase.card.segID == seg.ID {
+			selLo, selHi = a.phrase.card.from, a.phrase.card.to
 		} else if a.phraseLoopActiveFor(seg.ID) {
 			selLo, selHi = a.phrase.fromWord, a.phrase.toWord
 		}
@@ -266,10 +273,6 @@ func (a *app) englishLine(c *ui.Context, scope string, seg study.Segment, style 
 				return
 			}
 			mark := ui.Text(c, text)
-			if !captionDrag && previous >= 0 && previous+1 < len(spans) &&
-				a.phraseWordSelected(seg.ID, previous) && a.phraseWordSelected(seg.ID, previous+1) {
-				mark.Background(phraseBg).Radius(0)
-			}
 			if next := marks[previous+1]; next.kind == expressionContinuation && strings.TrimSpace(text) == "" {
 				if previous != karaoke && previous+1 != karaoke {
 					highlightSubtitle(mark, expressionContinuation)
@@ -292,23 +295,26 @@ func (a *app) englishLine(c *ui.Context, scope string, seg study.Segment, style 
 			gap(seg.Text[last:start], index-1, key)
 			last = end
 			word := ui.Text(c.Key(key), seg.Text[start:end])
-			karaokeWord(word, index, karaoke)
 			reading := index == karaoke
 			phraseSel := a.phraseWordSelected(seg.ID, index)
-			phraseRadius := radiusControl
-			if phraseSel && ((index > 0 && a.phraseWordSelected(seg.ID, index-1)) || (index+1 < len(spans) && a.phraseWordSelected(seg.ID, index+1))) {
-				phraseRadius = 1
+			if captionDrag && phraseSel {
+				// Keep selected phrase geometry fixed inside the solid blue band:
+				// do not inject karaoke capsule padding or a clashing pink fill.
+				if karaoke >= 0 && !reading && index > karaoke {
+					word.TextColor(withAlpha(phraseFg, 0.78))
+				} else {
+					word.TextColor(phraseFg)
+				}
+			} else {
+				karaokeWord(word, index, karaoke)
 			}
 			if !lookup {
-				if phraseSel && (draggingHere || !reading) {
-					if captionDrag {
-						word.TextColor(phraseFg)
-					} else {
-						word.Background(phraseBg).TextColor(phraseFg).Radius(phraseRadius)
-					}
-				}
 				if captionDrag {
 					word.Bind(&handles.words[index])
+					if index == cardAnchorIdx {
+						a.phrase.card.anchor = handles.words[index]
+						a.phrase.card.anchored = true
+					}
 					word.Cursor(ui.CursorPointer)
 					word.Label(seg.Text[start:end])
 				}
@@ -334,11 +340,10 @@ func (a *app) englishLine(c *ui.Context, scope string, seg study.Segment, style 
 			}
 			if open && target.expr == nil {
 				word.Background(accent).TextColor(onAccent).Radius(radiusControl)
-			} else if phraseSel && (draggingHere || !reading) {
-				if captionDrag {
-					word.TextColor(phraseFg)
-				} else {
-					word.Background(phraseBg).TextColor(phraseFg).Radius(phraseRadius)
+			} else if captionDrag && phraseSel {
+				word.TextColor(phraseFg)
+				if karaoke >= 0 && !reading && index > karaoke {
+					word.TextColor(withAlpha(phraseFg, 0.78))
 				}
 			} else if !reading && kind != 0 {
 				highlightSubtitle(word, kind)
@@ -364,6 +369,10 @@ func (a *app) englishLine(c *ui.Context, scope string, seg study.Segment, style 
 				a.lookup.anchored = true
 			} else if captionDrag {
 				word.Bind(&handles.words[index])
+				if index == cardAnchorIdx {
+					a.phrase.card.anchor = handles.words[index]
+					a.phrase.card.anchored = true
+				}
 			}
 		}
 		gap(seg.Text[last:], len(spans)-1, "")

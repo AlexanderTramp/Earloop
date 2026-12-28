@@ -234,6 +234,20 @@ func TestReasoningStreamLargerThanOld4MiBLimitSucceeds(t *testing.T) {
 	}
 }
 
+func TestParsePhraseNote(t *testing.T) {
+	raw := "```json\n{\"meaning\":\" 一定要；记得 \",\"context\":\"叮嘱别人一定要做某事。\",\"usage\":\"后接动词原形。\",\"example\":\"Be sure to call me.\",\"example_zh\":\"记得给我打电话。\"}\n```"
+	n, err := ParsePhraseNote(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n.Meaning != "一定要；记得" || n.Context == "" || n.Usage == "" || n.Example != "Be sure to call me." || n.ExampleZH != "记得给我打电话。" {
+		t.Fatalf("unexpected phrase note: %+v", n)
+	}
+	if TidyPhraseNote("not json") != "" {
+		t.Fatal("invalid phrase note must not be cached")
+	}
+}
+
 func TestStreamTextLimitStopsRunawayContent(t *testing.T) {
 	old := streamTextLimit
 	streamTextLimit = 10

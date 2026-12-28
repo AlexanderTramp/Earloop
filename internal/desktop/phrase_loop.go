@@ -63,6 +63,8 @@ type phraseLoopState struct {
 
 	savedKey string
 	saved    bool
+
+	card phraseCardState
 }
 
 type phraseHandles struct {
@@ -124,6 +126,7 @@ func (a *app) clearPhraseLoop() {
 	a.phrase.slow = false
 	a.phrase.dragging = false
 	a.phrase.dragSegID = ""
+	a.phraseCardClear()
 	if wasActive {
 		a.applyEffectiveRate()
 	}
@@ -140,6 +143,7 @@ func (a *app) clearTemporaryPlayback() {
 	a.phrase.slow = false
 	a.phrase.dragging = false
 	a.phrase.dragSegID = ""
+	a.phraseCardClear()
 	if hadSlow || hadPhrase {
 		a.applyEffectiveRate()
 	}
@@ -353,6 +357,9 @@ func (a *app) phraseWordSelected(segID string, index int) bool {
 		lo, hi := min(a.phrase.dragAnchor, a.phrase.dragCurrent), max(a.phrase.dragAnchor, a.phrase.dragCurrent)
 		return index >= lo && index <= hi
 	}
+	if a.phrase.card.open && a.phrase.card.segID == segID {
+		return index >= a.phrase.card.from && index <= a.phrase.card.to
+	}
 	if a.phraseLoopActiveFor(segID) {
 		return index >= a.phrase.fromWord && index <= a.phrase.toWord
 	}
@@ -403,11 +410,21 @@ func hitWordRects(rects []ui.Rect, x, y float32, nearest bool) int {
 	return best
 }
 
-// phraseSelectionColors returns the background wash and foreground color for a
-// selected phrase loop, distinct from the rose-pink accent used by the karaoke
+// phraseSelectionColors returns the background wash and foreground color for the
+// phrase loop control pill, distinct from the rose-pink accent used by the karaoke
 // reading capsule.
 func phraseSelectionColors() (bg, fg ui.Color) {
-	return withAlpha(grammarSubject, 0.16), grammarSubject
+	blue := ui.Hex("#1D63ED")
+	if appDark {
+		blue = ui.Hex("#60A5FA")
+	}
+	return withAlpha(blue, 0.14), blue
+}
+
+// phraseSelectionBandColors returns the solid highlight fill and text color drawn
+// directly behind drag-selected phrase words on the caption line.
+func phraseSelectionBandColors() (bg, fg ui.Color) {
+	return ui.Hex("#1D63ED"), ui.Hex("#FFFFFF")
 }
 
 // phraseLoopSpanText returns the original text substring covering the inclusive
@@ -504,16 +521,6 @@ func (a *app) phraseLoopBar(c *ui.Context, seg study.Segment) {
 	bg, fg := phraseSelectionColors()
 	slowRate := tempSlowRateFor(item.Session.Rate)
 	slowLabel := fmt.Sprintf("%g× 慢听", slowRate)
-	var phraseText string
-	var canSave bool
-	var isSaved bool
-	if a.phrase.toWord > a.phrase.fromWord {
-		phraseText = phraseLoopSpanText(seg, a.phrase.fromWord, a.phrase.toWord)
-		if phraseText != "" && a.store != nil {
-			canSave = true
-			isSaved = a.phraseLoopSaved(item.Episode.ID, phraseText)
-		}
-	}
 	ui.Row(c.Key("phrase-loop-bar")).AlignItems(ui.Center).Gap(space1).Padding(space1/2, space2).Radius(14).Background(bg).TextColor(fg).Transition(practiceSwap).Children(func() {
 		icon(c, "repeat-one", 14)
 		ui.Text(c, "局部循环").FontSize(fontSmall).FontWeight(500).TextColor(fg)
@@ -532,27 +539,6 @@ func (a *app) phraseLoopBar(c *ui.Context, seg study.Segment) {
 		})
 		if slowBtn.Clicked() {
 			a.togglePhraseSlow()
-		}
-		if canSave {
-			label, iconName, tip := "收藏为表达", "bookmark", "收藏为表达"
-			if isSaved {
-				label, iconName, tip = "取消收藏表达", "bookmark-on", "取消收藏表达"
-			}
-			saveBtn := ui.ButtonBase(c.Key("phrase-loop-save")).Label(label).Tooltip(tip).Size(24, 24).Radius(12).AlignItems(ui.Center).Justify(ui.Center).Transition(colorTransition)
-			if isSaved {
-				saveBtn.Background(fg).TextColor(onAccent)
-			} else {
-				saveBtn.TextColor(fg)
-				if saveBtn.Hovered() {
-					saveBtn.Background(withAlpha(fg, 0.12))
-				}
-			}
-			saveBtn.Children(func() {
-				icon(c, iconName, 13)
-			})
-			if saveBtn.Clicked() {
-				a.togglePhraseExpression(seg, phraseText)
-			}
 		}
 		closeBtn := ui.ButtonBase(c.Key("phrase-loop-close")).Label("退出局部循环").Tooltip("退出局部循环 · Esc").Size(24, 24).Radius(12).TextColor(fg).AlignItems(ui.Center).Justify(ui.Center).Transition(colorTransition)
 		if closeBtn.Hovered() {
