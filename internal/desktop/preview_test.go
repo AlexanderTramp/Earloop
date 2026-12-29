@@ -216,7 +216,7 @@ func TestWorkspaceLayouts(t *testing.T) {
 				}
 				tt := ui.NewTester(a.view, size.width, size.height)
 				if screen == "ai-provider" {
-					for _, name := range []string{"服务商名称", "服务商地址", "服务商密钥", "保存", "获取模型", "测试连接"} {
+					for _, name := range []string{"测试连接", "更多服务商操作"} {
 						r, ok := tt.Find(name)
 						if !ok || r.Y < 0 || r.Y+r.H > float32(size.height) {
 							t.Fatalf("%s is outside the provider editor: %+v", name, r)

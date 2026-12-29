@@ -69,6 +69,8 @@ func (a *app) settingsPage(c *ui.Context) {
 		default:
 			if a.prov.pickTask != "" && a.prov.tab == aiTabModels {
 				a.assignPicker(c)
+			} else if a.prov.tab == aiTabProviders && a.prov.editing != "" {
+				a.providerEditor(c)
 			} else {
 				a.aiSettings(c)
 				a.aiCacheSettings(c)

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -54,14 +55,18 @@ type providerState struct {
 	storedKeys map[string]bool
 
 	// Editor: the provider being added or changed and its unsaved key.
-	editing       string // provider id, "" when the list is shown
-	isNew         bool
-	draft         providers.Provider
-	key           string
-	confirmDelete bool
-	modelQuery    string
-	modelInput    string
-	modelList     *ui.ListState
+	editing          string // provider id, "" when the list is shown
+	isNew            bool
+	editingConn      bool // true when editing connection fields of an existing provider
+	showAdvanced     bool // true when preset name/URL fields are expanded during setup
+	draft            providers.Provider
+	key              string
+	confirmDelete    bool
+	addingModel      bool
+	modelQuery       string
+	modelInput       string
+	modelInputHandle ui.Handle
+	modelList        *ui.ListState
 
 	// Preset chooser and import.
 	adding  bool
@@ -187,6 +192,9 @@ func (a *app) loadProviders() {
 	a.loadStoredKeys()
 	if saved, err := a.store.Get(providersKey); err == nil && saved != "" {
 		_ = json.Unmarshal([]byte(saved), &a.prov.settings)
+		if a.ensureDefaultModel("") {
+			a.persistProviders()
+		}
 		return
 	}
 	old, err := a.store.Get("ai-config")
@@ -237,14 +245,24 @@ func (a *app) providerName(id string) string {
 // startAdd opens the editor on a new provider made from a preset, or from
 // nothing for a custom address.
 func (a *app) startAdd(preset providers.Preset) {
-	p := providers.Provider{ID: a.prov.settings.NewID(preset.ID), Name: preset.Name, PresetID: preset.ID, BaseURL: preset.BaseURL}
+	id := a.prov.settings.NewID(preset.ID)
+	name := preset.Name
+	if name != "" && id != preset.ID {
+		if suffix, ok := strings.CutPrefix(id, preset.ID+"-"); ok {
+			name = name + " " + suffix
+		}
+	}
+	p := providers.Provider{ID: id, Name: name, PresetID: preset.ID, BaseURL: preset.BaseURL}
 	a.openEditor(p, true)
 }
 
 func (a *app) openEditor(p providers.Provider, isNew bool) {
 	pv := &a.prov
 	pv.editing, pv.isNew, pv.draft, pv.key = p.ID, isNew, p, ""
-	pv.adding, pv.confirmDelete = false, false
+	pv.adding, pv.confirmDelete, pv.addingModel = false, false, false
+	pv.editingConn = false
+	_, isPreset := providers.PresetByID(p.PresetID)
+	pv.showAdvanced = !isPreset
 	pv.modelQuery, pv.modelInput = "", ""
 	pv.modelList = &ui.ListState{}
 }
@@ -253,6 +271,38 @@ func (a *app) closeEditor() {
 	a.prov.editing = ""
 	a.prov.key = ""
 	a.prov.confirmDelete = false
+	a.prov.addingModel = false
+	a.prov.editingConn = false
+	a.prov.showAdvanced = false
+}
+
+// cancelConnectionEdit discards unsaved changes to an existing provider's
+// connection fields and collapses the edit form.
+func (a *app) cancelConnectionEdit() {
+	pv := &a.prov
+	if saved, ok := pv.settings.Find(pv.draft.ID); ok {
+		pv.draft = saved
+	}
+	pv.key = ""
+	pv.editingConn = false
+}
+
+// saveProviderAndClose saves the current editor draft, collapses the inline
+// connection edit form, and reports the save.
+func (a *app) saveProviderAndClose() {
+	if a.saveProvider() {
+		a.prov.editingConn = false
+		a.notice = "已保存连接配置"
+	}
+}
+
+// providerNeedsSetup reports whether the provider editor should show the
+// guided first-time setup flow instead of the ready-to-pick model view.
+func (a *app) providerNeedsSetup(p providers.Provider, preset providers.Preset) bool {
+	if a.prov.isNew {
+		return true
+	}
+	return !preset.Local && !a.hasStoredKey(p) && len(p.Models) == 0
 }
 
 // saveProvider validates the draft and stores it, with its key if one was typed.
@@ -307,9 +357,38 @@ func (a *app) storeKey(id, key string) {
 	})
 }
 
+// ensureDefaultModel keeps a valid default model selected whenever any
+// configured provider has models, preferring preferProviderID first. It
+// returns true if Default changed.
+func (a *app) ensureDefaultModel(preferProviderID string) bool {
+	if id, model, ok := providers.SplitRef(a.prov.settings.Default); ok {
+		if p, found := a.prov.settings.Find(id); found && slices.Contains(p.Models, model) {
+			return false
+		}
+	}
+	if preferProviderID != "" {
+		if p, found := a.prov.settings.Find(preferProviderID); found && len(p.Models) > 0 {
+			a.prov.settings.Default = providers.Ref(p.ID, p.Models[0])
+			return true
+		}
+	}
+	for _, p := range a.prov.settings.Providers {
+		if len(p.Models) > 0 {
+			a.prov.settings.Default = providers.Ref(p.ID, p.Models[0])
+			return true
+		}
+	}
+	if a.prov.settings.Default != "" {
+		a.prov.settings.Default = ""
+		return true
+	}
+	return false
+}
+
 // deleteProvider forgets a provider, its key and every choice using it.
 func (a *app) deleteProvider(id string) {
 	a.prov.settings.Remove(id)
+	a.ensureDefaultModel("")
 	a.persistProviders()
 	a.keys.forget(id)
 	local := a.prov.localKeys
@@ -373,6 +452,7 @@ func (a *app) fetchModels() {
 		current.Models = mergeModels(models, current.Models)
 		current.ModelsAt = time.Now().Unix()
 		a.prov.settings.Upsert(current)
+		a.ensureDefaultModel(current.ID)
 		if a.prov.editing == p.ID {
 			a.prov.draft = current
 		}
@@ -416,32 +496,68 @@ func (a *app) testModel(p providers.Provider) string {
 }
 
 // testProvider saves the draft and sends one tiny request to prove it works.
+// When the provider has no models yet, it fetches the model list first so the
+// user can verify a new provider in a single click. When adding a brand-new
+// provider, the verified model is also selected as the active default.
 func (a *app) testProvider() {
 	typed := strings.TrimSpace(a.prov.key)
+	wasNew := a.prov.isNew
 	if !a.saveProvider() {
 		return
 	}
 	p := a.prov.draft
 	model := a.testModel(p)
-	if model == "" {
-		a.setFailure(p.ID, "请先获取模型，或手动添加一个模型名，再测试。")
-		return
-	}
+	var fetched []string
 	var took time.Duration
 	var err error
 	a.startBusy(p.ID, "正在测试连接…")
 	a.background(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 		defer cancel()
-		took, err = providers.Check(ctx, nil, p.BaseURL, a.probeKey(p.ID, typed), model)
+		key := a.probeKey(p.ID, typed)
+		if model == "" {
+			fetched, err = providers.FetchModels(ctx, nil, p.BaseURL, key)
+			if err != nil {
+				return
+			}
+			if len(fetched) == 0 {
+				err = fmt.Errorf("未获取到可用模型，请手动添加一个模型名后再测试")
+				return
+			}
+			model = fetched[0]
+		}
+		took, err = providers.Check(ctx, nil, p.BaseURL, key, model)
 	}, func() {
 		a.endBusy(p.ID)
+		if len(fetched) > 0 {
+			if current, ok := a.prov.settings.Find(p.ID); ok {
+				current.Models = mergeModels(fetched, current.Models)
+				current.ModelsAt = time.Now().Unix()
+				a.prov.settings.Upsert(current)
+				if wasNew && model != "" {
+					a.prov.settings.Default = providers.Ref(current.ID, model)
+				} else {
+					a.ensureDefaultModel(current.ID)
+				}
+				if a.prov.editing == p.ID {
+					a.prov.draft = current
+				}
+				a.persistProviders()
+			}
+		}
 		if err != nil {
 			a.setFailure(p.ID, "连接失败："+err.Error())
+			if len(a.prov.draft.Models) == 0 && a.prov.editing == p.ID {
+				a.prov.addingModel = true
+			}
 			return
 		}
+		if (wasNew || a.prov.settings.Default == "") && model != "" {
+			a.prov.settings.Default = providers.Ref(p.ID, model)
+			a.persistProviders()
+		}
+		a.prov.editingConn = false
 		a.setStatus(p.ID, fmt.Sprintf("连接正常 · %s · %d ms", model, took.Milliseconds()))
-		a.flashAnswer("test-provider", fmt.Sprintf("连接正常 · %d ms", took.Milliseconds()))
 	})
 }
 
@@ -489,10 +605,47 @@ func (a *app) addModel() {
 	p, _ := a.prov.settings.Find(a.prov.draft.ID)
 	p.Models = mergeModels(nil, append(p.Models, name))
 	a.prov.settings.Upsert(p)
+	if a.prov.settings.Default == "" {
+		a.prov.settings.Default = providers.Ref(p.ID, name)
+	}
 	a.prov.draft = p
 	a.prov.modelInput = ""
+	a.prov.addingModel = false
 	a.persistProviders()
 	a.notice = "已添加 " + name
+}
+
+// removeModel removes a model from the provider being edited and clears any
+// default or task assignments pointing to it.
+func (a *app) removeModel(name string) {
+	p, ok := a.prov.settings.Find(a.prov.draft.ID)
+	if !ok {
+		return
+	}
+	kept := make([]string, 0, len(p.Models))
+	for _, m := range p.Models {
+		if m != name {
+			kept = append(kept, m)
+		}
+	}
+	if len(kept) == len(p.Models) {
+		return
+	}
+	p.Models = kept
+	a.prov.settings.Upsert(p)
+	ref := providers.Ref(p.ID, name)
+	if a.prov.settings.Default == ref {
+		a.prov.settings.Default = ""
+	}
+	a.ensureDefaultModel(p.ID)
+	for task, assigned := range a.prov.settings.Tasks {
+		if assigned == ref {
+			delete(a.prov.settings.Tasks, task)
+		}
+	}
+	a.prov.draft = p
+	a.persistProviders()
+	a.notice = "已移除 " + name
 }
 
 // chooseModel assigns ref to a task, or to the default for taskDefault.

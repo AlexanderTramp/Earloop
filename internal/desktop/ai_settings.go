@@ -151,86 +151,240 @@ func (a *app) importCandidates(c *ui.Context) {
 	})
 }
 
-// providerEditor edits one service: connection, key, and its model list. The
-// answer to each button is the button's own for a moment (answerButton), or a
-// notice, so that no line of status takes room from the form.
+// providerEditor edits one service inside a single unified card.
+//
+// First-time setup shows only what is needed to connect (for presets, just the
+// API Key and one primary "保存并连接" button; custom addresses show name and
+// URL too). Once configured, the card itself holds no cluttered button stacks:
+// the header offers 测试连接 and a single 更多 menu (修改配置 / 刷新模型 /
+// 手动添加模型 / 删除服务商), while the card focuses purely on status and
+// picking the default model.
 func (a *app) providerEditor(c *ui.Context) {
 	pv := &a.prov
 	id := pv.draft.ID
 	working := pv.working(id)
-	preset, _ := providers.PresetByID(pv.draft.PresetID)
-	ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
-		if backButton(c, "close-editor", "返回服务商列表").Clicked() {
-			a.closeEditor()
-		}
-		serviceLogo(c, pv.draft.PresetID, pv.draft.Name, pv.draft.BaseURL, presetLogoSize)
-		title(c, map[bool]string{true: "添加服务商", false: "编辑服务商"}[pv.isNew])
-	})
-	settingsSection(c, "连接", func() {
-		settingBlock(c, "名称", "", func() {
-			ui.TextInput(c.Key("provider-name"), &pv.draft.Name).Placeholder("例如 DeepSeek").Label("服务商名称").FillWidth().Height(heightControl)
-		})
-		settingBlock(c, "服务地址", "", func() {
-			ui.TextInput(c.Key("provider-url"), &pv.draft.BaseURL).Placeholder("https://api.example.com/v1").Label("服务商地址").FillWidth().Height(heightControl)
-		})
-		placeholder := "粘贴 API Key"
-		switch {
-		case a.hasStoredKey(pv.draft):
-			placeholder = "已保存，留空则保持不变"
-		case preset.Local:
-			placeholder = "本地服务可留空"
-		}
-		settingBlock(c, "API Key", "", func() {
-			ui.TextInput(c.Key("provider-key"), &pv.key).Password().Placeholder(placeholder).Label("服务商密钥").FillWidth().Height(heightControl)
-			if preset.KeyURL != "" {
-				ui.RichText(c).FillWidth().FontSize(fontCaption).TextColor(muted).Children(func() {
-					ui.Text(c, "在这里创建 Key：")
-					ui.Link(c.Key("provider-key-link"), preset.KeyURL, preset.KeyURL).Underline()
-				})
+	preset, isPreset := providers.PresetByID(pv.draft.PresetID)
+	needsSetup := a.providerNeedsSetup(pv.draft, preset)
+	heading := strings.TrimSpace(pv.draft.Name)
+	if heading == "" {
+		heading = map[bool]string{true: "添加服务商", false: "编辑服务商"}[pv.isNew]
+	}
+
+	ui.Column(c).FillWidth().Gap(space3).Children(func() {
+		ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
+			if backButton(c, "close-editor", "返回服务商列表").Clicked() {
+				a.closeEditor()
+			}
+			serviceLogo(c, pv.draft.PresetID, pv.draft.Name, pv.draft.BaseURL, presetLogoSize)
+			title(c, heading)
+			ui.Box(c).Grow(1)
+			if !pv.isNew {
+				a.providerHeaderActions(c, id, needsSetup, working)
 			}
 		})
-		settingsItem(c, func() {
-			ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
-				if !pv.isNew {
-					a.deleteButton(c, id)
-				}
-				ui.Box(c).Grow(1)
-				if a.answerButton(c, "test-provider", "测试连接", "spark", secondaryButton, "测试中…", pv.busy[id] != "").Disabled(working).Clicked() {
-					a.testProvider()
-				}
-				if a.answerButton(c, "save-provider", "保存", "check", primaryButton, "", false).Disabled(working).Clicked() {
-					if a.saveProvider() {
-						a.flashAnswer("save-provider", "已保存")
-					}
-				}
-			})
+
+		cardRad := radiusCard
+		if vibrantOn {
+			cardRad = 22
+		}
+		softCard(ui.Column(c).FillWidth().Radius(cardRad).Clip()).Children(func() {
+			if needsSetup {
+				a.providerSetupBody(c, id, preset, isPreset, working)
+				return
+			}
+			if pv.editingConn {
+				a.providerConnectionForm(c, preset, working)
+			} else {
+				a.providerConnectionSummary(c, id, preset)
+			}
+			insetDivider(c)
+			a.providerModelsBody(c, working)
 		})
 	})
-	a.modelPicker(c)
 }
 
-// deleteButton asks twice before forgetting a provider and its key.
-func (a *app) deleteButton(c *ui.Context, id string) {
+// providerHeaderActions keeps at most two quiet controls in the top-right:
+// 测试连接 (once configured) and a 更多 menu holding secondary management
+// actions. When deleting, it switches in place to a two-step confirmation.
+func (a *app) providerHeaderActions(c *ui.Context, id string, needsSetup, working bool) {
 	pv := &a.prov
-	if !pv.confirmDelete {
-		if button(c, "delete-provider", "删除", "", secondaryButton).Clicked() {
-			pv.confirmDelete = true
+	if pv.confirmDelete {
+		if button(c, "cancel-delete", "取消", "", secondaryButton).Clicked() {
+			pv.confirmDelete = false
+		}
+		if button(c, "confirm-delete", "确认删除并清除密钥", "", secondaryButton).Clicked() {
+			a.deleteProvider(id)
 		}
 		return
 	}
-	if button(c, "cancel-delete", "取消", "", secondaryButton).Clicked() {
-		pv.confirmDelete = false
+	if !needsSetup {
+		if a.answerButton(c, "test-provider", "测试连接", "spark", secondaryButton, "测试中…", pv.busy[id] != "").Disabled(working).Clicked() {
+			a.testProvider()
+		}
 	}
-	if button(c, "confirm-delete", "确认删除并清除密钥", "", secondaryButton).Clicked() {
-		a.deleteProvider(id)
+	var more ui.Element
+	if vibrantOn {
+		more = vibrantIconPill(c, "provider-more", "更多服务商操作", "更多操作", "more", heightControl)
+	} else {
+		more = iconAction(c, "provider-more", "更多服务商操作", "more").Tooltip("更多操作")
 	}
+	more.PopoverMenuButton(func(m *ui.Menu) {
+		if !needsSetup {
+			if m.Item("修改配置").Disabled(working).Chosen() {
+				pv.editingConn = true
+			}
+			if m.Item("刷新模型").Disabled(working).Chosen() {
+				a.fetchModels()
+			}
+			if m.Item("手动添加模型").Disabled(working).Chosen() {
+				pv.addingModel = true
+				pv.modelInputHandle.Focus(c)
+			}
+			m.Separator()
+		}
+		if m.Item("删除服务商").Danger().Chosen() {
+			pv.confirmDelete = true
+		}
+	})
 }
 
-// modelPicker lists the models of the provider being edited; a click makes
-// one the default. Models can also be added by name.
-func (a *app) modelPicker(c *ui.Context) {
+// providerSetupBody is the guided first-time setup view: paste API Key (or
+// verify local address) and connect in a single click.
+func (a *app) providerSetupBody(c *ui.Context, id string, preset providers.Preset, isPreset, working bool) {
+	pv := &a.prov
+	ui.Column(c).FillWidth().Padding(space5, space4).Gap(space4).Children(func() {
+		if !isPreset || preset.Local || pv.showAdvanced {
+			a.providerNameURLRow(c, a.testProvider)
+		}
+		if !preset.Local {
+			a.providerKeyField(c, preset, a.testProvider)
+		}
+		ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
+			if isPreset && !preset.Local {
+				toggleLabel := "修改名称与地址"
+				if pv.showAdvanced {
+					toggleLabel = "收起名称与地址"
+				} else if host := hostOf(pv.draft.BaseURL); host != "" {
+					toggleLabel = "修改名称与地址 · " + host
+				}
+				if button(c, "toggle-advanced", toggleLabel, "", groupedButton).Clicked() {
+					pv.showAdvanced = !pv.showAdvanced
+				}
+			}
+			ui.Box(c).Grow(1)
+			cta := "保存并连接"
+			if preset.Local {
+				cta = "连接并获取模型"
+			}
+			if a.answerButton(c, "connect-provider", cta, "spark", primaryButton, "连接中…", pv.busy[id] != "").Disabled(working).Clicked() {
+				a.testProvider()
+			}
+		})
+	})
+}
+
+// providerConnectionSummary is the calm one-line connection bar shown once a
+// provider is already configured, with zero extra buttons competing for attention.
+func (a *app) providerConnectionSummary(c *ui.Context, id string, preset providers.Preset) {
+	pv := &a.prov
+	host := hostOf(pv.draft.BaseURL)
+	status := pv.status[id]
+
+	ui.Row(c).FillWidth().Padding(space3, space4).Gap(space2).AlignItems(ui.Center).Children(func() {
+		switch {
+		case strings.HasPrefix(status, "连接正常"):
+			ui.Icon(c, icons["check-circle"]).Size(15, 15).TextColor(good).Shrink(0)
+			ui.Text(c, status).FontSize(fontSmall).Bold().TextColor(good).SingleLine()
+			if host != "" {
+				ui.Text(c, "· "+host).FontSize(fontSmall).TextColor(muted).SingleLine()
+			}
+		case status != "":
+			ui.Text(c, status).FontSize(fontSmall).TextColor(bad).SingleLine()
+		case a.hasStoredKey(pv.draft):
+			ui.Icon(c, icons["check-circle"]).Size(15, 15).TextColor(good).Shrink(0)
+			ui.Text(c, "已保存 API Key").FontSize(fontSmall).TextColor(ink).SingleLine()
+			if host != "" {
+				ui.Text(c, "· "+host).FontSize(fontSmall).TextColor(muted).SingleLine()
+			}
+		case preset.Local:
+			ui.Text(c, "本地服务 · "+host).FontSize(fontSmall).TextColor(muted).SingleLine()
+		default:
+			ui.Text(c, host).FontSize(fontSmall).TextColor(muted).SingleLine()
+		}
+	})
+}
+
+// providerConnectionForm expands inline when the user chooses 修改配置 from the
+// header menu on an existing provider.
+func (a *app) providerConnectionForm(c *ui.Context, preset providers.Preset, working bool) {
+	ui.Column(c).FillWidth().Padding(space4).Gap(space3).Children(func() {
+		a.providerNameURLRow(c, a.saveProviderAndClose)
+		a.providerKeyField(c, preset, a.saveProviderAndClose)
+		ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Padding(space1, 0, 0, 0).Children(func() {
+			ui.Box(c).Grow(1)
+			if button(c, "cancel-connection", "取消", "", secondaryButton).Disabled(working).Clicked() {
+				a.cancelConnectionEdit()
+			}
+			if button(c, "save-provider", "保存", "check", primaryButton).Disabled(working).Clicked() {
+				a.saveProviderAndClose()
+			}
+		})
+	})
+}
+
+func (a *app) providerNameURLRow(c *ui.Context, onSubmit func()) {
+	pv := &a.prov
+	ui.Row(c).FillWidth().Gap(space3).AlignItems(ui.End).Children(func() {
+		ui.Column(c).Width(240).Gap(space1).Children(func() {
+			ui.Text(c, "名称").FontSize(fontSmall).TextColor(muted)
+			ui.TextInput(c.Key("provider-name"), &pv.draft.Name).Placeholder("例如 DeepSeek").Label("服务商名称").FillWidth().Height(heightControl).OnSubmit(onSubmit)
+		})
+		ui.Column(c).Grow(1).MinWidth(0).Gap(space1).Children(func() {
+			ui.Text(c, "服务地址").FontSize(fontSmall).TextColor(muted)
+			ui.TextInput(c.Key("provider-url"), &pv.draft.BaseURL).Placeholder("https://api.example.com/v1").Label("服务商地址").FillWidth().Height(heightControl).OnSubmit(onSubmit)
+		})
+	})
+}
+
+func (a *app) providerKeyField(c *ui.Context, preset providers.Preset, onSubmit func()) {
+	pv := &a.prov
+	placeholder := "粘贴 API Key"
+	switch {
+	case a.hasStoredKey(pv.draft):
+		placeholder = "已保存，留空则保持不变"
+	case preset.Local:
+		placeholder = "本地服务可留空"
+	}
+	ui.Column(c).FillWidth().Gap(space1).Children(func() {
+		ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, "API Key").FontSize(fontSmall).TextColor(muted)
+			if a.hasStoredKey(pv.draft) {
+				ui.Row(c).Gap(space1).AlignItems(ui.Center).Padding(1, space2).Background(goodSoft).Radius(999).Children(func() {
+					ui.Icon(c, icons["check"]).Size(11, 11).TextColor(good)
+					ui.Text(c, "已保存").FontSize(fontCaption).Bold().TextColor(good).SingleLine()
+				})
+			}
+			ui.Box(c).Grow(1)
+			if preset.KeyURL != "" {
+				ui.Link(c.Key("provider-key-link"), "获取 API Key", preset.KeyURL).FontSize(fontCaption).TextColor(accentText()).Underline().Tooltip(preset.KeyURL)
+			}
+		})
+		ui.TextInput(c.Key("provider-key"), &pv.key).Password().Placeholder(placeholder).Label("服务商密钥").FillWidth().Height(heightControl).OnSubmit(onSubmit)
+	})
+}
+
+// modelSearchThreshold is the minimum number of models before the search field
+// appears; short lists stay uncluttered.
+const modelSearchThreshold = 5
+
+// providerModelsBody renders the model selection section and on-demand search /
+// manual-add controls inside the unified provider card.
+func (a *app) providerModelsBody(c *ui.Context, working bool) {
 	pv := &a.prov
 	p := pv.draft
+	if len(p.Models) <= modelSearchThreshold && pv.modelQuery != "" {
+		pv.modelQuery = ""
+	}
 	var shown []string
 	q := strings.ToLower(strings.TrimSpace(pv.modelQuery))
 	for _, m := range p.Models {
@@ -238,56 +392,130 @@ func (a *app) modelPicker(c *ui.Context) {
 			shown = append(shown, m)
 		}
 	}
-	settingsSectionWith(c, fmt.Sprintf("模型  %d", len(p.Models)), func() {
-		if a.answerButton(c, "fetch-models", "获取模型", "download", primaryButton, "获取中…", pv.busy[modelsKey(p.ID)] != "").Disabled(pv.working(p.ID)).Clicked() {
-			a.fetchModels()
-		}
-	}, func() {
+
+	defaultProviderID, _, _ := providers.SplitRef(pv.settings.Default)
+	fetching := pv.busy[modelsKey(p.ID)] != ""
+	ui.Row(c).FillWidth().Padding(space3, space4).Gap(space2).AlignItems(ui.Center).Children(func() {
+		ui.Text(c, "默认模型").FontSize(fontBody).Bold()
+		ui.Text(c, fmt.Sprint(len(p.Models))).FontSize(fontCaption).Bold().TextColor(muted).Padding(1, space2).Background(well).Radius(999)
 		switch {
-		case len(p.Models) == 0:
-			settingsNote(c, "还没有模型。")
-		case len(shown) == 0:
-			settingsItem(c, func() { modelSearch(c, &pv.modelQuery) })
-			settingsNote(c, "没有匹配的模型。")
-		default:
-			settingsItem(c, func() { modelSearch(c, &pv.modelQuery) })
-			settingsRaw(c, func() {
-				a.modelList(c, "provider-models", pv.modelList, shown, func(m string) bool { return providers.Ref(p.ID, m) == pv.settings.Default }, func(m string) {
+		case fetching:
+			ui.Spinner(c).TextColor(muted)
+			ui.Text(c, "获取中…").FontSize(fontCaption).TextColor(muted).SingleLine()
+		case pv.settings.Default == "" && len(p.Models) > 0:
+			ui.Text(c, "未选择").FontSize(fontCaption).Bold().TextColor(accentText()).Padding(1, space2).Background(accentSoft).Radius(999)
+		case pv.settings.Default != "" && defaultProviderID != p.ID:
+			ui.Text(c, "当前使用 "+a.refLabel(pv.settings.Default)).FontSize(fontCaption).TextColor(muted).SingleLine()
+		}
+	})
+
+	if pv.addingModel {
+		pv.modelInputHandle.OnShortcut(c, 0, ui.KeyEscape, func() {
+			pv.addingModel = false
+			pv.modelInput = ""
+		})
+		ui.Row(c.Key("manual-model-row")).FillWidth().Padding(0, space4, space3, space4).Gap(space2).AlignItems(ui.Center).Children(func() {
+			ui.TextInput(c.Key("model-input"), &pv.modelInput).Bind(&pv.modelInputHandle).Grow(1).Height(heightControl).Placeholder("输入模型名，例如 deepseek-chat").Label("手动添加模型").FontSize(fontSmall).OnSubmit(a.addModel)
+			if button(c, "add-model", "添加", "check", secondaryButton).Disabled(strings.TrimSpace(pv.modelInput) == "").Clicked() {
+				a.addModel()
+			}
+			if button(c, "cancel-add-model", "取消", "", groupedButton).Clicked() {
+				pv.addingModel = false
+				pv.modelInput = ""
+			}
+		})
+	}
+
+	if len(p.Models) > modelSearchThreshold {
+		ui.Box(c).FillWidth().Padding(0, space4, space3, space4).Children(func() {
+			ui.SearchField(c.Key("model-query"), &pv.modelQuery).Placeholder("搜索模型").Label("搜索模型").FillWidth().Height(heightControl).FontSize(fontSmall)
+		})
+	}
+
+	switch {
+	case len(p.Models) == 0:
+		ui.Row(c).FillWidth().Padding(space1, space4, space4, space4).Gap(space2).AlignItems(ui.Center).Children(func() {
+			note(c, "还没有模型。").Grow(1)
+			if !pv.addingModel {
+				if button(c, "toggle-add-model", "手动添加", "plus", secondaryButton).Disabled(working).Clicked() {
+					pv.addingModel = true
+					pv.modelInputHandle.Focus(c)
+				}
+			}
+			if a.answerButton(c, "fetch-models", "获取模型", "download", primaryButton, "获取中…", fetching).Disabled(working).Clicked() {
+				a.fetchModels()
+			}
+		})
+	case len(shown) == 0:
+		ui.Box(c).FillWidth().Padding(space1, space4, space4, space4).Children(func() {
+			note(c, "没有匹配的模型。")
+		})
+	default:
+		a.providerModelList(c, p, shown)
+	}
+}
+
+// providerModelList draws the provider's selectable model rows inside the card.
+// Clicking a row immediately sets it as the default model; right-clicking
+// offers removing the model so rows stay calm and button-free.
+func (a *app) providerModelList(c *ui.Context, p providers.Provider, models []string) {
+	pv := &a.prov
+	pv.modelList.Key = func(i int) any { return models[i] }
+	rowRad := radiusControl
+	if vibrantOn {
+		rowRad = 10 // concentric with 22 px card radius and 12 px inset padding
+	}
+	ui.Box(c).FillWidth().Padding(0, space3, space3, space3).Children(func() {
+		staggeredRows(c, "provider-models", pv.modelList, len(models), 0, func(i int) {
+			m := models[i]
+			selected := providers.Ref(p.ID, m) == pv.settings.Default
+			ui.Column(c.Key("model-row-"+m)).FillWidth().Padding(0, 0, space1, 0).Children(func() {
+				b := ui.ButtonBase(c.Key("pick-model-"+m)).FillWidth().Label("模型 "+m).Padding(space2+2, space3).Radius(rowRad).Transition(colorTransition)
+				hovered := b.Hovered()
+				switch {
+				case b.Pressed():
+					b.Background(pressed)
+				case selected:
+					b.Background(accentSoft)
+				case hovered:
+					b.Background(well)
+				}
+				b.ContextMenu(func(menu *ui.Menu) {
+					if menu.Item("移除模型").Danger().Chosen() {
+						a.removeModel(m)
+					}
+				})
+				b.Children(func() {
+					ui.Row(c).FillWidth().Gap(space3).AlignItems(ui.Center).Children(func() {
+						if selected {
+							ui.Icon(c, icons["check-circle"]).Size(16, 16).TextColor(accentText()).Shrink(0)
+						} else {
+							ringColor := line
+							if hovered {
+								ringColor = accentText()
+							}
+							ui.Box(c).Size(16, 16).Radius(8).Border(1.5, ringColor).Shrink(0)
+						}
+						name := ui.Text(c, m).Grow(1).FontSize(fontBody).Font("monospace").SingleLine()
+						if selected {
+							name.Bold()
+						}
+						if selected {
+							ui.Text(c, "当前默认").FontSize(fontCaption).Bold().TextColor(accentText()).Padding(2, space2).Background(surface).Radius(999).Shrink(0)
+						} else {
+							action := ui.Text(c, "设为默认").FontSize(fontCaption).TextColor(muted).Shrink(0)
+							if hovered {
+								action.TextColor(accentText()).Bold()
+							}
+						}
+					})
+				}).OnClick(func() {
 					a.chooseModel(taskDefault, providers.Ref(p.ID, m))
 					a.notice = "默认模型：" + m
 				})
 			})
-		}
-		settingsItem(c, func() {
-			ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
-				ui.TextInput(c.Key("model-input"), &pv.modelInput).Grow(1).Height(heightControl).Placeholder("手动添加模型名").Label("手动添加模型").FontSize(fontSmall).OnSubmit(a.addModel)
-				if button(c, "add-model", "添加", "plus", secondaryButton).Disabled(strings.TrimSpace(pv.modelInput) == "").Clicked() {
-					a.addModel()
-				}
-			})
-		})
+		}).FillWidth().Height(min(float32(len(models))*(modelRowHeight+space1), 268))
 	})
-}
-
-// modelSearch is the field that narrows a list of models.
-func modelSearch(c *ui.Context, query *string) {
-	ui.TextInput(c.Key("model-query"), query).Placeholder("搜索模型").Label("搜索模型").FillWidth().Height(heightControl).FontSize(fontSmall)
-}
-
-// modelList draws a scrolling list of model names; chosen marks the current one.
-func (a *app) modelList(c *ui.Context, key string, state *ui.ListState, models []string, chosen func(string) bool, pick func(string)) {
-	state.Key = func(i int) any { return models[i] }
-	staggeredRows(c, key, state, len(models), 0, func(i int) {
-		m := models[i]
-		settingsRowButton(c, "模型 "+m, chosen(m), i == 0, func() {
-			ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, m).Grow(1).FontSize(fontBody).Font("monospace").SingleLine()
-				if chosen(m) {
-					chip(c, "默认")
-				}
-			})
-		}).OnClick(func() { pick(m) })
-	}).FillWidth().Height(min(float32(len(models))*modelRowHeight, 220))
 }
 
 // modelRowHeight is the height of a row of a model list.
