@@ -334,22 +334,37 @@ const io = new IntersectionObserver((entries) => {
 }, { threshold: 0.14 });
 document.querySelectorAll(".reveal").forEach(el => io.observe(el));
 
-// 8. Auto-sync Latest Stable GitHub Release
+// 8. Auto-sync Latest Stable Release (R2 latest.json first, GitHub API fallback)
 async function syncRelease() {
   const repo = "AlexanderTramp/Earloop";
+  const applyRelease = (tag, downloadBase) => {
+    if (!/^v\d+\.\d+\.\d+$/.test(tag)) return;
+    const ver = tag.slice(1);
+    const label = document.querySelector("[data-version]");
+    if (label) label.textContent = "v" + ver;
+    const base = typeof downloadBase === "string" && downloadBase.startsWith("https://")
+      ? downloadBase.replace(/\/+$/, "")
+      : `https://github.com/${repo}/releases/download/${tag}`;
+    document.querySelectorAll("[data-installer]").forEach(a => {
+      a.textContent = a.textContent.replace(/v\d+\.\d+\.\d+/, tag);
+      a.href = `${base}/Earloop-${ver}-${a.dataset.installer}`;
+    });
+  };
+  try {
+    const r2 = await fetch("https://assets.alexgilfoyle.uk/latest.json");
+    if (r2.ok) {
+      const meta = await r2.json();
+      if (meta && typeof meta.tag === "string") {
+        applyRelease(meta.tag, meta.downloadBase);
+        return;
+      }
+    }
+  } catch {}
   const res = await fetch(`https://api.github.com/repos/${repo}/releases/latest`);
   if (!res.ok) return;
   const rel = await res.json();
-  if (rel.draft || rel.prerelease || !/^v\d+\.\d+\.\d+$/.test(rel.tag_name)) return;
-  const ver = rel.tag_name.slice(1);
-  const label = document.querySelector("[data-version]");
-  if (!label) return;
-  label.textContent = "v" + ver;
-  document.querySelectorAll("[data-installer]").forEach(a => {
-    a.textContent = a.textContent.replace(/v\d+\.\d+\.\d+/, rel.tag_name);
-    const file = `Earloop-${ver}-${a.dataset.installer}`;
-    a.href = `https://github.com/${repo}/releases/download/${rel.tag_name}/${file}`;
-  });
+  if (rel.draft || rel.prerelease) return;
+  applyRelease(rel.tag_name, "");
 }
 syncRelease().catch(() => {});
 
@@ -377,3 +392,120 @@ function initQQDialog() {
   });
 }
 initQQDialog();
+
+// 10. Live Recommended Shows Catalog (synced from recommend.json)
+async function initDiscoverCatalog() {
+  const grid = document.getElementById("discover-grid");
+  const countEl = document.getElementById("discover-count");
+  const moreWrap = document.getElementById("discover-more-wrap");
+  const toggleBtn = document.getElementById("discover-toggle-btn");
+  if (!grid) return;
+
+  const groupLabels = { news: "实时新闻", podcast: "实时播客", learning: "学习类" };
+  const initialLimit = 12;
+  let allShows = [];
+  let region = "all";
+  let group = "all";
+  let expanded = false;
+
+  const urls = [
+    "https://assets.alexgilfoyle.uk/recommend.json",
+    "./recommend.json",
+    "https://raw.githubusercontent.com/AlexanderTramp/Earloop/main/internal/desktop/recommend.json",
+    "https://gh-proxy.com/https://raw.githubusercontent.com/AlexanderTramp/Earloop/main/internal/desktop/recommend.json",
+    "https://ghproxy.net/https://raw.githubusercontent.com/AlexanderTramp/Earloop/main/internal/desktop/recommend.json"
+  ];
+  for (const url of urls) {
+    try {
+      const res = await fetch(url);
+      if (!res.ok) continue;
+      const data = await res.json();
+      if (Array.isArray(data) && data.length > 0) {
+        allShows = data.filter(x => x && typeof x.name === "string" && typeof x.link === "string" && x.link.startsWith("https://"));
+        break;
+      }
+    } catch {}
+  }
+  if (allShows.length === 0) return;
+
+  function sourceLabel(item) {
+    try {
+      const h = new URL(item.link).hostname.replace(/^www\./, "");
+      if (h.includes("youtube.com")) return "YouTube";
+      if (h.includes("bilibili.com")) return "B站";
+      if (h.includes("xiaoyuzhoufm.com")) return "小宇宙";
+      if (h.includes("ximalaya.com")) return "喜马拉雅";
+      if (h.includes("bbci.co.uk")) return "BBC";
+      if (h.includes("npr.org")) return "NPR";
+      if (h.includes("acast.com")) return "Acast 播客";
+      if (h.includes("cgtn.com") || h.includes("meldingcloud.com")) return "CGTN Radio";
+      return "播客 RSS";
+    } catch {
+      return "播客";
+    }
+  }
+
+  function escapeHTML(str) {
+    return String(str ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+  }
+
+  function render() {
+    const filtered = allShows.filter(s =>
+      (region === "all" || s.region === region || !s.region) &&
+      (group === "all" || s.group === group)
+    );
+    if (countEl) countEl.textContent = `${allShows.length} 档`;
+    const visible = expanded ? filtered : filtered.slice(0, initialLimit);
+    grid.innerHTML = visible.map(s => {
+      const cover = typeof s.cover === "string" && s.cover.startsWith("https://") ? escapeHTML(s.cover) : "assets/icon.svg";
+      const grp = groupLabels[s.group] || "推荐";
+      const reg = s.region === "china" ? "国内" : "海外";
+      return `<a class="show-card" href="${escapeHTML(s.link)}" target="_blank" rel="noopener noreferrer">
+        <div class="show-card-head">
+          <img class="show-cover" src="${cover}" alt="" width="34" height="34" loading="lazy" decoding="async">
+          ${s.cefr ? `<span class="show-cefr">${escapeHTML(s.cefr)}</span>` : ""}
+          <span class="show-source">${escapeHTML(sourceLabel(s))}</span>
+        </div>
+        <h3>${escapeHTML(s.name)}</h3>
+        <p>${escapeHTML(s.about || s.listeningTip || "")}</p>
+        <div class="show-meta">
+          <span>${reg} · ${grp}</span>
+          <span class="show-link-hint">查看源 ↗</span>
+        </div>
+      </a>`;
+    }).join("");
+
+    if (moreWrap && toggleBtn) {
+      if (filtered.length > initialLimit) {
+        moreWrap.hidden = false;
+        toggleBtn.textContent = expanded ? "收起部分" : `展开全部（${filtered.length}）`;
+      } else {
+        moreWrap.hidden = true;
+      }
+    }
+  }
+
+  document.querySelectorAll("#discover-regions .filter-pill").forEach(btn => {
+    btn.addEventListener("click", () => {
+      region = btn.dataset.region || "all";
+      expanded = false;
+      document.querySelectorAll("#discover-regions .filter-pill").forEach(b => b.classList.toggle("active", b === btn));
+      render();
+    });
+  });
+  document.querySelectorAll("#discover-groups .filter-pill").forEach(btn => {
+    btn.addEventListener("click", () => {
+      group = btn.dataset.group || "all";
+      expanded = false;
+      document.querySelectorAll("#discover-groups .filter-pill").forEach(b => b.classList.toggle("active", b === btn));
+      render();
+    });
+  });
+  toggleBtn?.addEventListener("click", () => {
+    expanded = !expanded;
+    render();
+  });
+
+  render();
+}
+initDiscoverCatalog();

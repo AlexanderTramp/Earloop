@@ -4,35 +4,123 @@ package appupdate
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
 )
 
-const ReleasesURL = "https://github.com/AlexanderTramp/Earloop/releases"
-const latestPage = ReleasesURL + "/latest"
+const (
+	ReleasesURL   = "https://github.com/AlexanderTramp/Earloop/releases"
+	latestPage    = ReleasesURL + "/latest"
+	AssetsBaseURL = "https://assets.alexgilfoyle.uk"
+	LatestJSONURL = AssetsBaseURL + "/latest.json"
+	maxLatestSize = 64 << 10 // 64 KiB
+)
 
 type Release struct {
-	Version string
-	Newer   bool
-	URL     string
-	tag     string
+	Version      string
+	Newer        bool
+	URL          string
+	DownloadBase string // optional HTTPS base URL hosting Earloop-<ver>-<platform>
+	tag          string
 }
 
 type Client struct {
-	HTTP     *http.Client
-	Endpoint string // empty uses the releases page of the repository
+	HTTP           *http.Client
+	Endpoint       string // empty tries LatestJSONURL first, then the GitHub releases redirect
+	LatestMetadata string // optional override for LatestJSONURL in tests
 }
 
-// Check reads the tag of the latest published stable release. GitHub's
-// releases/latest page redirects to the release tag and is not part of the
-// REST API, so it is not subject to the anonymous API rate limit. The caller
-// bounds the request with a context and chooses whether to open a browser
-// afterward.
+// Check reads the latest published stable release. In production it checks the
+// Cloudflare R2 latest.json manifest first (fast in mainland China and avoids
+// GitHub rate limits), then falls back to GitHub's releases/latest redirect.
 func (c Client) Check(ctx context.Context, current string) (Release, error) {
+	if c.Endpoint == "" {
+		metaURL := c.LatestMetadata
+		if metaURL == "" {
+			metaURL = LatestJSONURL
+		}
+		if rel, err := c.checkLatestJSON(ctx, metaURL, current); err == nil {
+			return rel, nil
+		}
+	}
+	return c.checkRedirect(ctx, current)
+}
+
+func (c Client) checkLatestJSON(ctx context.Context, endpoint, current string) (Release, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return Release{}, err
+	}
+	req.Header.Set("User-Agent", "Earloop/"+current)
+	req.Header.Set("Accept", "application/json")
+	client := http.Client{}
+	if c.HTTP != nil {
+		client = *c.HTTP
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return Release{}, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return Release{}, fmt.Errorf("latest.json HTTP %d", resp.StatusCode)
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxLatestSize+1))
+	if err != nil || len(body) > maxLatestSize {
+		return Release{}, errors.New("latest.json 大小无效")
+	}
+	var meta struct {
+		Version      string `json:"version"`
+		Tag          string `json:"tag"`
+		URL          string `json:"url"`
+		DownloadBase string `json:"downloadBase"`
+	}
+	if err := json.Unmarshal(body, &meta); err != nil {
+		return Release{}, err
+	}
+	tag := strings.TrimSpace(meta.Tag)
+	if tag == "" && meta.Version != "" {
+		tag = "v" + strings.TrimPrefix(meta.Version, "v")
+	}
+	remote, err := version(tag)
+	if err != nil {
+		return Release{}, err
+	}
+	local, err := version(current)
+	if err != nil {
+		return Release{}, err
+	}
+	releaseURL := strings.TrimSpace(meta.URL)
+	if !strings.HasPrefix(releaseURL, "https://") {
+		releaseURL = ReleasesURL + "/tag/" + tag
+	}
+	downloadBase := strings.TrimRight(strings.TrimSpace(meta.DownloadBase), "/")
+	if !strings.HasPrefix(downloadBase, "https://") {
+		downloadBase = ""
+	}
+	newer := false
+	for i := range remote {
+		if remote[i] != local[i] {
+			newer = remote[i] > local[i]
+			break
+		}
+	}
+	return Release{
+		Version:      strings.TrimPrefix(tag, "v"),
+		Newer:        newer,
+		URL:          releaseURL,
+		DownloadBase: downloadBase,
+		tag:          tag,
+	}, nil
+}
+
+func (c Client) checkRedirect(ctx context.Context, current string) (Release, error) {
 	endpoint := c.Endpoint
 	if endpoint == "" {
 		endpoint = latestPage
@@ -136,6 +224,9 @@ func (r Release) DownloadURL(goos, arch string) string {
 	}
 	if tag == "" {
 		tag = "v" + r.Version
+	}
+	if r.DownloadBase != "" {
+		return strings.TrimRight(r.DownloadBase, "/") + "/Earloop-" + r.Version + "-" + platform
 	}
 	return ReleasesURL + "/download/" + tag + "/Earloop-" + r.Version + "-" + platform
 }

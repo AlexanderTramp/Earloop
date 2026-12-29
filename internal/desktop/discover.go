@@ -48,8 +48,20 @@ var recommendGroups = []struct{ key, name string }{
 	{"learning", "学习类"},
 }
 
-// recommendations is the embedded list.
+// recommendations is the active list (embedded initially, optionally replaced
+// by a cached or remotely fetched catalog).
 var recommendations = mustLoadRecommendations(recommendJSON)
+
+// setRecommendationList replaces the recommendation list and returns the
+// previous one. Production calls it only with validated remote or cached data;
+// tests also swap the list directly.
+func setRecommendationList(list []recommendation) []recommendation {
+	recommendationsMu.Lock()
+	defer recommendationsMu.Unlock()
+	previous := recommendations
+	recommendations = list
+	return previous
+}
 
 // recommendationsMu guards recommendations, which a background subscription
 // reads while a test swaps the list.
@@ -141,6 +153,9 @@ type discoverState struct {
 	list    ui.ListState
 	// details is the open state of each show's information popover.
 	details map[string]*bool
+	// Remote catalog refresh state (guarded by mu).
+	refreshing bool
+	fetchedAt  time.Time
 }
 
 // fetchLatest reads a show's newest episode; tests replace it.
@@ -228,6 +243,7 @@ func groupOf(show library.Show) string {
 func (a *app) openDiscover() {
 	a.closeDiscoverDetails()
 	a.page = pageDiscover
+	a.refreshRecommendations(false)
 	a.loadRecommendations()
 }
 

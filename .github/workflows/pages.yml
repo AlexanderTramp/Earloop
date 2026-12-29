@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "site/**"
+      - "internal/desktop/recommend.json"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -27,6 +28,11 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+
+      - name: Copy recommendation catalog
+        run: |
+          python3 -m json.tool internal/desktop/recommend.json > /dev/null
+          cp internal/desktop/recommend.json site/recommend.json
 
       - name: Set up Pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
@@ -51,3 +57,42 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  sync_r2:
+    name: Sync static assets to Cloudflare R2
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Upload recommend.json and dictionary pack to R2
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        run: |
+          if [[ -z "$AWS_ACCESS_KEY_ID" || -z "$AWS_SECRET_ACCESS_KEY" || -z "$R2_ENDPOINT" || -z "$R2_BUCKET" ]]; then
+            echo "::warning::R2 secrets are not configured; skipping R2 asset sync."
+            exit 0
+          fi
+          python3 -m json.tool internal/desktop/recommend.json > /dev/null
+          aws s3 cp internal/desktop/recommend.json "s3://${R2_BUCKET}/recommend.json" \
+            --endpoint-url "$R2_ENDPOINT" \
+            --content-type "application/json; charset=utf-8" \
+            --cache-control "public, max-age=300" \
+            --no-progress
+          if [[ -f site/dict/ecdict-ext-v1.json.gz ]]; then
+            aws s3 cp site/dict/ecdict-ext-v1.json.gz "s3://${R2_BUCKET}/dict/ecdict-ext-v1.json.gz" \
+              --endpoint-url "$R2_ENDPOINT" \
+              --content-type "application/gzip" \
+              --cache-control "public, max-age=31536000, immutable" \
+              --no-progress
+          fi

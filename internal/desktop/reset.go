@@ -122,7 +122,9 @@ func (a *app) forgetEverything() {
 	a.discover.mu.Lock()
 	a.discover.list = ui.ListState{}
 	a.discover.latest, a.discover.loading = nil, nil
+	a.discover.fetchedAt = time.Time{}
 	a.discover.mu.Unlock()
+	setRecommendationList(mustLoadRecommendations(recommendJSON))
 	a.autoUpdatedAt = time.Time{}
 	a.clearRange()
 	a.list = &ui.ListState{}

@@ -770,5 +770,170 @@
     "listeningTip": "听每条短新闻，找出时间、地点和事件结果",
     "default": false,
     "cover": "https://image.xyzcdn.net/ForbzqZ-r5BGjYcw3cWsiYyKrIcX.PNG?imageView2/2/w/320"
+  },
+  {
+    "name": "English Learning for Curious Minds",
+    "link": "https://feeds.transistor.fm/leonardo-english-english-language-learning-for-curious-minds",
+    "region": "global",
+    "group": "learning",
+    "about": "Leonardo English 出品的英文播客，借历史、科学和文化故事练中高级听力。",
+    "cefr": "B2",
+    "listeningTip": "跟着故事主线记下主题背景和生词线索",
+    "default": false,
+    "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/23/a3/cd/23a3cd71-88ec-7bee-d0f7-d18752b1d5e1/mza_16883907159795938954.jpg/300x300bb.jpg"
+  },
+  {
+    "name": "Listening Time",
+    "link": "https://feeds.simplecast.com/obaHfEr1",
+    "region": "global",
+    "group": "learning",
+    "about": "语速放慢、发音清晰的日常话题美音播客，适合入门过渡到自然语速。",
+    "cefr": "A2",
+    "listeningTip": "不看字幕抓出每段在聊的话题和例子",
+    "default": false,
+    "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/2e/24/87/2e248729-c61f-c9f4-5118-1c94120248a2/mza_11068340913129106664.jpg/300x300bb.jpg"
+  },
+  {
+    "name": "Slow English With Brian",
+    "link": "https://www.youtube.com/channel/UC4LFAPUia1nJhji4dNWuKbQ",
+    "region": "global",
+    "group": "learning",
+    "about": "慢速、吐字清楚的英语口语与发音课，适合打基础。",
+    "cefr": "A2",
+    "listeningTip": "留意慢速示范里的元音和重音位置",
+    "default": false,
+    "cover": "https://yt3.googleusercontent.com/0h_jevL8Q0I5-uMdO5nOBVvtw7Nn0qFoEWHHK9ljOyLgo8JaOmB3H2bqb2fdlcJCm6ZvxJPqGg=s240-c-k-c0x00ffffff-no-rj"
+  },
+  {
+    "name": "Rachel's English",
+    "link": "https://www.youtube.com/channel/UCvn_XCl_mgQmt3sD753zdJA",
+    "region": "global",
+    "group": "learning",
+    "about": "专注美式发音、连读弱读和真实对话拆解。",
+    "cefr": "B1",
+    "listeningTip": "对照讲解辨认吞音、闪音和句子重音",
+    "default": false,
+    "cover": "https://yt3.googleusercontent.com/9PaqSmys-JJVyYRuwEUPYrR5SGgTcSCIcqUobHyznUhv2KA3ImJ1I2HEYHwlOO21zltEXthrFJ4=s240-c-k-c0x00ffffff-no-rj"
+  },
+  {
+    "name": "Cloud English",
+    "link": "https://www.youtube.com/channel/UCASYXKcPr9tYaz7Jf3ghuUg",
+    "region": "global",
+    "group": "learning",
+    "about": "用清晰语速讲实用表达、听力训练和时下话题。",
+    "cefr": "B1",
+    "listeningTip": "听完一段先概括主旨，再回看关键词",
+    "default": false,
+    "cover": "https://yt3.googleusercontent.com/m-4wHdpBz7ZFWuBJyUVxt1ZRyMtVs6PV4a8f054Q2Plv8G-8_v_VXTqGGCmxi63LJF5P0IsA=s240-c-k-c0x00ffffff-no-rj"
+  },
+  {
+    "name": "mmmEnglish",
+    "link": "https://www.youtube.com/channel/UCrRiVfHqBIIvSgKmgnSY66g",
+    "region": "global",
+    "group": "learning",
+    "about": "澳大利亚老师 Emma 讲解日常口语、语法和发音习惯。",
+    "cefr": "B1",
+    "listeningTip": "留意澳式元音和日常会话里的衔接词",
+    "default": false,
+    "cover": "https://yt3.googleusercontent.com/RFXL_Eqyw1aVTicQvA6RFL5LwKQ5yUof989SYz0blxzzyW_sTtAlp6rjr_cyxcO1ejF-Ek5_hg=s240-c-k-c0x00ffffff-no-rj"
+  },
+  {
+    "name": "British Council | English",
+    "link": "https://www.youtube.com/channel/UCOtnu-KKoAbN47IuYMeDPOg",
+    "region": "global",
+    "group": "learning",
+    "about": "英国文化协会官方英语微课和主题对话视频。",
+    "cefr": "B1",
+    "listeningTip": "听对话里的礼貌表达和转折词",
+    "default": false,
+    "cover": "https://yt3.googleusercontent.com/Ioic8Kl-RDu7fNlnfcnaF8-IXqV3XcPoyvccSoV8N2NKhUlpojHCc2McUeFVGicRVJj7rW0U=s240-c-k-c0x00ffffff-no-rj"
+  },
+  {
+    "name": "Speak English With Tiffani",
+    "link": "https://www.youtube.com/channel/UCGLGVRO_9qDc8VDGGMTcUiQ",
+    "region": "global",
+    "group": "learning",
+    "about": "美国老师 Tiffani 分享口语表达、思维方式和学习方法。",
+    "cefr": "B2",
+    "listeningTip": "跟读示范句，学着用整块短语组织回答",
+    "default": false,
+    "cover": "https://yt3.googleusercontent.com/ytc/AIdro_n-r2OM65QfiFzoArP3_KysCkGo0RWoCcpGwKkO0Z0Flig=s240-c-k-c0x00ffffff-no-rj"
+  },
+  {
+    "name": "English Speaking Success",
+    "link": "https://www.youtube.com/channel/UCiVm8XcbwS8-pcDEa5lFXIA",
+    "region": "global",
+    "group": "learning",
+    "about": "英式发音教师讲解地道口语、表达替换和雅思口语思路。",
+    "cefr": "B2",
+    "listeningTip": "听同义表达对比，区分口语和书面用法",
+    "default": false,
+    "cover": "https://yt3.googleusercontent.com/1DwJByOfDzMa4k8tDjisyyThZj8nwvtj2rW4xetFpcxmPGqMiO9XZdVwj6LaXfT1GHZxgSe4U4Y=s240-c-k-c0x00ffffff-no-rj"
+  },
+  {
+    "name": "English Like A Native",
+    "link": "https://www.youtube.com/channel/UC0Hg2Ks00kCekyjZG_LxOmg",
+    "region": "global",
+    "group": "learning",
+    "about": "英式发音、地道习语和英国文化表达教学。",
+    "cefr": "B2",
+    "listeningTip": "结合例句辨认英式俚语的语气和语境",
+    "default": false,
+    "cover": "https://yt3.googleusercontent.com/ytc/AIdro_mBrXL5hiIqrQ4ZjOFvXFeHPjWekKzK5G8vvmz0JP-34FM=s240-c-k-c0x00ffffff-no-rj"
+  },
+  {
+    "name": "RealLife English",
+    "link": "https://www.youtube.com/channel/UC9d2mNoH8coSqtnotE81Tww",
+    "region": "global",
+    "group": "learning",
+    "about": "通过真实场景和自然对话练习地道口语和听力。",
+    "cefr": "B2",
+    "listeningTip": "听两人自然对话，抓出高频口语短语",
+    "default": false,
+    "cover": "https://yt3.googleusercontent.com/ytc/AIdro_kdRAlGdtjPqmakGUhb0t36UNo-qhHKtHFR_Vv2WirC8to=s240-c-k-c0x00ffffff-no-rj"
+  },
+  {
+    "name": "TED Radio Hour",
+    "link": "https://feeds.npr.org/510298/podcast.xml",
+    "region": "global",
+    "group": "podcast",
+    "about": "NPR 出品的主题访谈播客，串联多场 TED 演讲展开深聊。",
+    "cefr": "B2",
+    "listeningTip": "听主持人串联嘉宾，梳理同一主题的不同视角",
+    "default": false,
+    "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/94/ea/88/94ea8879-e7f2-378c-231c-c041c7b295b5/mza_9110350352446077100.jpg/300x300bb.jpg"
+  },
+  {
+    "name": "Fresh Air",
+    "link": "https://feeds.npr.org/381444908/podcast.xml",
+    "region": "global",
+    "group": "podcast",
+    "about": "NPR 经典人物与文化深度访谈播客，覆盖影视、书籍和时事。",
+    "cefr": "C1",
+    "listeningTip": "听长对话中的追问和嘉宾举例方式",
+    "default": false,
+    "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/68/35/32/683532c0-dd91-676a-eeef-3ace951cd6e9/mza_6896198885971355473.jpg/300x300bb.jpg"
+  },
+  {
+    "name": "This Week in Tech",
+    "link": "https://rss.pdrl.fm/acfcd4/feeds.twit.tv/twit.xml",
+    "region": "global",
+    "group": "podcast",
+    "about": "每周科技新闻圆桌讨论，多人自由交锋，适合进阶泛听。",
+    "cefr": "C1",
+    "listeningTip": "在多人讨论中分辨各自对同一事件的判断",
+    "default": false,
+    "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts126/v4/9b/96/ac/9b96ac54-6ef1-9380-43ad-83f3066155a0/mza_10914428610214068995.jpg/300x300bb.jpg"
+  },
+  {
+    "name": "WSJ Tech News Briefing",
+    "link": "https://video-api.shdsvc.dowjones.io/api/podcasts/the%20wall%20street%20journal%20tech%20talk/feed",
+    "region": "global",
+    "group": "news",
+    "about": "《华尔街日报》工作日科技新闻简报，短小精悍、聚焦行业动态。",
+    "cefr": "B2",
+    "listeningTip": "听报道开头，抓出涉及的公司与关键变化",
+    "default": false,
+    "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/0b/82/b5/0b82b56d-fd41-e72e-e743-a17365886a17/mza_6961414535743613980.jpg/300x300bb.jpg"
   }
 ]

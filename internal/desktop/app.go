@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"earloop/internal/library"
+	"earloop/internal/netx"
 	"earloop/internal/playback"
 	"earloop/internal/source"
 	"earloop/internal/study"
@@ -198,6 +199,7 @@ type app struct {
 	heads                    map[string]string // starts of audio awaiting removal, by episode
 	pictures                 pictureState      // videos fetched after their episodes began as sound
 	fetchLatest              fetchLatest
+	recommendFetch           func(context.Context) ([]byte, error)
 	biliSpace                biliSpaceView
 	showID                   string
 	showItems                []library.ShowItem
@@ -317,6 +319,8 @@ func Run(dataDir, media, subtitle string) (runErr error) {
 		a.reportError(TakeMoveFailure(base))
 	}
 	a.loadPreferences()
+	a.loadCachedRecommendations()
+	a.recommendFetch = newRemoteRecommendFetcher(netx.NewClient(), recommendURLs)
 	a.loadReviews()
 	a.enableNowPlaying()
 	a.needsSetup = a.prefs.Region == ""
@@ -353,6 +357,7 @@ func Run(dataDir, media, subtitle string) (runErr error) {
 				a.importPaths([]string{media, subtitle})
 			}
 			a.seedDefaults()
+			a.refreshRecommendations(false)
 			a.resumeRecognition()
 			a.resumeTranslations()
 			a.stopAutoUpdate = a.startAutoUpdate()

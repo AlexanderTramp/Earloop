@@ -332,17 +332,6 @@ func recommend(t *testing.T, a *app, shows ...recommendation) {
 	a.prefs.Region = regionGlobal
 }
 
-// setRecommendationList replaces the recommendation list and returns the
-// previous one. It lives in the tests because only they swap the embedded
-// list; production reads it through recommendationList.
-func setRecommendationList(list []recommendation) []recommendation {
-	recommendationsMu.Lock()
-	defer recommendationsMu.Unlock()
-	previous := recommendations
-	recommendations = list
-	return previous
-}
-
 // setRecommendations replaces the list for the test, making every show a
 // default of the region.
 func setRecommendations(t *testing.T, shows []recommendation, region string) {

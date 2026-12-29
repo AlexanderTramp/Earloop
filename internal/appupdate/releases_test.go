@@ -93,3 +93,32 @@ func TestDownloadURLSupportsAllPlatforms(t *testing.T) {
 		t.Fatalf("unsupported platform received %q", got)
 	}
 }
+
+func TestCheckUsesLatestJSONAndMirrorDownloadBase(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{
+			"version": "1.2.26",
+			"tag": "v1.2.26",
+			"url": "https://github.com/AlexanderTramp/Earloop/releases/tag/v1.2.26",
+			"downloadBase": "https://assets.alexgilfoyle.uk/releases/v1.2.26"
+		}`))
+	}))
+	defer srv.Close()
+
+	client := Client{HTTP: srv.Client(), LatestMetadata: srv.URL}
+	rel, err := client.checkLatestJSON(context.Background(), srv.URL, "1.2.25")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !rel.Newer || rel.Version != "1.2.26" {
+		t.Fatalf("unexpected release: %+v", rel)
+	}
+	want := "https://assets.alexgilfoyle.uk/releases/v1.2.26/Earloop-1.2.26-macos-arm64.dmg"
+	if got := rel.DownloadURL("darwin", "arm64"); got != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+	if rel.DownloadURL("windows", "amd64") != "https://assets.alexgilfoyle.uk/releases/v1.2.26/Earloop-1.2.26-windows-x86_64-setup.exe" {
+		t.Fatalf("unexpected windows URL: %q", rel.DownloadURL("windows", "amd64"))
+	}
+}

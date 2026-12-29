@@ -241,19 +241,88 @@ jobs:
       contents: write
     steps:
       - name: Publish the draft
+        id: publish
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
           draft=$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft)
-          if [[ "$draft" != "true" ]]; then
+          if [[ "$draft" == "true" ]]; then
+            gh release edit "$RELEASE_TAG" --draft=false --latest=false
+          else
             echo "Release $RELEASE_TAG is already published."
-            exit 0
           fi
-          gh release edit "$RELEASE_TAG" --draft=false --latest=false
           # Two tags can publish out of order; in-app updates read "latest", so
           # it must always be the highest version, not the last one published.
           newest=$(gh release list --exclude-drafts --exclude-pre-releases \
             --json tagName --jq '.[].tagName' | sort -V | tail -n 1)
           gh release edit "$newest" --latest
+          if [[ "$newest" == "$RELEASE_TAG" ]]; then
+            echo "is_latest=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "is_latest=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Download tested apps for R2 upload
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          pattern: earloop-*
+          merge-multiple: true
+          path: r2-artifacts
+
+      - name: Upload release installers and latest.json to R2
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_PUBLIC_URL: ${{ secrets.R2_PUBLIC_URL }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+          IS_LATEST: ${{ steps.publish.outputs.is_latest }}
+        run: |
+          if [[ -z "$AWS_ACCESS_KEY_ID" || -z "$AWS_SECRET_ACCESS_KEY" || -z "$R2_ENDPOINT" || -z "$R2_BUCKET" || -z "$R2_PUBLIC_URL" ]]; then
+            echo "::warning::R2 secrets are not configured; skipping R2 release upload."
+            exit 0
+          fi
+          public_base="${R2_PUBLIC_URL%/}"
+          cd r2-artifacts
+          cat -- *.sha256 > SHA256SUMS
+          sha256sum --check SHA256SUMS
+          rm -- *.sha256
+          for file in *; do
+            case "$file" in
+              *.dmg) content_type="application/x-apple-diskimage" ;;
+              *.exe) content_type="application/vnd.microsoft.portable-executable" ;;
+              SHA256SUMS) content_type="text/plain; charset=utf-8" ;;
+              *) content_type="application/octet-stream" ;;
+            esac
+            aws s3 cp "$file" "s3://${R2_BUCKET}/releases/${RELEASE_TAG}/${file}" \
+              --endpoint-url "$R2_ENDPOINT" \
+              --content-type "$content_type" \
+              --cache-control "public, max-age=31536000, immutable" \
+              --no-progress
+          done
+          if [[ "$IS_LATEST" == "true" ]]; then
+            python3 - "$RELEASE_TAG" "$public_base" "$GH_REPO" > "$RUNNER_TEMP/latest.json" <<'PY'
+          import datetime, json, sys
+          tag, public_base, repo = sys.argv[1:4]
+          ver = tag.removeprefix("v")
+          payload = {
+              "version": ver,
+              "tag": tag,
+              "url": f"https://github.com/{repo}/releases/tag/{tag}",
+              "downloadBase": f"{public_base}/releases/{tag}",
+              "publishedAt": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+          }
+          json.dump(payload, sys.stdout, ensure_ascii=False, indent=2)
+          sys.stdout.write("\n")
+          PY
+            aws s3 cp "$RUNNER_TEMP/latest.json" "s3://${R2_BUCKET}/latest.json" \
+              --endpoint-url "$R2_ENDPOINT" \
+              --content-type "application/json; charset=utf-8" \
+              --cache-control "public, max-age=300" \
+              --no-progress
+          fi
