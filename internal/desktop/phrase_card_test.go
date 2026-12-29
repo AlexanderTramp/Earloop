@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -177,4 +178,87 @@ func TestPhraseHighlightWithKaraokeAndList(t *testing.T) {
 	tt.Frame()
 	tt.Frame()
 	saveScreenshot(t, tt, "phrase-karaoke-fixed", [2]int{1340, 900})
+}
+
+func TestPhraseCardRetryAndManualAIExplain(t *testing.T) {
+	var hits atomic.Int32
+	reply := `{"meaning":"季节性情感的","context":"此处指季节性情感障碍（SAD）。","usage":"常作定语修饰 disorder。","example":"Seasonal affective symptoms peak in winter.","example_zh":"季节性情感症状通常在冬季加重。"}`
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.Copy(io.Discard, r.Body)
+		if hits.Add(1) == 1 {
+			http.Error(w, "temporary error", http.StatusInternalServerError)
+			return
+		}
+		chunk, _ := json.Marshal(map[string]any{"choices": []map[string]any{{"delta": map[string]string{"content": reply}, "finish_reason": "stop"}}})
+		io.WriteString(w, "data: "+string(chunk)+"\n\ndata: [DONE]\n\n")
+	}))
+	t.Cleanup(srv.Close)
+
+	a, _ := newProviderApp(t)
+	a.page = pageStudy
+	a.prefs.WordAI = true
+	a.prov.settings = providers.Settings{Providers: []providers.Provider{{ID: "p", Name: "P", BaseURL: srv.URL + "/v1", Models: []string{"m"}}}, Default: "p/m"}
+	ep := study.Episode{
+		ID: "e", Title: "SAD", TranscriptVersion: "1",
+		Segments: []study.Segment{{ID: "s1", Text: "Some people even experience seasonal affective disorder,", Start: 0, End: 4}},
+	}
+	if err := a.store.SaveEpisode(ep); err != nil {
+		t.Fatal(err)
+	}
+	media := filepath.Join(t.TempDir(), "phrase-retry.wav")
+	if err := os.WriteFile(media, testWAV(), 0600); err != nil {
+		t.Fatal(err)
+	}
+	player, err := playback.Open(media)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(player.Close)
+	ep.MediaPath = media
+	a.current = 0
+	a.player = player
+	a.media = mediaUsable
+	a.items = []library.Item{{Episode: ep, Session: study.Session{Mode: study.Watch, SegmentID: "s1", Rate: 1}}}
+
+	// First attempt fails: card should say so and offer 重试.
+	a.openPhraseCard(ep.Segments[0], 4, 5)
+	tt := newTester(a, 1340, 900)
+	waitPhrase := func() {
+		deadline := time.Now().Add(2 * time.Second)
+		for {
+			tt.Frame()
+			if !a.phrase.card.loading || time.Now().After(deadline) {
+				break
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		tt.Frame()
+	}
+	waitPhrase()
+	if !tt.HasText("AI 释义失败，请重试") || !tt.HasText("重试") {
+		t.Fatalf("expected failure message and 重试 button, texts=%v", tt.Texts())
+	}
+	if err := tt.Click("重试"); err != nil {
+		t.Fatal(err)
+	}
+	waitPhrase()
+	if !tt.HasText("季节性情感的") {
+		t.Fatalf("retry did not load AI meaning, failed=%v ai=%+v", a.phrase.card.failed, a.phrase.card.ai)
+	}
+
+	// With auto WordAI off, the card shows an explicit AI 释义 button.
+	a.prefs.WordAI = false
+	a.openPhraseCard(ep.Segments[0], 4, 5)
+	tt.Frame()
+	tt.Frame()
+	if !tt.HasText("AI 释义") {
+		t.Fatalf("expected AI 释义 button when WordAI is off, texts=%v", tt.Texts())
+	}
+	if err := tt.Click("AI 释义"); err != nil {
+		t.Fatal(err)
+	}
+	waitPhrase()
+	if !tt.HasText("季节性情感的") || !tt.HasText("语境") {
+		t.Fatalf("manual AI 释义 did not load details, failed=%v ai=%+v", a.phrase.card.failed, a.phrase.card.ai)
+	}
 }

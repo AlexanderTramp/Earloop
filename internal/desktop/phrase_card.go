@@ -225,6 +225,10 @@ func (a *app) phraseCardBody(c *ui.Context) {
 			ui.Text(c, meaning).FillWidth().FontSize(fontBody).LineHeight(lineHeight).TextColor(ink)
 		case card.loading:
 			ui.Box(c.Key("phrase-meaning-skeleton")).FillWidth().Height(14).Background(well).Radius(6)
+		case card.failed:
+			note(c, "AI 释义失败，请重试").FillWidth()
+		case provErr != nil:
+			note(c, "暂无释义 · 未配置 AI 模型").FillWidth()
 		default:
 			note(c, "暂无释义").FillWidth()
 		}
@@ -260,7 +264,7 @@ func (a *app) phraseCardBody(c *ui.Context) {
 					})
 				}
 			case card.failed:
-				note(c, "暂时没能生成详解，稍后再试").FillWidth()
+				note(c, "暂时没能生成详解，可点重试").FillWidth()
 			default:
 				note(c, "配置 AI 模型后可查看语境、用法和例句").FillWidth()
 			}
@@ -268,19 +272,35 @@ func (a *app) phraseCardBody(c *ui.Context) {
 
 		// Action row
 		ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
-			if !card.expanded && (hasDetails || card.loading || canFetch) {
-				detailFg := accent
-				if !appDark {
-					detailFg = ui.Hex("#1D63ED")
-				} else {
-					detailFg = ui.Hex("#60A5FA")
+			detailFg := ui.Hex("#1D63ED")
+			if appDark {
+				detailFg = ui.Hex("#60A5FA")
+			}
+			canRetry := provErr == nil && card.failed && !card.loading
+			showDetail := !card.expanded && (hasDetails || card.loading || canFetch)
+			if canRetry {
+				rb := ui.ButtonBase(c.Key("phrase-card-retry")).Label("重试").Height(30).Padding(0, 12).Radius(8).
+					Border(1, detailFg).TextColor(detailFg).AlignItems(ui.Center).Justify(ui.Center).Shrink(0)
+				if rb.Hovered() {
+					rb.Background(withAlpha(detailFg, .08))
 				}
-				db := ui.ButtonBase(c.Key("phrase-card-detail")).Label("详细").Height(30).Padding(0, 12).Radius(8).
+				rb.Children(func() { ui.Text(c, "重试").FontSize(12).Bold().SingleLine() })
+				if rb.Clicked() {
+					card.asked = false
+					card.failed = false
+					a.requestPhraseNote()
+				}
+			} else if showDetail {
+				label := "详细"
+				if meaning == "" && !card.loading && canFetch {
+					label = "AI 释义"
+				}
+				db := ui.ButtonBase(c.Key("phrase-card-detail")).Label(label).Height(30).Padding(0, 12).Radius(8).
 					Border(1, detailFg).TextColor(detailFg).AlignItems(ui.Center).Justify(ui.Center).Shrink(0)
 				if db.Hovered() {
 					db.Background(withAlpha(detailFg, .08))
 				}
-				db.Children(func() { ui.Text(c, "详细").FontSize(12).Bold().SingleLine() })
+				db.Children(func() { ui.Text(c, label).FontSize(12).Bold().SingleLine() })
 				if db.Clicked() {
 					card.expanded = true
 					a.requestPhraseNote()
