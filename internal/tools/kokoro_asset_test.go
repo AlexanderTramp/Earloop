@@ -29,7 +29,7 @@ func TestKokoroAssetIsPinned(t *testing.T) {
 				t.Fatalf("%s/%s: URL %d = %q, want %q", platform.goos, platform.goarch, i, asset.URLs[i], want)
 			}
 		}
-		if asset.SHA256 != "60703707bc05ccd48d60e1eb723f38b07d6e474795a0b6a588d7220400e0f7a4" || asset.Size != 349886476 {
+		if asset.SHA256 != "554078e536e7f426be00f3bda601307dbc26b3baa3607af962abe61fe167c25c" || asset.Size != 349894751 {
 			t.Fatalf("%s/%s: pin changed: %+v", platform.goos, platform.goarch, asset)
 		}
 		if asset.Archive != TarBz2 || filepath.Base(asset.Entry) != "model.onnx" {

@@ -212,7 +212,7 @@ func defaultAssetsFor(goos, goarch string, avx2, fma bool) map[string]Asset {
 		},
 		KokoroModel: {
 			URLs:    r2MirrorURLs("models/kokoro/kokoro-multi-lang-v1_0.tar.bz2", githubReleaseURLs("k2-fsa", "sherpa-onnx", "tts-models", "kokoro-multi-lang-v1_0.tar.bz2")...),
-			SHA256:  "60703707bc05ccd48d60e1eb723f38b07d6e474795a0b6a588d7220400e0f7a4",
+			SHA256:  "554078e536e7f426be00f3bda601307dbc26b3baa3607af962abe61fe167c25c",
 			Archive: TarBz2, Dir: "kokoro",
 			Entry: "kokoro-multi-lang-v1_0/model.onnx",
 			Required: []string{
@@ -230,7 +230,7 @@ func defaultAssetsFor(goos, goarch string, avx2, fma bool) map[string]Asset {
 				"kokoro-multi-lang-v1_0/phone-zh.fst",
 				"kokoro-multi-lang-v1_0/dict",
 			},
-			Size: 349886476,
+			Size: 349894751,
 		},
 	}
 	switch goos {
@@ -301,7 +301,7 @@ func addRapidOCR(assets map[string]Asset, goos, goarch string) {
 		SHA256: "28b2362ad4ab2dc38769aa72feb535e3a9ddb3fd2a7585a05920e6393b1dc7f7",
 		Dir:    "rapidocr-models",
 		Entry:  "ppocr_keys_v1.txt",
-		Size:   26600,
+		Size:   26249,
 	}
 }
 
@@ -356,9 +356,9 @@ func addMacTools(assets map[string]Asset, goarch string) {
 	case "arm64":
 		assets[Bun] = bunAsset("darwin-aarch64", "b5d6bc2e13caf14e57c89661e89efd073ff16165b41bfe43882616410609cd10", "bun", 39827261)
 		assets[FFmpeg] = Asset{
-			URLs:    r2MirrorURLs("tools/ffmpeg/9.1/ffmpeg91arm.zip", "https://www.osxexperts.net/ffmpeg91arm.zip"),
-			SHA256:  "2d645bb619ba294ae7a4f7a01aa251d549610bfdcd82c7ec03fc963afcb59d5a",
-			Archive: Zip, Dir: "ffmpeg-9.1", Entry: "ffmpeg", Check: []string{"-version"}, Executable: true, Size: 28645875,
+			URLs:    r2MirrorURLs("tools/ffmpeg/9.1/ffmpeg-macos-arm64.zip", "https://ffmpeg.martin-riedl.de/download/macos/arm64/1795207104_9.1/ffmpeg.zip"),
+			SHA256:  "1f66e9a690a7f1c9e60b012379f8869c11818d1797f45b21dbb2f2564ba61ae1",
+			Archive: Zip, Dir: "ffmpeg-9.1", Entry: "ffmpeg", Check: []string{"-version"}, Executable: true, Size: 28623086,
 			System: []string{"ffmpeg"},
 		}
 		assets[CrispASR] = Asset{
@@ -369,9 +369,9 @@ func addMacTools(assets map[string]Asset, goarch string) {
 	case "amd64":
 		assets[Bun] = bunAsset("darwin-x64", "a4972e778cce4b6a194d7d289f326aa61576d71d80b7a53e9da2f3739566e5fd", "bun", 43473769)
 		assets[FFmpeg] = Asset{
-			URLs:    r2MirrorURLs("tools/ffmpeg/8.0/ffmpeg80intel.zip", "https://www.osxexperts.net/ffmpeg80intel.zip"),
-			SHA256:  "2d24d22db78c87f394a5822867acd5c5dc5e762cd261a44bd26923f3a5af3e07",
-			Archive: Zip, Dir: "ffmpeg-8.0", Entry: "ffmpeg", Check: []string{"-version"}, Executable: true, Size: 26155398,
+			URLs:    r2MirrorURLs("tools/ffmpeg/9.1/ffmpeg-macos-amd64.zip", "https://ffmpeg.martin-riedl.de/download/macos/amd64/1795212433_9.1/ffmpeg.zip"),
+			SHA256:  "35b3d82cccc2c1d644d49d15f5e57eb913a08ef68f798042c90eecec62c51f1e",
+			Archive: Zip, Dir: "ffmpeg-9.1", Entry: "ffmpeg", Check: []string{"-version"}, Executable: true, Size: 34064287,
 			System: []string{"ffmpeg"},
 		}
 		assets[CrispASR] = Asset{

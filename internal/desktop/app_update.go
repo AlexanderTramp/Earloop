@@ -230,10 +230,23 @@ type appUpdateState struct {
 	percent     atomic.Int64
 	release     appupdate.Release
 	err         string
-	// Tests replace the network request, browser launch and installer.
+	// Tests replace the network request, browser launch, platform and installer.
 	check     func(context.Context) (appupdate.Release, error)
 	open      func(string) error
 	installer appInstaller
+	goos      string
+	goarch    string
+}
+
+func (s *appUpdateState) installerURL(release appupdate.Release) string {
+	goos, goarch := s.goos, s.goarch
+	if goos == "" {
+		goos = runtime.GOOS
+	}
+	if goarch == "" {
+		goarch = runtime.GOARCH
+	}
+	return release.DownloadURL(goos, goarch)
 }
 
 func (s *appUpdateState) installerOrDefault() appInstaller {
@@ -299,7 +312,7 @@ func (a *app) appUpdateOffer(c *ui.Context, release appupdate.Release, inPlace b
 				if button(c, "app-update-notes", "更新说明", "", secondaryButton).Clicked() {
 					a.openAppRelease(release.URL)
 				}
-				dlURL := release.DownloadURL(runtime.GOOS, runtime.GOARCH)
+				dlURL := state.installerURL(release)
 				if inPlace {
 					if state.err != "" && dlURL != "" {
 						if button(c, "download-app-update", "下载安装包", "download", secondaryButton).Clicked() {

@@ -179,6 +179,10 @@ func TestAppUpdateInstallsInPlaceAndRestarts(t *testing.T) {
 func TestAppUpdateInstallFailureKeepsTheDownloadPage(t *testing.T) {
 	inst := &fakeInstaller{enabled: true, err: errors.New("签名不符")}
 	a := updateApp(inst)
+	a.appUpdate.goos = "darwin"
+	a.appUpdate.goarch = "arm64"
+	var opened []string
+	a.appUpdate.open = func(u string) error { opened = append(opened, u); return nil }
 	tester := ui.NewTester(a.aboutSettings, 800, 650)
 	if err := tester.Click("立即更新"); err != nil {
 		t.Fatal(err)
@@ -188,6 +192,12 @@ func TestAppUpdateInstallFailureKeepsTheDownloadPage(t *testing.T) {
 	}
 	if !tester.HasText("下载安装包") {
 		t.Fatalf("a failed install must offer the direct installer download: %v", tester.Texts())
+	}
+	if err := tester.Click("下载安装包"); err != nil {
+		t.Fatal(err)
+	}
+	if len(opened) != 1 || !strings.HasSuffix(opened[0], "Earloop-0.9.0-macos-arm64.dmg") {
+		t.Fatalf("direct installer opened %v", opened)
 	}
 	// The release has no signed update yet: only the download page is left.
 	inst.err, inst.installed = nil, false
