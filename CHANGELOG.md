@@ -1,5 +1,12 @@
 # Earloop 更新日志
 
+## v1.2.26
+
+- 推荐订阅支持免发版在线更新：客户端启动与打开「发现」页时会静默拉取最新节目清单并缓存到本地（内置清单兜底，兼容旧版跳过未知分类或等级），今后新增节目无需升级应用。
+- 推荐订阅、扩展词库、应用更新检查与安装包下载全部接入 Cloudflare R2 自定义域名（`assets.alexgilfoyle.uk`）优先分发，并保留 GitHub Pages / GitHub Releases / 公共反代兜底，显著改善国内网络体验。
+- 新增 15 档从 `knowledgefxg/learning-english` 实测筛选的活跃海外推荐节目（Rachel's English、Cloud English、Speak English With Tiffani、mmmEnglish、English Speaking Success、British Council | English、English Like A Native、RealLife English、Slow English With Brian、English Learning for Curious Minds、Listening Time、TED Radio Hour、Fresh Air、This Week in Tech、WSJ Tech News Briefing）。
+- 官网新增可按地区与分类筛选的「推荐订阅库」，实时同步 `recommend.json`，并同步版本记录与 `latest.json` 自动检测逻辑。
+
 ## v1.2.25
 
 - 修复使用推理模型生成「本期总结」等流式 AI 任务时，在 2 分钟处被强制中断并报错 `context deadline exceeded` 的问题：改为 2 分钟空闲超时（收到响应头或新数据时自动重置）加 10 分钟总时长上限。
