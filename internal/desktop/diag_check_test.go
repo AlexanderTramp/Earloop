@@ -297,7 +297,7 @@ func TestDiagSummaryNonChartStatuses(t *testing.T) {
 }
 
 func TestDiagCheckNoticeListsBounds(t *testing.T) {
-	for _, want := range []string{"github.com", "huggingface.co", "10 秒", "32 KiB", "凭据", "取消"} {
+	for _, want := range []string{"assets.alexgilfoyle.uk", "github.com", "huggingface.co", "10 秒", "32 KiB", "凭据", "取消"} {
 		if !strings.Contains(diagCheckNotice, want) {
 			t.Fatalf("notice missing %q: %q", want, diagCheckNotice)
 		}
@@ -414,11 +414,12 @@ func TestDiagCheckNetworkFakeSuccess(t *testing.T) {
 	text := diagCheckTestLines(diagCheckSelected(context.Background(), dir, nil))
 	for _, want := range []string{
 		"本机检查　数据目录可写入",
+		"网络检查　加速镜像（R2）",
 		"网络检查　GitHub 组件文件",
 		"网络检查　Hugging Face 模型文件",
 		"HTTP 200 · 音频",
 		"首字节",
-		"两个固定公开样本均可读到数据，仅说明当前可读取",
+		"3 个固定公开样本均可读到数据，仅说明当前可读取",
 	} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("network check missing %q:\n%s", want, text)
@@ -457,7 +458,7 @@ func TestDiagCheckNetworkFakeHTMLRejected(t *testing.T) {
 	if !strings.Contains(text, "返回网页而非媒体") {
 		t.Fatalf("HTML response not rejected:\n%s", text)
 	}
-	if !strings.Contains(text, "两个固定公开样本均未通过，原因待确认") {
+	if !strings.Contains(text, "3 个固定公开样本均未通过，原因待确认") {
 		t.Fatalf("HTML conclusion wrong:\n%s", text)
 	}
 	for _, secret := range []string{"secret-token", "<html", "login"} {
@@ -470,14 +471,14 @@ func TestDiagCheckNetworkFakeHTMLRejected(t *testing.T) {
 func TestDiagCheckNetworkFakeOneSourceFails(t *testing.T) {
 	dir := diagCheckTestDataDir(t)
 	diagCheckUseFake(t, diagCheckFakeTransport(func(r *http.Request) (*http.Response, error) {
-		if strings.Contains(r.URL.Host, "github") {
+		if !strings.Contains(r.URL.Host, "huggingface") {
 			return diagCheckFakeResponse(r, 200, "application/octet-stream", bytes.Repeat([]byte("x"), 128)), nil
 		}
 		return nil, errors.New("dial tcp 10.0.0.1:443: connect: connection refused")
 	}))
 
 	text := diagCheckTestLines(diagCheckSelected(context.Background(), dir, nil))
-	if !strings.Contains(text, "仅一个公开样本未完成，不足以判断本机网络") {
+	if !strings.Contains(text, "1 个公开样本未完成，不足以判断本机网络") {
 		t.Fatalf("one failed source over-claimed:\n%s", text)
 	}
 	for _, secret := range []string{"10.0.0.1", "connection refused", "dial tcp"} {
@@ -494,7 +495,7 @@ func TestDiagCheckNetworkFakeBothFail(t *testing.T) {
 	}))
 
 	text := diagCheckTestLines(diagCheckSelected(context.Background(), dir, nil))
-	if !strings.Contains(text, "两个固定公开样本均未完成，原因待确认") {
+	if !strings.Contains(text, "3 个固定公开样本均未完成，原因待确认") {
 		t.Fatalf("both failed conclusion wrong:\n%s", text)
 	}
 	if strings.Contains(text, "192.168.1.9") || strings.Contains(text, "TLS handshake") {
@@ -511,7 +512,7 @@ func TestDiagCheckNetworkFakeHTTP403(t *testing.T) {
 	if !strings.Contains(text, "需要登录或拒绝访问（HTTP 403）") {
 		t.Fatalf("HTTP 403 not reported safely:\n%s", text)
 	}
-	if !strings.Contains(text, "两个固定公开样本均未通过，原因待确认") {
+	if !strings.Contains(text, "3 个固定公开样本均未通过，原因待确认") {
 		t.Fatalf("HTTP 403 conclusion wrong:\n%s", text)
 	}
 	if strings.Contains(text, "forbidden") {
@@ -536,7 +537,7 @@ func TestDiagCheckNetworkFakeTimeoutIncomplete(t *testing.T) {
 	if !strings.Contains(text, "未测完") || !strings.Contains(text, "超时（未测完）") {
 		t.Fatalf("timeout not marked incomplete:\n%s", text)
 	}
-	if strings.Contains(text, "两个固定公开样本均未完成") {
+	if strings.Contains(text, "3 个固定公开样本均未完成") {
 		t.Fatalf("incomplete check inferred a network cause:\n%s", text)
 	}
 	mu.Lock()
@@ -566,7 +567,16 @@ func TestDiagCheckSelectedCancelledBeforeNetwork(t *testing.T) {
 }
 
 func TestDiagCheckRedirectPolicy(t *testing.T) {
-	initial, _ := http.NewRequest(http.MethodGet, diagCheckEndpoints[0].url, nil)
+	r2Initial, _ := http.NewRequest(http.MethodGet, diagCheckEndpoints[0].url, nil)
+	r2Same, _ := http.NewRequest(http.MethodGet, "https://assets.alexgilfoyle.uk/other", nil)
+	if err := diagCheckRedirect(r2Same, []*http.Request{r2Initial}); err != nil {
+		t.Fatalf("R2 same-host HTTPS redirect rejected: %v", err)
+	}
+	r2Evil, _ := http.NewRequest(http.MethodGet, "https://evil.example/x", nil)
+	if err := diagCheckRedirect(r2Evil, []*http.Request{r2Initial}); !errors.Is(err, http.ErrUseLastResponse) {
+		t.Fatalf("R2 cross-host redirect allowed: %v", err)
+	}
+	initial, _ := http.NewRequest(http.MethodGet, diagCheckEndpoints[1].url, nil)
 	cross, _ := http.NewRequest(http.MethodGet, "https://evil.example/x", nil)
 	if err := diagCheckRedirect(cross, []*http.Request{initial}); !errors.Is(err, http.ErrUseLastResponse) {
 		t.Fatalf("cross-host redirect allowed: %v", err)
@@ -587,7 +597,7 @@ func TestDiagCheckRedirectPolicy(t *testing.T) {
 	if same.Header.Get("Authorization") != "" || same.Header.Get("Cookie") != "" {
 		t.Fatalf("redirect kept credentials: %v", same.Header)
 	}
-	hfInitial, _ := http.NewRequest(http.MethodGet, diagCheckEndpoints[1].url, nil)
+	hfInitial, _ := http.NewRequest(http.MethodGet, diagCheckEndpoints[2].url, nil)
 	hfRedirect, _ := http.NewRequest(http.MethodGet, "https://cdn-lfs.huggingface.co/x", nil)
 	if err := diagCheckRedirect(hfRedirect, []*http.Request{hfInitial}); err != nil {
 		t.Fatalf("huggingface CDN redirect rejected: %v", err)

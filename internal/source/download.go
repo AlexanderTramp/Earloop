@@ -54,7 +54,7 @@ func download(ctx context.Context, client *http.Client, rawURL, dir string, prog
 			}
 		}
 	}
-	resp, err := get(ctx, client, rawURL)
+	resp, err := getCandidates(ctx, client, NCECandidateURLs(rawURL))
 	if err != nil {
 		return "", err
 	}
@@ -175,9 +175,25 @@ func audioOnPage(page []byte) string {
 	return html.UnescapeString(audioLink.FindString(string(page)))
 }
 
+// getCandidates requests each URL in order until one succeeds.
+func getCandidates(ctx context.Context, client *http.Client, candidates []string) (*http.Response, error) {
+	var lastErr error
+	for _, candidate := range candidates {
+		resp, err := get(ctx, client, candidate)
+		if err == nil {
+			return resp, nil
+		}
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		lastErr = err
+	}
+	return nil, lastErr
+}
+
 // DownloadText fetches a small text resource such as a transcript.
 func DownloadText(ctx context.Context, client *http.Client, rawURL string) ([]byte, error) {
-	resp, err := get(ctx, client, rawURL)
+	resp, err := getCandidates(ctx, client, NCECandidateURLs(rawURL))
 	if err != nil {
 		return nil, err
 	}

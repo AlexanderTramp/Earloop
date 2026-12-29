@@ -2,8 +2,15 @@ package desktop
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"path"
 	"runtime"
+	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -12,6 +19,179 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 )
+
+// r2UpdateSource fetches signed update manifests and archives from Cloudflare
+// R2 first (via latest.json's downloadBase), falling back to GitHub Releases
+// and its mirrors. Ed25519 signature verification stays inside mygo.Updater.
+type r2UpdateSource struct {
+	http       *http.Client
+	latestURL  string
+	githubBase string
+	goos       string
+	goarch     string
+
+	mu           sync.Mutex
+	downloadBase string
+}
+
+func newR2UpdateSource(client *http.Client) *r2UpdateSource {
+	return &r2UpdateSource{
+		http:       client,
+		latestURL:  appupdate.LatestJSONURL,
+		githubBase: appupdate.ReleasesURL + "/latest/download",
+		goos:       runtime.GOOS,
+		goarch:     runtime.GOARCH,
+	}
+}
+
+func (s *r2UpdateSource) client() *http.Client {
+	if s.http != nil {
+		return s.http
+	}
+	return netx.NewClient()
+}
+
+func (s *r2UpdateSource) getBase() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.downloadBase
+}
+
+func (s *r2UpdateSource) setBase(base string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.downloadBase = strings.TrimRight(strings.TrimSpace(base), "/")
+}
+
+func (s *r2UpdateSource) fetch(ctx context.Context, rawURL string) (io.ReadCloser, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "Earloop/"+appVersion())
+	resp, err := s.client().Do(req)
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode != http.StatusOK {
+		resp.Body.Close()
+		return nil, fmt.Errorf("HTTP %d", resp.StatusCode)
+	}
+	return resp.Body, nil
+}
+
+func (s *r2UpdateSource) fetchLatestBase(ctx context.Context) (string, error) {
+	latestURL := s.latestURL
+	if latestURL == "" {
+		latestURL = appupdate.LatestJSONURL
+	}
+	reqCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
+	defer cancel()
+	body, err := s.fetch(reqCtx, latestURL)
+	if err != nil {
+		return "", err
+	}
+	defer body.Close()
+	var meta struct {
+		DownloadBase string `json:"downloadBase"`
+	}
+	if err := json.NewDecoder(io.LimitReader(body, 64<<10)).Decode(&meta); err != nil {
+		return "", err
+	}
+	base := strings.TrimRight(strings.TrimSpace(meta.DownloadBase), "/")
+	if !strings.HasPrefix(base, "https://") {
+		return "", fmt.Errorf("invalid downloadBase %q", meta.DownloadBase)
+	}
+	return base, nil
+}
+
+func updateMirrorURLs(rawURL string) []string {
+	if !strings.HasPrefix(rawURL, "https://github.com/") {
+		return []string{rawURL}
+	}
+	return []string{rawURL, "https://gh-proxy.com/" + rawURL, "https://ghproxy.net/" + rawURL}
+}
+
+func (s *r2UpdateSource) Manifest(ctx context.Context, prereleases bool) (io.ReadCloser, error) {
+	goos, goarch := s.goos, s.goarch
+	if goos == "" {
+		goos = runtime.GOOS
+	}
+	if goarch == "" {
+		goarch = runtime.GOARCH
+	}
+	name := fmt.Sprintf("update-%s-%s.json", goos, goarch)
+	var lastErr error
+	if !prereleases {
+		if base, err := s.fetchLatestBase(ctx); err == nil {
+			s.setBase(base)
+			if body, err := s.fetch(ctx, base+"/"+name); err == nil {
+				return body, nil
+			} else {
+				lastErr = err
+			}
+		} else {
+			lastErr = err
+		}
+	}
+	githubBase := strings.TrimRight(s.githubBase, "/")
+	if githubBase == "" {
+		githubBase = appupdate.ReleasesURL + "/latest/download"
+	}
+	for _, candidate := range updateMirrorURLs(githubBase + "/" + name) {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		body, err := s.fetch(ctx, candidate)
+		if err == nil {
+			return body, nil
+		}
+		lastErr = err
+	}
+	return nil, lastErr
+}
+
+func (s *r2UpdateSource) Open(ctx context.Context, rawURL string) (io.ReadCloser, error) {
+	var candidates []string
+	seen := map[string]bool{}
+	add := func(u string) {
+		if u != "" && !seen[u] {
+			seen[u] = true
+			candidates = append(candidates, u)
+		}
+	}
+	if base := s.getBase(); base != "" {
+		if u, err := url.Parse(rawURL); err == nil {
+			name := path.Base(u.Path)
+			if name != "" && name != "." && name != "/" {
+				add(base + "/" + name)
+			}
+		}
+	}
+	for _, u := range updateMirrorURLs(rawURL) {
+		add(u)
+	}
+	var lastErr error
+	for _, candidate := range candidates {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		body, err := s.fetch(ctx, candidate)
+		if err == nil {
+			return body, nil
+		}
+		lastErr = err
+	}
+	return nil, lastErr
+}
+
+var r2UpdaterOnce sync.Once
+
+func ensureR2UpdateSource() {
+	r2UpdaterOnce.Do(func() {
+		mygo.Updater.SetSource(newR2UpdateSource(netx.NewClient()))
+	})
+}
 
 // appInstaller 是应用自带的签名更新：能在应用里下载、校验并替换新版本。
 type appInstaller interface {
@@ -29,6 +209,7 @@ type mygoInstaller struct{}
 func (mygoInstaller) Enabled() bool { return mygo.Updater.Enabled() }
 
 func (mygoInstaller) Install(ctx context.Context, progress func(done, total int64)) (bool, error) {
+	ensureR2UpdateSource()
 	update, err := mygo.Updater.Check(ctx)
 	if err != nil || update == nil {
 		return false, err
@@ -81,7 +262,7 @@ func (a *app) appUpdateSettings(c *ui.Context) {
 			})
 		})
 		if state.checking {
-			settingsNote(c, "正在连接 GitHub…")
+			settingsNote(c, "正在检查更新…")
 			return
 		}
 		if state.err != "" {
@@ -118,13 +299,19 @@ func (a *app) appUpdateOffer(c *ui.Context, release appupdate.Release, inPlace b
 				if button(c, "app-update-notes", "更新说明", "", secondaryButton).Clicked() {
 					a.openAppRelease(release.URL)
 				}
+				dlURL := release.DownloadURL(runtime.GOOS, runtime.GOARCH)
 				if inPlace {
+					if state.err != "" && dlURL != "" {
+						if button(c, "download-app-update", "下载安装包", "download", secondaryButton).Clicked() {
+							a.openAppRelease(dlURL)
+						}
+					}
 					if button(c, "install-app-update", "立即更新", "download", primaryButton).Height(heightControl).Clicked() {
 						a.installAppUpdate()
 					}
-				} else if url := release.DownloadURL(runtime.GOOS, runtime.GOARCH); url != "" {
-					if button(c, "download-app-update", "下载新版本", "download", primaryButton).Height(heightControl).Clicked() {
-						a.openAppRelease(url)
+				} else if dlURL != "" {
+					if button(c, "download-app-update", "下载安装包", "download", primaryButton).Height(heightControl).Clicked() {
+						a.openAppRelease(dlURL)
 					}
 				}
 			})

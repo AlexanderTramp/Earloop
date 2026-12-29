@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 
+	"earloop/internal/netx"
 	"earloop/internal/subprocess"
 )
 
@@ -129,7 +130,11 @@ func (e Engine) runWhisperX(ctx context.Context, wav, dir, action, stage string,
 	out := filepath.Join(dir, "result.json")
 	args := append([]string{"-I", "-c", whisperXWorker, action, wav, out, WhisperXVersion}, options...)
 	cmd := subprocess.CommandContext(ctx, e.WhisperX, args...)
-	cmd.Env = append(cmd.Environ(), "HF_HUB_DISABLE_TELEMETRY=1")
+	env := append(netx.ProxyEnv(cmd.Environ()), "HF_HUB_DISABLE_TELEMETRY=1")
+	if e.HFEndpoint != "" && !hasEnvVar(env, "HF_ENDPOINT") {
+		env = append(env, "HF_ENDPOINT="+e.HFEndpoint)
+	}
+	cmd.Env = env
 	stderr, err := cmd.StderrPipe()
 	if err != nil {
 		return fmt.Errorf("%s失败：无法读取 WhisperX 输出", stage)
@@ -174,4 +179,14 @@ func (e Engine) runWhisperX(ctx context.Context, wav, dir, action, stage string,
 		return errors.New("WhisperX 返回的结果无法读取")
 	}
 	return nil
+}
+
+func hasEnvVar(env []string, name string) bool {
+	for _, entry := range env {
+		key, val, ok := strings.Cut(entry, "=")
+		if ok && strings.EqualFold(strings.TrimSpace(key), name) && strings.TrimSpace(val) != "" {
+			return true
+		}
+	}
+	return false
 }

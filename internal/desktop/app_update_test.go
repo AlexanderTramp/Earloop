@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -183,6 +186,9 @@ func TestAppUpdateInstallFailureKeepsTheDownloadPage(t *testing.T) {
 	if !tester.HasText("更新失败：签名不符") || !tester.HasText("立即更新") || a.appUpdate.installed {
 		t.Fatalf("a failed install must say why and allow another try: %v", tester.Texts())
 	}
+	if !tester.HasText("下载安装包") {
+		t.Fatalf("a failed install must offer the direct installer download: %v", tester.Texts())
+	}
 	// The release has no signed update yet: only the download page is left.
 	inst.err, inst.installed = nil, false
 	if err := tester.Click("立即更新"); err != nil {
@@ -200,6 +206,103 @@ func TestAppUpdateWithoutInstallerDownloads(t *testing.T) {
 		t.Fatalf("a development build cannot install in place: %v", tester.Texts())
 	}
 }
+
+func TestR2UpdateSourceManifestAndOpenFallback(t *testing.T) {
+	var hits []string
+	r2ManifestOK := true
+	r2ArchiveOK := true
+	tlsSrv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits = append(hits, r.URL.Path)
+		switch r.URL.Path {
+		case "/latest.json":
+			fmt.Fprintf(w, `{"version":"1.2.3","downloadBase":"%s/r2/v1.2.3"}`, r.Header.Get("X-Base"))
+		case "/r2/v1.2.3/update-darwin-arm64.json":
+			if !r2ManifestOK {
+				http.Error(w, "down", http.StatusBadGateway)
+				return
+			}
+			w.Write([]byte(`{"version":"1.2.3"}`))
+		case "/gh/update-darwin-arm64.json":
+			w.Write([]byte(`{"version":"1.2.3-gh"}`))
+		case "/r2/v1.2.3/Earloop-1.2.3.zip":
+			if !r2ArchiveOK {
+				http.Error(w, "missing", http.StatusNotFound)
+				return
+			}
+			w.Write([]byte("r2-zip"))
+		case "/gh/Earloop-1.2.3.zip":
+			w.Write([]byte("gh-zip"))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer tlsSrv.Close()
+	baseClient := tlsSrv.Client()
+	origRT := baseClient.Transport
+	baseClient.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		req.Header.Set("X-Base", tlsSrv.URL)
+		return origRT.RoundTrip(req)
+	})
+	src := &r2UpdateSource{
+		http:       baseClient,
+		latestURL:  tlsSrv.URL + "/latest.json",
+		githubBase: tlsSrv.URL + "/gh",
+		goos:       "darwin",
+		goarch:     "arm64",
+	}
+
+	rc, err := src.Manifest(context.Background(), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(rc)
+	rc.Close()
+	if string(body) != `{"version":"1.2.3"}` {
+		t.Fatalf("manifest = %q, hits=%v", body, hits)
+	}
+
+	// Open rewrites GitHub filename to R2 downloadBase first.
+	hits = nil
+	rc, err = src.Open(context.Background(), tlsSrv.URL+"/gh/Earloop-1.2.3.zip")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ = io.ReadAll(rc)
+	rc.Close()
+	if string(body) != "r2-zip" || len(hits) != 1 || hits[0] != "/r2/v1.2.3/Earloop-1.2.3.zip" {
+		t.Fatalf("Open R2 = %q, hits=%v", body, hits)
+	}
+
+	// When R2 returns 404, Open falls back to the original URL.
+	hits = nil
+	r2ArchiveOK = false
+	rc, err = src.Open(context.Background(), tlsSrv.URL+"/gh/Earloop-1.2.3.zip")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ = io.ReadAll(rc)
+	rc.Close()
+	if string(body) != "gh-zip" || len(hits) != 2 {
+		t.Fatalf("Open fallback = %q, hits=%v", body, hits)
+	}
+
+	// When R2 manifest fails, Manifest falls back to GitHub.
+	hits = nil
+	r2ManifestOK = false
+	rc, err = src.Manifest(context.Background(), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ = io.ReadAll(rc)
+	rc.Close()
+	if string(body) != `{"version":"1.2.3-gh"}` {
+		t.Fatalf("manifest fallback = %q, hits=%v", body, hits)
+	}
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
 // TestSettingsLabelAndHintShareALine guards the update rows of the about page:
 // a row's status stays on the line of its name, and the buttons of both rows

@@ -64,6 +64,15 @@ func cachedSystemProxy() systemProxyConfig {
 	return cfg
 }
 
+// HasProxy reports whether an explicit proxy environment variable or an
+// operating system proxy is currently configured.
+func HasProxy() bool {
+	if _, ok := loadEnvProxy(); ok {
+		return true
+	}
+	return !cachedSystemProxy().empty()
+}
+
 // ProxyFunc resolves the proxy for req. Explicit environment variables take
 // precedence over the operating system proxy. Loopback and local names always
 // connect directly.

@@ -22,10 +22,11 @@ import (
 )
 
 const (
-	thumbMaxSide  = 256     // pictures are decoded at most this large
-	bannerMaxSide = 2560    // a channel banner, shown across the whole page
-	thumbMaxBytes = 4 << 20 // and downloaded at most this large
-	thumbWorkers  = 4       // pictures fetched at the same time
+	thumbMaxSide       = 256              // pictures are decoded at most this large
+	bannerMaxSide      = 2560             // a channel banner, shown across the whole page
+	thumbMaxBytes      = 4 << 20          // and downloaded at most this large
+	thumbWorkers       = 4                // pictures fetched at the same time
+	thumbRetryCooldown = 30 * time.Second // failed pictures retry after this pause
 )
 
 // thumbFade brings a picture in from nothing as it arrives, in place of the
@@ -37,13 +38,23 @@ var thumbFade = ui.ElementTransition{Duration: 240 * time.Millisecond, Enter: &u
 // is touched on the UI thread only; fetching runs in the background.
 type thumbCache struct {
 	images    map[string]*ui.Bitmap
-	requested map[string]bool // fetch started; a failure is not retried
+	requested map[string]bool      // fetch in flight or succeeded
+	failed    map[string]time.Time // last failure time; eligible to retry after cooldown
 	slots     chan struct{}
 	// tail is closed when the last picture asked for in order has been
 	// loaded, or has failed: the next one waits for it.
 	tail chan struct{}
 	// fetch downloads a picture; nil means over HTTP. Tests replace it.
 	fetch func(url string) ([]byte, error)
+	// now returns the current time for failure cooldowns. Tests may replace it.
+	now func() time.Time
+}
+
+func (t *thumbCache) clock() time.Time {
+	if t.now != nil {
+		return t.now()
+	}
+	return time.Now()
 }
 
 // thumbClient reaches picture hosts even where their DNS names are poisoned.
@@ -52,15 +63,27 @@ var thumbClient = withTimeout(netx.NewClient(), 15*time.Second)
 func withTimeout(c *http.Client, d time.Duration) *http.Client { c.Timeout = d; return c }
 
 func downloadThumb(url string) ([]byte, error) {
-	resp, err := thumbClient.Get(url)
-	if err != nil {
-		return nil, err
+	var lastErr error
+	for _, candidate := range source.NCECandidateURLs(url) {
+		resp, err := thumbClient.Get(candidate)
+		if err != nil {
+			lastErr = err
+			continue
+		}
+		if resp.StatusCode != http.StatusOK {
+			resp.Body.Close()
+			lastErr = fmt.Errorf("HTTP %d", resp.StatusCode)
+			continue
+		}
+		data, err := io.ReadAll(io.LimitReader(resp.Body, thumbMaxBytes))
+		resp.Body.Close()
+		if err != nil {
+			lastErr = err
+			continue
+		}
+		return data, nil
 	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("HTTP %d", resp.StatusCode)
-	}
-	return io.ReadAll(io.LimitReader(resp.Body, thumbMaxBytes))
+	return nil, lastErr
 }
 
 // framePrefix marks a "picture address" that is a frame of a local video.
@@ -129,7 +152,11 @@ func (a *app) requestThumb(url string, maxSide int, ordered bool) *ui.Bitmap {
 	if t.images == nil {
 		t.images = map[string]*ui.Bitmap{}
 		t.requested = map[string]bool{}
+		t.failed = map[string]time.Time{}
 		t.slots = make(chan struct{}, thumbWorkers)
+	}
+	if t.failed == nil {
+		t.failed = map[string]time.Time{}
 	}
 	if bmp := t.images[url]; bmp != nil {
 		return bmp
@@ -137,6 +164,10 @@ func (a *app) requestThumb(url string, maxSide int, ordered bool) *ui.Bitmap {
 	if t.requested[url] {
 		return nil
 	}
+	if failedAt, ok := t.failed[url]; ok && t.clock().Sub(failedAt) < thumbRetryCooldown {
+		return nil
+	}
+	delete(t.failed, url)
 	t.requested[url] = true
 	var before, done chan struct{}
 	if ordered {
@@ -156,7 +187,11 @@ func (a *app) requestThumb(url string, maxSide int, ordered bool) *ui.Bitmap {
 		bmp = a.loadThumb(url, maxSide)
 	}, func() {
 		if bmp != nil {
+			delete(t.failed, url)
 			t.images[url] = bmp
+		} else {
+			delete(t.requested, url)
+			t.failed[url] = t.clock()
 		}
 	})
 	return t.images[url]

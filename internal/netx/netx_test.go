@@ -88,3 +88,41 @@ func TestAddressesAndLocalNamesSkipDNSOverHTTPS(t *testing.T) {
 	}
 	resp.Body.Close()
 }
+
+func TestDefaultResolversOrderAndDoHBudget(t *testing.T) {
+	want := []string{
+		"https://dns.alidns.com/resolve",
+		"https://doh.pub/resolve",
+		"https://dns.google/resolve",
+		"https://cloudflare-dns.com/dns-query",
+	}
+	if len(DefaultResolvers) != len(want) {
+		t.Fatalf("DefaultResolvers = %v, want %v", DefaultResolvers, want)
+	}
+	for i := range want {
+		if DefaultResolvers[i] != want[i] {
+			t.Fatalf("DefaultResolvers[%d] = %q, want %q", i, DefaultResolvers[i], want[i])
+		}
+	}
+	slowDoH := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-time.After(2 * time.Second):
+		case <-r.Context().Done():
+		}
+	}))
+	defer slowDoH.Close()
+
+	d := NewDialer()
+	d.Attempt = 20 * time.Millisecond
+	d.DoHBudget = 120 * time.Millisecond
+	d.Resolvers = []string{slowDoH.URL, slowDoH.URL}
+	poisoned(d)
+
+	start := time.Now()
+	if _, err := d.DialContext(context.Background(), "tcp", "nowhere.example.org:80"); err == nil {
+		t.Fatal("expected an error")
+	}
+	if elapsed := time.Since(start); elapsed > 600*time.Millisecond {
+		t.Fatalf("DoH fallback took %v, expected bounded by DoHBudget", elapsed)
+	}
+}

@@ -8,7 +8,6 @@ import (
 	"io"
 	"net/url"
 	"strings"
-	"sync"
 	"time"
 )
 
@@ -22,27 +21,84 @@ type SearchResult struct {
 
 const maxSearchResults = 8
 
+// youTubeGrace bounds how long Search waits for YouTube after Apple Podcasts
+// has already returned results.
+var youTubeGrace = 2500 * time.Millisecond
+
+// SearchOptions configures optional catalogue selection for SearchWithOptions.
+type SearchOptions struct {
+	SkipYouTube bool
+}
+
 // Search looks for shows in Apple Podcasts and for YouTube channels at the
 // same time. It fails only when both catalogues fail, so a blocked YouTube
 // does not hide the podcast results.
 func (r Resolver) Search(ctx context.Context, query string) ([]SearchResult, error) {
+	return r.SearchWithOptions(ctx, query, SearchOptions{})
+}
+
+// SearchWithOptions looks for shows in Apple Podcasts and, unless SkipYouTube
+// is set, YouTube channels at the same time. Once Apple Podcasts succeeds,
+// YouTube gets at most youTubeGrace more time before being cancelled.
+func (r Resolver) SearchWithOptions(ctx context.Context, query string, opts SearchOptions) ([]SearchResult, error) {
 	query = strings.TrimSpace(query)
 	if query == "" {
 		return nil, errors.New("请输入要搜索的节目名称")
 	}
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
-	var podcasts, channels []SearchResult
-	var podcastErr, channelErr error
-	var wg sync.WaitGroup
-	wg.Add(2)
-	go func() { defer wg.Done(); podcasts, podcastErr = r.searchPodcasts(ctx, query) }()
-	go func() { defer wg.Done(); channels, channelErr = r.searchChannels(ctx, query) }()
-	wg.Wait()
-	if podcastErr != nil && channelErr != nil {
-		return nil, errors.New("搜索失败：" + podcastErr.Error())
+	if opts.SkipYouTube {
+		podcasts, err := r.searchPodcasts(ctx, query)
+		if err != nil {
+			return nil, errors.New("搜索失败：" + err.Error())
+		}
+		return podcasts, nil
 	}
-	return append(podcasts, channels...), nil
+	type searchOutcome struct {
+		results []SearchResult
+		err     error
+	}
+	podCh := make(chan searchOutcome, 1)
+	ytCh := make(chan searchOutcome, 1)
+	ytCtx, cancelYT := context.WithCancel(ctx)
+	defer cancelYT()
+	go func() {
+		res, err := r.searchPodcasts(ctx, query)
+		podCh <- searchOutcome{results: res, err: err}
+	}()
+	go func() {
+		res, err := r.searchChannels(ytCtx, query)
+		ytCh <- searchOutcome{results: res, err: err}
+	}()
+
+	var pod, yt searchOutcome
+	var podDone, ytDone bool
+	select {
+	case pod = <-podCh:
+		podDone = true
+	case yt = <-ytCh:
+		ytDone = true
+	}
+	if ytDone {
+		pod = <-podCh
+	} else if podDone {
+		if pod.err != nil {
+			yt = <-ytCh
+		} else {
+			timer := time.NewTimer(youTubeGrace)
+			defer timer.Stop()
+			select {
+			case yt = <-ytCh:
+			case <-timer.C:
+				cancelYT()
+				return pod.results, nil
+			}
+		}
+	}
+	if pod.err != nil && yt.err != nil {
+		return nil, errors.New("搜索失败：" + pod.err.Error())
+	}
+	return append(pod.results, yt.results...), nil
 }
 
 func (r Resolver) searchPodcasts(ctx context.Context, query string) ([]SearchResult, error) {

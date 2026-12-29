@@ -245,6 +245,58 @@ func TestUpdateYtDlpReinstallsTheFolderBuild(t *testing.T) {
 	}
 }
 
+func TestUpdateYtDlpReinstallsThePlainBuildUsingChecksumURLs(t *testing.T) {
+	files := map[string][]byte{"/yt-dlp.exe": []byte("#!/bin/sh\necho v1\n")}
+	downloads := 0
+	var sumCalls []string
+	r2 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/SUMS" {
+			sumCalls = append(sumCalls, "r2")
+			fmt.Fprintf(w, "%s  yt-dlp.exe\n", sum(files["/yt-dlp.exe"]))
+			return
+		}
+		if body, ok := files[r.URL.Path]; ok {
+			downloads++
+			w.Write(body)
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	t.Cleanup(r2.Close)
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		sumCalls = append(sumCalls, "upstream")
+		http.NotFound(w, r)
+	}))
+	t.Cleanup(upstream.Close)
+
+	m := manager(t, map[string]Asset{YtDlp: {
+		URLs:         []string{r2.URL + "/yt-dlp.exe"},
+		ChecksumURL:  upstream.URL + "/SUMS",
+		ChecksumURLs: []string{r2.URL + "/SUMS", upstream.URL + "/SUMS"},
+		ChecksumFile: "yt-dlp.exe",
+		Archive:      Plain, Dir: "yt-dlp", Entry: "yt-dlp.exe", Check: []string{}, Executable: true,
+	}})
+	ctx := context.Background()
+	if _, err := m.Ensure(ctx, YtDlp, nil); err != nil {
+		t.Fatal(err)
+	}
+	if len(sumCalls) == 0 || sumCalls[0] != "r2" {
+		t.Fatalf("expected R2 checksum first, got %v", sumCalls)
+	}
+	before := downloads
+	if err := m.UpdateYtDlp(ctx); err != nil || downloads != before {
+		t.Fatalf("unchanged plain build should not redownload: err=%v downloads %d->%d", err, before, downloads)
+	}
+	files["/yt-dlp.exe"] = []byte("#!/bin/sh\necho v2\n")
+	if err := m.UpdateYtDlp(ctx); err != nil {
+		t.Fatal(err)
+	}
+	out, err := exec.Command(m.path(m.Assets[YtDlp])).Output()
+	if err != nil || strings.TrimSpace(string(out)) != "v2" {
+		t.Fatalf("plain build after update = %q, %v", out, err)
+	}
+}
+
 func TestEnsureDeletesProgramThatDoesNotRun(t *testing.T) {
 	broken := []byte("not a program")
 	s := server(t, map[string][]byte{"/p": broken})

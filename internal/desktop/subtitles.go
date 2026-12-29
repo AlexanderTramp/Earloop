@@ -252,8 +252,12 @@ func (a *app) speechEngineFor(ctx context.Context, report func(string), language
 	if language == "" {
 		language = "en"
 	}
-	model = asrModelFor(a.prefsOf(ctx).Model, language)
+	prefs := a.prefsOf(ctx)
+	model = asrModelFor(prefs.Model, language)
 	engine = transcribe.Engine{Language: language}
+	if prefs.Region == regionChina {
+		engine.HFEndpoint = "https://hf-mirror.com"
+	}
 	if language == "zh" {
 		// Without a hint Whisper may answer in Traditional characters.
 		engine.Prompt = "以下是普通话的句子。"

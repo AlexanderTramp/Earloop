@@ -46,10 +46,11 @@ const (
 type Asset struct {
 	// URLs are fallback sources; model downloads rank them by a short probe.
 	URLs []string
-	// SHA256 pins the download. When empty, ChecksumURL names a file of
-	// "<sha256>  <file>" lines and ChecksumFile is the line to use.
+	// SHA256 pins the download. When empty, ChecksumURL (or ChecksumURLs) names
+	// a file of "<sha256>  <file>" lines and ChecksumFile is the line to use.
 	SHA256       string
 	ChecksumURL  string
+	ChecksumURLs []string
 	ChecksumFile string
 	Archive      Archive
 	// Dir is the install directory under the manager's directory.
@@ -343,8 +344,9 @@ func addSherpaRuntime(assets map[string]Asset, goos, goarch string) {
 // call waiting about eleven seconds before it did anything.
 func addMacTools(assets map[string]Asset, goarch string) {
 	assets[YtDlp] = Asset{
-		URLs:         githubMirrorURLs("https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_macos.zip"),
+		URLs:         r2MirrorURLs("tools/yt-dlp/latest/yt-dlp_macos.zip", githubMirrorURLs("https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_macos.zip")...),
 		ChecksumURL:  "https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS",
+		ChecksumURLs: r2MirrorURLs("tools/yt-dlp/latest/SHA2-256SUMS", githubMirrorURLs("https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS")...),
 		ChecksumFile: "yt-dlp_macos.zip",
 		Archive:      Zip, Whole: true,
 		Dir: "yt-dlp", Entry: "yt-dlp_macos", Check: []string{"--version"}, Executable: true, Size: 54175412,
@@ -383,8 +385,9 @@ func addMacTools(assets map[string]Asset, goarch string) {
 // addWindowsTools adds the helper programs for Windows on x86-64.
 func addWindowsTools(assets map[string]Asset, legacyCrispASR bool) {
 	assets[YtDlp] = Asset{
-		URLs:         githubMirrorURLs("https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe"),
+		URLs:         r2MirrorURLs("tools/yt-dlp/latest/yt-dlp.exe", githubMirrorURLs("https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe")...),
 		ChecksumURL:  "https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS",
+		ChecksumURLs: r2MirrorURLs("tools/yt-dlp/latest/SHA2-256SUMS", githubMirrorURLs("https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS")...),
 		ChecksumFile: "yt-dlp.exe",
 		Dir:          "yt-dlp", Entry: "yt-dlp.exe", Check: []string{"--version"}, Executable: true, Size: 18000000,
 		System: []string{"yt-dlp"},
@@ -621,8 +624,12 @@ func (m *Manager) expectedSum(ctx context.Context, a Asset) (string, error) {
 	if a.SHA256 != "" {
 		return a.SHA256, nil
 	}
+	urls := a.ChecksumURLs
+	if len(urls) == 0 {
+		urls = githubMirrorURLs(a.ChecksumURL)
+	}
 	var lastErr error
-	for _, raw := range githubMirrorURLs(a.ChecksumURL) {
+	for _, raw := range urls {
 		if ctx.Err() != nil {
 			return "", ctx.Err()
 		}
@@ -636,7 +643,7 @@ func (m *Manager) expectedSum(ctx context.Context, a Asset) (string, error) {
 }
 
 func (m *Manager) fetchChecksum(ctx context.Context, raw, file string) (string, error) {
-	reqCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	reqCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
 	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, raw, nil)
 	if err != nil {
@@ -910,9 +917,9 @@ const installedSumFile = ".sha256"
 // UpdateYtDlp updates the app's own yt-dlp. YouTube changes often, so an old
 // copy stops working; a copy installed by the user is left alone.
 //
-// A single-file program replaces itself with `-U`. The folder build that macOS
-// uses refuses that ("unpackaged executable"), so it is replaced by installing
-// the latest release again.
+// Both the single-file build (Windows) and the folder build (macOS) verify
+// against the published SHA-256 (preferring R2) and replace atomically so
+// updates do not stall on direct GitHub requests inside yt-dlp -U.
 func (m *Manager) UpdateYtDlp(ctx context.Context) error {
 	a, ok := m.Assets[YtDlp]
 	if !ok || !m.Managed(YtDlp) {
@@ -921,14 +928,61 @@ func (m *Manager) UpdateYtDlp(ctx context.Context) error {
 	if a.Archive != Plain {
 		return m.updateFolderInstall(ctx, a)
 	}
-	ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
-	defer cancel()
-	cmd := subprocess.CommandContext(ctx, m.path(a), "-U")
-	cmd.Env = netx.ProxyEnv(os.Environ())
-	if out, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("更新 yt-dlp 失败：%s", strings.TrimSpace(string(out)))
+	return m.updatePlainInstall(ctx, a)
+}
+
+func fileSHA256(path string) (string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", err
 	}
-	return os.WriteFile(m.path(a)+".checked", nil, 0o600)
+	defer f.Close()
+	h := sha256.New()
+	if _, err = io.Copy(h, f); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// updatePlainInstall replaces a single-file managed binary with the latest
+// verified release when its local SHA-256 differs from the published checksum.
+func (m *Manager) updatePlainInstall(ctx context.Context, a Asset) error {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
+	defer cancel()
+	fail := func(err error) error { return fmt.Errorf("更新 yt-dlp 失败：%w", err) }
+	want, err := m.expectedSum(ctx, a)
+	if err != nil {
+		return fail(err)
+	}
+	target := m.path(a)
+	if have, err := fileSHA256(target); err == nil && strings.EqualFold(have, want) {
+		return os.WriteFile(target+".checked", nil, 0o600)
+	}
+
+	staged := a
+	staged.Dir, staged.SHA256 = a.Dir+".new", want
+	stagedDir := filepath.Join(m.Dir, staged.Dir)
+	if err = os.RemoveAll(stagedDir); err != nil {
+		return fail(err)
+	}
+	defer os.RemoveAll(stagedDir)
+	if err = m.install(ctx, staged, YtDlp, nil); err != nil {
+		return fail(err)
+	}
+	if err = os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
+		return fail(err)
+	}
+	previous := target + ".old"
+	_ = os.Remove(previous)
+	if err = os.Rename(target, previous); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fail(err)
+	}
+	if err = os.Rename(m.path(staged), target); err != nil {
+		_ = os.Rename(previous, target)
+		return fail(err)
+	}
+	_ = os.Remove(previous)
+	return os.WriteFile(target+".checked", nil, 0o600)
 }
 
 // updateFolderInstall replaces the install folder of a with the latest

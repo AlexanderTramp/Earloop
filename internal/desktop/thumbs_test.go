@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"earloop/internal/library"
 	"earloop/internal/study"
@@ -74,6 +75,33 @@ func TestThumbnailsAreFetchedOnceAndKeptOnDisk(t *testing.T) {
 	}
 	if b.thumbFile("https://x/broken.png") == "" {
 		t.Fatal("expected a cache path")
+	}
+}
+
+func TestFailedThumbnailRetriesAfterCooldown(t *testing.T) {
+	now := time.Date(2026, 12, 29, 10, 0, 0, 0, time.UTC)
+	calls := 0
+	fail := true
+	a := &app{dataDir: t.TempDir()}
+	a.thumbs.now = func() time.Time { return now }
+	a.thumbs.fetch = func(string) ([]byte, error) {
+		calls++
+		if fail {
+			return nil, errors.New("temporary failure")
+		}
+		return solidPNG(t, 80), nil
+	}
+	if a.thumbImage("https://x/flaky.png") != nil || calls != 1 {
+		t.Fatalf("first fetch: calls=%d", calls)
+	}
+	now = now.Add(10 * time.Second)
+	if a.thumbImage("https://x/flaky.png") != nil || calls != 1 {
+		t.Fatalf("must not retry during cooldown: calls=%d", calls)
+	}
+	now = now.Add(thumbRetryCooldown)
+	fail = false
+	if a.thumbImage("https://x/flaky.png") == nil || calls != 2 {
+		t.Fatalf("must retry and succeed after cooldown: calls=%d", calls)
 	}
 }
 

@@ -123,3 +123,32 @@ func TestWhisperXRuntimeFailureDoesNotFallBackToCrispASR(t *testing.T) {
 		t.Fatalf("CrispASR was called after WhisperX failed")
 	}
 }
+
+func TestWhisperXInjectsHFEndpointWithoutOverridingEnv(t *testing.T) {
+	envLog := filepath.Join(t.TempDir(), "env.log")
+	t.Setenv("WHISPERX_ENV_LOG", envLog)
+	worker := `
+printf '%s\n' "$HF_ENDPOINT" > "$WHISPERX_ENV_LOG"
+cat > "$6" <<'JSON'
+{"segments":[{"start":0.0,"end":1.0,"text":"Hi."}]}
+JSON
+`
+	t.Setenv("HF_ENDPOINT", "")
+	e := Engine{FFmpeg: script(t, fakeFFmpeg), WhisperX: script(t, worker), Model: "base.en", HFEndpoint: "https://hf-mirror.com"}
+	if _, _, _, err := e.Step(context.Background(), "in.mp3", 0, 90, func(string, int) {}); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := os.ReadFile(envLog)
+	if strings.TrimSpace(string(got)) != "https://hf-mirror.com" {
+		t.Fatalf("HF_ENDPOINT = %q, want https://hf-mirror.com", got)
+	}
+
+	t.Setenv("HF_ENDPOINT", "https://custom.hf.example")
+	if _, _, _, err := e.Step(context.Background(), "in.mp3", 0, 90, func(string, int) {}); err != nil {
+		t.Fatal(err)
+	}
+	got, _ = os.ReadFile(envLog)
+	if strings.TrimSpace(string(got)) != "https://custom.hf.example" {
+		t.Fatalf("existing HF_ENDPOINT overridden: %q", got)
+	}
+}

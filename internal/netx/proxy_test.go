@@ -169,3 +169,26 @@ func TestProxyEnvSocksUsesRemoteDNS(t *testing.T) {
 		t.Fatalf("explicit env must not be modified: %v", got)
 	}
 }
+
+func TestHasProxy(t *testing.T) {
+	t.Setenv("HTTP_PROXY", "")
+	t.Setenv("HTTPS_PROXY", "")
+	t.Setenv("ALL_PROXY", "")
+	t.Setenv("http_proxy", "")
+	t.Setenv("https_proxy", "")
+	t.Setenv("all_proxy", "")
+	withFakeSystemProxy(t, systemProxyConfig{})
+	if HasProxy() {
+		t.Fatal("expected HasProxy() == false with no env or system proxy")
+	}
+	u, _ := url.Parse("http://127.0.0.1:7890")
+	withFakeSystemProxy(t, systemProxyConfig{httpsURL: u})
+	if !HasProxy() {
+		t.Fatal("expected HasProxy() == true with system proxy")
+	}
+	withFakeSystemProxy(t, systemProxyConfig{})
+	t.Setenv("HTTPS_PROXY", "http://127.0.0.1:9999")
+	if !HasProxy() {
+		t.Fatal("expected HasProxy() == true with env proxy")
+	}
+}

@@ -17,12 +17,18 @@ import (
 )
 
 // DefaultResolvers are DNS-over-HTTPS JSON endpoints, tried in order. The
-// first is reachable from mainland China, the others elsewhere.
+// first two are reachable from mainland China, the others elsewhere.
 var DefaultResolvers = []string{
 	"https://dns.alidns.com/resolve",
+	"https://doh.pub/resolve",
 	"https://dns.google/resolve",
 	"https://cloudflare-dns.com/dns-query",
 }
+
+const (
+	defaultDoHQueryTimeout = 2500 * time.Millisecond
+	defaultDoHBudget       = 8 * time.Second
+)
 
 // Dialer connects by the system's DNS answer first and falls back to
 // DNS-over-HTTPS. The zero value is not usable; use NewDialer.
@@ -30,6 +36,9 @@ type Dialer struct {
 	// Attempt bounds each connection attempt, so a poisoned address fails
 	// fast enough to try the real ones.
 	Attempt time.Duration
+	// DoHBudget bounds the entire DNS-over-HTTPS fallback phase so unreachable
+	// hosts do not stall for tens of seconds across resolvers.
+	DoHBudget time.Duration
 	// Resolvers are the DNS-over-HTTPS endpoints to ask.
 	Resolvers []string
 
@@ -44,9 +53,10 @@ func NewDialer() *Dialer {
 	base := &net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}
 	return &Dialer{
 		Attempt:   6 * time.Second,
+		DoHBudget: defaultDoHBudget,
 		Resolvers: DefaultResolvers,
 		base:      base.DialContext,
-		lookup:    &http.Client{Timeout: 5 * time.Second},
+		lookup:    &http.Client{Timeout: defaultDoHQueryTimeout},
 		known:     map[string]string{},
 	}
 }
@@ -79,22 +89,34 @@ func (d *Dialer) DialContext(ctx context.Context, network, addr string) (net.Con
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
 	}
+	budget := d.DoHBudget
+	if budget <= 0 {
+		budget = defaultDoHBudget
+	}
+	dohCtx, cancel := context.WithTimeout(ctx, budget)
+	defer cancel()
 	tried := map[string]bool{}
 	for _, endpoint := range d.Resolvers {
+		if dohCtx.Err() != nil {
+			break
+		}
 		// One service's answer can itself be unreachable; ask the next.
-		for _, ip := range d.query(ctx, endpoint, host) {
+		for _, ip := range d.query(dohCtx, endpoint, host) {
 			if tried[ip] {
 				continue
 			}
 			tried[ip] = true
-			if conn, err := d.try(ctx, network, net.JoinHostPort(ip, port)); err == nil {
+			if conn, err := d.try(dohCtx, network, net.JoinHostPort(ip, port)); err == nil {
 				d.remember(host, ip)
 				return conn, nil
 			}
-			if ctx.Err() != nil {
-				return nil, ctx.Err()
+			if dohCtx.Err() != nil {
+				break
 			}
 		}
+	}
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
 	}
 	return nil, firstErr
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 
+	"earloop/internal/netx"
 	"earloop/internal/source"
 )
 
@@ -20,8 +21,9 @@ func (a *app) search() {
 	}
 	a.searching, a.searched, a.searchError, a.searchResults = true, false, "", nil
 	resolver := a.resolver
+	opts := source.SearchOptions{SkipYouTube: a.prefs.Region == regionChina && !netx.HasProxy()}
 	go func() {
-		results, err := resolver.Search(context.Background(), query)
+		results, err := resolver.SearchWithOptions(context.Background(), query, opts)
 		a.post(func() { a.finishSearch(results, err) })
 	}()
 }

@@ -90,6 +90,9 @@ func pickSubtitleStream(listing string) int {
 type Engine struct {
 	FFmpeg, CrispASR, Model string
 	WhisperX                string // Python in the WhisperX environment
+	// HFEndpoint, when set, is passed to WhisperX as HF_ENDPOINT unless the
+	// environment already defines one.
+	HFEndpoint string
 	// Language is the spoken language code, such as "en", or Auto to detect it
 	// from the audio. Empty means English.
 	Language string

@@ -22,15 +22,15 @@ import (
 // diagSummaryGap separates a fixed label from its value.
 const diagSummaryGap = "　"
 
-// Quick network check limits and the two fixed public sample resources.
+// Quick network check limits and the fixed public sample resources.
 const (
 	diagCheckBudget    = 10 * time.Second
 	diagCheckReadLimit = 32 * 1024
 )
 
 // diagCheckNotice is shown beside the quick check and before its network
-// branch: the two fixed public sites, the total time and the read cap.
-const diagCheckNotice = "本机检查不联网；点「快速检测」后另访问两个固定公开下载样本（github.com 的组件文件、huggingface.co 的模型文件），总限时 10 秒、每站最多读取 32 KiB，不携带账号凭据，可随时取消。"
+// branch: the fixed public sites, the total time and the read cap.
+const diagCheckNotice = "本机检查不联网；点「快速检测」后另访问三个固定公开下载样本（assets.alexgilfoyle.uk 的加速镜像、github.com 的组件文件、huggingface.co 的模型文件），总限时 10 秒、每站最多读取 32 KiB，不携带账号凭据，可随时取消。"
 
 type diagCheckEndpoint struct {
 	label string
@@ -38,8 +38,9 @@ type diagCheckEndpoint struct {
 }
 
 // diagCheckEndpoints are the only public addresses the network check visits:
-// two fixed files the app itself downloads for components.
+// fixed files the app itself downloads for components.
 var diagCheckEndpoints = []diagCheckEndpoint{
+	{label: "加速镜像（R2）", url: "https://assets.alexgilfoyle.uk/models/whisper/ggml-base-q5_1.bin"},
 	{label: "GitHub 组件文件", url: "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-multi-lang-v1_0.tar.bz2"},
 	{label: "Hugging Face 模型文件", url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin"},
 }
@@ -61,6 +62,8 @@ func diagCheckRedirectAllowedHost(initialHost, targetHost string) bool {
 		return true
 	}
 	switch initialHost {
+	case "assets.alexgilfoyle.uk":
+		return targetHost == "assets.alexgilfoyle.uk"
 	case "github.com":
 		switch targetHost {
 		case "objects.githubusercontent.com", "release-assets.githubusercontent.com", "raw.githubusercontent.com":
@@ -876,14 +879,14 @@ func diagCheckNetwork(ctx context.Context) []string {
 	case incompleteCount > 0:
 		lines = append(lines, "网络检查"+diagSummaryGap+"未测完，尚不能判断网络")
 	case okCount == len(results) && len(results) > 0:
-		lines = append(lines, "网络检查"+diagSummaryGap+"两个固定公开样本均可读到数据，仅说明当前可读取")
+		lines = append(lines, fmt.Sprintf("网络检查%s%d 个固定公开样本均可读到数据，仅说明当前可读取", diagSummaryGap, len(results)))
 	case okCount > 0 && failCount > 0:
-		lines = append(lines, "网络检查"+diagSummaryGap+"仅一个公开样本未完成，不足以判断本机网络")
+		lines = append(lines, fmt.Sprintf("网络检查%s%d 个公开样本未完成，不足以判断本机网络", diagSummaryGap, failCount))
 	case failCount == len(results) && len(results) > 0:
 		if networkFail == failCount {
-			lines = append(lines, "网络检查"+diagSummaryGap+"两个固定公开样本均未完成，原因待确认")
+			lines = append(lines, fmt.Sprintf("网络检查%s%d 个固定公开样本均未完成，原因待确认", diagSummaryGap, failCount))
 		} else {
-			lines = append(lines, "网络检查"+diagSummaryGap+"两个固定公开样本均未通过，原因待确认")
+			lines = append(lines, fmt.Sprintf("网络检查%s%d 个固定公开样本均未通过，原因待确认", diagSummaryGap, failCount))
 		}
 	}
 	return lines

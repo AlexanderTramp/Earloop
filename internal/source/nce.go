@@ -13,9 +13,17 @@ import (
 // every region.
 const NCEFeedURL = "https://github.com/iChochy/NCE"
 
-// nceRoot is where the course's audio and LRC subtitles are hosted, one folder
-// per book.
-const nceRoot = "https://nce.mleo.site/"
+// NCE R2 mirror prefixes and original upstream hosts. New catalogue records
+// point at Cloudflare R2 first, while older saved URLs are still recognised
+// and tried via R2 before falling back to their origins.
+const (
+	nceR2Base        = "https://assets.alexgilfoyle.uk/nce/"
+	nceR2AudioRoot   = nceR2Base + "audio/"
+	nceOriginRoot    = "https://nce.mleo.site/"
+	nceR2ImageHost   = nceR2Base + "visual-nce/"
+	nceOriginImgHost = "https://cdn.jsdelivr.net/gh/xiao2shiqi/visual-nce@"
+	nceFastlyImgHost = "https://fastly.jsdelivr.net/gh/xiao2shiqi/visual-nce@"
+)
 
 //go:embed nce.json
 var nceJSON []byte
@@ -46,16 +54,16 @@ func NCEFeed() Feed {
 	feed := Feed{
 		Title:  "新概念英语",
 		Author: "Louis G. Alexander",
-		Cover:  nceRoot + "NCE1/NCE1.jpg",
+		Cover:  nceR2AudioRoot + "NCE1/NCE1.jpg",
 	}
 	for _, book := range nceBooks {
-		bookCover := nceRoot + book.Key + "/" + book.Key + ".jpg"
+		bookCover := nceR2AudioRoot + book.Key + "/" + book.Key + ".jpg"
 		for _, unit := range book.Units {
 			cover := bookCover
 			if lesson, ok := nceLessonOf(book.Key, unit); ok && lesson.Cover != "" {
 				cover = nceImageURL(book.Key, unitNumber(unit), lesson.Cover)
 			}
-			base := nceRoot + book.Key + "/" + url.PathEscape(unit)
+			base := nceR2AudioRoot + book.Key + "/" + url.PathEscape(unit)
 			feed.Items = append(feed.Items, FeedItem{
 				GUID:          "nce:" + book.Key + ":" + unit,
 				Title:         nceTitle(book.Name, unit),
@@ -123,13 +131,125 @@ func NCEBookOf(guid string) (int, bool) {
 //go:embed nce_scenes.json
 var nceScenesJSON []byte
 
-// nceImageHost serves the illustrations; the commit is appended.
-const nceImageHost = "https://cdn.jsdelivr.net/gh/xiao2shiqi/visual-nce@"
-
 // IsNCEImage says that a picture address belongs to the course: a book's cover
-// or a lesson's illustration.
-func IsNCEImage(url string) bool {
-	return strings.HasPrefix(url, nceImageHost) || strings.HasPrefix(url, nceRoot)
+// or a lesson's illustration, whether served from R2 or an original host.
+func IsNCEImage(rawURL string) bool {
+	return strings.HasPrefix(rawURL, nceR2ImageHost) ||
+		strings.HasPrefix(rawURL, nceOriginImgHost) ||
+		strings.HasPrefix(rawURL, nceFastlyImgHost) ||
+		strings.HasPrefix(rawURL, nceR2AudioRoot) ||
+		strings.HasPrefix(rawURL, nceOriginRoot)
+}
+
+// NCECandidateURLs returns rawURL rewritten to try Earloop's Cloudflare R2
+// mirror first, followed by its original upstream hosts. Non-NCE URLs are
+// returned unchanged as a single-element slice.
+func NCECandidateURLs(rawURL string) []string {
+	if rest, ok := strings.CutPrefix(rawURL, nceR2AudioRoot); ok {
+		return []string{rawURL, nceOriginRoot + rest}
+	}
+	if rest, ok := strings.CutPrefix(rawURL, nceOriginRoot); ok {
+		return []string{nceR2AudioRoot + rest, rawURL}
+	}
+	if rest, ok := strings.CutPrefix(rawURL, nceR2ImageHost); ok {
+		return []string{rawURL, nceOriginImgHost + rest, nceFastlyImgHost + rest}
+	}
+	if rest, ok := strings.CutPrefix(rawURL, nceOriginImgHost); ok {
+		return []string{nceR2ImageHost + rest, rawURL, nceFastlyImgHost + rest}
+	}
+	if rest, ok := strings.CutPrefix(rawURL, nceFastlyImgHost); ok {
+		return []string{nceR2ImageHost + rest, nceOriginImgHost + rest, rawURL}
+	}
+	return []string{rawURL}
+}
+
+// NCEMirrorFile describes one NCE audio, subtitle, cover, or illustration
+// object mirrored on Cloudflare R2.
+type NCEMirrorFile struct {
+	Key         string   `json:"key"`
+	Kind        string   `json:"kind"` // "audio" or "image"
+	ArchivePath string   `json:"archivePath,omitempty"`
+	ContentType string   `json:"contentType"`
+	Sources     []string `json:"sources"`
+}
+
+// NCEVisualCommit returns the pinned visual-nce commit used by lesson images.
+func NCEVisualCommit() string { return nceArt.Commit }
+
+// NCEAudioFiles returns every book cover, lesson audio (.mp3), and LRC
+// subtitle (.lrc) to mirror under nce/audio/ on R2.
+func NCEAudioFiles() []NCEMirrorFile {
+	var files []NCEMirrorFile
+	for _, book := range nceBooks {
+		coverRel := book.Key + "/" + book.Key + ".jpg"
+		files = append(files, NCEMirrorFile{
+			Key:         "nce/audio/" + coverRel,
+			Kind:        "audio",
+			ContentType: "image/jpeg",
+			Sources:     []string{nceOriginRoot + coverRel},
+		})
+		for _, unit := range book.Units {
+			keyBase := "nce/audio/" + book.Key + "/" + unit
+			srcBase := nceOriginRoot + book.Key + "/" + url.PathEscape(unit)
+			files = append(files,
+				NCEMirrorFile{
+					Key:         keyBase + ".mp3",
+					Kind:        "audio",
+					ContentType: "audio/mpeg",
+					Sources:     []string{srcBase + ".mp3"},
+				},
+				NCEMirrorFile{
+					Key:         keyBase + ".lrc",
+					Kind:        "audio",
+					ContentType: "text/plain; charset=utf-8",
+					Sources:     []string{srcBase + ".lrc"},
+				},
+			)
+		}
+	}
+	return files
+}
+
+// NCEImageFiles returns the deduplicated list of visual-nce cover and scene
+// images to mirror under nce/visual-nce/<commit>/ on R2.
+func NCEImageFiles() []NCEMirrorFile {
+	seen := make(map[string]bool)
+	var files []NCEMirrorFile
+	add := func(book, num, name string) {
+		rel := "public/images/" + strings.ToLower(book) + "/l" + num + "/" + name + ".webp"
+		key := "nce/visual-nce/" + nceArt.Commit + "/" + rel
+		if seen[key] {
+			return
+		}
+		seen[key] = true
+		rest := nceArt.Commit + "/" + rel
+		files = append(files, NCEMirrorFile{
+			Key:         key,
+			Kind:        "image",
+			ArchivePath: rel,
+			ContentType: "image/webp",
+			Sources:     []string{nceOriginImgHost + rest, nceFastlyImgHost + rest},
+		})
+	}
+	for _, book := range nceBooks {
+		lessons := nceArt.Books[book.Key]
+		for _, unit := range book.Units {
+			num := strconv.Itoa(unitNumber(unit))
+			lesson, ok := lessons[num]
+			if !ok {
+				continue
+			}
+			if lesson.Cover != "" {
+				add(book.Key, num, lesson.Cover)
+			}
+			for _, s := range lesson.Scenes {
+				if s.Image != "" {
+					add(book.Key, num, s.Image)
+				}
+			}
+		}
+	}
+	return files
 }
 
 // nceLesson lists what is drawn for one lesson. Cover and the scenes' images
@@ -160,7 +280,7 @@ func mustLoadNCEArt(data []byte) nceArtFile {
 
 // imageURL is the address of one picture of a lesson.
 func nceImageURL(book string, number int, name string) string {
-	return nceImageHost + nceArt.Commit + "/public/images/" + strings.ToLower(book) + "/l" + strconv.Itoa(number) + "/" + name + ".webp"
+	return nceR2ImageHost + nceArt.Commit + "/public/images/" + strings.ToLower(book) + "/l" + strconv.Itoa(number) + "/" + name + ".webp"
 }
 
 // unitNumber is the number of the first lesson a unit file holds, "001&002.x"

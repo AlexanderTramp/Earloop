@@ -333,6 +333,7 @@ func Run(dataDir, media, subtitle string) (runErr error) {
 	}
 	a.loadProviders()
 	mygo.App.SetName("Earloop")
+	ensureR2UpdateSource()
 	mygo.App.WhenReady(func() {
 		a.win = mygo.NewWindow(windowOptions(ui.View(a.view)))
 		a.win.OnClose(func(e *mygo.CloseEvent) {

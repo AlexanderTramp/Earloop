@@ -1,5 +1,6 @@
 // Command r2mirror exports the pinned Cloudflare R2 mirror manifest derived
-// directly from internal/tools so sync scripts and CI never drift from the app.
+// directly from internal/tools and internal/source so sync scripts and CI never
+// drift from the app.
 package main
 
 import (
@@ -9,14 +10,58 @@ import (
 	"os"
 	"strings"
 
+	"earloop/internal/source"
 	"earloop/internal/tools"
 )
+
+type nceManifest struct {
+	VisualCommit string                 `json:"visualCommit"`
+	ArchiveURLs  []string               `json:"archiveURLs"`
+	Audio        []source.NCEMirrorFile `json:"audio"`
+	Images       []source.NCEMirrorFile `json:"images"`
+}
+
+func buildNCEManifest(rawKeys string) nceManifest {
+	var keySet map[string]bool
+	if strings.TrimSpace(rawKeys) != "" {
+		keySet = make(map[string]bool)
+		for _, part := range strings.Split(rawKeys, ",") {
+			if k := strings.TrimSpace(part); k != "" {
+				keySet[k] = true
+			}
+		}
+	}
+	filter := func(in []source.NCEMirrorFile) []source.NCEMirrorFile {
+		if keySet == nil {
+			return in
+		}
+		out := make([]source.NCEMirrorFile, 0)
+		for _, f := range in {
+			if keySet[f.Key] {
+				out = append(out, f)
+			}
+		}
+		return out
+	}
+	commit := source.NCEVisualCommit()
+	direct := "https://github.com/xiao2shiqi/visual-nce/archive/" + commit + ".tar.gz"
+	return nceManifest{
+		VisualCommit: commit,
+		ArchiveURLs: []string{
+			direct,
+			"https://gh-proxy.com/" + direct,
+			"https://ghproxy.net/" + direct,
+		},
+		Audio:  filter(source.NCEAudioFiles()),
+		Images: filter(source.NCEImageFiles()),
+	}
+}
 
 func filterEntries(entries []tools.MirrorEntry, scope, rawKeys string) ([]tools.MirrorEntry, error) {
 	switch scope {
 	case "all", "models", "tools":
 	default:
-		return nil, fmt.Errorf("invalid -scope %q (want all, models, or tools)", scope)
+		return nil, fmt.Errorf("invalid -scope %q (want all, models, tools, or nce)", scope)
 	}
 	var keySet map[string]bool
 	if strings.TrimSpace(rawKeys) != "" {
@@ -41,18 +86,24 @@ func filterEntries(entries []tools.MirrorEntry, scope, rawKeys string) ([]tools.
 }
 
 func main() {
-	scope := flag.String("scope", "all", "mirror scope: all, models, or tools")
+	scope := flag.String("scope", "all", "mirror scope: all, models, tools, or nce")
 	key := flag.String("key", "", "optional R2 object key or comma-separated keys to include")
 	flag.Parse()
 
-	entries, err := filterEntries(tools.MirrorEntries(), *scope, *key)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+	var payload any
+	if *scope == "nce" {
+		payload = buildNCEManifest(*key)
+	} else {
+		entries, err := filterEntries(tools.MirrorEntries(), *scope, *key)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		payload = entries
 	}
 	enc := json.NewEncoder(os.Stdout)
 	enc.SetIndent("", "  ")
-	if err := enc.Encode(entries); err != nil {
+	if err := enc.Encode(payload); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

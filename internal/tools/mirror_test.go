@@ -14,10 +14,11 @@ func TestPinnedAssetsPreferR2AndKeepUpstreamFallbacks(t *testing.T) {
 				if a.SHA256 != "" || a.ChecksumURL == "" {
 					t.Errorf("%s/%s yt-dlp should stay dynamic with ChecksumURL: %+v", p.goos, p.goarch, a)
 				}
-				for _, u := range a.URLs {
-					if isR2AssetURL(u) {
-						t.Errorf("%s/%s yt-dlp must not point at R2: %s", p.goos, p.goarch, u)
-					}
+				if len(a.URLs) < 2 || !strings.HasPrefix(a.URLs[0], AssetsBaseURL+"/tools/yt-dlp/latest/") {
+					t.Errorf("%s/%s yt-dlp URLs must prefer R2 and keep fallback: %v", p.goos, p.goarch, a.URLs)
+				}
+				if len(a.ChecksumURLs) < 2 || a.ChecksumURLs[0] != AssetsBaseURL+"/tools/yt-dlp/latest/SHA2-256SUMS" {
+					t.Errorf("%s/%s yt-dlp ChecksumURLs must prefer R2 and keep fallback: %v", p.goos, p.goarch, a.ChecksumURLs)
 				}
 				continue
 			}

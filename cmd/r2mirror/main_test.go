@@ -33,3 +33,20 @@ func TestFilterEntries(t *testing.T) {
 		t.Fatal("expected error for invalid scope")
 	}
 }
+
+func TestBuildNCEManifest(t *testing.T) {
+	m := buildNCEManifest("")
+	if m.VisualCommit == "" || len(m.ArchiveURLs) < 2 {
+		t.Fatalf("bad visual-nce archive metadata: %+v", m)
+	}
+	if len(m.Audio) != 556 {
+		t.Fatalf("audio count = %d, want 556", len(m.Audio))
+	}
+	if len(m.Images) == 0 {
+		t.Fatal("images empty")
+	}
+	filtered := buildNCEManifest("nce/audio/NCE1/NCE1.jpg")
+	if len(filtered.Audio) != 1 || len(filtered.Images) != 0 {
+		t.Fatalf("filtered = audio %d, images %d", len(filtered.Audio), len(filtered.Images))
+	}
+}
