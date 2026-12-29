@@ -144,7 +144,11 @@ func githubReleaseURLs(owner, repo, tag, file string) []string {
 
 func modelAsset(file, sha string, size int64) Asset {
 	return Asset{
-		URLs:   []string{"https://huggingface.co/ggerganov/whisper.cpp/resolve/main/" + file, "https://hf-mirror.com/ggerganov/whisper.cpp/resolve/main/" + file},
+		URLs: r2MirrorURLs(
+			"models/whisper/"+file,
+			"https://huggingface.co/ggerganov/whisper.cpp/resolve/main/"+file,
+			"https://hf-mirror.com/ggerganov/whisper.cpp/resolve/main/"+file,
+		),
 		SHA256: sha, Dir: "models", Entry: file, Size: size,
 	}
 }
@@ -152,11 +156,15 @@ func modelAsset(file, sha string, size int64) Asset {
 // bunVersion is the pinned Bun release; the checksums below belong to it.
 const bunVersion = "1.4.5"
 
+// crispASRVersion is the pinned CrispASR release; the checksums below belong to it.
+const crispASRVersion = "v0.8.54"
+
 // bunAsset is the Bun release for one platform: a zip holding a folder named
 // after the platform, with the program inside.
 func bunAsset(platform, sha, program string, size int64) Asset {
+	file := "bun-" + platform + ".zip"
 	return Asset{
-		URLs:    githubReleaseURLs("oven-sh", "bun", "bun-v"+bunVersion, "bun-"+platform+".zip"),
+		URLs:    r2MirrorURLs("tools/bun/v"+bunVersion+"/"+file, githubReleaseURLs("oven-sh", "bun", "bun-v"+bunVersion, file)...),
 		SHA256:  sha,
 		Archive: Zip, Dir: "bun-" + bunVersion, Entry: "bun-" + platform + "/" + program, Check: []string{"--version"}, Executable: true, Size: size,
 	}
@@ -180,10 +188,11 @@ func defaultAssetsFor(goos, goarch string, avx2, fma bool) map[string]Asset {
 		"model:small.en":       modelAsset("ggml-small.en-q5_1.bin", "bfdff4894dcb76bbf647d56263ea2a96645423f1669176f4844a1bf8e478ad30", 190098681),
 		"model:large-v3-turbo": modelAsset("ggml-large-v3-turbo-q5_0.bin", "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2", 574041195),
 		TranslationModel: {
-			URLs: []string{
+			URLs: r2MirrorURLs(
+				"models/translation/Hy-MT2-1.8B-Q4_K_M.gguf",
 				"https://huggingface.co/tencent/Hy-MT2-1.8B-GGUF/resolve/main/Hy-MT2-1.8B-Q4_K_M.gguf",
 				"https://hf-mirror.com/tencent/Hy-MT2-1.8B-GGUF/resolve/main/Hy-MT2-1.8B-Q4_K_M.gguf",
-			},
+			),
 			SHA256: "dc5f44fcf1fa496ee7ad725982c0c8c553a4de00259b53af84c4b89fb0c06699",
 			Dir:    "translation", Entry: "Hy-MT2-1.8B-Q4_K_M.gguf", Size: 1133080448,
 		},
@@ -201,7 +210,7 @@ func defaultAssetsFor(goos, goarch string, avx2, fma bool) map[string]Asset {
 			Dir:    "dict", Entry: "ecdict-ext-v1.json.gz", Size: 6882124,
 		},
 		KokoroModel: {
-			URLs:    githubReleaseURLs("k2-fsa", "sherpa-onnx", "tts-models", "kokoro-multi-lang-v1_0.tar.bz2"),
+			URLs:    r2MirrorURLs("models/kokoro/kokoro-multi-lang-v1_0.tar.bz2", githubReleaseURLs("k2-fsa", "sherpa-onnx", "tts-models", "kokoro-multi-lang-v1_0.tar.bz2")...),
 			SHA256:  "60703707bc05ccd48d60e1eb723f38b07d6e474795a0b6a588d7220400e0f7a4",
 			Archive: TarBz2, Dir: "kokoro",
 			Entry: "kokoro-multi-lang-v1_0/model.onnx",
@@ -238,10 +247,11 @@ func defaultAssetsFor(goos, goarch string, avx2, fma bool) map[string]Asset {
 
 func rapidOCRModelAsset(hfPath, file, sha string, size int64) Asset {
 	return Asset{
-		URLs: []string{
-			"https://huggingface.co/SWHL/RapidOCR/resolve/main/" + hfPath,
-			"https://hf-mirror.com/SWHL/RapidOCR/resolve/main/" + hfPath,
-		},
+		URLs: r2MirrorURLs(
+			"models/rapidocr/"+hfPath,
+			"https://huggingface.co/SWHL/RapidOCR/resolve/main/"+hfPath,
+			"https://hf-mirror.com/SWHL/RapidOCR/resolve/main/"+hfPath,
+		),
 		SHA256: sha,
 		Dir:    "rapidocr-models",
 		Entry:  file,
@@ -254,7 +264,7 @@ func addRapidOCR(assets map[string]Asset, goos, goarch string) {
 	switch {
 	case goos == "darwin":
 		assets[RapidOCR] = Asset{
-			URLs:       githubReleaseURLs("RapidAI", "RapidOcrOnnx", version, "macos-bin.7z"),
+			URLs:       r2MirrorURLs("tools/rapidocr/"+version+"/macos-bin.7z", githubReleaseURLs("RapidAI", "RapidOcrOnnx", version, "macos-bin.7z")...),
 			SHA256:     "c382c54e1b4dbcc8b2a5e5174691e37ce7881c6a214b1857efd8ea86541a5b97",
 			Archive:    SevenZip,
 			Dir:        "rapidocr-" + version,
@@ -265,7 +275,7 @@ func addRapidOCR(assets map[string]Asset, goos, goarch string) {
 		}
 	case goos == "windows" && goarch == "amd64":
 		assets[RapidOCR] = Asset{
-			URLs:       githubReleaseURLs("RapidAI", "RapidOcrOnnx", version, "windows-bin.7z"),
+			URLs:       r2MirrorURLs("tools/rapidocr/"+version+"/windows-bin.7z", githubReleaseURLs("RapidAI", "RapidOcrOnnx", version, "windows-bin.7z")...),
 			SHA256:     "827c6415a6856b72f1989c882f0651a32610427987d73afc32be1dc0ade80045",
 			Archive:    SevenZip,
 			Dir:        "rapidocr-" + version,
@@ -281,11 +291,12 @@ func addRapidOCR(assets map[string]Asset, goos, goarch string) {
 	assets[RapidOCRRec] = rapidOCRModelAsset("PP-OCRv4/ch_PP-OCRv4_rec_infer.onnx", "ch_PP-OCRv4_rec_infer.onnx", "48fc40f24f6d2a207a2b1091d3437eb3cc3eb6b676dc3ef9c37384005483683b", 10857958)
 	assets[RapidOCRCls] = rapidOCRModelAsset("PP-OCRv3/ch_ppocr_mobile_v2.0_cls_train.onnx", "ch_ppocr_mobile_v2.0_cls_infer.onnx", "70581b300b83babd9e0dd1d7d74c5b006869e8796da277a70c2e405bf9d77c82", 581639)
 	assets[RapidOCRKeys] = Asset{
-		URLs: []string{
+		URLs: r2MirrorURLs(
+			"models/rapidocr/ppocr_keys_v1.txt",
 			"https://raw.githubusercontent.com/RapidAI/RapidOcrOnnx/main/models/ppocr_keys_v1.txt",
 			"https://gh-proxy.com/https://raw.githubusercontent.com/RapidAI/RapidOcrOnnx/main/models/ppocr_keys_v1.txt",
 			"https://ghproxy.net/https://raw.githubusercontent.com/RapidAI/RapidOcrOnnx/main/models/ppocr_keys_v1.txt",
-		},
+		),
 		SHA256: "28b2362ad4ab2dc38769aa72feb535e3a9ddb3fd2a7585a05920e6393b1dc7f7",
 		Dir:    "rapidocr-models",
 		Entry:  "ppocr_keys_v1.txt",
@@ -304,8 +315,9 @@ func addSherpaRuntime(assets map[string]Asset, goos, goarch string) {
 		for i, name := range required {
 			paths[i] = root + "/" + name
 		}
+		file := root + ".tar.bz2"
 		assets[SherpaRuntime] = Asset{
-			URLs:     githubReleaseURLs("k2-fsa", "sherpa-onnx", version, root+".tar.bz2"),
+			URLs:     r2MirrorURLs("tools/sherpa-onnx/"+version+"/"+file, githubReleaseURLs("k2-fsa", "sherpa-onnx", version, file)...),
 			SHA256:   sha,
 			Archive:  TarBz2,
 			Dir:      "sherpa-onnx-" + version,
@@ -342,28 +354,28 @@ func addMacTools(assets map[string]Asset, goarch string) {
 	case "arm64":
 		assets[Bun] = bunAsset("darwin-aarch64", "b5d6bc2e13caf14e57c89661e89efd073ff16165b41bfe43882616410609cd10", "bun", 39827261)
 		assets[FFmpeg] = Asset{
-			URLs:    []string{"https://www.osxexperts.net/ffmpeg91arm.zip"},
+			URLs:    r2MirrorURLs("tools/ffmpeg/9.1/ffmpeg91arm.zip", "https://www.osxexperts.net/ffmpeg91arm.zip"),
 			SHA256:  "2d645bb619ba294ae7a4f7a01aa251d549610bfdcd82c7ec03fc963afcb59d5a",
 			Archive: Zip, Dir: "ffmpeg-9.1", Entry: "ffmpeg", Check: []string{"-version"}, Executable: true, Size: 28645875,
 			System: []string{"ffmpeg"},
 		}
 		assets[CrispASR] = Asset{
-			URLs:    githubReleaseURLs("CrispStrobe", "CrispASR", "v0.8.54", "crispasr-macos-arm64.tar.gz"),
+			URLs:    r2MirrorURLs("tools/crispasr/"+crispASRVersion+"/crispasr-macos-arm64.tar.gz", githubReleaseURLs("CrispStrobe", "CrispASR", crispASRVersion, "crispasr-macos-arm64.tar.gz")...),
 			SHA256:  "7b04a0ad344293f360636985e26a02efb8ef7f84fa2def991eaa3f4237f105dc",
-			Archive: TarGz, Dir: "crispasr-v0.8.54", Entry: "crispasr-macos-arm64/crispasr", Check: []string{"--version"}, Executable: true, Size: 18679584,
+			Archive: TarGz, Dir: "crispasr-" + crispASRVersion, Entry: "crispasr-macos-arm64/crispasr", Check: []string{"--version"}, Executable: true, Size: 18679584,
 		}
 	case "amd64":
 		assets[Bun] = bunAsset("darwin-x64", "a4972e778cce4b6a194d7d289f326aa61576d71d80b7a53e9da2f3739566e5fd", "bun", 43473769)
 		assets[FFmpeg] = Asset{
-			URLs:    []string{"https://www.osxexperts.net/ffmpeg80intel.zip"},
+			URLs:    r2MirrorURLs("tools/ffmpeg/8.0/ffmpeg80intel.zip", "https://www.osxexperts.net/ffmpeg80intel.zip"),
 			SHA256:  "2d24d22db78c87f394a5822867acd5c5dc5e762cd261a44bd26923f3a5af3e07",
 			Archive: Zip, Dir: "ffmpeg-8.0", Entry: "ffmpeg", Check: []string{"-version"}, Executable: true, Size: 26155398,
 			System: []string{"ffmpeg"},
 		}
 		assets[CrispASR] = Asset{
-			URLs:    githubReleaseURLs("CrispStrobe", "CrispASR", "v0.8.54", "crispasr-macos-x86_64.tar.gz"),
+			URLs:    r2MirrorURLs("tools/crispasr/"+crispASRVersion+"/crispasr-macos-x86_64.tar.gz", githubReleaseURLs("CrispStrobe", "CrispASR", crispASRVersion, "crispasr-macos-x86_64.tar.gz")...),
 			SHA256:  "b1f263696566de64f1a8d36ae4014acf8dcb2c6376431d0cb30a011d7bd7c5c6",
-			Archive: TarGz, Dir: "crispasr-v0.8.54", Entry: "crispasr-macos-x86_64/crispasr", Check: []string{"--version"}, Executable: true, Size: 19275032,
+			Archive: TarGz, Dir: "crispasr-" + crispASRVersion, Entry: "crispasr-macos-x86_64/crispasr", Check: []string{"--version"}, Executable: true, Size: 19275032,
 		}
 	}
 }
@@ -379,7 +391,7 @@ func addWindowsTools(assets map[string]Asset, legacyCrispASR bool) {
 	}
 	assets[Bun] = bunAsset("windows-x64", "815ab45ec7f549abf87e6869584b506eab088e24225683957b7e150b47d6de30", "bun.exe", 54437990)
 	assets[FFmpeg] = Asset{
-		URLs:    githubReleaseURLs("GyanD", "codexffmpeg", "7.1.1", "ffmpeg-7.1.1-essentials_build.zip"),
+		URLs:    r2MirrorURLs("tools/ffmpeg/7.1.1/ffmpeg-7.1.1-essentials_build.zip", githubReleaseURLs("GyanD", "codexffmpeg", "7.1.1", "ffmpeg-7.1.1-essentials_build.zip")...),
 		SHA256:  "04861d3339c5ebe38b56c19a15cf2c0cc97f5de4fa8910e4d47e5e6404e4a2d4",
 		Archive: Zip, Dir: "ffmpeg-7.1.1", Entry: "ffmpeg-7.1.1-essentials_build/bin/ffmpeg.exe", Check: []string{"-version"}, Executable: true, Size: 92234348,
 		System: []string{"ffmpeg"},
@@ -389,16 +401,18 @@ func addWindowsTools(assets map[string]Asset, legacyCrispASR bool) {
 
 func crispASRWindowsAsset(legacy bool) Asset {
 	if legacy {
+		file := "crispasr-windows-x86_64-cpu-legacy.zip"
 		return Asset{
-			URLs:    githubReleaseURLs("CrispStrobe", "CrispASR", "v0.8.54", "crispasr-windows-x86_64-cpu-legacy.zip"),
+			URLs:    r2MirrorURLs("tools/crispasr/"+crispASRVersion+"/"+file, githubReleaseURLs("CrispStrobe", "CrispASR", crispASRVersion, file)...),
 			SHA256:  "0c2c7968e0a35d5919707933dfed2e334d94f371dd451556f74ee3ee1e29234d",
-			Archive: Zip, Whole: true, Dir: "crispasr-v0.8.54-cpu-legacy", Entry: "crispasr-windows-x86_64-cpu-legacy/crispasr.exe", Check: []string{"--version"}, Executable: true, Size: 8899393,
+			Archive: Zip, Whole: true, Dir: "crispasr-" + crispASRVersion + "-cpu-legacy", Entry: "crispasr-windows-x86_64-cpu-legacy/crispasr.exe", Check: []string{"--version"}, Executable: true, Size: 8899393,
 		}
 	}
+	file := "crispasr-windows-x86_64-cpu.zip"
 	return Asset{
-		URLs:    githubReleaseURLs("CrispStrobe", "CrispASR", "v0.8.54", "crispasr-windows-x86_64-cpu.zip"),
+		URLs:    r2MirrorURLs("tools/crispasr/"+crispASRVersion+"/"+file, githubReleaseURLs("CrispStrobe", "CrispASR", crispASRVersion, file)...),
 		SHA256:  "7bfb1f91babc278032235b9210c2b867f6968152b70a9eccc615db488a8a6c1e",
-		Archive: Zip, Whole: true, Dir: "crispasr-v0.8.54", Entry: "crispasr-windows-x86_64-cpu/crispasr.exe", Check: []string{"--version"}, Executable: true, Size: 9480964,
+		Archive: Zip, Whole: true, Dir: "crispasr-" + crispASRVersion, Entry: "crispasr-windows-x86_64-cpu/crispasr.exe", Check: []string{"--version"}, Executable: true, Size: 9480964,
 	}
 }
 

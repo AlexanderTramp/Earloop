@@ -1,0 +1,58 @@
+name: Sync R2 Mirrors
+
+on:
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: "Mirror scope to sync"
+        type: choice
+        default: all
+        options: [all, models, tools]
+      key:
+        description: "Optional exact R2 object key (or comma-separated keys) to sync"
+        type: string
+        required: false
+        default: ""
+      force:
+        description: "Overwrite objects even when R2 already has the expected size"
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-r2-mirrors
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Sync pinned models and tools to R2
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+
+      - name: Sync pinned assets to Cloudflare R2
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          SYNC_SCOPE: ${{ inputs.scope }}
+          SYNC_KEY: ${{ inputs.key }}
+          SYNC_FORCE: ${{ inputs.force }}
+        run: ./scripts/sync-r2-mirrors.sh

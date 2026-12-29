@@ -346,9 +346,17 @@ func TestUsesLegacyCrispASR(t *testing.T) {
 func TestLegacyCrispASRAsset(t *testing.T) {
 	legacy := crispASRWindowsAsset(true)
 	standard := crispASRWindowsAsset(false)
-	wantLegacy := githubReleaseURLs("CrispStrobe", "CrispASR", "v0.8.54", "crispasr-windows-x86_64-cpu-legacy.zip")
-	if len(legacy.URLs) != len(wantLegacy) || legacy.URLs[0] != wantLegacy[0] || legacy.URLs[1] != wantLegacy[1] {
+	wantLegacy := r2MirrorURLs(
+		"tools/crispasr/v0.8.54/crispasr-windows-x86_64-cpu-legacy.zip",
+		githubReleaseURLs("CrispStrobe", "CrispASR", "v0.8.54", "crispasr-windows-x86_64-cpu-legacy.zip")...,
+	)
+	if len(legacy.URLs) != len(wantLegacy) {
 		t.Fatalf("legacy URLs = %v, want %v", legacy.URLs, wantLegacy)
+	}
+	for i, want := range wantLegacy {
+		if legacy.URLs[i] != want {
+			t.Fatalf("legacy URL %d = %q, want %q", i, legacy.URLs[i], want)
+		}
 	}
 	if legacy.SHA256 != "0c2c7968e0a35d5919707933dfed2e334d94f371dd451556f74ee3ee1e29234d" {
 		t.Fatalf("legacy SHA256 = %q", legacy.SHA256)
@@ -365,7 +373,11 @@ func TestLegacyCrispASRAsset(t *testing.T) {
 	if legacy.Dir == "" || legacy.Dir == standard.Dir || standard.Dir != "crispasr-v0.8.54" {
 		t.Fatalf("legacy dir = %q, standard dir = %q", legacy.Dir, standard.Dir)
 	}
-	if standard.URLs[0] != "https://github.com/CrispStrobe/CrispASR/releases/download/v0.8.54/crispasr-windows-x86_64-cpu.zip" || standard.Entry != "crispasr-windows-x86_64-cpu/crispasr.exe" {
+	wantStandard := r2MirrorURLs(
+		"tools/crispasr/v0.8.54/crispasr-windows-x86_64-cpu.zip",
+		githubReleaseURLs("CrispStrobe", "CrispASR", "v0.8.54", "crispasr-windows-x86_64-cpu.zip")...,
+	)
+	if len(standard.URLs) != len(wantStandard) || standard.URLs[0] != wantStandard[0] || standard.URLs[1] != wantStandard[1] || standard.Entry != "crispasr-windows-x86_64-cpu/crispasr.exe" {
 		t.Fatalf("standard asset changed: %+v", standard)
 	}
 }

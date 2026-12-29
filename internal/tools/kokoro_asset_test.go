@@ -20,7 +20,7 @@ func TestKokoroAssetIsPinned(t *testing.T) {
 			t.Fatalf("%s/%s: missing %s", platform.goos, platform.goarch, KokoroModel)
 		}
 		direct := "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-multi-lang-v1_0.tar.bz2"
-		wantURLs := []string{direct, "https://gh-proxy.com/" + direct, "https://ghproxy.net/" + direct}
+		wantURLs := []string{AssetsBaseURL + "/models/kokoro/kokoro-multi-lang-v1_0.tar.bz2", direct, "https://gh-proxy.com/" + direct, "https://ghproxy.net/" + direct}
 		if len(asset.URLs) != len(wantURLs) {
 			t.Fatalf("%s/%s: URLs = %v, want %v", platform.goos, platform.goarch, asset.URLs, wantURLs)
 		}
@@ -95,22 +95,22 @@ func TestSherpaRuntimeAssetsArePinned(t *testing.T) {
 	const base = "https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.8/"
 	cases := []struct {
 		goos, goarch string
-		url, sha     string
+		r2, url, sha string
 		size         int64
 		root         string
 		entry        string
 		requireds    []string
 	}{
-		{"darwin", "arm64", base + "sherpa-onnx-v1.13.8-osx-arm64-shared-lib.tar.bz2", "ae77050cdae565496059d96f5ab33d77b397a0864282a4e4a26e3b3b3effb948", 8773198, "sherpa-onnx-v1.13.8-osx-arm64-shared-lib", "lib/libsherpa-onnx-c-api.dylib", []string{"lib/libonnxruntime.dylib"}},
-		{"darwin", "amd64", base + "sherpa-onnx-v1.13.8-osx-x64-shared-lib.tar.bz2", "0f88371565a06372889c76266e253abd1b415fcc6f98232cabd968933efb0711", 10014197, "sherpa-onnx-v1.13.8-osx-x64-shared-lib", "lib/libsherpa-onnx-c-api.dylib", []string{"lib/libonnxruntime.dylib"}},
-		{"windows", "amd64", base + "sherpa-onnx-v1.13.8-win-x64-shared-MT-Release-lib.tar.bz2", "b8eedf41bd6d3779218887b48367bb7a3ece5aaa7667f01f69ee823a12b0a9e7", 8032957, "sherpa-onnx-v1.13.8-win-x64-shared-MT-Release-lib", "lib/sherpa-onnx-c-api.dll", []string{"lib/onnxruntime.dll", "lib/onnxruntime_providers_shared.dll"}},
+		{"darwin", "arm64", AssetsBaseURL + "/tools/sherpa-onnx/v1.13.8/sherpa-onnx-v1.13.8-osx-arm64-shared-lib.tar.bz2", base + "sherpa-onnx-v1.13.8-osx-arm64-shared-lib.tar.bz2", "ae77050cdae565496059d96f5ab33d77b397a0864282a4e4a26e3b3b3effb948", 8773198, "sherpa-onnx-v1.13.8-osx-arm64-shared-lib", "lib/libsherpa-onnx-c-api.dylib", []string{"lib/libonnxruntime.dylib"}},
+		{"darwin", "amd64", AssetsBaseURL + "/tools/sherpa-onnx/v1.13.8/sherpa-onnx-v1.13.8-osx-x64-shared-lib.tar.bz2", base + "sherpa-onnx-v1.13.8-osx-x64-shared-lib.tar.bz2", "0f88371565a06372889c76266e253abd1b415fcc6f98232cabd968933efb0711", 10014197, "sherpa-onnx-v1.13.8-osx-x64-shared-lib", "lib/libsherpa-onnx-c-api.dylib", []string{"lib/libonnxruntime.dylib"}},
+		{"windows", "amd64", AssetsBaseURL + "/tools/sherpa-onnx/v1.13.8/sherpa-onnx-v1.13.8-win-x64-shared-MT-Release-lib.tar.bz2", base + "sherpa-onnx-v1.13.8-win-x64-shared-MT-Release-lib.tar.bz2", "b8eedf41bd6d3779218887b48367bb7a3ece5aaa7667f01f69ee823a12b0a9e7", 8032957, "sherpa-onnx-v1.13.8-win-x64-shared-MT-Release-lib", "lib/sherpa-onnx-c-api.dll", []string{"lib/onnxruntime.dll", "lib/onnxruntime_providers_shared.dll"}},
 	}
 	for _, tc := range cases {
 		asset, ok := DefaultAssets(tc.goos, tc.goarch)[SherpaRuntime]
 		if !ok {
 			t.Fatalf("%s/%s: missing %s", tc.goos, tc.goarch, SherpaRuntime)
 		}
-		wantURLs := []string{tc.url, "https://gh-proxy.com/" + tc.url, "https://ghproxy.net/" + tc.url}
+		wantURLs := []string{tc.r2, tc.url, "https://gh-proxy.com/" + tc.url, "https://ghproxy.net/" + tc.url}
 		if len(asset.URLs) != len(wantURLs) || asset.SHA256 != tc.sha || asset.Size != tc.size || asset.Archive != TarBz2 {
 			t.Fatalf("%s/%s: runtime asset wrong: %+v", tc.goos, tc.goarch, asset)
 		}
