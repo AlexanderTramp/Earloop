@@ -134,12 +134,17 @@ func (a *app) englishLine(c *ui.Context, scope string, seg study.Segment, style 
 	line := ui.RichText(c)
 	style(line)
 	var handles *phraseHandles
-	if captionDrag {
+	needHandles := captionDrag || karaoke >= 0
+	var boxRect ui.Rect
+	if needHandles {
 		handles = ui.Local(line, "phrase-handles", func() phraseHandles { return phraseHandles{} })
 		if len(handles.words) < len(spans) {
 			handles.words = make([]ui.Handle, len(spans))
 		}
-		boxRect := handles.box.Bounds(c)
+		boxRect = handles.box.Bounds(c)
+		line.Bind(&handles.box)
+	}
+	if captionDrag {
 		rects := make([]ui.Rect, len(spans))
 		for i := range spans {
 			r := handles.words[i].Bounds(c)
@@ -147,7 +152,6 @@ func (a *app) englishLine(c *ui.Context, scope string, seg study.Segment, style 
 				rects[i] = ui.Rect{X: r.X - boxRect.X, Y: r.Y - boxRect.Y, W: r.W, H: r.H}
 			}
 		}
-		line.Bind(&handles.box)
 		segCopy := seg
 		spansCopy := spans
 		marksCopy := marks
@@ -220,6 +224,7 @@ func (a *app) englishLine(c *ui.Context, scope string, seg study.Segment, style 
 	if a.phrase.card.open && a.phrase.card.segID == seg.ID {
 		cardAnchorIdx = a.phrase.card.from
 	}
+	var band []ui.Rect
 	if captionDrag {
 		selLo, selHi := -1, -1
 		if draggingHere && a.phrase.dragCurrent != a.phrase.dragAnchor {
@@ -231,8 +236,6 @@ func (a *app) englishLine(c *ui.Context, scope string, seg study.Segment, style 
 			selLo, selHi = a.phrase.fromWord, a.phrase.toWord
 		}
 		if selLo >= 0 && selHi >= selLo && selHi < len(spans) {
-			boxRect := handles.box.Bounds(c)
-			var band []ui.Rect
 			for i := selLo; i <= selHi; i++ {
 				r := handles.words[i].Bounds(c)
 				if r.W <= 0 || r.H <= 0 {
@@ -259,13 +262,44 @@ func (a *app) englishLine(c *ui.Context, scope string, seg study.Segment, style 
 				}
 				band = append(band, lr)
 			}
-			bg := phraseBg
-			line.Draw(func(p *ui.Painter, bounds ui.Rect) {
-				for _, r := range band {
-					p.Fill(ui.Rect{X: bounds.X + r.X, Y: bounds.Y + r.Y, W: r.W, H: r.H}, bg, radiusControl)
-				}
-			})
 		}
+	}
+	var karaokePill ui.Rect
+	karaokeHasPill := false
+	karaokePillFallback := false
+	if karaoke >= 0 && karaoke < len(spans) && !(captionDrag && a.phraseWordSelected(seg.ID, karaoke)) {
+		r := handles.words[karaoke].Bounds(c)
+		if r.W > 0 && r.H > 0 {
+			sp := spans[karaoke]
+			prevGap := seg.Text[:sp[0]]
+			if karaoke > 0 {
+				prevGap = seg.Text[spans[karaoke-1][1]:sp[0]]
+			}
+			nextGap := seg.Text[sp[1]:]
+			if karaoke+1 < len(spans) {
+				nextGap = seg.Text[sp[1]:spans[karaoke+1][0]]
+			}
+			padL := karaokePadLeft(prevGap, karaoke == 0)
+			padR := karaokePadRight(nextGap, karaoke+1 == len(spans))
+			karaokePill = ui.Rect{X: r.X - boxRect.X - padL, Y: r.Y - boxRect.Y, W: r.W + padL + padR, H: r.H}
+			karaokeHasPill = true
+		} else {
+			// First frame before word bounds are committed: paint inline so the
+			// active word is never invisible on its opening frame.
+			karaokePillFallback = true
+		}
+	}
+	if len(band) > 0 || karaokeHasPill {
+		bg := phraseBg
+		pillFill := accent
+		line.Draw(func(p *ui.Painter, bounds ui.Rect) {
+			for _, r := range band {
+				p.Fill(ui.Rect{X: bounds.X + r.X, Y: bounds.Y + r.Y, W: r.W, H: r.H}, bg, radiusControl)
+			}
+			if karaokeHasPill {
+				p.Fill(ui.Rect{X: bounds.X + karaokePill.X, Y: bounds.Y + karaokePill.Y, W: karaokePill.W, H: karaokePill.H}, pillFill, radiusControl)
+			}
+		})
 	}
 	line.Children(func() {
 		gap := func(text string, previous int, nextKey string) {
@@ -306,11 +340,13 @@ func (a *app) englishLine(c *ui.Context, scope string, seg study.Segment, style 
 					word.TextColor(phraseFg)
 				}
 			} else {
-				karaokeWord(word, index, karaoke)
+				karaokeWord(word, index, karaoke, karaokePillFallback)
 			}
 			if !lookup {
-				if captionDrag {
+				if needHandles {
 					word.Bind(&handles.words[index])
+				}
+				if captionDrag {
 					if index == cardAnchorIdx {
 						a.phrase.card.anchor = handles.words[index]
 						a.phrase.card.anchored = true
@@ -349,6 +385,9 @@ func (a *app) englishLine(c *ui.Context, scope string, seg study.Segment, style 
 				highlightSubtitle(word, kind)
 			}
 			if !part.Word && mark.expr == nil && !captionDrag {
+				if needHandles && !open {
+					word.Bind(&handles.words[index])
+				}
 				continue
 			}
 			word.Cursor(ui.CursorPointer)
@@ -367,9 +406,9 @@ func (a *app) englishLine(c *ui.Context, scope string, seg study.Segment, style 
 			if open {
 				word.Bind(&a.lookup.anchor)
 				a.lookup.anchored = true
-			} else if captionDrag {
+			} else if needHandles {
 				word.Bind(&handles.words[index])
-				if index == cardAnchorIdx {
+				if captionDrag && index == cardAnchorIdx {
 					a.phrase.card.anchor = handles.words[index]
 					a.phrase.card.anchored = true
 				}
@@ -384,22 +423,40 @@ func (a *app) englishLine(c *ui.Context, scope string, seg study.Segment, style 
 // glance; this fades the word towards the page instead, in any palette.
 const karaokeUpcoming float32 = .4
 
+// karaokeCapsuleOutset is how far the active word's rounded pill extends
+// visually into an adjacent space without changing layout width or wrapping.
+const karaokeCapsuleOutset float32 = 1.5
+
+func karaokePadLeft(prevGap string, first bool) float32 {
+	if first || strings.HasSuffix(prevGap, " ") || strings.HasSuffix(prevGap, "\t") {
+		return karaokeCapsuleOutset
+	}
+	return 0
+}
+
+func karaokePadRight(nextGap string, last bool) float32 {
+	if last || strings.HasPrefix(nextGap, " ") || strings.HasPrefix(nextGap, "\t") {
+		return karaokeCapsuleOutset
+	}
+	return 0
+}
+
 // karaokeWord colours a word by how far the sentence has been read: words
 // already said keep the text colour, those still to come are faded, and the
-// one being said sits in a rounded accent capsule with white text, so it
-// reads at a glance on the canvas and on the current sentence's tint alike.
-// The colour eases over a moment, so the voice seems to sweep across the
-// line.
-func karaokeWord(word ui.Element, index, current int) {
+// one being said sits in a rounded accent capsule with white text. The capsule
+// itself is painted by line.Draw with zero layout padding so moving the
+// highlight never shifts words or changes the line count.
+func karaokeWord(word ui.Element, index, current int, inlineFallback bool) {
 	if current < 0 {
 		return
 	}
 	word.Transition(colorTransition)
 	switch {
 	case index == current:
-		// Reserve real horizontal room so the rounded accent capsule does not
-		// expand over the adjacent spaces and touch neighboring words.
-		word.Background(accent).TextColor(onAccent).Padding(0, space1).Radius(radiusControl)
+		word.TextColor(onAccent)
+		if inlineFallback {
+			word.Background(accent).Radius(radiusControl)
+		}
 	case index < current:
 		word.TextColor(ink)
 	default:

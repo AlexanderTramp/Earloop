@@ -70,3 +70,65 @@ func TestKaraokeShowsInTheListAndTheCaption(t *testing.T) {
 		t.Fatalf("the caption and the sentence list must both show word by word, found %d", n)
 	}
 }
+
+// Moving the karaoke highlight across every word must never shift word
+// positions or change the wrapped line count.
+func TestKaraokeHighlightDoesNotReflowCaption(t *testing.T) {
+	const sample = "We can practise one short passage carefully today."
+	spans := study.SpokenWordSpans(sample)
+	if len(spans) < 5 {
+		t.Fatalf("sample needs multiple words, got %d", len(spans))
+	}
+	for _, width := range []float32{180, 210, 240, 260, 280, 300} {
+		active := -1
+		var box ui.Handle
+		words := make([]ui.Handle, len(spans))
+		var boxRect ui.Rect
+		wordRects := make([]ui.Rect, len(spans))
+		tt := ui.NewTester(func(c *ui.Context) {
+			boxRect = box.Bounds(c)
+			for i := range words {
+				wordRects[i] = words[i].Bounds(c)
+			}
+			row := ui.RichText(c.Key("wrap-row")).Width(width).Bind(&box)
+			row.Children(func() {
+				last := 0
+				for i, sp := range spans {
+					start, end := sp[0], sp[1]
+					prevGap := sample[last:start]
+					if prevGap != "" {
+						ui.Text(c, prevGap)
+					}
+					last = end
+					text := sample[start:end]
+					w := ui.Text(c.Key(text), text).Bind(&words[i])
+					karaokeWord(w, i, active, false)
+				}
+				if last < len(sample) {
+					ui.Text(c, sample[last:])
+				}
+			})
+		}, 400, 300)
+		// Commit initial idle bounds.
+		tt.Frame()
+		tt.Frame()
+		baseBox := boxRect
+		baseWords := append([]ui.Rect(nil), wordRects...)
+		if baseBox.H <= 0 {
+			t.Fatalf("width=%.0f idle RichText has zero height", width)
+		}
+		for cur := range spans {
+			active = cur
+			tt.Frame()
+			tt.Frame()
+			if boxRect.H != baseBox.H {
+				t.Fatalf("width=%.0f active=%d line height changed: got %.1f, want %.1f", width, cur, boxRect.H, baseBox.H)
+			}
+			for i := range spans {
+				if wordRects[i] != baseWords[i] {
+					t.Fatalf("width=%.0f active=%d word %d shifted: got %+v, want %+v", width, cur, i, wordRects[i], baseWords[i])
+				}
+			}
+		}
+	}
+}
