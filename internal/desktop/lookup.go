@@ -301,6 +301,15 @@ func (a *app) englishLine(c *ui.Context, scope string, seg study.Segment, style 
 			}
 		})
 	}
+	type exprHoverState struct{ text string }
+	allowHoverTip := lookup && a.lookup.target == nil && !a.phrase.card.open && !a.phrase.dragging
+	var hoveredExprState *exprHoverState
+	var activeHoverExpr string
+	if allowHoverTip {
+		hoveredExprState = ui.Local(line, "hover-expr", func() exprHoverState { return exprHoverState{} })
+		activeHoverExpr = hoveredExprState.text
+	}
+	nextHoverExpr := ""
 	line.Children(func() {
 		gap := func(text string, previous int, nextKey string) {
 			if text == "" {
@@ -310,12 +319,21 @@ func (a *app) englishLine(c *ui.Context, scope string, seg study.Segment, style 
 			if next := marks[previous+1]; next.kind == expressionContinuation && strings.TrimSpace(text) == "" {
 				if previous != karaoke && previous+1 != karaoke {
 					highlightSubtitle(mark, expressionContinuation)
+					if allowHoverTip && next.expr != nil && activeHoverExpr != "" && strings.EqualFold(next.expr.Text, activeHoverExpr) {
+						mark.Background(withAlpha(expressionMark.fg, .22)).Radius(0)
+					}
 				}
 				// A click between words belongs to the phrase, not the
 				// sentence row underneath. Anchor to the following word.
 				if mark.Cursor(ui.CursorPointer).Clicked() {
 					span := spans[previous+1]
 					a.openWord(nextKey, seg.Text[span[0]:span[1]], seg, next.expr)
+				}
+				if allowHoverTip && next.expr != nil {
+					if mark.Hovered() {
+						nextHoverExpr = next.expr.Text
+					}
+					highlightHoverTip(c, mark, next.expr, d, "")
 				}
 			}
 			if karaoke >= 0 && previous > karaoke {
@@ -395,7 +413,17 @@ func (a *app) englishLine(c *ui.Context, scope string, seg study.Segment, style 
 				word.Label(seg.Text[start:end])
 			}
 			if !open && !reading && !phraseSel && word.Hovered() {
-				word.Background(well).Radius(radiusControl)
+				if mark.expr != nil {
+					nextHoverExpr = mark.expr.Text
+					word.Background(withAlpha(expressionMark.fg, .22)).Radius(0)
+				} else {
+					word.Background(well).Radius(radiusControl)
+				}
+			} else if allowHoverTip && !open && !reading && !phraseSel && mark.expr != nil && activeHoverExpr != "" && strings.EqualFold(mark.expr.Text, activeHoverExpr) {
+				word.Background(withAlpha(expressionMark.fg, .22)).Radius(0)
+			}
+			if allowHoverTip && !open && !reading && !phraseSel && (kind != 0 || mark.expr != nil) {
+				highlightHoverTip(c, word, mark.expr, d, part.Text)
 			}
 			if !captionDrag && word.Clicked() {
 				if part.Word || mark.expr != nil {
@@ -415,6 +443,67 @@ func (a *app) englishLine(c *ui.Context, scope string, seg study.Segment, style 
 			}
 		}
 		gap(seg.Text[last:], len(spans)-1, "")
+	})
+	if hoveredExprState != nil {
+		hoveredExprState.text = nextHoverExpr
+	}
+}
+
+// highlightHoverTip shows a compact, non-blocking preview above a highlighted
+// word or multi-word expression when the pointer rests on it, without pausing
+// playback or calling AI.
+func highlightHoverTip(c *ui.Context, anchor ui.Element, expr *grammar.Expression, d *dict.Dict, token string) {
+	ui.TooltipBase(c, anchor, func(tip ui.Element) {
+		bg := canvas
+		if appDark {
+			bg = surface
+		}
+		tip.AttachTo(anchor, ui.AnchorTop, ui.AnchorBottom).Margin(0, 0, 6, 0).
+			MaxWidth(280).Padding(8, 12).Radius(radiusCard).
+			Background(bg).Border(1, line).Shadow(0, 6, 18, 0, shadowOf(.12))
+		tip.Children(func() {
+			ui.Column(c).Gap(3).Children(func() {
+				if expr != nil {
+					meaning := strings.TrimSpace(expr.Meaning)
+					if meaning == "" && d != nil {
+						if entry, ok := d.Lookup(expr.Text); ok {
+							meaning = strings.TrimSpace(entry.Meaning)
+						}
+					}
+					ui.Text(c, expr.Text).FontSize(fontSmall).Bold().TextColor(expressionMark.fg).MaxLines(2)
+					if meaning != "" {
+						ui.Text(c, meaning).FontSize(12).TextColor(ink).LineHeight(lineHeight).MaxLines(3)
+					} else {
+						caption(c, "暂无释义")
+					}
+					return
+				}
+				var entry dict.Entry
+				var found bool
+				if d != nil {
+					entry, found = d.Lookup(token)
+				}
+				head := token
+				if found && entry.Lemma != "" {
+					head = entry.Lemma
+				}
+				ui.Row(c).Gap(space2).AlignItems(ui.Center).Children(func() {
+					ui.Text(c, head).FontSize(fontSmall).Bold().TextColor(ink).SingleLine()
+					if found && entry.IPA != "" {
+						caption(c, entry.IPA).FontSize(11).SingleLine()
+					}
+					if found && entry.CEFR != "" {
+						ui.Text(c, entry.CEFR).FontSize(10).Bold().TextColor(muted).
+							Padding(1, 5).Radius(4).Background(well).SingleLine()
+					}
+				})
+				if found && strings.TrimSpace(entry.Meaning) != "" {
+					ui.Text(c, entry.Meaning).FontSize(12).TextColor(ink).LineHeight(lineHeight).MaxLines(3)
+				} else {
+					caption(c, "暂无释义")
+				}
+			})
+		})
 	})
 }
 

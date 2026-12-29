@@ -235,8 +235,11 @@ func TestPhraseCardRetryAndManualAIExplain(t *testing.T) {
 		tt.Frame()
 	}
 	waitPhrase()
-	if !tt.HasText("AI 释义失败，请重试") || !tt.HasText("重试") {
-		t.Fatalf("expected failure message and 重试 button, texts=%v", tt.Texts())
+	if !tt.HasText("重试") {
+		t.Fatalf("expected 重试 button on failure, texts=%v", tt.Texts())
+	}
+	if a.phrase.card.errMsg == "" || !tt.HasText(a.phrase.card.errMsg) {
+		t.Fatalf("expected specific concise error reason in card, errMsg=%q texts=%v", a.phrase.card.errMsg, tt.Texts())
 	}
 	if err := tt.Click("重试"); err != nil {
 		t.Fatal(err)

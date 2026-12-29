@@ -63,6 +63,18 @@ func (a *app) subtitleMarks(seg study.Segment, spans [][]int) map[int]subtitleHi
 			add(expr.Text, expr)
 		}
 	}
+	if item := a.item(); item != nil {
+		for _, p := range a.episodeExpressionPicks(item.Episode.ID) {
+			if p.Kind != "expressions" {
+				continue
+			}
+			text := strings.TrimSpace(p.Text)
+			if !strings.Contains(text, " ") {
+				continue
+			}
+			add(text, &grammar.Expression{Text: text, Meaning: strings.TrimSpace(p.Note)})
+		}
+	}
 	for _, h := range seg.Highlights {
 		h = strings.TrimSpace(h)
 		if h == "" {

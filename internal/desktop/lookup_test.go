@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"earloop/internal/assistant"
 	"earloop/internal/providers"
 	"earloop/internal/study"
 	"earloop/internal/tools"
@@ -297,5 +298,69 @@ func TestWordsInTheSentenceListOpenACardWithoutSeeking(t *testing.T) {
 	}
 	if !tt.HasText("加入生词本") || a.segment().ID != "a" {
 		t.Fatalf("card open: %v, current sentence %q", tt.HasText("加入生词本"), a.segment().ID)
+	}
+}
+
+func TestHoverPreviewShowsWordAndExpression(t *testing.T) {
+	a := studyApp(t)
+	a.prefs.Lookup = true
+	a.setMode(study.Watch)
+	cur := a.segment()
+	cur.Text = "Some people even experience seasonal affective disorder,"
+	cur.Highlights = nil
+	cur.Words = nil
+	a.items[a.current].Episode.Segments[a.index()] = cur
+	a.overview.key = overviewKey(a.item().Episode)
+	a.overview.data = &assistant.Overview{
+		Collocations: []assistant.OverviewItem{{Text: "seasonal affective", Note: "季节性情感的"}},
+	}
+	a.player.Play()
+	tt := newTester(a, 1340, 900)
+	tt.Frame()
+	r, ok := tt.Find("seasonal")
+	if !ok {
+		t.Fatalf("could not find seasonal word: %v", tt.Texts())
+	}
+	tt.Move(r.X+r.W/2, r.Y+r.H/2)
+	tt.Frame()
+	tt.Advance(700 * time.Millisecond)
+	tt.Frame()
+	if !tt.HasText("seasonal affective") || !tt.HasText("季节性情感的") {
+		t.Fatalf("expected hover preview with expression and meaning, texts=%v", tt.Texts())
+	}
+	tipRect, ok := tt.Find("季节性情感的")
+	if !ok || tipRect.Y >= r.Y || tipRect.X < r.X-200 || tipRect.X > r.X+200 {
+		t.Fatalf("hover preview misplaced: word=%+v tip=%+v", r, tipRect)
+	}
+	if !a.player.Playing() {
+		t.Fatal("hover preview must not pause playback")
+	}
+	saveScreenshot(t, tt, "hover-expression-tip", [2]int{1340, 900})
+}
+
+func TestSavedPhraseHighlightsAndPreviewsAsWholeExpression(t *testing.T) {
+	a := studyApp(t)
+	a.prefs.Lookup = true
+	a.setMode(study.Watch)
+	cur := a.segment()
+	cur.Text = "Some people even experience seasonal affective disorder,"
+	cur.Highlights = []string{"seasonal", "affective"}
+	cur.Words = nil
+	a.items[a.current].Episode.Segments[a.index()] = cur
+	// Saving the phrase via the phrase card persists its meaning and upgrades
+	// the subtitle mark to one whole multi-word expression.
+	a.togglePhraseExpression(cur, "seasonal affective", "季节性情感的")
+	tt := newTester(a, 1340, 900)
+	tt.Frame()
+	r, ok := tt.Find("seasonal")
+	if !ok {
+		t.Fatalf("could not find seasonal word: %v", tt.Texts())
+	}
+	tt.Move(r.X+r.W/2, r.Y+r.H/2)
+	tt.Frame()
+	tt.Advance(700 * time.Millisecond)
+	tt.Frame()
+	if !tt.HasText("seasonal affective") || !tt.HasText("季节性情感的") {
+		t.Fatalf("expected saved phrase hover preview, texts=%v", tt.Texts())
 	}
 }

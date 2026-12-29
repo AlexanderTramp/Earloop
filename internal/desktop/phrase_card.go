@@ -40,6 +40,7 @@ type phraseCardState struct {
 	// AI enrichment state.
 	loading bool
 	failed  bool
+	errMsg  string
 	asked   bool
 	ai      *assistant.PhraseNote
 }
@@ -114,6 +115,7 @@ func (a *app) requestPhraseNote() {
 	card.asked = true
 	card.loading = true
 	card.failed = false
+	card.errMsg = ""
 	key := card.key
 	req := assistant.Request{
 		Kind:    "phrase",
@@ -132,15 +134,23 @@ func (a *app) requestPhraseNote() {
 		if u := result.Usage; u.Prompt+u.Completion > 0 {
 			a.recordUsage(provider, model, providers.TaskExplain, u.Prompt, u.Completion)
 		}
-		if runErr != nil || result.Text == "" {
+		if runErr != nil {
 			a.phrase.card.failed = true
+			a.phrase.card.errMsg = strings.TrimSpace(runErr.Error())
+			return
+		}
+		if result.Text == "" {
+			a.phrase.card.failed = true
+			a.phrase.card.errMsg = "AI 返回内容无法识别"
 			return
 		}
 		note, parseErr := assistant.ParsePhraseNote(result.Text)
 		if parseErr != nil {
 			a.phrase.card.failed = true
+			a.phrase.card.errMsg = "AI 返回内容无法识别"
 			return
 		}
+		a.phrase.card.errMsg = ""
 		a.phrase.card.ai = &note
 	})
 }
@@ -226,7 +236,11 @@ func (a *app) phraseCardBody(c *ui.Context) {
 		case card.loading:
 			ui.Box(c.Key("phrase-meaning-skeleton")).FillWidth().Height(14).Background(well).Radius(6)
 		case card.failed:
-			note(c, "AI 释义失败，请重试").FillWidth()
+			msg := "AI 释义失败，请重试"
+			if card.errMsg != "" {
+				msg = card.errMsg
+			}
+			note(c, msg).FillWidth()
 		case provErr != nil:
 			note(c, "暂无释义 · 未配置 AI 模型").FillWidth()
 		default:
@@ -264,7 +278,11 @@ func (a *app) phraseCardBody(c *ui.Context) {
 					})
 				}
 			case card.failed:
-				note(c, "暂时没能生成详解，可点重试").FillWidth()
+				msg := "暂时没能生成详解，可点重试"
+				if card.errMsg != "" {
+					msg = card.errMsg
+				}
+				note(c, msg).FillWidth()
 			default:
 				note(c, "配置 AI 模型后可查看语境、用法和例句").FillWidth()
 			}
@@ -288,6 +306,7 @@ func (a *app) phraseCardBody(c *ui.Context) {
 				if rb.Clicked() {
 					card.asked = false
 					card.failed = false
+					card.errMsg = ""
 					a.requestPhraseNote()
 				}
 			} else if showDetail {
@@ -323,7 +342,7 @@ func (a *app) phraseCardBody(c *ui.Context) {
 					ui.Text(c, saveLabel).FontSize(12).Bold().SingleLine()
 				})
 				if sb.Clicked() {
-					a.togglePhraseExpression(card.segment, card.text)
+					a.togglePhraseExpression(card.segment, card.text, meaning)
 				}
 			}
 			if a.player != nil && a.player.Ready() && a.media == mediaUsable && card.to >= card.from {

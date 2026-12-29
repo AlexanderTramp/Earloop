@@ -61,8 +61,10 @@ type phraseLoopState struct {
 	rewindHint   string
 	rewindHintAt time.Time
 
-	savedKey string
-	saved    bool
+	savedKey  string
+	saved     bool
+	picksEpID string
+	picks     []library.Pick
 
 	card phraseCardState
 }
@@ -443,6 +445,24 @@ func phraseLoopSpanText(seg study.Segment, from, to int) string {
 	return strings.TrimSpace(seg.Text[spans[from][0]:spans[to][1]])
 }
 
+// episodeExpressionPicks returns cached saved expression picks for epID so
+// subtitle rendering never queries SQLite on every frame.
+func (a *app) episodeExpressionPicks(epID string) []library.Pick {
+	if a.store == nil || epID == "" {
+		return nil
+	}
+	if a.phrase.picksEpID == epID {
+		return a.phrase.picks
+	}
+	picks, err := a.store.Picks(epID)
+	if err != nil {
+		return nil
+	}
+	a.phrase.picksEpID = epID
+	a.phrase.picks = picks
+	return picks
+}
+
 func (a *app) phraseLoopSaved(epID, text string) bool {
 	if a.store == nil || epID == "" || text == "" {
 		return false
@@ -451,21 +471,18 @@ func (a *app) phraseLoopSaved(epID, text string) bool {
 	if a.phrase.savedKey == key {
 		return a.phrase.saved
 	}
-	picks, err := a.store.Picks(epID)
 	saved := false
-	if err == nil {
-		for _, p := range picks {
-			if p.Kind == "expressions" && p.Text == text {
-				saved = true
-				break
-			}
+	for _, p := range a.episodeExpressionPicks(epID) {
+		if p.Kind == "expressions" && p.Text == text {
+			saved = true
+			break
 		}
 	}
 	a.phrase.savedKey, a.phrase.saved = key, saved
 	return saved
 }
 
-func (a *app) togglePhraseExpression(seg study.Segment, text string) {
+func (a *app) togglePhraseExpression(seg study.Segment, text, meaning string) {
 	item := a.item()
 	if item == nil || a.store == nil || text == "" {
 		return
@@ -478,6 +495,7 @@ func (a *app) togglePhraseExpression(seg study.Segment, text string) {
 		EpisodeID: ep.ID,
 		Kind:      "expressions",
 		Text:      text,
+		Note:      strings.TrimSpace(meaning),
 		SegmentID: seg.ID,
 		Source:    &source,
 	}
@@ -486,10 +504,15 @@ func (a *app) togglePhraseExpression(seg study.Segment, text string) {
 		return
 	}
 	a.phrase.savedKey, a.phrase.saved = ep.ID+"|"+text, !saved
-	if a.overview.key == overviewKey(ep) {
-		if picks, err := a.store.Picks(ep.ID); err == nil {
+	if picks, err := a.store.Picks(ep.ID); err == nil {
+		a.phrase.picksEpID = ep.ID
+		a.phrase.picks = picks
+		if a.overview.key == overviewKey(ep) {
 			a.overview.picks = picks
 		}
+	} else {
+		a.phrase.picksEpID = ""
+		a.phrase.picks = nil
 	}
 }
 

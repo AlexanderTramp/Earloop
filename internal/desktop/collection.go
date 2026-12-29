@@ -465,9 +465,18 @@ func (a *app) removePick(p library.Pick) {
 		return
 	}
 	a.collection.loaded = false
-	if item := a.item(); item != nil && item.Episode.ID == p.EpisodeID && a.overview.key != "" {
+	if item := a.item(); item != nil && item.Episode.ID == p.EpisodeID {
 		if picks, err := a.store.Picks(p.EpisodeID); err == nil {
-			a.overview.picks = picks
+			a.phrase.picksEpID = p.EpisodeID
+			a.phrase.picks = picks
+			a.phrase.savedKey = ""
+			if a.overview.key != "" {
+				a.overview.picks = picks
+			}
+		} else {
+			a.phrase.picksEpID = ""
+			a.phrase.picks = nil
+			a.phrase.savedKey = ""
 		}
 	}
 }
