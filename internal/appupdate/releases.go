@@ -52,6 +52,24 @@ func (c Client) Check(ctx context.Context, current string) (Release, error) {
 	return c.checkRedirect(ctx, current)
 }
 
+// NormalizeDownloadBase canonicalizes a release downloadBase URL from
+// latest.json. Bare host/path values (when a secret omits https://) are
+// upgraded to https://; non-HTTPS schemes and invalid URLs are rejected.
+func NormalizeDownloadBase(raw string) string {
+	base := strings.TrimRight(strings.TrimSpace(raw), "/")
+	if base == "" {
+		return ""
+	}
+	if !strings.Contains(base, "://") {
+		base = "https://" + base
+	}
+	u, err := url.Parse(base)
+	if err != nil || u.Scheme != "https" || u.Hostname() == "" || !strings.Contains(u.Hostname(), ".") {
+		return ""
+	}
+	return base
+}
+
 func (c Client) checkLatestJSON(ctx context.Context, endpoint, current string) (Release, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
@@ -100,10 +118,7 @@ func (c Client) checkLatestJSON(ctx context.Context, endpoint, current string) (
 	if !strings.HasPrefix(releaseURL, "https://") {
 		releaseURL = ReleasesURL + "/tag/" + tag
 	}
-	downloadBase := strings.TrimRight(strings.TrimSpace(meta.DownloadBase), "/")
-	if !strings.HasPrefix(downloadBase, "https://") {
-		downloadBase = ""
-	}
+	downloadBase := NormalizeDownloadBase(meta.DownloadBase)
 	newer := false
 	for i := range remote {
 		if remote[i] != local[i] {

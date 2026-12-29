@@ -96,3 +96,26 @@ jobs:
               --cache-control "public, max-age=31536000, immutable" \
               --no-progress
           fi
+          if aws s3 cp "s3://${R2_BUCKET}/latest.json" "$RUNNER_TEMP/latest.json" --endpoint-url "$R2_ENDPOINT" --no-progress 2>/dev/null; then
+            if python3 - "$RUNNER_TEMP/latest.json" <<'PY'
+          import json, sys
+          path = sys.argv[1]
+          with open(path, encoding="utf-8") as f:
+              data = json.load(f)
+          base = (data.get("downloadBase") or "").strip().rstrip("/")
+          if base and "://" not in base:
+              data["downloadBase"] = "https://" + base
+              with open(path, "w", encoding="utf-8") as f:
+                  json.dump(data, f, ensure_ascii=False, indent=2)
+                  f.write("\n")
+              sys.exit(0)
+          sys.exit(1)
+          PY
+            then
+              aws s3 cp "$RUNNER_TEMP/latest.json" "s3://${R2_BUCKET}/latest.json" \
+                --endpoint-url "$R2_ENDPOINT" \
+                --content-type "application/json; charset=utf-8" \
+                --cache-control "public, max-age=300" \
+                --no-progress
+            fi
+          fi

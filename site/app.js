@@ -337,14 +337,21 @@ document.querySelectorAll(".reveal").forEach(el => io.observe(el));
 // 8. Auto-sync Latest Stable Release (R2 latest.json first, GitHub API fallback)
 async function syncRelease() {
   const repo = "AlexanderTramp/Earloop";
+  const normalizeBase = (raw) => {
+    if (typeof raw !== "string") return "";
+    let base = raw.trim().replace(/\/+$/, "");
+    if (!base) return "";
+    if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(base) && /^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}(\/|$)/.test(base)) {
+      base = "https://" + base;
+    }
+    return base.startsWith("https://") ? base : "";
+  };
   const applyRelease = (tag, downloadBase) => {
     if (!/^v\d+\.\d+\.\d+$/.test(tag)) return;
     const ver = tag.slice(1);
     const label = document.querySelector("[data-version]");
     if (label) label.textContent = "v" + ver;
-    const base = typeof downloadBase === "string" && downloadBase.startsWith("https://")
-      ? downloadBase.replace(/\/+$/, "")
-      : `https://github.com/${repo}/releases/download/${tag}`;
+    const base = normalizeBase(downloadBase) || `https://github.com/${repo}/releases/download/${tag}`;
     document.querySelectorAll("[data-installer]").forEach(a => {
       a.textContent = a.textContent.replace(/v\d+\.\d+\.\d+/, tag);
       a.href = `${base}/Earloop-${ver}-${a.dataset.installer}`;

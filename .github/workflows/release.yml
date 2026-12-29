@@ -288,6 +288,9 @@ jobs:
             exit 0
           fi
           public_base="${R2_PUBLIC_URL%/}"
+          if [[ "$public_base" != https://* && "$public_base" != http://* ]]; then
+            public_base="https://${public_base}"
+          fi
           cd r2-artifacts
           cat -- *.sha256 > SHA256SUMS
           sha256sum --check SHA256SUMS

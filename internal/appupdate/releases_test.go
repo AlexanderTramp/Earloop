@@ -122,3 +122,20 @@ func TestCheckUsesLatestJSONAndMirrorDownloadBase(t *testing.T) {
 		t.Fatalf("unexpected windows URL: %q", rel.DownloadURL("windows", "amd64"))
 	}
 }
+
+func TestNormalizeDownloadBase(t *testing.T) {
+	cases := map[string]string{
+		"https://assets.alexgilfoyle.uk/releases/v1.2.29/": "https://assets.alexgilfoyle.uk/releases/v1.2.29",
+		"assets.alexgilfoyle.uk/releases/v1.2.29":          "https://assets.alexgilfoyle.uk/releases/v1.2.29",
+		"  assets.alexgilfoyle.uk/releases/v1.2.29/  ":     "https://assets.alexgilfoyle.uk/releases/v1.2.29",
+		"http://assets.alexgilfoyle.uk/releases/v1.2.29":   "",
+		"javascript:alert(1)":                              "",
+		"not-a-host":                                       "",
+		"":                                                 "",
+	}
+	for in, want := range cases {
+		if got := NormalizeDownloadBase(in); got != want {
+			t.Fatalf("NormalizeDownloadBase(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

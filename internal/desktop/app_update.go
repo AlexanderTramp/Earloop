@@ -98,8 +98,8 @@ func (s *r2UpdateSource) fetchLatestBase(ctx context.Context) (string, error) {
 	if err := json.NewDecoder(io.LimitReader(body, 64<<10)).Decode(&meta); err != nil {
 		return "", err
 	}
-	base := strings.TrimRight(strings.TrimSpace(meta.DownloadBase), "/")
-	if !strings.HasPrefix(base, "https://") {
+	base := appupdate.NormalizeDownloadBase(meta.DownloadBase)
+	if base == "" {
 		return "", fmt.Errorf("invalid downloadBase %q", meta.DownloadBase)
 	}
 	return base, nil
