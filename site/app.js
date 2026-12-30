@@ -498,14 +498,19 @@ async function initDiscoverCatalog() {
 
   function cardHTML(s, clone) {
     const cover = typeof s.cover === "string" && s.cover.startsWith("https://") ? escapeHTML(s.cover) : "assets/icon.svg";
+    const grpKey = s.group === "news" || s.group === "podcast" || s.group === "learning" ? s.group : "podcast";
     const grp = groupLabels[s.group] || "推荐";
     const reg = s.region === "china" ? "国内" : "海外";
     const cloneAttrs = clone ? ` aria-hidden="true" tabindex="-1"` : "";
-    return `<a class="show-card" href="${escapeHTML(s.link)}" target="_blank" rel="noopener noreferrer"${cloneAttrs}>
+    return `<a class="show-card" data-cat="${grpKey}" href="${escapeHTML(s.link)}" target="_blank" rel="noopener noreferrer"${cloneAttrs}>
       <div class="show-card-head">
-        <img class="show-cover" src="${cover}" alt="" width="34" height="34" loading="lazy" decoding="async" referrerpolicy="no-referrer">
-        ${s.cefr ? `<span class="show-cefr">${escapeHTML(s.cefr)}</span>` : ""}
-        <span class="show-source">${escapeHTML(sourceLabel(s))}</span>
+        <div class="show-cover-wrap">
+          <img class="show-cover" src="${cover}" alt="" width="46" height="46" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+        </div>
+        <div class="show-head-meta">
+          <span class="show-source">${escapeHTML(sourceLabel(s))}</span>
+          ${s.cefr ? `<span class="show-cefr">${escapeHTML(s.cefr)}</span>` : ""}
+        </div>
       </div>
       <h3>${escapeHTML(s.name)}</h3>
       <p>${escapeHTML(s.about || s.listeningTip || "")}</p>
@@ -537,7 +542,7 @@ async function initDiscoverCatalog() {
         ? [filtered.filter((_, i) => i % 2 === 0), filtered.filter((_, i) => i % 2 === 1)]
         : [filtered];
       const tracks = rows.map((items, idx) => {
-        const dur = Math.max(28, items.length * 6.5);
+        const dur = Math.max(30, items.length * (idx === 0 ? 5.8 : 7.2));
         const orig = items.map(s => cardHTML(s, false)).join("");
         const dup = items.map(s => cardHTML(s, true)).join("");
         return `<div class="discover-track${idx === 1 ? " reverse" : ""}" style="--marquee-dur:${dur}s">${orig}${dup}</div>`;

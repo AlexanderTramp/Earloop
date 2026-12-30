@@ -663,31 +663,52 @@ footer {
   gap: 18px;
 }
 .discover-marquee {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 20px;
   overflow: hidden;
-  padding: 6px 0 10px;
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 4%, #000 96%, transparent);
-  mask-image: linear-gradient(to right, transparent, #000 4%, #000 96%, transparent);
+  margin-inline: -16px;
+  padding: 26px 0 32px;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent);
+}
+.discover-marquee::before {
+  content: "";
+  position: absolute;
+  inset: 14% 12%;
+  border-radius: 999px;
+  background: radial-gradient(ellipse at 30% 50%, rgba(232, 52, 109, 0.14), transparent 55%),
+              radial-gradient(ellipse at 72% 50%, rgba(99, 102, 241, 0.14), transparent 55%);
+  filter: blur(36px);
+  pointer-events: none;
+  z-index: 0;
 }
 .discover-track {
+  position: relative;
+  z-index: 1;
   display: flex;
-  gap: 18px;
+  gap: 20px;
   width: max-content;
   will-change: transform;
 }
 @media (prefers-reduced-motion: no-preference) {
+  .discover-marquee {
+    transform: rotate(-1.4deg);
+  }
   .discover-track {
     animation: discover-scroll var(--marquee-dur, 48s) linear infinite;
   }
   .discover-track.reverse {
     animation-direction: reverse;
+    margin-inline-start: -90px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .discover-marquee {
     overflow-x: auto;
+    margin-inline: 0;
+    padding: 8px 0 14px;
     -webkit-mask-image: none;
     mask-image: none;
   }
@@ -695,49 +716,119 @@ footer {
     display: none;
   }
 }
-.discover-marquee:hover .discover-track,
 .discover-marquee:focus-within .discover-track,
-.discover-marquee.is-paused .discover-track {
+.discover-marquee.is-paused .discover-track,
+.discover-track:hover {
   animation-play-state: paused;
+}
+/* Spotlight: hovering a card dims its siblings slightly and lifts + levels the active card */
+.discover-track:has(.show-card:hover) .show-card:not(:hover) {
+  opacity: 0.56;
+  transform: scale(0.965);
 }
 @keyframes discover-scroll {
   from { transform: translate3d(0, 0, 0); }
   to { transform: translate3d(-50%, 0, 0); }
 }
 .discover-marquee .show-card {
-  width: 288px;
+  width: 300px;
   flex-shrink: 0;
 }
 .show-card {
+  --card-accent: #e8346d;
+  --card-glow: rgba(232, 52, 109, 0.24);
+  position: relative;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 18px;
-  border-radius: var(--r-lg);
+  gap: 11px;
+  padding: 20px 18px 16px;
+  border-radius: 20px;
   background: var(--surface);
   border: 1px solid var(--border);
-  box-shadow: var(--shadow-card);
-  transition: transform 220ms var(--ease-spring), border-color 180ms ease;
+  box-shadow: 0 10px 26px -14px rgba(15, 23, 42, 0.16), 0 1px 2px rgba(15, 23, 42, 0.04);
+  transition: transform 320ms var(--ease-spring), opacity 240ms ease, box-shadow 260ms ease, border-color 220ms ease;
 }
-.show-card:hover { transform: translateY(-4px); border-color: rgba(232, 52, 109, 0.35); }
+.show-card[data-cat="news"] {
+  --card-accent: #ff5c8a;
+  --card-glow: rgba(232, 52, 109, 0.28);
+}
+.show-card[data-cat="podcast"] {
+  --card-accent: #7c3aed;
+  --card-glow: rgba(124, 58, 237, 0.26);
+}
+.show-card[data-cat="learning"] {
+  --card-accent: #0ea5e9;
+  --card-glow: rgba(14, 165, 233, 0.26);
+}
+.show-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--card-accent), transparent 85%);
+  opacity: 0.72;
+  transition: opacity 220ms ease;
+}
+.show-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.22) 50%, transparent 70%);
+  transform: translateX(-120%);
+  pointer-events: none;
+  transition: transform 620ms ease;
+}
+.show-card:hover {
+  z-index: 3;
+  transform: translateY(-8px) scale(1.045);
+  border-color: var(--card-accent);
+  box-shadow: 0 22px 42px -14px var(--card-glow), 0 0 0 1px var(--card-accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .discover-marquee .show-card:hover {
+    transform: translateY(-10px) rotate(1.4deg) scale(1.055);
+  }
+  .show-card:hover::after {
+    transform: translateX(120%);
+  }
+}
+.show-card:hover::before { opacity: 1; }
 .show-card:focus-visible { outline: 3px solid var(--rose); outline-offset: 2px; }
 .show-card-head {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
   min-width: 0;
 }
-.show-cover {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  object-fit: cover;
+.show-cover-wrap {
+  padding: 2px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, var(--card-accent), rgba(255, 255, 255, 0.15));
   flex-shrink: 0;
+  transition: transform 360ms var(--ease-spring);
+}
+.show-card:hover .show-cover-wrap {
+  transform: rotate(-4deg) scale(1.06);
+}
+.show-cover {
+  display: block;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  object-fit: cover;
   background: var(--surface-soft);
 }
+.show-head-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
 .show-cefr {
-  font: 800 11px/1 var(--font-mono);
-  padding: 4px 7px;
+  font: 800 10.5px/1 var(--font-mono);
+  padding: 3px 7px;
   border-radius: var(--r-pill);
   background: var(--lavender);
   color: var(--violet);
@@ -749,11 +840,12 @@ footer {
 }
 .show-source {
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 800;
   color: var(--muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  max-width: 100%;
 }
 .show-card h3 {
   font-size: 16px;
