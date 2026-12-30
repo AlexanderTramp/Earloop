@@ -469,7 +469,7 @@ async function initDiscoverCatalog() {
       const reg = s.region === "china" ? "国内" : "海外";
       return `<a class="show-card" href="${escapeHTML(s.link)}" target="_blank" rel="noopener noreferrer">
         <div class="show-card-head">
-          <img class="show-cover" src="${cover}" alt="" width="34" height="34" loading="lazy" decoding="async">
+          <img class="show-cover" src="${cover}" alt="" width="34" height="34" loading="lazy" decoding="async" referrerpolicy="no-referrer">
           ${s.cefr ? `<span class="show-cefr">${escapeHTML(s.cefr)}</span>` : ""}
           <span class="show-source">${escapeHTML(sourceLabel(s))}</span>
         </div>
@@ -481,6 +481,14 @@ async function initDiscoverCatalog() {
         </div>
       </a>`;
     }).join("");
+
+    grid.querySelectorAll("img.show-cover").forEach(img => {
+      img.addEventListener("error", () => {
+        if (img.dataset.fallbackApplied) return;
+        img.dataset.fallbackApplied = "1";
+        img.src = "assets/icon.svg";
+      }, { once: true });
+    });
 
     if (moreWrap && toggleBtn) {
       if (filtered.length > initialLimit) {
