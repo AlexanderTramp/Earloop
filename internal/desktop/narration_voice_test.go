@@ -60,13 +60,13 @@ func TestNarrationVoiceMenuSettingsSavesAndKeepsLayout(t *testing.T) {
 				a := newImportTestApp(t, podcastServer(t))
 				a.prefs = defaultPreferences
 				a.refreshComponents()
-				a.page, a.settingsTab = pageSettings, settingsTools
+				a.openLocalModels()
 				tt := newTester(a, size[0], size[1])
 				tt.SetDark(dark)
 				tt.Frame()
 				tt.Advance(time.Second)
 				tt.Frame()
-				for _, want := range []string{"离线朗读", "朗读音色", "Kokoro 离线", narrationVoiceLabel("af_heart"), "离线朗读模型", "提前准备全部组件"} {
+				for _, want := range []string{"离线朗读", "朗读音色", "Kokoro 离线", narrationVoiceLabel("af_heart"), "离线朗读模型"} {
 					if !tt.HasText(want) {
 						t.Fatalf("settings missing %q: %v", want, tt.Texts())
 					}
@@ -270,7 +270,7 @@ func TestStartupNarrationFailureShowsTaskCentreAndRetriesOnlyIt(t *testing.T) {
 		t.Fatalf("task centre failure detail = %q", component.stages[0].detail)
 	}
 	// The settings still list the unrelated missing component.
-	a.page, a.settingsTab = pageSettings, settingsTools
+	a.openLocalModels()
 	tt := newTester(a, 1340, 900)
 	tt.Frame()
 	if !tt.HasText("语音识别") || !tt.HasText("准备失败") {
@@ -399,7 +399,7 @@ func TestSettingsShowsOneNarrationModelRowAndNoDownloadButtonWhileBusy(t *testin
 	a.components.steps[0].queued = true
 	a.components.steps[0].status = "正在下载 42%"
 	a.components.steps[0].fraction = .42
-	a.page, a.settingsTab = pageSettings, settingsTools
+	a.openLocalModels()
 	tt := newTester(a, 1120, 760)
 	tt.Frame()
 	count := 0

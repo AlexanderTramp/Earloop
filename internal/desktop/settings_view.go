@@ -43,10 +43,8 @@ func (a *app) settingsPage(c *ui.Context) {
 				a.rainbowSetting(c)
 			})
 			a.colorThemeSetting(c)
-		case settingsTools:
-			a.toolSettings(c)
-		case settingsUpdate:
-			a.updateSettings(c)
+		case settingsSources:
+			a.sourceSettings(c)
 		case settingsData:
 			a.dataSettings(c)
 		case settingsShortcuts:
@@ -73,7 +71,6 @@ func (a *app) settingsPage(c *ui.Context) {
 				a.providerEditor(c)
 			} else {
 				a.aiSettings(c)
-				a.aiCacheSettings(c)
 			}
 		}
 	}
@@ -126,6 +123,8 @@ func (a *app) dataSettings(c *ui.Context) {
 			}
 		})
 	})
+	a.aiCacheSettings(c)
+	a.componentSettings(c)
 	a.resetSettings(c)
 }
 

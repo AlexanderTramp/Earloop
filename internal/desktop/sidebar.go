@@ -39,9 +39,8 @@ const (
 	settingsAppearance settingsTab = iota // the first page, which "设置" opens on
 	settingsLearn
 	settingsShortcuts
-	settingsUpdate
+	settingsSources
 	settingsAI
-	settingsTools
 	settingsData
 	settingsAbout
 )
@@ -71,11 +70,25 @@ func offeredModes() []struct {
 var settingsTabs = []struct {
 	value      settingsTab
 	name, icon string
-}{{settingsAppearance, "外观", "palette"}, {settingsLearn, "学习与生词", "book"}, {settingsShortcuts, "快捷键", "keyboard"}, {settingsUpdate, "订阅更新", "rss"}, {settingsAI, "AI 服务", "spark"}, {settingsTools, "转写与工具", "wave"}, {settingsData, "数据与缓存", "database"}, {settingsAbout, "关于", "info"}}
+}{
+	{settingsAppearance, "外观", "palette"},
+	{settingsLearn, "学习与生词", "book"},
+	{settingsShortcuts, "快捷键", "keyboard"},
+	{settingsSources, "订阅与平台", "rss"},
+	{settingsAI, "AI 与模型", "spark"},
+	{settingsData, "数据与组件", "database"},
+	{settingsAbout, "关于", "info"},
+}
 
 func (a *app) openSettings(tab settingsTab) {
 	a.page = pageSettings
 	a.settingsTab = tab
+}
+
+func (a *app) openLocalModels() {
+	a.openSettings(settingsAI)
+	a.prov.tab = aiTabLocal
+	a.prov.pickTask = ""
 }
 
 // navEntry is one destination of the sidebar and of its folded rail.

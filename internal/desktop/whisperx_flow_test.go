@@ -117,7 +117,7 @@ func TestSettingsShowsActiveWhisperXEngineAndSkipsCrispComponents(t *testing.T) 
 	installFakeWhisperXTranscriber(t)
 	a := newImportTestApp(t, podcastServer(t))
 	a.prefs = defaultPreferences
-	a.page, a.settingsTab = pageSettings, settingsTools
+	a.openLocalModels()
 	tt := ui.NewTester(a.view, 1340, 900)
 	tt.Frame()
 	tt.Advance(300_000_000)

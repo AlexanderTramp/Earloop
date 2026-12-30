@@ -51,7 +51,7 @@ func TestComponentPreparationRetriesOnlyMissingComponentsBeforeImporting(t *test
 	if engineCalls.Load() != 1 || modelCalls.Load() != 2 {
 		t.Fatalf("other components should still be prepared after one fails: engine=%d, model=%d", engineCalls.Load(), modelCalls.Load())
 	}
-	a.openSettings(settingsTools)
+	a.openSettings(settingsData)
 	tt := newTester(a, 1120, 760)
 	tt.Frame()
 	for _, want := range []string{"学习组件", "准备失败", "准备学习组件"} {

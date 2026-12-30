@@ -280,7 +280,7 @@ func TestBrowserAccessGuideNamesTheBrowserAndThePath(t *testing.T) {
 			t.Errorf("%s opens %q, want %q", browser, url, wantURL)
 		}
 	}
-	if IsBrowserAccessGuide("YouTube 要求验证身份。请在「设置 → 转写与工具 → YouTube 登录状态」点「在应用内登录 YouTube」后重试") {
+	if IsBrowserAccessGuide("YouTube 要求验证身份。请在「设置 → 订阅与平台 → YouTube 登录状态」点「在应用内登录 YouTube」后重试") {
 		t.Error("the plain sign-in error is not a browser access guide")
 	}
 	if url, ok := BrowserAccessSettingsURL("请在「系统设置 → 隐私与安全性」查看"); ok {

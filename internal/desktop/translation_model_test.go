@@ -95,7 +95,7 @@ func TestOfflineModelDownloadHoldsTranslationsAndFindsTheModel(t *testing.T) {
 
 func TestOfflineModelFailureCanBeRetriedFromTheSettings(t *testing.T) {
 	a := offlineModelApp(t)
-	a.page, a.settingsTab = pageSettings, settingsTools
+	a.openLocalModels()
 	fail := true
 	a.model.fetch = func(context.Context, tools.Progress) error {
 		if fail {
@@ -111,7 +111,7 @@ func TestOfflineModelFailureCanBeRetriedFromTheSettings(t *testing.T) {
 	if msg := a.offlineModelMissing(errors.New("没有配置")); !strings.Contains(msg, "还没有下载好") || !strings.Contains(msg, "网络中断") {
 		t.Fatalf("a translation without the model must explain: %q", msg)
 	}
-	tt := ui.NewTester(a.toolSettings, 800, 1800)
+	tt := ui.NewTester(a.localModelSettings, 800, 1800)
 	tt.Frame()
 	if !tt.HasText("下载失败：网络中断") {
 		t.Fatalf("the settings do not show the failure: %v", tt.Texts())
@@ -129,7 +129,7 @@ func TestOfflineModelFailureCanBeRetriedFromTheSettings(t *testing.T) {
 func TestOfflineModelRowShowsPendingAndHidesWithoutRuntime(t *testing.T) {
 	a := offlineModelApp(t)
 	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
-		a.openSettings(settingsTools)
+		a.openLocalModels()
 		tt := newTester(a, size[0], size[1])
 		tt.Frame()
 		if !tt.HasText("离线翻译模型  未下载，约 1.3 GB；需要时会先询问") || !tt.HasText("立即下载") {
@@ -138,7 +138,7 @@ func TestOfflineModelRowShowsPendingAndHidesWithoutRuntime(t *testing.T) {
 		saveScreenshot(t, tt, "offline-model-row", size)
 	}
 	a.model.hasRuntime = func() bool { return false }
-	tt := ui.NewTester(a.toolSettings, 800, 1800)
+	tt := ui.NewTester(a.localModelSettings, 800, 1800)
 	tt.Frame()
 	if tt.HasText("离线翻译模型") {
 		t.Fatal("a build without the runtime offers a model it cannot use")

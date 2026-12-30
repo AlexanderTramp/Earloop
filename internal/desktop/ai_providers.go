@@ -22,10 +22,11 @@ const providersKey = "ai-providers"
 // taskDefault names the model every task without its own model uses.
 const taskDefault = "default"
 
-// Tabs of the AI settings page.
+// Tabs of the AI & models settings page.
 const (
 	aiTabProviders = iota
 	aiTabModels
+	aiTabLocal
 	aiTabUsage
 )
 

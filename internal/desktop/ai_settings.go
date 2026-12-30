@@ -8,10 +8,10 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// aiSettings is the AI 服务 page: providers, which model serves which task,
-// and what has been used.
+// aiSettings is the AI 与模型 page: cloud providers, task model assignment,
+// local on-device models, and token usage.
 func (a *app) aiSettings(c *ui.Context) {
-	if i := segmented(c, "ai-tab", []string{"服务商", "模型分配", "用量"}, a.prov.tab); i >= 0 {
+	if i := segmented(c, "ai-tab", []string{"服务商", "模型分配", "本机模型", "用量"}, a.prov.tab); i >= 0 {
 		a.prov.tab = i
 		a.prov.pickTask = ""
 		if i == aiTabUsage {
@@ -21,6 +21,8 @@ func (a *app) aiSettings(c *ui.Context) {
 	switch a.prov.tab {
 	case aiTabModels:
 		a.modelAssignment(c)
+	case aiTabLocal:
+		a.localModelSettings(c)
 	case aiTabUsage:
 		a.usagePanel(c)
 	default:

@@ -308,18 +308,29 @@ func TestSearchResultsAreShownAndSubscribable(t *testing.T) {
 func TestSettingsPagesRender(t *testing.T) {
 	a := newImportTestApp(t, podcastServer(t))
 	a.prefs = defaultPreferences
-	for _, tab := range []settingsTab{settingsTools, settingsUpdate} {
-		a.openSettings(tab)
-		tt := newTester(a, 1120, 900)
-		want := map[settingsTab][]string{settingsTools: {"自动转写", "识别模型", "yt-dlp", "YouTube 登录状态", "在应用内登录 YouTube"}, settingsUpdate: {"自动检查订阅", "立即检查全部订阅"}}[tab]
-		for _, text := range want {
-			if !tt.HasText(text) {
-				t.Fatalf("tab %d is missing %q", tab, text)
-			}
+	a.openSettings(settingsSources)
+	tt := newTester(a, 1120, 900)
+	for _, text := range []string{"自动检查订阅", "立即检查全部订阅", "YouTube 登录状态", "在应用内登录 YouTube"} {
+		if !tt.HasText(text) {
+			t.Fatalf("settingsSources is missing %q", text)
 		}
 	}
-	a.openSettings(settingsTools)
-	tt := newTester(a, 1120, 900)
+	if tt.HasText("提前解除暂停") {
+		t.Fatal("YouTube pause reset should stay hidden when not paused")
+	}
+
+	a.openLocalModels()
+	tt = newTester(a, 1120, 900)
+	for _, text := range []string{"自动转写", "识别模型", "中文翻译", "离线朗读"} {
+		if !tt.HasText(text) {
+			t.Fatalf("local models tab is missing %q", text)
+		}
+	}
+	for _, hidden := range []string{"yt-dlp", "ffmpeg", "脚本引擎 bun", "CrispASR（兼容）"} {
+		if tt.HasText(hidden) {
+			t.Fatalf("internal tool %q should not be shown on local models page", hidden)
+		}
+	}
 	if err := tt.Click("没有字幕时自动转写"); err != nil || a.prefs.Transcribe {
 		t.Fatalf("turning recognition off: %v, %+v", err, a.prefs)
 	}

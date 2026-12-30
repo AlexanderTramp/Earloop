@@ -236,7 +236,7 @@ func TestReadmeScreenshots(t *testing.T) {
 		{"settings-ai", func(a *app, tt func() *ui.Tester) { a.openSettings(settingsAI) }},
 		{"settings-ai-add", func(a *app, tt func() *ui.Tester) { a.openSettings(settingsAI); a.prov.adding = true }},
 		{"settings-models", func(a *app, tt func() *ui.Tester) { a.openSettings(settingsAI); a.prov.tab = aiTabModels }},
-		{"settings-tools", func(a *app, tt func() *ui.Tester) { a.openSettings(settingsTools) }},
+		{"settings-tools", func(a *app, tt func() *ui.Tester) { a.openLocalModels() }},
 		{"settings-data", func(a *app, tt func() *ui.Tester) {
 			a.openSettings(settingsData)
 			a.configBase = "/Users/you/Library/Application Support"

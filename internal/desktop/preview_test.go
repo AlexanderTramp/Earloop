@@ -121,9 +121,9 @@ func TestWorkspaceLayouts(t *testing.T) {
 					a.prov.tab = aiTabUsage
 					a.reloadUsage()
 				case "settings-tools":
-					a.openSettings(settingsTools)
+					a.openLocalModels()
 				case "settings-update":
-					a.openSettings(settingsUpdate)
+					a.openSettings(settingsSources)
 				case "settings-data":
 					a.openSettings(settingsData)
 				case "settings-about":

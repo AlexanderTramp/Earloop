@@ -240,7 +240,7 @@ func (a *app) douyinFetchFeedViaWebView(ctx context.Context, feedURL string) (so
 	}
 
 	if len(feed.Items) == 0 {
-		return source.Feed{}, errors.New("未读取到抖音博主作品，请稍后重试或在「设置 → 转写与工具 → 抖音登录状态」重新登录")
+		return source.Feed{}, errors.New("未读取到抖音博主作品，请稍后重试或在「设置 → 订阅与平台 → 抖音登录状态」重新登录")
 	}
 	if feed.Title == "" {
 		feed.Title = "抖音博主"

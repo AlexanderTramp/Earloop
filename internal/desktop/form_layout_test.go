@@ -143,7 +143,7 @@ func TestSettingsTextTabsNavigateByClickAndArrow(t *testing.T) {
 	if a.settingsTab != settingsData {
 		t.Fatalf("left arrow must move to the previous settings page: %v", a.settingsTab)
 	}
-	data, ok := tt.AccessByRole(ui.RoleTab, "数据与缓存")
+	data, ok := tt.AccessByRole(ui.RoleTab, "数据与组件")
 	if !ok || !data.Selected {
 		t.Fatalf("data tab is not selected after arrow: %+v", data)
 	}

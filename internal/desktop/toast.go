@@ -59,7 +59,7 @@ func toastText(text string) string {
 }
 
 // settingsPointerPrefix starts a pointer to a settings page in a message, such
-// as 「设置 → 转写与工具 → YouTube 登录状态」: the page name follows the arrow.
+// as 「设置 → 订阅与平台 → YouTube 登录状态」: the page name follows the arrow.
 const settingsPointerPrefix = "设置 → "
 
 // settingsLink returns the settings page a message points the learner to, so
@@ -103,6 +103,10 @@ func (a *app) toastActions(c *ui.Context, text string) []toastAction {
 		}
 		acts = append(acts, toastAction{"toast-open-settings", "前往" + name, func() {
 			a.err, a.notice, a.noticeShown = "", "", ""
+			if tab == settingsAI && strings.Contains(text, "离线翻译") {
+				a.openLocalModels()
+				return
+			}
 			a.openSettings(tab)
 		}})
 		return acts

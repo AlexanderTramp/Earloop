@@ -3,6 +3,8 @@ package desktop
 import (
 	"testing"
 	"time"
+
+	"github.com/egoist/mygo/ui"
 )
 
 // The settings categories are one band of tabs above the form, not a second
@@ -15,7 +17,7 @@ func TestSettingsTabsAreOneBandAboveTheForm(t *testing.T) {
 		tt := newTester(a, size[0], size[1])
 		tt.Frame()
 		var bandBottom float32
-		for _, name := range []string{"外观", "学习与生词", "快捷键", "订阅更新", "AI 服务", "转写与工具", "数据与缓存", "关于"} {
+		for _, name := range []string{"外观", "学习与生词", "快捷键", "订阅与平台", "AI 与模型", "数据与组件", "关于"} {
 			tab, ok := tt.Find(name)
 			if !ok {
 				t.Fatalf("%v: tab %q is missing: %v", size, name, tt.Texts())
@@ -88,7 +90,7 @@ func TestToolSettingsRowSpacing(t *testing.T) {
 		for i := range a.components.steps {
 			a.components.steps[i].ready = true
 		}
-		a.page, a.settingsTab = pageSettings, settingsTools
+		a.page, a.settingsTab = pageSettings, settingsData
 		tt := newTester(a, size[0], size[1])
 		tt.Frame()
 		tt.Advance(time.Second)
@@ -97,13 +99,9 @@ func TestToolSettingsRowSpacing(t *testing.T) {
 		if !ok || status.H > heightControl {
 			t.Fatalf("%v: component status should fit on one line: %+v", size, status)
 		}
-		for _, group := range [][]string{
-			{"提前准备全部组件", "媒体处理", "语音识别", "英语识别模型", "视频下载"},
-			{"没有字幕时自动转写", "均衡"},
-		} {
-			// A lower row can sit below the 760-high window until scrolled in.
+		checkSpacing := func(tt *ui.Tester, group []string) {
 			if last, ok := tt.Find(group[len(group)-1]); !ok || last.H <= 0 {
-				tt.Scroll(float32(size[0])/2, 400, 0, 150)
+				tt.Scroll(float32(size[0])/2, 400, 0, 260)
 				tt.Frame()
 			}
 			var prev float32
@@ -119,5 +117,11 @@ func TestToolSettingsRowSpacing(t *testing.T) {
 				prev = center
 			}
 		}
+		checkSpacing(tt, []string{"提前准备全部组件", "媒体处理", "语音识别", "英语识别模型", "视频下载"})
+
+		a.openLocalModels()
+		tt = newTester(a, size[0], size[1])
+		tt.Frame()
+		checkSpacing(tt, []string{"没有字幕时自动转写", "均衡"})
 	}
 }

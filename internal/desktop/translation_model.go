@@ -171,7 +171,7 @@ func (a *app) offlineModelMissing(setup error) string {
 	if !a.offlineRuntime() {
 		return setup.Error()
 	}
-	msg := "离线翻译的模型还没有下载好。可以在「设置 → 转写与工具」下载（约 1.1 GB），或在「设置 → AI 服务」选一个翻译模型。"
+	msg := "离线翻译的模型还没有下载好。可以在「设置 → AI 与模型」下载（约 1.3 GB），或选择已配置的翻译模型。"
 	if a.model.err != "" {
 		msg += "上次下载失败：" + a.model.err
 	}

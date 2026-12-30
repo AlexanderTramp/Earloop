@@ -30,7 +30,7 @@ func TestBilibiliLogin(t *testing.T) {
 			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"data":{"isLogin":true,"uname":"Alex","mid":42}}`))}, nil
 		})}}
 		a.bili.reset()
-		a.openSettings(settingsTools)
+		a.openSettings(settingsSources)
 		tt := newTester(a, size[0], size[1])
 		if !tt.HasText("在应用内登录哔哩哔哩") {
 			t.Fatal("missing login")
@@ -58,7 +58,7 @@ func TestBilibiliLogin(t *testing.T) {
 		if err := tt.Click("首页"); err != nil {
 			t.Fatal(err)
 		}
-		a.openSettings(settingsTools)
+		a.openSettings(settingsSources)
 		tt.Frame()
 		tt.Advance(time.Second)
 		tt.Scroll(float32(size[0])*0.75, float32(size[1])/2, 0, 10000)

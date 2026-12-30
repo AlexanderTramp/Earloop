@@ -95,7 +95,7 @@ func TestMegabyteTextReadsSizes(t *testing.T) {
 
 func TestPrepareAllIsOneSettingThatIsKept(t *testing.T) {
 	a := componentApp(t, 300<<20)
-	a.page, a.settingsTab = pageSettings, settingsTools
+	a.page, a.settingsTab = pageSettings, settingsData
 	a.components.steps = []learningComponent{{name: tools.CrispASR, label: "语音识别引擎"}}
 	tt := newTester(a, 1340, 900)
 	tt.Frame()

@@ -157,7 +157,7 @@ func (a *app) askOfflineModelAs(then, cancel func()) {
 		return
 	}
 	if !a.offlineRuntime() {
-		a.reportError("请在「设置 → AI 服务」配置字幕翻译模型。")
+		a.reportError("请在「设置 → AI 与模型」配置字幕翻译模型。")
 		if cancel != nil {
 			cancel()
 		}

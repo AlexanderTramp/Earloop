@@ -68,7 +68,7 @@ func TestManualYouTubeRetryClearsOnlyTheLocalPause(t *testing.T) {
 	if err := a.store.Set(youtubePauseKey, until); err != nil {
 		t.Fatal(err)
 	}
-	a.page, a.settingsTab = pageSettings, settingsTools
+	a.page, a.settingsTab = pageSettings, settingsSources
 	tt := newTester(a, 1340, 900)
 	if !tt.HasText("提前解除暂停") {
 		t.Fatal("manual retry control is missing from settings")

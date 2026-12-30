@@ -84,6 +84,12 @@ func (a *app) beginYouTubeRequest(ctx context.Context, report func(string)) (fun
 	}, nil
 }
 
+// youtubePaused reports whether Earloop's local YouTube rate-limit pause is
+// currently active.
+func (a *app) youtubePaused() bool {
+	return time.Now().Before(a.youtubeRequestState().pausedUntil)
+}
+
 // allowYouTubeRetry clears only Earloop's local pause. The next request still
 // waits for the normal request gap, and another YouTube limit starts a new pause.
 func (a *app) allowYouTubeRetry() {

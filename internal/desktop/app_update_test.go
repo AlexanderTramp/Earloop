@@ -319,7 +319,7 @@ func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { retu
 // share one right edge. (The name predates the removal of setting descriptions.)
 func TestSettingsLabelAndHintShareALine(t *testing.T) {
 	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
-		for _, tab := range []settingsTab{settingsAbout, settingsTools, settingsLearn, settingsAppearance} {
+		for _, tab := range []settingsTab{settingsAbout, settingsSources, settingsAI, settingsData, settingsLearn, settingsAppearance} {
 			a, _ := newProviderApp(t)
 			foundUpdate(a, &fakeInstaller{enabled: true, installed: true})
 			a.openSettings(tab)
@@ -362,7 +362,7 @@ func TestSettingsLabelAndHintShareALine(t *testing.T) {
 func TestSettingsRowsAreCardRowsWithControlsOnTheRight(t *testing.T) {
 	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
 		a, _ := newProviderApp(t)
-		a.openSettings(settingsTools)
+		a.openLocalModels()
 		tt := newTester(a, size[0], size[1])
 		tt.Frame()
 		heading, ok1 := tt.Find("自动转写")

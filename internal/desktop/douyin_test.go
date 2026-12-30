@@ -264,18 +264,18 @@ func TestDouyinLoginErrorToastGuidesToSettingsAndSignIn(t *testing.T) {
 
 	tt := newTester(a, 1340, 900)
 	tt.Frame()
-	if !tt.HasText("设置 → 转写与工具 → 抖音登录状态") {
+	if !tt.HasText("设置 → 订阅与平台 → 抖音登录状态") {
 		t.Fatalf("toast must tell the user where to sign in")
 	}
-	if !tt.HasText("在应用内登录抖音") || !tt.HasText("前往转写与工具") {
+	if !tt.HasText("在应用内登录抖音") || !tt.HasText("前往订阅与平台") {
 		t.Fatalf("toast must offer both direct sign-in and settings jump buttons")
 	}
-	if err := tt.Click("前往转写与工具"); err != nil {
-		t.Fatalf("click 前往转写与工具: %v", err)
+	if err := tt.Click("前往订阅与平台"); err != nil {
+		t.Fatalf("click 前往订阅与平台: %v", err)
 	}
 	tt.Frame()
-	if a.page != pageSettings || a.settingsTab != settingsTools {
-		t.Fatalf("expected jump to settings/tools, got page=%d tab=%d", a.page, a.settingsTab)
+	if a.page != pageSettings || a.settingsTab != settingsSources {
+		t.Fatalf("expected jump to settings/sources, got page=%d tab=%d", a.page, a.settingsTab)
 	}
 	if !tt.HasText("抖音登录状态") || !tt.HasText("在应用内登录抖音") {
 		t.Fatalf("expected Douyin login section to be visible on settings/tools")

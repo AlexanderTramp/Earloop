@@ -61,13 +61,13 @@ func assertOpensFilesAndFolders(t *testing.T, tt *ui.Tester, label string) {
 func TestSettingsLinkIgnoresTheSystemSettingsPath(t *testing.T) {
 	for _, text := range []string{
 		chromeAccessGuide,
-		"请在「系统设置 → 转写与工具」查看",
+		"请在「系统设置 → 订阅与平台」查看",
 	} {
 		if tab, name, ok := settingsLink(text); ok {
 			t.Errorf("settingsLink(%q) = %v %q: a macOS path is not a page of this app", text, tab, name)
 		}
 	}
-	if _, name, ok := settingsLink("先看「系统设置 → 隐私与安全性」，再到「设置 → 转写与工具」"); !ok || name != "转写与工具" {
+	if _, name, ok := settingsLink("先看「系统设置 → 隐私与安全性」，再到「设置 → 订阅与平台」"); !ok || name != "订阅与平台" {
 		t.Errorf("the app's own pointer after a system path still counts: %q %v", name, ok)
 	}
 	if !source.IsBrowserAccessGuide(chromeAccessGuide) || source.IsBrowserAccessGuide("网络连接已断开") {

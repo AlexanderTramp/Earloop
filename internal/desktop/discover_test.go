@@ -340,7 +340,7 @@ func TestDiscoverRegionFilter(t *testing.T) {
 		a.fetchLatest = func(_ context.Context, link string) (latestEpisode, error) {
 			return latestEpisode{title: "Latest episode", published: time.Now().Unix()}, nil
 		}
-		a.openSettings(settingsUpdate)
+		a.openSettings(settingsSources)
 		tt := newTester(a, size[0], size[1])
 		settle(tt)
 		wantTexts(t, tt, "自动检查订阅")

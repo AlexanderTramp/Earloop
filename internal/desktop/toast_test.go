@@ -78,9 +78,9 @@ func TestSettingsLinkNamesTheFirstRealPage(t *testing.T) {
 		name string
 		ok   bool
 	}{
-		{"请在「设置 → 转写与工具 → YouTube 登录状态」点「在应用内登录 YouTube」后重试", settingsTools, "转写与工具", true},
-		{"可以在「设置 → 转写与工具」下载，或在「设置 → AI 服务」选一个翻译模型。", settingsTools, "转写与工具", true},
-		{"请在「设置 → AI 服务」配置字幕翻译模型：不可用", settingsAI, "AI 服务", true},
+		{"请在「设置 → 订阅与平台 → YouTube 登录状态」点「在应用内登录 YouTube」后重试", settingsSources, "订阅与平台", true},
+		{"离线翻译的模型还没有下载好。可以在「设置 → AI 与模型」下载（约 1.3 GB），或选择已配置的翻译模型。", settingsAI, "AI 与模型", true},
+		{"请在「设置 → AI 与模型」配置字幕翻译模型：不可用", settingsAI, "AI 与模型", true},
 		{"请在「设置 → 不存在的页面」查看", 0, "", false},
 		{"导入失败", 0, "", false},
 		{"无法读取 Chrome 登录状态。请在「系统设置 → 隐私与安全性 → 文件与文件夹 → Earloop」允许访问 Google Chrome 数据，然后重试。", 0, "", false},
@@ -99,7 +99,7 @@ func TestToastOffersToOpenTheSettingsItNames(t *testing.T) {
 	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
 		for _, isError := range []bool{true, false} {
 			a := newImportTestApp(t, podcastServer(t))
-			msg := "准备《2730 - Should You Still Learn English?》失败：YouTube 要求验证身份。请在「设置 → 转写与工具 → YouTube 登录状态」点「在应用内登录 YouTube」后重试"
+			msg := "准备《2730 - Should You Still Learn English?》失败：YouTube 要求验证身份。请在「设置 → 订阅与平台 → YouTube 登录状态」点「在应用内登录 YouTube」后重试"
 			if isError {
 				a.err = msg
 			} else {
@@ -107,20 +107,20 @@ func TestToastOffersToOpenTheSettingsItNames(t *testing.T) {
 			}
 			tt := newTester(a, size[0], size[1])
 			tt.Frame()
-			link, ok := tt.Find("前往转写与工具")
+			link, ok := tt.Find("前往订阅与平台")
 			closeButton, ok2 := tt.Find(map[bool]string{true: "关闭", false: "知道了"}[isError])
 			if !ok || !ok2 || link.X+link.W > closeButton.X || link.H > 40 {
 				t.Fatalf("%v error=%v: the link sits left of the close button: %+v %+v", size, isError, link, closeButton)
 			}
 			saveScreenshot(t, tt, fmt.Sprintf("toast-link-%v", isError), size)
-			if err := tt.Click("前往转写与工具"); err != nil {
+			if err := tt.Click("前往订阅与平台"); err != nil {
 				t.Fatal(err)
 			}
 			tt.Frame()
-			if a.page != pageSettings || a.settingsTab != settingsTools || a.err != "" || a.notice != "" {
+			if a.page != pageSettings || a.settingsTab != settingsSources || a.err != "" || a.notice != "" {
 				t.Fatalf("%v error=%v: page=%v tab=%v err=%q notice=%q", size, isError, a.page, a.settingsTab, a.err, a.notice)
 			}
-			if tt.HasText("前往转写与工具") {
+			if tt.HasText("前往订阅与平台") {
 				t.Fatalf("%v error=%v: the toast stays after the jump", size, isError)
 			}
 		}

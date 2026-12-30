@@ -136,7 +136,7 @@ func TestYouTubeSignInStatusRefreshesWhileSettingsDisappearAndReturn(t *testing.
 	a := newImportTestApp(t, podcastServer(t))
 	jar := &changingJar{}
 	a.youtube = &youtubeLogin{jar: jar}
-	a.page, a.settingsTab = pageSettings, settingsTools
+	a.page, a.settingsTab = pageSettings, settingsSources
 	tt := newTester(a, 1340, 900)
 	if !tt.HasText("尚未登录") {
 		t.Fatal("settings must show the unsigned state")
@@ -153,7 +153,7 @@ func TestYouTubeSignInStatusRefreshesWhileSettingsDisappearAndReturn(t *testing.
 	if err := tt.Click("设置"); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.Click("转写与工具"); err != nil {
+	if err := tt.Click("订阅与平台"); err != nil {
 		t.Fatal(err)
 	}
 	tt.SetSize(1120, 760)

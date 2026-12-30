@@ -27,7 +27,7 @@ var (
 	douyinShort     = regexp.MustCompile(`https?://v[.]douyin[.]com/[A-Za-z0-9_-]+/?`)
 
 	errDouyinLink  = errors.New("请粘贴抖音视频或博主主页链接")
-	ErrDouyinLogin = errors.New("请先登录抖音。请在「设置 → 转写与工具 → 抖音登录状态」点「在应用内登录抖音」后重试")
+	ErrDouyinLogin = errors.New("请先登录抖音。请在「设置 → 订阅与平台 → 抖音登录状态」点「在应用内登录抖音」后重试")
 )
 
 // DouyinPreview holds the metadata shown before importing a single Douyin video,

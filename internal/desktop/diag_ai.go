@@ -81,12 +81,12 @@ var diagAIEvidence = map[string]diagEvidence{
 	diagAICodeHTTP: {
 		Stage:     "请求中",
 		Technical: "assistant.http · status · error",
-		Hint:      "检查「设置 → AI 服务」中的服务地址、模型名称与服务状态",
+		Hint:      "检查「设置 → AI 与模型」中的服务地址、模型名称与服务状态",
 	},
 	diagAICodeAuth: {
 		Stage:     "连接失败",
 		Technical: "assistant.http · auth · denied",
-		Hint:      "检查「设置 → AI 服务」中的 API Key 或账户权限后重试",
+		Hint:      "检查「设置 → AI 与模型」中的 API Key 或账户权限后重试",
 	},
 	diagAICodeRate: {
 		Stage:     "连接等待",
@@ -126,7 +126,7 @@ var diagAIEvidence = map[string]diagEvidence{
 	diagAICodeConfig: {
 		Stage:     "准备模型",
 		Technical: "assistant.config · invalid",
-		Hint:      "检查「设置 → AI 服务」中的服务地址和模型名称",
+		Hint:      "检查「设置 → AI 与模型」中的服务地址和模型名称",
 	},
 	diagAICodeFail: {
 		Stage:     "生成失败",

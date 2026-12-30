@@ -119,7 +119,7 @@ func TestSidebarNavigationAndSettingsSubpages(t *testing.T) {
 	for _, step := range []struct {
 		click string
 		tab   settingsTab
-	}{{"数据与缓存", settingsData}, {"关于", settingsAbout}, {"AI 服务", settingsAI}} {
+	}{{"数据与组件", settingsData}, {"关于", settingsAbout}, {"AI 与模型", settingsAI}} {
 		if err = tt.Click(step.click); err != nil {
 			t.Fatalf("%s: %v", step.click, err)
 		}

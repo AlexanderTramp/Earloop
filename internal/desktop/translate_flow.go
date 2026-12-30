@@ -138,7 +138,7 @@ func (a *app) translationEngine(onTokens func(prompt, completion int)) (translat
 	}
 	provider, model, err := a.prov.settings.Resolve(providers.TaskTranslate)
 	if err != nil {
-		return translationEngine{}, fmt.Errorf("请在「设置 → AI 服务」配置字幕翻译模型：%w", err)
+		return translationEngine{}, fmt.Errorf("请在「设置 → AI 与模型」配置字幕翻译模型：%w", err)
 	}
 	llm := translate.LLM{
 		Client:  assistant.Client{Config: assistant.Config{BaseURL: provider.BaseURL, Model: model}, Key: a.providerKey(provider.ID)},

@@ -49,7 +49,7 @@ func ytDlpError(output string, youtube bool) error {
 		return fmt.Errorf("%w：%s", ErrYouTubeRateLimited, last)
 	}
 	if strings.Contains(output, "Sign in to confirm") {
-		return errors.New("YouTube 要求验证身份。请在「设置 → 转写与工具 → YouTube 登录状态」点「在应用内登录 YouTube」后重试")
+		return errors.New("YouTube 要求验证身份。请在「设置 → 订阅与平台 → YouTube 登录状态」点「在应用内登录 YouTube」后重试")
 	}
 	return fmt.Errorf("下载失败：%s", last)
 }
