@@ -28,6 +28,7 @@ type voaLLELesson struct {
 	Number  int    `json:"number"`
 	Title   string `json:"title"`
 	VideoID string `json:"videoId"`
+	PageURL string `json:"pageUrl"`
 }
 
 type voaLLELevel struct {
@@ -182,6 +183,7 @@ type VOALLEMirrorLesson struct {
 	Number      int    `json:"number"`
 	Title       string `json:"title"`
 	VideoID     string `json:"videoId"`
+	PageURL     string `json:"pageUrl"`
 	WatchURL    string `json:"watchUrl"`
 	ThumbURL    string `json:"thumbUrl"`
 }
@@ -203,6 +205,7 @@ func VOALLEMirrorLessons() []VOALLEMirrorLesson {
 				Number:      ls.Number,
 				Title:       ls.Title,
 				VideoID:     ls.VideoID,
+				PageURL:     ls.PageURL,
 				WatchURL:    youtubeWatch + ls.VideoID,
 				ThumbURL:    voaLLEYTThumbPre + ls.VideoID + voaLLEYTThumbSuf,
 			})

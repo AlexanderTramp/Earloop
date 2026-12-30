@@ -590,16 +590,14 @@ sync_voa_lle() {
     python3 - "$manifest" <<'PY'
 import json, sys
 for l in json.load(open(sys.argv[1], encoding="utf-8")):
-    print(f"[dry-run] {l['videoKey']} + {l['subtitleKey']} + {l['thumbKey']} <- {l['watchUrl']}")
+    print(f"[dry-run] {l['videoKey']} + {l['subtitleKey']} + {l['thumbKey']} <- {l['pageUrl']}")
 PY
     return 0
   fi
 
   local ytdlp_bin="${YT_DLP_BIN:-yt-dlp}"
   if ! command -v "$ytdlp_bin" >/dev/null 2>&1; then
-    echo "Missing required command for voa-lle sync: $ytdlp_bin (set YT_DLP_BIN or install yt-dlp)" >&2
-    total_failed=$((total_failed + lesson_count))
-    return 0
+    ytdlp_bin=""
   fi
 
   local cookies_file=""
@@ -621,12 +619,16 @@ PY
   python3 - "$manifest" "$existing_file" "$workdir" "$R2_BUCKET" "$R2_ENDPOINT" "$force" "$ytdlp_bin" "$cookies_file" "$stats_file" <<'PY'
 import concurrent.futures
 import glob
+import html as html_lib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import threading
+import urllib.parse
 
 manifest_path, existing_path, workdir, bucket, endpoint, force_str, ytdlp_bin, cookies_file, stats_path = sys.argv[1:10]
 force = force_str == "true"
@@ -639,9 +641,62 @@ if os.path.exists(existing_path):
         existing.update(raw.split())
 
 cache_control = "public, max-age=31536000, immutable"
+ua = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 synced = 0
 skipped = 0
 failed = 0
+
+whisper_lock = threading.Lock()
+whisper_model = None
+whisper_checked = False
+
+def get_whisper_model():
+    global whisper_model, whisper_checked
+    with whisper_lock:
+        if not whisper_checked:
+            whisper_checked = True
+            try:
+                from faster_whisper import WhisperModel
+                print("Loading faster-whisper small.en (int8) for lessons without VTT subtitles...")
+                whisper_model = WhisperModel("small.en", device="cpu", compute_type="int8")
+            except Exception as exc:
+                print(f"[warn] faster-whisper unavailable ({exc}); will rely on upstream VTT only", file=sys.stderr)
+                whisper_model = None
+        return whisper_model
+
+def format_vtt_ts(sec):
+    ms = int(round(max(0.0, sec) * 1000))
+    h, ms = divmod(ms, 3600000)
+    m, ms = divmod(ms, 60000)
+    s, ms = divmod(ms, 1000)
+    return f"{h:02d}:{m:02d}:{s:02d}.{ms:03d}"
+
+def transcribe_to_vtt(media_path, vtt_path):
+    model = get_whisper_model()
+    if model is None:
+        return False
+    with whisper_lock:
+        segments, _ = model.transcribe(
+            media_path,
+            language="en",
+            vad_filter=True,
+            beam_size=5,
+        )
+        lines = ["WEBVTT", ""]
+        count = 0
+        for seg in segments:
+            text = " ".join(seg.text.strip().split())
+            if not text:
+                continue
+            lines.append(f"{format_vtt_ts(seg.start)} --> {format_vtt_ts(seg.end)}")
+            lines.append(text)
+            lines.append("")
+            count += 1
+        if count == 0:
+            return False
+        with open(vtt_path, "w", encoding="utf-8") as fh:
+            fh.write("\n".join(lines))
+        return True
 
 def upload_file(local_path, key, content_type):
     cmd = [
@@ -654,6 +709,112 @@ def upload_file(local_path, key, content_type):
     res = subprocess.run(cmd, capture_output=True, text=True)
     if res.returncode != 0:
         raise RuntimeError(res.stderr.strip() or f"aws s3 cp exited {res.returncode}")
+
+def download_from_r2(key, local_path):
+    res = subprocess.run([
+        "aws", "s3", "cp", f"s3://{bucket}/{key}", local_path,
+        "--endpoint-url", endpoint,
+        "--no-progress",
+    ], capture_output=True, text=True)
+    return res.returncode == 0 and os.path.isfile(local_path) and os.path.getsize(local_path) > 0
+
+def curl_get_text(url):
+    res = subprocess.run([
+        "curl", "--fail", "--location", "--silent", "--show-error",
+        "--retry", "3", "--retry-delay", "2",
+        "--connect-timeout", "20", "--max-time", "60",
+        "--user-agent", ua,
+        url,
+    ], capture_output=True)
+    if res.returncode != 0:
+        return "", res.stderr.decode("utf-8", "ignore").strip() or f"curl exited {res.returncode}"
+    return res.stdout.decode("utf-8", "ignore"), ""
+
+def curl_download(url, dest, max_time="300"):
+    res = subprocess.run([
+        "curl", "--fail", "--location", "--silent", "--show-error",
+        "--retry", "3", "--retry-delay", "2",
+        "--connect-timeout", "20", "--max-time", max_time,
+        "--user-agent", ua,
+        "--output", dest, url,
+    ], capture_output=True, text=True)
+    if res.returncode == 0 and os.path.isfile(dest) and os.path.getsize(dest) > 0:
+        return True, ""
+    return False, res.stderr.strip() or f"curl exited {res.returncode}"
+
+def extract_voa_media(page_html, page_url):
+    """Extract the primary lesson MP4 (preferring 720p) and optional VTT URL from a VOA Pangea page."""
+    unescaped = html_lib.unescape(page_html).replace(r"\/", "/")
+
+    # Prefer URLs inside the first media player block (main dialogue video, before speaking/pronunciation clips).
+    player_matches = list(re.finditer(r'class="[^"]*c-mmp[^"]*"', unescaped))
+    search_regions = []
+    if player_matches:
+        start = player_matches[0].start()
+        end = player_matches[1].start() if len(player_matches) > 1 else min(len(unescaped), start + 40000)
+        search_regions.append(unescaped[start:end])
+    search_regions.append(unescaped)
+
+    mp4_re = re.compile(r'https://av\.voanews\.com/[^\s"\'<>\\]+\.mp4(?:\?[^\s"\'<>\\]*)?')
+    vtt_re = re.compile(r'https?://[^\s"\'<>\\]+\.vtt(?:\?[^\s"\'<>\\]*)?')
+
+    mp4_url = ""
+    vtt_url = ""
+
+    def score_mp4(u):
+        low = u.lower()
+        if "_720p" in low or "720p" in low:
+            return (0, -len(u))
+        if "_hq" in low or "_480p" in low or "480p" in low:
+            return (1, -len(u))
+        if "_360p" in low or "360p" in low:
+            return (2, -len(u))
+        if "_1080p" in low or "1080p" in low:
+            return (3, -len(u))
+        if "_mobile" in low or "_240p" in low:
+            return (4, -len(u))
+        return (1, -len(u))
+
+    for region in search_regions:
+        found = []
+        for m in mp4_re.findall(region):
+            if m not in found:
+                found.append(m)
+        if found:
+            # Group by base filename stem (before _720p/_hq/_360p/_mobile) and keep the FIRST video's group
+            def stem_of(u):
+                path = urllib.parse.urlparse(u).path
+                return re.sub(r'_(?:1080p|720p|480p|360p|240p|hq|mobile)\.mp4$', '', path, flags=re.I)
+            first_stem = stem_of(found[0])
+            group = [u for u in found if stem_of(u) == first_stem]
+            group.sort(key=score_mp4)
+            mp4_url = group[0]
+            break
+
+    for region in search_regions:
+        vtts = vtt_re.findall(region)
+        if vtts:
+            vtt_url = vtts[0]
+            break
+
+    # Some article pages embed the main video via /embed/player/0/<id>.html or /a/<id>.html iframe
+    if not mp4_url:
+        emb = re.search(r'(https://learningenglish\.voanews\.com/embed/player/[^\s"\'<>]+|/embed/player/[^\s"\'<>]+)', unescaped)
+        if emb:
+            emb_url = urllib.parse.urljoin(page_url, emb.group(1))
+            emb_html, _ = curl_get_text(emb_url)
+            if emb_html:
+                emb_unesc = html_lib.unescape(emb_html).replace(r"\/", "/")
+                found = mp4_re.findall(emb_unesc)
+                if found:
+                    found.sort(key=score_mp4)
+                    mp4_url = found[0]
+                if not vtt_url:
+                    vtts = vtt_re.findall(emb_unesc)
+                    if vtts:
+                        vtt_url = vtts[0]
+
+    return mp4_url, vtt_url
 
 def sync_lesson(lesson):
     s = k = f = 0
@@ -670,80 +831,117 @@ def sync_lesson(lesson):
     try:
         if need_thumb:
             thumb_path = os.path.join(ldir, "thumb.jpg")
-            res = subprocess.run([
-                "curl", "--fail", "--location", "--silent", "--show-error",
-                "--retry", "3", "--retry-delay", "2",
-                "--connect-timeout", "20", "--max-time", "120",
-                "--user-agent", "Earloop-R2-Mirror/1.0",
-                "--output", thumb_path, lesson["thumbUrl"],
-            ], capture_output=True, text=True)
-            if res.returncode == 0 and os.path.getsize(thumb_path) > 0:
+            ok, err = curl_download(lesson["thumbUrl"], thumb_path, max_time="120")
+            if ok:
                 upload_file(thumb_path, tkey, "image/jpeg")
                 s += 1
             else:
                 f += 1
-                errs.append(f"{tkey}: {res.stderr.strip() or res.returncode}")
+                errs.append(f"{tkey}: {err}")
         else:
             k += 1
 
-        if need_video or need_sub:
-            out_tpl = os.path.join(ldir, "lesson.%(ext)s")
-            cmd = [
-                ytdlp_bin,
-                "--no-warnings",
-                "--no-playlist",
-                "--sleep-requests", "1",
-                "--retries", "3",
-                "--output", out_tpl,
-            ]
-            if cookies_file:
-                cmd.extend(["--cookies", cookies_file])
-            if need_video:
-                cmd.extend([
-                    "-f", "bestvideo[height<=720][vcodec^=avc1]+bestaudio[ext=m4a]/best[height<=720][ext=mp4]/best[ext=mp4]/best",
-                    "--merge-output-format", "mp4",
-                ])
-            else:
-                cmd.append("--skip-download")
-            if need_sub:
-                cmd.extend([
-                    "--write-subs", "--write-auto-subs",
-                    "--sub-langs", "en,en-US,en-orig",
-                    "--sub-format", "vtt",
-                    "--convert-subs", "vtt",
-                ])
-            cmd.append(lesson["watchUrl"])
-            res = subprocess.run(cmd, capture_output=True, text=True)
-            if res.returncode != 0:
-                err_msg = (res.stderr or res.stdout).strip().splitlines()[-1] if (res.stderr or res.stdout).strip() else f"yt-dlp exited {res.returncode}"
-                if need_video:
-                    f += 1
-                    errs.append(f"{vkey}: {err_msg}")
-                if need_sub:
-                    f += 1
-                    errs.append(f"{skey}: {err_msg}")
-            else:
-                if need_video:
-                    mp4_path = os.path.join(ldir, "lesson.mp4")
-                    if os.path.isfile(mp4_path) and os.path.getsize(mp4_path) > 0:
-                        upload_file(mp4_path, vkey, "video/mp4")
-                        s += 1
-                    else:
-                        f += 1
-                        errs.append(f"{vkey}: missing mp4 output")
-                else:
-                    k += 1
+        mp4_path = os.path.join(ldir, "lesson.mp4")
+        vtt_path = os.path.join(ldir, "lesson.vtt")
+        have_local_mp4 = False
 
-                if need_sub:
+        if need_video or need_sub:
+            page_url = lesson.get("pageUrl", "")
+            mp4_url = ""
+            vtt_url = ""
+            page_err = ""
+            if page_url:
+                page_html, page_err = curl_get_text(page_url)
+                if page_html:
+                    mp4_url, vtt_url = extract_voa_media(page_html, page_url)
+
+            # 1. Obtain video MP4 (prefer direct VOA CDN, fallback yt-dlp on VOA page, then YouTube if cookies provided)
+            if need_video:
+                video_ok = False
+                last_err = page_err or "no MP4 found on VOA page"
+                if mp4_url:
+                    video_ok, last_err = curl_download(mp4_url, mp4_path, max_time="600")
+                if not video_ok and ytdlp_bin and page_url:
+                    res = subprocess.run([
+                        ytdlp_bin, "--no-warnings", "--playlist-items", "1",
+                        "-f", "best[height<=720][ext=mp4]/best[ext=mp4]/best",
+                        "--merge-output-format", "mp4",
+                        "--write-subs", "--sub-langs", "en,en-US", "--sub-format", "vtt",
+                        "--output", os.path.join(ldir, "lesson.%(ext)s"),
+                        page_url,
+                    ], capture_output=True, text=True)
+                    if res.returncode == 0 and os.path.isfile(mp4_path) and os.path.getsize(mp4_path) > 0:
+                        video_ok = True
+                    else:
+                        msg = (res.stderr or res.stdout).strip().splitlines()
+                        last_err = msg[-1] if msg else f"yt-dlp voa exited {res.returncode}"
+                if not video_ok and ytdlp_bin and cookies_file:
+                    res = subprocess.run([
+                        ytdlp_bin, "--no-warnings", "--no-playlist", "--cookies", cookies_file,
+                        "-f", "bestvideo[height<=720][vcodec^=avc1]+bestaudio[ext=m4a]/best[height<=720][ext=mp4]/best",
+                        "--merge-output-format", "mp4",
+                        "--output", os.path.join(ldir, "lesson.%(ext)s"),
+                        lesson["watchUrl"],
+                    ], capture_output=True, text=True)
+                    if res.returncode == 0 and os.path.isfile(mp4_path) and os.path.getsize(mp4_path) > 0:
+                        video_ok = True
+                    else:
+                        msg = (res.stderr or res.stdout).strip().splitlines()
+                        last_err = msg[-1] if msg else f"yt-dlp yt exited {res.returncode}"
+
+                if video_ok:
+                    upload_file(mp4_path, vkey, "video/mp4")
+                    have_local_mp4 = True
+                    s += 1
+                else:
+                    f += 1
+                    errs.append(f"{vkey}: {last_err}")
+            else:
+                k += 1
+
+            # 2. Obtain WebVTT subtitle (VOA VTT -> yt-dlp VTT -> faster-whisper transcription of MP4)
+            if need_sub:
+                sub_ok = False
+                sub_err = ""
+                if vtt_url:
+                    ok, sub_err = curl_download(vtt_url, vtt_path, max_time="60")
+                    if ok and "WEBVTT" in open(vtt_path, encoding="utf-8", errors="ignore").read(64):
+                        sub_ok = True
+                if not sub_ok:
                     vtts = sorted(glob.glob(os.path.join(ldir, "lesson*.vtt")))
                     if vtts and os.path.getsize(vtts[0]) > 0:
-                        upload_file(vtts[0], skey, "text/vtt; charset=utf-8")
-                        s += 1
+                        shutil.copyfile(vtts[0], vtt_path)
+                        sub_ok = True
+                if not sub_ok and ytdlp_bin and cookies_file:
+                    res = subprocess.run([
+                        ytdlp_bin, "--no-warnings", "--no-playlist", "--skip-download",
+                        "--cookies", cookies_file,
+                        "--write-subs", "--write-auto-subs",
+                        "--sub-langs", "en,en-US,en-orig",
+                        "--sub-format", "vtt", "--convert-subs", "vtt",
+                        "--output", os.path.join(ldir, "ytsub.%(ext)s"),
+                        lesson["watchUrl"],
+                    ], capture_output=True, text=True)
+                    vtts = sorted(glob.glob(os.path.join(ldir, "ytsub*.vtt")))
+                    if res.returncode == 0 and vtts and os.path.getsize(vtts[0]) > 0:
+                        shutil.copyfile(vtts[0], vtt_path)
+                        sub_ok = True
+                if not sub_ok:
+                    if not have_local_mp4 and (vkey in existing):
+                        have_local_mp4 = download_from_r2(vkey, mp4_path)
+                    if have_local_mp4 and transcribe_to_vtt(mp4_path, vtt_path):
+                        sub_ok = True
                     else:
-                        f += 1
-                        errs.append(f"{skey}: no English VTT subtitle found")
+                        sub_err = sub_err or "no VTT on VOA page and transcription unavailable"
+
+                if sub_ok:
+                    upload_file(vtt_path, skey, "text/vtt; charset=utf-8")
+                    s += 1
                 else:
-                    k += 1
+                    f += 1
+                    errs.append(f"{skey}: {sub_err}")
+            else:
+                k += 1
         else:
             k += 2
     except Exception as exc:
@@ -753,8 +951,8 @@ def sync_lesson(lesson):
         shutil.rmtree(ldir, ignore_errors=True)
     return s, k, f, errs
 
-print(f"Syncing {len(lessons)} VOA Let's Learn English lessons (2 workers)...")
-with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+print(f"Syncing {len(lessons)} VOA Let's Learn English lessons from VOA official pages (4 workers)...")
+with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
     for i, (s, k, f, errs) in enumerate(pool.map(sync_lesson, lessons), 1):
         synced += s
         skipped += k

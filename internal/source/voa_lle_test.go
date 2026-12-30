@@ -106,6 +106,16 @@ func TestVOALLEMirrorLessonsMatchCatalogue(t *testing.T) {
 	if len(lessons) != 82 {
 		t.Fatalf("len = %d, want 82", len(lessons))
 	}
+	seenPages := map[string]bool{}
+	for _, l := range lessons {
+		if !strings.HasPrefix(l.PageURL, "https://learningenglish.voanews.com/") || !strings.HasSuffix(l.PageURL, ".html") {
+			t.Fatalf("%s: bad PageURL %q", l.GUID, l.PageURL)
+		}
+		if seenPages[l.PageURL] {
+			t.Fatalf("%s: duplicate PageURL %q", l.GUID, l.PageURL)
+		}
+		seenPages[l.PageURL] = true
+	}
 	if lessons[0].VideoKey != "voa-lle/l1/01-WR9_nsLyaEY.mp4" ||
 		lessons[0].SubtitleKey != "voa-lle/l1/01-WR9_nsLyaEY.vtt" ||
 		lessons[0].ThumbKey != "voa-lle/l1/01-WR9_nsLyaEY.jpg" {

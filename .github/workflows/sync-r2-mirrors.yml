@@ -45,11 +45,12 @@ jobs:
         with:
           go-version-file: go.mod
 
-      - name: Install yt-dlp for VOA course sync
+      - name: Install yt-dlp and faster-whisper for VOA course sync
         if: ${{ inputs.scope == 'voa-lle' || inputs.scope == 'all' }}
         run: |
           curl -fsSL https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o /usr/local/bin/yt-dlp
           chmod +x /usr/local/bin/yt-dlp
+          python3 -m pip install --quiet --no-cache-dir faster-whisper
 
       - name: Sync pinned assets to Cloudflare R2
         env:
