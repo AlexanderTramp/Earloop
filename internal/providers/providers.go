@@ -17,6 +17,7 @@ const (
 	TaskGrammar   = "grammar"
 	TaskAsk       = "ask"
 	TaskFeedback  = "feedback"
+	TaskShadow    = "shadow"
 	TaskOverview  = "overview"
 )
 
@@ -27,6 +28,7 @@ var TaskNames = []struct{ ID, Name, Hint string }{
 	{TaskGrammar, "语法分析", "一句一句分析字幕的句子结构，要写得准，用够聪明的模型"},
 	{TaskAsk, "节目摘要", "把订阅单集的简介概括成一句话"},
 	{TaskFeedback, "回答点评", "给口头回答打分、指出问题，要写得准，用够聪明的模型"},
+	{TaskShadow, "跟读点评", "点评跟读录音并给出改法；支持音频输入的模型（如 Gemini、GPT-4o-audio）可直接听音校准评分"},
 	{TaskOverview, "精听", "整理整集的重点词汇、难点词汇、专业词汇、长难句、表达和听音难点，要写得准，用够聪明的模型"},
 }
 

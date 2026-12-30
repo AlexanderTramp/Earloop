@@ -18,9 +18,11 @@ import (
 	"sync/atomic"
 	"time"
 
+	"earloop/internal/assistant"
 	"earloop/internal/library"
 	"earloop/internal/netx"
 	"earloop/internal/playback"
+	"earloop/internal/pronounce"
 	"earloop/internal/source"
 	"earloop/internal/study"
 	"earloop/internal/tools"
@@ -73,6 +75,11 @@ type app struct {
 	openRecorder            func(context.Context, string) (recorder, error)
 	recordingPlayback       func(string) *exec.Cmd
 	recordingRecognition    func(context.Context, string) ([]study.TimedWord, error)
+	shadowCoachHook         func(context.Context, assistant.Request) (assistant.Result, error)
+	shadowPronounceHook     func(context.Context, string, string) (pronounce.Result, error)
+	shadowCompareHook       func(context.Context, string, float64, float64, string, string, []study.TimedWord) *study.SpeechCompare
+	pronounceEngine         *pronounceRunner
+	shadowAudioNo           *audioCapCache
 	confirmDelete, deleting string
 	// resetting is set while the reset of the settings waits for its phrase.
 	resetting, resetNow bool
@@ -497,6 +504,9 @@ func (a *app) close() {
 	a.stopWordAudio()
 	if a.shortSpeech != nil {
 		go a.shortSpeech.close()
+	}
+	if a.pronounceEngine != nil {
+		go a.pronounceEngine.close()
 	}
 	a.resetShadow()
 	if a.stopAutoUpdate != nil {

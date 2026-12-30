@@ -344,10 +344,10 @@ func (a *app) handlePlaybackShortcuts(c *ui.Context) {
 	a.openMenuByShortcut(c, scDifficulty, "difficulty", difficultyOK)
 	a.openMenuByShortcut(c, scRate, "rate", a.player != nil)
 	a.openMenuByShortcut(c, scSubtitles, "subtitle-display", !a.concealsPracticeAnswer())
-	if a.shortcutPressed(c, scToggleSubtitles) && !a.concealsPracticeAnswer() && item.Session.Mode != study.Shadow {
+	if a.shortcutPressed(c, scToggleSubtitles) && !a.concealsPracticeAnswer() {
 		a.toggleSubtitles()
 	}
-	if a.shortcutPressed(c, scToggleBilingual) && !a.concealsPracticeAnswer() && item.Session.Mode != study.Shadow {
+	if a.shortcutPressed(c, scToggleBilingual) && !a.concealsPracticeAnswer() {
 		a.toggleBilingual()
 	}
 }

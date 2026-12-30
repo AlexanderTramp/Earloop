@@ -107,39 +107,37 @@ func (a *app) reviewList(c *ui.Context) {
 			bottom += floatingPlayerClear()
 		}
 		ui.Scroll(c.Key("review-hub-scroll")).Grow(1).FillWidth().Children(func() {
-			ui.Row(c).FillWidth().Justify(ui.Center).Children(func() {
-				ui.Column(c.Key("review-hub-page")).FillWidth().MaxWidth(1140).MinWidth(0).Gap(space5).Padding(top, 0, bottom, 0).Children(func() {
-					ui.Row(c).FillWidth().Gap(space3).AlignItems(ui.Center).Children(func() {
-						ui.Text(c, "复习清单").FontSize(fontHeading).Bold().Grow(1)
-						button(c, "review-import", "从过去的听写找错句", "", secondaryButton).Height(36).
-							Tooltip("把以前听写出错、还没进复习的句子加进来").OnClick(a.importReviewMistakes)
-					})
-					// Single dominant visual focal point: Hero Card with integrated frosted stats
-					a.reviewTask(c, summary, due, words, dueWords, day)
-					if len(cards) == 0 {
-						emptyState(c, "review", "清单里暂时没有句子。", nil)
+			ui.Column(c.Key("review-hub-page")).FillWidth().MinWidth(0).Gap(space5).Padding(top, 0, bottom, 0).Children(func() {
+				ui.Row(c).FillWidth().Gap(space3).AlignItems(ui.Center).Children(func() {
+					ui.Text(c, "复习清单").FontSize(fontHeading).Bold().Grow(1)
+					button(c, "review-import", "从过去的听写找错句", "", secondaryButton).Height(36).
+						Tooltip("把以前听写出错、还没进复习的句子加进来").OnClick(a.importReviewMistakes)
+				})
+				// Single dominant visual focal point: Hero Card with integrated frosted stats
+				a.reviewTask(c, summary, due, words, dueWords, day)
+				if len(cards) == 0 {
+					emptyState(c, "review", "清单里暂时没有句子。", nil)
+					return
+				}
+				// Clear secondary section: Filter bar + clean 2-col sentence cards
+				ui.Column(c).FillWidth().Gap(space3).Children(func() {
+					shown := a.reviewFilterBar(c, cards, day)
+					if len(shown) == 0 {
+						emptyState(c, "review", "这个分类下没有句子。", nil)
 						return
 					}
-					// Clear secondary section: Filter bar + clean 2-col sentence cards
-					ui.Column(c).FillWidth().Gap(space3).Children(func() {
-						shown := a.reviewFilterBar(c, cards, day)
-						if len(shown) == 0 {
-							emptyState(c, "review", "这个分类下没有句子。", nil)
-							return
+					cols := a.cardColumns(c, reviewCardMinWidth, 2)
+					rows := cardRows(len(shown), cols)
+					ui.Column(c.Key("review-list")).FillWidth().Gap(space3).Children(func() {
+						for _, span := range rows {
+							first := shown[span[0]]
+							ui.Grid(c.Key("review-cards-" + reviewCardID(first))).Columns(cols).Gap(space4).FillWidth().Children(func() {
+								for _, card := range shown[span[0]:span[1]] {
+									el := softCard(ui.Column(c.Key("review-card-"+reviewCardID(card))).FillWidth().Padding(16, 18).Radius(20))
+									a.reviewListRow(c, el, card, day)
+								}
+							})
 						}
-						cols := a.cardColumns(c, reviewCardMinWidth, 2)
-						rows := cardRows(len(shown), cols)
-						ui.Column(c.Key("review-list")).FillWidth().Gap(space3).Children(func() {
-							for _, span := range rows {
-								first := shown[span[0]]
-								ui.Grid(c.Key("review-cards-" + reviewCardID(first))).Columns(cols).Gap(space4).FillWidth().Children(func() {
-									for _, card := range shown[span[0]:span[1]] {
-										el := softCard(ui.Column(c.Key("review-card-"+reviewCardID(card))).FillWidth().Padding(16, 18).Radius(20))
-										a.reviewListRow(c, el, card, day)
-									}
-								})
-							}
-						})
 					})
 				})
 			})

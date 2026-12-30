@@ -65,6 +65,7 @@ func learningComponents(model, region string) []learningComponent {
 		{name: "model:" + model, label: "英语识别模型", hint: "Whisper " + model},
 		{name: tools.YtDlp, label: "视频下载", hint: videoDownloadHint(region)},
 		{name: tools.KokoroModel, label: "离线朗读模型", hint: "在本机合成语音"},
+		{name: tools.PronunciationModel, label: "口语发音模型", hint: "在本机做音素级发音评分"},
 	}
 	if _, bundled := bundledSherpaPath(); !bundled {
 		steps = append(steps, learningComponent{name: tools.SherpaRuntime, label: "朗读引擎", hint: "离线运行朗读模型"})
@@ -107,6 +108,17 @@ func (a *app) prepareNarrationComponents() {
 			return false
 		}
 		return step.name == tools.KokoroModel || step.name == tools.SherpaRuntime
+	}, false)
+}
+
+// preparePronunciationComponents fetches the offline ONNX phoneme model and
+// runtime when the learner downloads it from settings or the shadowing card.
+func (a *app) preparePronunciationComponents() {
+	a.startComponents(func(step learningComponent, ready bool) bool {
+		if ready {
+			return false
+		}
+		return step.name == tools.PronunciationModel || step.name == tools.SherpaRuntime
 	}, false)
 }
 

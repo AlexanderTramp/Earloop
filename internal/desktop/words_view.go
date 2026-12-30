@@ -186,6 +186,11 @@ func (a *app) learnSettings(c *ui.Context) {
 			a.savePreferences()
 		}
 	})
+	settingsSection(c, "口语跟读", func() {
+		if settingCheck(c, "shadow-coach-ai", "跟读后自动 AI 点评", &a.prefs.ShadowCoachAI) {
+			a.savePreferences()
+		}
+	})
 	settingsSection(c, "查词", func() {
 		if settingCheck(c, "lookup", "点字幕里的单词查词", &a.prefs.Lookup) {
 			a.savePreferences()

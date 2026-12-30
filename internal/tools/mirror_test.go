@@ -54,8 +54,8 @@ func TestPinnedAssetsPreferR2AndKeepUpstreamFallbacks(t *testing.T) {
 
 func TestMirrorEntriesAreDeduplicatedAndCollisionFree(t *testing.T) {
 	entries := MirrorEntries()
-	if len(entries) != 23 {
-		t.Fatalf("got %d mirror entries, want 23 (8 models + 15 tools)", len(entries))
+	if len(entries) != 24 {
+		t.Fatalf("got %d mirror entries, want 24 (9 models + 15 tools)", len(entries))
 	}
 
 	seenKeys := make(map[string]string, len(entries))
@@ -104,8 +104,8 @@ func TestMirrorEntriesAreDeduplicatedAndCollisionFree(t *testing.T) {
 			}
 		}
 	}
-	if models != 8 || toolsCount != 15 {
-		t.Errorf("counts = %d models, %d tools; want 8 models, 15 tools", models, toolsCount)
+	if models != 9 || toolsCount != 15 {
+		t.Errorf("counts = %d models, %d tools; want 9 models, 15 tools", models, toolsCount)
 	}
 	for _, excluded := range []string{"dict/ecdict-ext-v1.json.gz"} {
 		if _, ok := seenKeys[excluded]; ok {

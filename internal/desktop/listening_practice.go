@@ -39,11 +39,12 @@ var practiceSwap = ui.ElementTransition{
 var colorTransition = ui.ElementTransition{Colors: true, Duration: 160 * time.Millisecond}
 
 type listeningPractice struct {
-	ShadowMethod int
-	AnswerMode   int
-	FillReveal   bool
-	Blind        int
-	BlindReveal  bool
+	ShadowMethod    int
+	HideShadowGuide bool
+	AnswerMode      int
+	FillReveal      bool
+	Blind           int
+	BlindReveal     bool
 	// fillFocused is the blanks the keyboard was last moved to the check
 	// button for, so that it moves once.
 	fillFocused string

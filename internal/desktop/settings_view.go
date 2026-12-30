@@ -82,11 +82,11 @@ func (a *app) settingsPage(c *ui.Context) {
 			bottom += floatingPlayerClear()
 		}
 		ui.Row(c).FillWidth().Shrink(0).Justify(ui.Center).Padding(top, 0, 0, 0).Children(func() {
-			ui.Column(c.Key("settings-header")).Width(920).MaxWidth(920).MinWidth(0).Children(func() { a.settingsNav(c) })
+			ui.Column(c.Key("settings-header")).FillWidth().MaxWidth(1120).MinWidth(0).Children(func() { a.settingsNav(c) })
 		})
 		ui.Scroll(c.Key(key)).Grow(1).FillWidth().Children(func() {
 			ui.Row(c).FillWidth().Justify(ui.Center).Children(func() {
-				ui.Column(c).Width(920).MinWidth(0).Gap(space5).Padding(6, 0, bottom, 0).Children(body)
+				ui.Column(c).FillWidth().MaxWidth(1120).MinWidth(0).Gap(space5).Padding(6, 0, bottom, 0).Children(body)
 			})
 		})
 		return
@@ -188,6 +188,9 @@ func dictionarySources(c *ui.Context) {
 	sources := []struct{ id, name, status, url string }{
 		{"open-learner-dict", "释义、等级和例句", "open-learner-dict · CC BY-SA 4.0", "https://github.com/greypapl/open-learner-dict"},
 		{"ecdict", "词条、词形和考试词表", "ECDICT · MIT", "https://github.com/skywind3000/ECDICT"},
+		{"cmudict", "英语音素与读音词典", "CMUdict · BSD-2-Clause", "https://github.com/cmusphinx/cmudict"},
+		{"charsiu", "离线音素对齐模型", "Charsiu · MIT", "https://github.com/lingjzhu/charsiu"},
+		{"tonemirror", "语调曲线与重音对比算法", "ToneMirror · MIT", "https://github.com/anthonymerx/tonemirror"},
 	}
 	settingsSection(c, "词典数据", func() {
 		for _, s := range sources {

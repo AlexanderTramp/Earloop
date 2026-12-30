@@ -158,10 +158,11 @@ func (a *app) speakWordOver(id, text string) {
 	}
 }
 
-// speakPhrase reads a grammar phrase over the episode instead of in place of
-// it: playback keeps its position and goes on.
+// speakPhrase reads a grammar or shadowing phrase over the episode instead of
+// in place of it: playback keeps its position and goes on. It uses the cached
+// local pronunciation store so repeated listens play instantly.
 func (a *app) speakPhrase(id, text string) {
-	if voice := a.reviewVoice(); voice != nil {
+	if voice := a.speechPlayer(true); voice != nil {
 		a.startPhraseAudio(id, func(ctx context.Context, started func()) error {
 			return voice(ctx, text, started)
 		})

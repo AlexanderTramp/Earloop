@@ -31,6 +31,16 @@ func TestLookupFoldsInflectionsIntoTheHeadword(t *testing.T) {
 	}
 }
 
+func TestLookupExactDoesNotFoldInflections(t *testing.T) {
+	d := load(t)
+	if e, ok := d.LookupExact("is"); ok && e.Lemma == "be" {
+		t.Fatalf("LookupExact(\"is\") folded to lemma be: %+v", e)
+	}
+	if e, ok := d.LookupExact("emerge"); !ok || e.Lemma != "emerge" {
+		t.Fatalf("LookupExact(\"emerge\") = %+v, %v", e, ok)
+	}
+}
+
 func TestAFormGoesToTheMoreCommonHeadword(t *testing.T) {
 	d := load(t)
 	// ECDICT also lists "does" as the plural of the deer "doe".

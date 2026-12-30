@@ -79,3 +79,25 @@ func TestShortSpeechUsesLocalVoiceAndHonorsCancellation(t *testing.T) {
 		t.Fatalf("speech routing: %v", ids)
 	}
 }
+
+func TestPhrasePronunciationIsCachedAfterFirstSynthesize(t *testing.T) {
+	a := studyApp(t)
+	a.shortSpeech = &shortSpeech{}
+	a.prefs.NarrationVoice = narrationVoiceHeart
+	var ids []int
+	a.narration.offline = simpleOfflineHooks(t, make([]int16, 1200), nil, &ids)
+
+	voice := a.speechPlayer(true)
+	if voice == nil {
+		t.Fatal("expected speech player")
+	}
+	if err := voice(t.Context(), "vitamin D", nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := voice(t.Context(), "vitamin D", nil); err != nil {
+		t.Fatal(err)
+	}
+	if len(ids) != 1 {
+		t.Fatalf("phrase synthesized %d times, want 1 (second should hit disk cache)", len(ids))
+	}
+}

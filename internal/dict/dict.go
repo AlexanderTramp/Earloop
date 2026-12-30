@@ -250,6 +250,22 @@ func (d *Dict) Lookup(token string) (Entry, bool) {
 	if !ok {
 		return Entry{}, false
 	}
+	return d.entryFor(lemma)
+}
+
+// LookupExact finds the entry for token without folding inflections into a
+// different headword (so "is" does not return the pronunciation of "be").
+func (d *Dict) LookupExact(token string) (Entry, bool) {
+	w := strings.ToLower(token)
+	w = strings.NewReplacer("’", "'", "‘", "'").Replace(w)
+	w = strings.Trim(w, "'")
+	if w == "" {
+		return Entry{}, false
+	}
+	return d.entryFor(w)
+}
+
+func (d *Dict) entryFor(lemma string) (Entry, bool) {
 	w, ok := d.words[lemma]
 	if !ok {
 		ext := d.ext.Load()

@@ -435,8 +435,8 @@ func (a *app) studyLane(c *ui.Context, height float32, mode study.Mode, taskMinH
 				if workbench && a.concealsPracticeAnswer() {
 					a.blindReadingZone(c, mode)
 				} else {
-					original := a.subtitleView == subtitleOriginal || a.subtitleView == subtitleBilingual || mode == study.Shadow || a.blindListeningActive()
-					showTranslation := a.subtitleView == subtitleBilingual || a.subtitleView == subtitleTranslation || mode == study.Shadow
+					original := a.subtitleView == subtitleOriginal || a.subtitleView == subtitleBilingual || a.blindListeningActive()
+					showTranslation := a.subtitleView == subtitleBilingual || a.subtitleView == subtitleTranslation
 					metrics := captionStageMetrics()
 					readingZone(c, 2*space4+metrics.blockHeight(original, showTranslation), func() {
 						a.listeningPrompt(c, func() { a.captionArea(c, captionWidth) })
@@ -728,8 +728,8 @@ func (a *app) captionArea(c *ui.Context, width float32) {
 	}
 	s := a.segment()
 	shadow := item.Session.Mode == study.Shadow
-	original := a.subtitleView == subtitleOriginal || a.subtitleView == subtitleBilingual || shadow
-	showTranslation := a.subtitleView == subtitleBilingual || a.subtitleView == subtitleTranslation || shadow
+	original := a.subtitleView == subtitleOriginal || a.subtitleView == subtitleBilingual
+	showTranslation := a.subtitleView == subtitleBilingual || a.subtitleView == subtitleTranslation
 	translation := showTranslation && s.Translation != ""
 	align := ui.Center
 	m := captionStageMetrics()
@@ -740,10 +740,14 @@ func (a *app) captionArea(c *ui.Context, width float32) {
 	// height while the English and Chinese stay right next to each other.
 	ui.Column(c).FillWidth().MinHeight(m.blockHeight(original, showTranslation)).Justify(ui.Center).Gap(space2).AlignItems(ui.Center).Children(func() {
 		if original {
-			a.englishLine(c, "caption", s, func(line ui.Element) {
-				line.LineHeight(m.englishLine).Balance()
-				line.FillWidth().FontWeight(500).FontSize(englishSize).LetterSpacing(trackingFor(englishSize, s.Text)).TextAlign(align)
-			})
+			if shadow {
+				a.shadowCaptionGuide(c, s, englishSize, m.englishLine, align)
+			} else {
+				a.englishLine(c, "caption", s, func(line ui.Element) {
+					line.LineHeight(m.englishLine).Balance()
+					line.FillWidth().FontWeight(500).FontSize(englishSize).LetterSpacing(trackingFor(englishSize, s.Text)).TextAlign(align)
+				})
+			}
 		}
 		switch {
 		case translation:
@@ -757,7 +761,7 @@ func (a *app) captionArea(c *ui.Context, width float32) {
 				a.translationStateLine(c, s)
 			})
 		}
-		if a.subtitleView == subtitleHidden && !shadow {
+		if a.subtitleView == subtitleHidden {
 			ui.Text(c, "字幕已隐藏，专注听原声。").FontSize(fontTitle).TextColor(muted)
 		}
 		a.phraseLoopBar(c, s)

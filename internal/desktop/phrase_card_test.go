@@ -33,12 +33,17 @@ func TestToggleSubtitlesShortcutRemembersLastMode(t *testing.T) {
 	if a.subtitleView != subtitleBilingual {
 		t.Fatalf("pressing C again did not restore 双语: view=%d", a.subtitleView)
 	}
-	// Shadow mode ignores subtitle hiding.
+	// Shadow mode follows the same subtitle toggle as watch mode.
 	a.items[0].Session.Mode = study.Shadow
 	tt.Key(0, ui.KeyC)
 	tt.Frame()
+	if a.subtitleView != subtitleHidden {
+		t.Fatalf("pressing C in shadow mode did not hide subtitles: view=%d", a.subtitleView)
+	}
+	tt.Key(0, ui.KeyC)
+	tt.Frame()
 	if a.subtitleView != subtitleBilingual {
-		t.Fatalf("pressing C in shadow mode changed view=%d", a.subtitleView)
+		t.Fatalf("pressing C again in shadow mode did not restore 双语: view=%d", a.subtitleView)
 	}
 }
 
@@ -66,13 +71,19 @@ func TestToggleBilingualShortcutSwitchesOriginalAndBilingual(t *testing.T) {
 	if a.subtitleView != subtitleBilingual || a.lastSubtitleView != subtitleBilingual {
 		t.Fatalf("pressing X from 隐藏 must enter 双语: view=%d last=%d", a.subtitleView, a.lastSubtitleView)
 	}
-	// Shadow mode and blind listening ignore the toggle.
+	// Shadow mode follows the same 原文/双语 toggle as watch mode.
 	a.items[0].Session.Mode = study.Shadow
 	tt.Key(0, ui.KeyX)
 	tt.Frame()
-	if a.subtitleView != subtitleBilingual {
-		t.Fatalf("pressing X in shadow mode changed view=%d", a.subtitleView)
+	if a.subtitleView != subtitleOriginal {
+		t.Fatalf("pressing X in shadow mode did not switch to 原文: view=%d", a.subtitleView)
 	}
+	tt.Key(0, ui.KeyX)
+	tt.Frame()
+	if a.subtitleView != subtitleBilingual {
+		t.Fatalf("pressing X again in shadow mode did not restore 双语: view=%d", a.subtitleView)
+	}
+	// Blind listening still ignores the toggle.
 	a.items[0].Session.Mode = study.Watch
 	a.listening.Blind = blindHints
 	tt.Key(0, ui.KeyX)

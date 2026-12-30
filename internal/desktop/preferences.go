@@ -40,7 +40,10 @@ type preferences struct {
 	// MarkNew underlines the words above Level.
 	MarkNew bool `json:"markNew"`
 	// WordAI asks the model what a word means in the sentence it was met in.
-	WordAI         bool   `json:"wordAi"`
+	WordAI bool `json:"wordAi"`
+	// ShadowCoachAI automatically asks the AI coach for pronunciation advice
+	// after each shadowing recording finishes.
+	ShadowCoachAI  bool   `json:"shadowCoachAi"`
 	NarrationVoice string `json:"narrationVoice,omitempty"`
 	// KeySwitch is the keyboard switch whose sound is made as the answer of a
 	// dictation is typed: an id of keySwitches, keySwitchOff, or "" for the
@@ -85,7 +88,7 @@ type preferences struct {
 	Shortcuts map[string]string `json:"shortcuts,omitempty"`
 }
 
-var defaultPreferences = preferences{AutoUpdateHours: 6, Transcribe: true, AutoTranslate: true, Model: "small", Lookup: true, Level: string(dict.CET4), MarkNew: true, StepHints: true, WordAI: true, ReviewSounds: true}
+var defaultPreferences = preferences{AutoUpdateHours: 6, Transcribe: true, AutoTranslate: true, Model: "small", Lookup: true, Level: string(dict.CET4), MarkNew: true, StepHints: true, WordAI: true, ShadowCoachAI: true, ReviewSounds: true}
 
 var asrModels = []struct{ id, name, size string }{
 	{"small", "均衡", "约 190 MB"},

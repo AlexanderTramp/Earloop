@@ -112,6 +112,10 @@ const (
 	// for reading documents aloud. Its archive holds model.int8.onnx with its
 	// voices, tokens, espeak data and lexicons beside it.
 	KokoroModel = "model:kokoro"
+	// PronunciationModel is the INT8-quantized Charsiu Wav2Vec2 10 ms English
+	// phoneme frame-classification ONNX model (MIT) for offline forced alignment
+	// and Goodness-of-Pronunciation (GOP) scoring.
+	PronunciationModel = "model:en-w2v2-fc-10ms"
 	// ExtDict is the optional extended ECDICT dictionary pack, downloaded from
 	// the settings when the core dictionary does not have a word.
 	ExtDict = "dict:ecdict-ext"
@@ -229,6 +233,17 @@ func defaultAssetsFor(goos, goarch string, avx2, fma bool) map[string]Asset {
 				"kokoro-int8-multi-lang-v1_0/dict",
 			},
 			Size: 132371493,
+		},
+		PronunciationModel: {
+			URLs: r2MirrorURLs(
+				"models/pronunciation/en_w2v2_fc_10ms-int8.onnx",
+				"https://huggingface.co/mnaoizyyy/charsiu-js-models/resolve/main/en_w2v2_fc_10ms/model_quantized.onnx",
+				"https://hf-mirror.com/mnaoizyyy/charsiu-js-models/resolve/main/en_w2v2_fc_10ms/model_quantized.onnx",
+			),
+			SHA256: "53f5b163ea1f9f995ecf38bfc91994411505d8a970b912cf6b5544c8f28e916d",
+			Dir:    "pronunciation",
+			Entry:  "en_w2v2_fc_10ms-int8.onnx",
+			Size:   123010803,
 		},
 	}
 	switch goos {

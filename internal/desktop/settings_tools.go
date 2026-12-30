@@ -117,6 +117,9 @@ func (a *app) localModelSettings(c *ui.Context) {
 		})
 		a.narrationModelRow(c)
 	})
+	settingsSection(c, "口语发音", func() {
+		a.pronunciationModelRow(c)
+	})
 }
 
 func (a *app) biliSettings(c *ui.Context) {

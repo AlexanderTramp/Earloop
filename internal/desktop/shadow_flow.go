@@ -9,7 +9,9 @@ import (
 	"strings"
 	"time"
 
+	"earloop/internal/assistant"
 	"earloop/internal/progress"
+	"earloop/internal/pronounce"
 	"earloop/internal/study"
 )
 
@@ -38,11 +40,19 @@ type shadow struct {
 	micError  error
 	// speech is how the recording matched the sentence, and heard what the
 	// recogniser understood of it.
-	speech *study.Speech
-	heard  string
-	play   *exec.Cmd
+	expected string
+	speech   *study.Speech
+	heard    string
+	play     *exec.Cmd
 	// cancel stops opening the microphone or recognising the recording.
 	cancel context.CancelFunc
+	// AI pronunciation coaching state for the completed recording.
+	coachLoading bool
+	coach        *assistant.ShadowCoach
+	coachErr     string
+	coachNoAI    bool
+	coachGen     int
+	coachCancel  context.CancelFunc
 }
 
 // recordingLimit is how long the learner may speak: the sentence once and a
@@ -63,6 +73,9 @@ func (a *app) resetShadow() {
 	}
 	if sh.cancel != nil {
 		sh.cancel()
+	}
+	if sh.coachCancel != nil {
+		sh.coachCancel()
 	}
 	a.stopPlayback()
 	if sh.file != "" {
@@ -97,9 +110,14 @@ func (a *app) startShadow() {
 		return
 	}
 	a.stopPlayback()
+	if sh.coachCancel != nil {
+		sh.coachCancel()
+		sh.coachCancel = nil
+	}
 	sh.micError = nil
 	a.celebration = time.Time{}
-	sh.stage, sh.speech, sh.heard = shadowListening, nil, ""
+	sh.stage, sh.speech, sh.heard, sh.expected = shadowListening, nil, "", ""
+	sh.coachLoading, sh.coach, sh.coachErr, sh.coachNoAI = false, nil, "", false
 	a.seek(a.index(), true)
 }
 
@@ -294,6 +312,10 @@ func (a *app) finishRecording() {
 		}
 		s.Text = strings.Join(lines, " ")
 	}
+	var mediaPath string
+	if item := a.item(); item != nil {
+		mediaPath = item.Episode.MediaPath
+	}
 	rec, id, path := sh.rec, sh.segmentID, sh.file
 	sh.rec, sh.stage = nil, shadowScoring
 	ctx, cancel := context.WithCancel(withPrefs(context.Background(), a.prefs))
@@ -316,7 +338,18 @@ func (a *app) finishRecording() {
 			return
 		}
 		heard, err = recognize(ctx, path)
+		if err != nil {
+			return
+		}
 		speech = study.GradeSpeech(s.Text, heard, s.End-s.Start)
+		userTimed := heard
+		if gopRes, ok := a.scorePronunciationLocal(ctx, path, s.Text); ok {
+			speech = pronounce.MergeWithSpeech(speech, gopRes)
+			if len(gopRes.Timed) > 0 {
+				userTimed = gopRes.Timed
+			}
+		}
+		speech.Compare = a.compareWithOriginalLocal(ctx, mediaPath, s.Start, s.End, path, s.Text, userTimed)
 	}, func() {
 		if a.shadow.file != path || a.shadow.stage != shadowScoring {
 			return
@@ -329,7 +362,9 @@ func (a *app) finishRecording() {
 			a.recordingFailed(err)
 			return
 		}
+		a.shadow.expected = s.Text
 		a.shadow.heard, a.shadow.speech, a.shadow.stage = heardText(heard), &speech, shadowDone
+		a.shadow.coachLoading, a.shadow.coach, a.shadow.coachErr, a.shadow.coachNoAI = false, nil, "", false
 		if celebrated(speech) {
 			a.celebration = time.Now()
 		}
@@ -340,6 +375,9 @@ func (a *app) finishRecording() {
 			a.notePassage(p, speech)
 		} else {
 			a.noteSentence(study.Shadow, id, speech.Accuracy)
+		}
+		if a.prefs.ShadowCoachAI && (a.shadow.heard != "" || speech.Completeness > 0) {
+			a.requestShadowCoach(false)
 		}
 	})
 }

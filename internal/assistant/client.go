@@ -6,6 +6,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -72,6 +73,11 @@ type Request struct {
 	// numbers.
 	Offset            int    `json:",omitempty"`
 	TranscriptVersion string `json:",omitempty"`
+	// Shadow is the shadowing diagnostic input for a "shadow_coach" request.
+	Shadow *ShadowInput `json:",omitempty"`
+	// AudioWAV, when non-empty, sends the WAV recording via OpenAI-compatible
+	// input_audio content blocks alongside the prompt. Excluded from cache keys.
+	AudioWAV []byte `json:"-"`
 }
 type Result struct {
 	Text string
@@ -282,11 +288,27 @@ func (c *Client) Generate(ctx context.Context, r Request, onText func(string)) (
 	if err != nil {
 		return Result{}, err
 	}
-	messages := make([]map[string]string, 0, 2)
+	messages := make([]map[string]any, 0, 2)
 	if system != "" {
-		messages = append(messages, map[string]string{"role": "system", "content": system})
+		messages = append(messages, map[string]any{"role": "system", "content": system})
 	}
-	messages = append(messages, map[string]string{"role": "user", "content": prompt})
+	if len(r.AudioWAV) > 0 {
+		messages = append(messages, map[string]any{
+			"role": "user",
+			"content": []map[string]any{
+				{"type": "text", "text": prompt},
+				{
+					"type": "input_audio",
+					"input_audio": map[string]string{
+						"data":   base64.StdEncoding.EncodeToString(r.AudioWAV),
+						"format": "wav",
+					},
+				},
+			},
+		})
+	} else {
+		messages = append(messages, map[string]any{"role": "user", "content": prompt})
+	}
 	body, err := json.Marshal(map[string]any{"model": c.Config.Model, "stream": true, "stream_options": map[string]bool{"include_usage": true}, "messages": messages})
 	if err != nil {
 		return Result{}, err
@@ -549,6 +571,8 @@ func prompt(r Request) (string, string, error) {
 			return "", "", fmt.Errorf("没有可分析的字幕")
 		}
 		return overviewPrompt, overviewInput(r), nil
+	case "shadow_coach":
+		return shadowCoachPrompt(r)
 	default:
 		return "", "", fmt.Errorf("不支持的 AI 任务")
 	}

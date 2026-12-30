@@ -58,15 +58,30 @@ func TestFluencyFollowsPaceAndPauses(t *testing.T) {
 	if f := GradeSpeech("a b c d", heardWords("a", "b", "c", "d"), 1.6).Fluency; f < 95 {
 		t.Fatalf("same pace = %d", f)
 	}
-	// Twice as slow is the worst.
+	// Twice as slow without hesitations should still be moderate, not zero.
 	slow := []TimedWord{{"a", 0, .5}, {"b", .7, 1.2}, {"c", 1.4, 1.9}, {"d", 2.1, 2.6}}
-	if f := GradeSpeech("a b c d", slow, 1.3).Fluency; f != 0 {
-		t.Fatalf("twice as slow = %d", f)
+	if f := GradeSpeech("a b c d", slow, 1.3).Fluency; f < 50 || f > 75 {
+		t.Fatalf("twice as slow = %d, want 50..75", f)
 	}
-	// A long pause costs a tenth.
-	paused := []TimedWord{{"a", 0, .3}, {"b", .4, .7}, {"c", 2, 2.3}, {"d", 2.4, 2.7}}
-	steady := GradeSpeech("a b c d", paused, 2.7).Fluency
-	if steady < 85 || steady > 90 {
-		t.Fatalf("one pause = %d", steady)
+	// A mid-clause long pause costs fluency and is recorded in Timing.Pauses.
+	paused := []TimedWord{{"a", 0, .3}, {"b", .4, .7}, {"c", 2.0, 2.3}, {"d", 2.4, 2.7}}
+	sp := GradeSpeech("a b c d", paused, 2.7)
+	if sp.Fluency < 75 || sp.Fluency > 95 {
+		t.Fatalf("one pause = %d", sp.Fluency)
+	}
+	if len(sp.Timing.Pauses) != 1 || sp.Timing.Pauses[0].AfterWord != "b" || sp.Timing.Pauses[0].Before != "c" {
+		t.Fatalf("pauses = %+v", sp.Timing.Pauses)
+	}
+	// A brief breath pause after a comma is not penalized.
+	breath := []TimedWord{{"Well,", 0, .4}, {"experts", 1.3, 1.7}, {"know", 1.8, 2.1}, {"now.", 2.2, 2.6}}
+	breathSp := GradeSpeech("Well, experts know now.", breath, 2.6)
+	if len(breathSp.Timing.Pauses) != 0 || breathSp.Fluency < 95 {
+		t.Fatalf("comma breath should not be penalized: fluency=%d pauses=%+v", breathSp.Fluency, breathSp.Timing.Pauses)
+	}
+	// Leading/trailing silence folded into first/last word should not tank fluency.
+	padded := []TimedWord{{"a", 0, 2.5}, {"b", 2.6, 2.9}, {"c", 3.0, 3.3}, {"d", 3.4, 6.0}}
+	paddedSp := GradeSpeech("a b c d", padded, 2.4)
+	if paddedSp.Fluency < 85 {
+		t.Fatalf("padded silence tanked fluency: %d (timing %+v)", paddedSp.Fluency, paddedSp.Timing)
 	}
 }

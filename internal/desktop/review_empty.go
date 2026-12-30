@@ -58,33 +58,35 @@ func (a *app) reviewEmptyList(c *ui.Context) {
 		bottom += floatingPlayerClear()
 	}
 	ui.Scroll(c.Key("review-empty-scroll")).Grow(1).FillWidth().Children(func() {
-		ui.Row(c).FillWidth().Justify(ui.Center).Children(func() {
-			ui.Column(c.Key("review-empty-page")).FillWidth().MaxWidth(952).Padding(top, 0, bottom, 0).Gap(space5).Children(func() {
-				ui.Text(c, "复习清单").FontSize(fontHeading).LetterSpacing(trackingFor(fontHeading, "复习清单")).Bold().SingleLine()
-				ui.Row(c.Key("review-empty-hero")).FillWidth().Gap(space5 + space4).AlignItems(ui.Center).Children(func() {
-					ui.Box(c.Key("review-empty-art")).Size(220, 190).Shrink(0).AccessHidden(true).
-						Draw(func(p *ui.Painter, r ui.Rect) { paintReviewEmptyArt(p, r) })
-					ui.Column(c.Key("review-empty-copy")).Grow(1).MinWidth(0).Gap(space4).Children(func() {
-						ui.Text(c, "还没有待复习的句子").FontSize(fontDisplay).LetterSpacing(trackingFor(fontDisplay, "还没有待复习的句子")).Bold().SingleLine()
-						ui.Row(c.Key("review-empty-actions")).Wrap().Gap(space3).AlignItems(ui.Center).Children(func() {
-							if len(downloaded) > 0 {
-								button(c, "review-empty-practice", "去已下载选一集听写", "library", primaryButton).Height(heightLarge).OnClick(func() { a.page = pageLibrary })
-							} else {
-								button(c, "review-empty-practice", "下载并练习第一课", "download", primaryButton).Height(heightLarge).OnClick(a.startFirstLesson)
-							}
-							if history {
-								button(c, "review-import", "从过去的听写找错句", "", secondaryButton).Height(heightLarge).OnClick(a.importReviewMistakes)
-							}
-						})
+		col := ui.Column(c.Key("review-empty-page")).FillWidth().Padding(top, 0, bottom, 0).Gap(space5)
+		if !vibrantOn {
+			col.MaxWidth(952).AlignSelf(ui.Center)
+		}
+		col.Children(func() {
+			ui.Text(c, "复习清单").FontSize(fontHeading).LetterSpacing(trackingFor(fontHeading, "复习清单")).Bold().SingleLine()
+			ui.Row(c.Key("review-empty-hero")).FillWidth().Gap(space5 + space4).AlignItems(ui.Center).Children(func() {
+				ui.Box(c.Key("review-empty-art")).Size(220, 190).Shrink(0).AccessHidden(true).
+					Draw(func(p *ui.Painter, r ui.Rect) { paintReviewEmptyArt(p, r) })
+				ui.Column(c.Key("review-empty-copy")).Grow(1).MinWidth(0).Gap(space4).Children(func() {
+					ui.Text(c, "还没有待复习的句子").FontSize(fontDisplay).LetterSpacing(trackingFor(fontDisplay, "还没有待复习的句子")).Bold().SingleLine()
+					ui.Row(c.Key("review-empty-actions")).Wrap().Gap(space3).AlignItems(ui.Center).Children(func() {
+						if len(downloaded) > 0 {
+							button(c, "review-empty-practice", "去已下载选一集听写", "library", primaryButton).Height(heightLarge).OnClick(func() { a.page = pageLibrary })
+						} else {
+							button(c, "review-empty-practice", "下载并练习第一课", "download", primaryButton).Height(heightLarge).OnClick(a.startFirstLesson)
+						}
+						if history {
+							button(c, "review-import", "从过去的听写找错句", "", secondaryButton).Height(heightLarge).OnClick(a.importReviewMistakes)
+						}
 					})
 				})
-				divider(c)
-				if len(downloaded) > 0 {
-					a.reviewDownloads(c, downloaded, room)
-					return
-				}
-				a.reviewFirstLessonEntry(c)
 			})
+			divider(c)
+			if len(downloaded) > 0 {
+				a.reviewDownloads(c, downloaded, room)
+				return
+			}
+			a.reviewFirstLessonEntry(c)
 		})
 	})
 }

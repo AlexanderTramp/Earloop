@@ -137,7 +137,11 @@ func (a *app) profilePage(c *ui.Context) {
 		gap = 16
 	}
 	ui.Row(c).FillWidth().Grow(1).MinHeight(0).Justify(ui.Center).Children(func() {
-		ui.Column(c.Key("profile-page")).FillWidth().MaxWidth(1280).FillHeight().Gap(gap).Children(func() {
+		col := ui.Column(c.Key("profile-page")).FillWidth().FillHeight().Gap(gap)
+		if !vibrantOn {
+			col.MaxWidth(1280)
+		}
+		col.Children(func() {
 			ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(space3).Shrink(0).Children(func() {
 				ui.Text(c, "学习成果").FontSize(fontHeading).Bold().Shrink(0)
 				if a.prefs.StarMode {

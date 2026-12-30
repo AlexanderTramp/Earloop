@@ -38,6 +38,8 @@ func componentLabel(name string) string {
 		return "离线翻译模型"
 	case name == tools.KokoroModel:
 		return "离线朗读模型"
+	case name == tools.PronunciationModel:
+		return "口语发音模型"
 	case name == tools.SherpaRuntime:
 		return "朗读引擎"
 	case name == tools.CrispASR:

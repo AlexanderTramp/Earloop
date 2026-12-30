@@ -62,19 +62,17 @@ func (a *app) vibrantHomePage(c *ui.Context) {
 		bottom += floatingPlayerClear()
 	}
 	ui.Scroll(c.Key("home-scroll")).Grow(1).FillWidth().Children(func() {
-		ui.Row(c).FillWidth().Justify(ui.Center).Children(func() {
-			ui.Column(c.Key("home-content")).FillWidth().MaxWidth(1440).MinWidth(0).
-				Gap(space5).Padding(top, 0, bottom, 0).Children(func() {
-				a.vibrantHomeArena(c)
-				if len(a.items) == 0 {
-					a.homeRecommendedSection(c)
-					return
-				}
-				a.vibrantPosterDeck(c)
-				if len(a.updates) > 0 {
-					a.vibrantHomeUpdates(c)
-				}
-			})
+		ui.Column(c.Key("home-content")).FillWidth().MinWidth(0).
+			Gap(space5).Padding(top, 0, bottom, 0).Children(func() {
+			a.vibrantHomeArena(c)
+			if len(a.items) == 0 {
+				a.homeRecommendedSection(c)
+				return
+			}
+			a.vibrantPosterDeck(c)
+			if len(a.updates) > 0 {
+				a.vibrantHomeUpdates(c)
+			}
 		})
 	})
 }

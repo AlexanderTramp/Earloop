@@ -161,6 +161,7 @@ func TestShadowWorkbenchShowsMergedBadgeWithoutDuplicatingCaption(t *testing.T) 
 		},
 	}
 	a.invalidatePracticeUnits()
+	a.subtitleView = subtitleBilingual
 	a.seek(0, false)
 	tt := newTester(a, 1340, 900)
 	tt.SetTitleBar(macBar)
