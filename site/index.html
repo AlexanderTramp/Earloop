@@ -226,65 +226,117 @@
       <div class="night-band reveal">
         <div class="band-head">
           <span class="band-kicker" style="background:rgba(0,229,168,0.18);color:#5eead4">02 · 听写闯关 &amp; 钢琴键位</span>
-          <h2>从听音选词到整句听写，左手三排盲操精听</h2>
-          <p>听写按「听音选词 → 听音填空 → 整句听写」由易到难进阶；快捷键按左手三排钢琴手位排布，点击或直接按键盘体验。</p>
+          <h2>听写由易到难，左手三排盲操精听</h2>
+          <p>听音选词 → 听音填空 → 整句听写逐步进阶，点击或直接按键盘试弹左手钢琴手位。</p>
         </div>
 
-        <div class="practice-grid">
-          <div class="glass-card">
-            <div style="display:flex;justify-content:space-between;align-items:center">
+        <div class="practice-stack">
+          <div class="glass-card dict-strip">
+            <div class="dict-strip-head">
               <strong style="font-size:17px">逐词听写试玩</strong>
               <span class="mono" style="color:#5eead4;font-weight:700" id="dict-status">ROUND 2 / 5</span>
             </div>
-            <div class="slot-row" id="dict-slots"></div>
+            <div class="dict-strip-body">
+              <div class="slot-row" id="dict-slots"></div>
+              <div class="dict-strip-actions">
+                <button class="btn-3d btn-coral btn-sm" id="dict-fill-btn" type="button">填入下一词 ↵</button>
+                <button class="btn-3d btn-lavender btn-sm" id="dict-reset-btn" type="button">重置</button>
+              </div>
+            </div>
             <div class="energy-bar" style="background:rgba(255,255,255,0.14)">
               <div class="energy-fill mint" id="dict-bar" style="width:40%"></div>
             </div>
-            <div style="display:flex;flex-wrap:wrap;gap:12px">
-              <button class="btn-3d btn-coral btn-sm" id="dict-fill-btn" type="button">填入下一词 ↵</button>
-              <button class="btn-3d btn-lavender btn-sm" id="dict-reset-btn" type="button">重置</button>
-            </div>
           </div>
 
-          <div class="glass-card piano-card">
-            <div>
-              <strong style="font-size:17px;display:block;margin-bottom:6px">左手三排钢琴快捷键</strong>
-              <p style="font-size:13.5px;color:#c4bee6;margin:0">食指停在 F 定位键，大拇指管 Space，右手留在鼠标查词或 ← → 切句，全程不离手位。</p>
+          <div class="glass-card kb60-card">
+            <div class="kb60-head">
+              <strong style="font-size:17px">左手三排钢琴快捷键 · 60% 实体键位</strong>
+              <p class="kb60-sub">食指停在 F 定位键，右手留给鼠标或 ← → 切句，全程不离手位。</p>
             </div>
-            <div class="piano-board" role="group" aria-label="左手三排钢琴快捷键试按区">
-              <div class="piano-row">
-                <span class="piano-row-label">调参 · 跟读</span>
-                <div class="piano-keys">
-                  <button class="piano-key tone-top" data-key="q" type="button"><kbd>Q</kbd><span>方式</span></button>
-                  <button class="piano-key tone-top" data-key="w" type="button"><kbd>W</kbd><span>倍速</span></button>
-                  <button class="piano-key tone-top" data-key="e" type="button"><kbd>E</kbd><span>难点</span></button>
-                  <button class="piano-key tone-rec" data-key="r" type="button"><kbd>R</kbd><span>录音</span></button>
-                  <button class="piano-key tone-rec" data-key="t" type="button"><kbd>T</kbd><span>回放</span></button>
+            <div class="kb60-scroll">
+              <div class="kb60-chassis" role="group" aria-label="60% 实体钢琴快捷键试按键盘">
+                <div class="kb60-row">
+                  <button class="kb60-key tone-nav" style="--u:1.25" data-key="escape" type="button"><kbd>Esc</kbd><span>返回</span></button>
+                  <span class="kb60-key empty" style="--u:1"><kbd>1</kbd></span>
+                  <span class="kb60-key empty" style="--u:1"><kbd>2</kbd></span>
+                  <span class="kb60-key empty" style="--u:1"><kbd>3</kbd></span>
+                  <span class="kb60-key empty" style="--u:1"><kbd>4</kbd></span>
+                  <span class="kb60-key empty" style="--u:1"><kbd>5</kbd></span>
+                  <span class="kb60-key empty" style="--u:1"><kbd>6</kbd></span>
+                  <span class="kb60-key empty" style="--u:1"><kbd>7</kbd></span>
+                  <span class="kb60-key empty" style="--u:1"><kbd>8</kbd></span>
+                  <span class="kb60-key empty" style="--u:1"><kbd>9</kbd></span>
+                  <span class="kb60-key empty" style="--u:1"><kbd>0</kbd></span>
+                  <span class="kb60-key empty" style="--u:1"><kbd>-</kbd></span>
+                  <span class="kb60-key empty" style="--u:1"><kbd>=</kbd></span>
+                  <span class="kb60-key empty" style="--u:1.75"><kbd>⌫</kbd></span>
                 </div>
-              </div>
-              <div class="piano-row">
-                <span class="piano-row-label">听音主旋律</span>
-                <div class="piano-keys">
-                  <button class="piano-key tone-mid" data-key="a" type="button"><kbd>A</kbd><span>微退</span></button>
-                  <button class="piano-key tone-mid" data-key="s" type="button"><kbd>S</kbd><span>慢听</span></button>
-                  <button class="piano-key tone-mid" data-key="d" type="button"><kbd>D</kbd><span>循环</span></button>
-                  <button class="piano-key tone-mid home-key" data-key="f" type="button"><kbd>F</kbd><span>重听</span></button>
-                  <button class="piano-key tone-mid" data-key="g" type="button"><kbd>G</kbd><span>AB循环</span></button>
+                <div class="kb60-row">
+                  <span class="kb60-key empty" style="--u:1.5"><kbd>Tab</kbd></span>
+                  <button class="kb60-key tone-top" style="--u:1" data-key="q" type="button"><kbd>Q</kbd><span>方式</span></button>
+                  <button class="kb60-key tone-top" style="--u:1" data-key="w" type="button"><kbd>W</kbd><span>倍速</span></button>
+                  <button class="kb60-key tone-top" style="--u:1" data-key="e" type="button"><kbd>E</kbd><span>难点</span></button>
+                  <button class="kb60-key tone-rec" style="--u:1" data-key="r" type="button"><kbd>R</kbd><span>录音</span></button>
+                  <button class="kb60-key tone-rec" style="--u:1" data-key="t" type="button"><kbd>T</kbd><span>回放</span></button>
+                  <button class="kb60-key tone-top" style="--u:1" data-key="y" type="button"><kbd>Y</kbd><span>转写</span></button>
+                  <span class="kb60-key empty" style="--u:1"><kbd>U</kbd></span>
+                  <span class="kb60-key empty" style="--u:1"><kbd>I</kbd></span>
+                  <span class="kb60-key empty" style="--u:1"><kbd>O</kbd></span>
+                  <span class="kb60-key empty" style="--u:1"><kbd>P</kbd></span>
+                  <span class="kb60-key empty" style="--u:1"><kbd>[</kbd></span>
+                  <span class="kb60-key empty" style="--u:1"><kbd>]</kbd></span>
+                  <span class="kb60-key empty" style="--u:1.5"><kbd>\</kbd></span>
                 </div>
-              </div>
-              <div class="piano-row">
-                <span class="piano-row-label">字幕四连键</span>
-                <div class="piano-keys">
-                  <button class="piano-key tone-bot" data-key="z" type="button"><kbd>Z</kbd><span>原句</span></button>
-                  <button class="piano-key tone-bot" data-key="x" type="button"><kbd>X</kbd><span>双语</span></button>
-                  <button class="piano-key tone-bot" data-key="c" type="button"><kbd>C</kbd><span>隐显</span></button>
-                  <button class="piano-key tone-bot" data-key="v" type="button"><kbd>V</kbd><span>菜单</span></button>
+                <div class="kb60-row">
+                  <span class="kb60-key empty" style="--u:1.75"><kbd>Caps</kbd></span>
+                  <button class="kb60-key tone-mid" style="--u:1" data-key="a" type="button"><kbd>A</kbd><span>微退</span></button>
+                  <button class="kb60-key tone-mid" style="--u:1" data-key="s" type="button"><kbd>S</kbd><span>慢听</span></button>
+                  <button class="kb60-key tone-mid" style="--u:1" data-key="d" type="button"><kbd>D</kbd><span>循环</span></button>
+                  <button class="kb60-key tone-mid home-key" style="--u:1" data-key="f" type="button"><kbd>F</kbd><span>重听</span></button>
+                  <button class="kb60-key tone-mid" style="--u:1" data-key="g" type="button"><kbd>G</kbd><span>AB</span></button>
+                  <span class="kb60-key empty" style="--u:1"><kbd>H</kbd></span>
+                  <span class="kb60-key empty home-key" style="--u:1"><kbd>J</kbd></span>
+                  <span class="kb60-key empty" style="--u:1"><kbd>K</kbd></span>
+                  <span class="kb60-key empty" style="--u:1"><kbd>L</kbd></span>
+                  <span class="kb60-key empty" style="--u:1"><kbd>;</kbd></span>
+                  <span class="kb60-key empty" style="--u:1"><kbd>'</kbd></span>
+                  <span class="kb60-key empty" style="--u:2.25"><kbd>↵</kbd></span>
+                </div>
+                <div class="kb60-row">
+                  <span class="kb60-key empty" style="--u:2.25"><kbd>⇧</kbd></span>
+                  <button class="kb60-key tone-bot" style="--u:1" data-key="z" type="button"><kbd>Z</kbd><span>原句</span></button>
+                  <button class="kb60-key tone-bot" style="--u:1" data-key="x" type="button"><kbd>X</kbd><span>双语</span></button>
+                  <button class="kb60-key tone-bot" style="--u:1" data-key="c" type="button"><kbd>C</kbd><span>隐显</span></button>
+                  <button class="kb60-key tone-bot" style="--u:1" data-key="v" type="button"><kbd>V</kbd><span>菜单</span></button>
+                  <span class="kb60-key empty" style="--u:1"><kbd>B</kbd></span>
+                  <span class="kb60-key empty" style="--u:1"><kbd>N</kbd></span>
+                  <span class="kb60-key empty" style="--u:1"><kbd>M</kbd></span>
+                  <span class="kb60-key empty" style="--u:1"><kbd>,</kbd></span>
+                  <span class="kb60-key empty" style="--u:1"><kbd>.</kbd></span>
+                  <span class="kb60-key empty" style="--u:1"><kbd>/</kbd></span>
+                  <span class="kb60-key empty" style="--u:2.75"><kbd>⇧</kbd></span>
+                </div>
+                <div class="kb60-row">
+                  <span class="kb60-key empty" style="--u:1.25"><kbd>⌃</kbd></span>
+                  <span class="kb60-key empty" style="--u:1.25"><kbd>⌥</kbd></span>
+                  <span class="kb60-key empty" style="--u:1.25"><kbd>⌘</kbd></span>
+                  <button class="kb60-key tone-nav" style="--u:6.25" data-key=" " type="button"><kbd>Space</kbd><span>播放 / 暂停</span></button>
+                  <span class="kb60-key empty" style="--u:1"><kbd>⌘</kbd></span>
+                  <span class="kb60-key empty" style="--u:1"><kbd>⌥</kbd></span>
+                  <button class="kb60-key tone-nav" style="--u:1" data-key="arrowleft" type="button"><kbd>←</kbd><span>上句</span></button>
+                  <span class="kb60-key empty" style="--u:1"><kbd>↑</kbd></span>
+                  <button class="kb60-key tone-nav" style="--u:1" data-key="arrowright" type="button"><kbd>→</kbd><span>下句</span></button>
                 </div>
               </div>
             </div>
-            <div class="piano-foot">
-              <div id="key-feedback" aria-live="polite" style="font-size:13px;font-weight:700;color:#fde047">点击或直接按键盘 A / S / D / X 试试节奏 →</div>
-              <span class="piano-pedal"><kbd>Space</kbd> 播放 · <kbd>←</kbd><kbd>→</kbd> 切句</span>
+            <div class="kb60-foot">
+              <div id="key-feedback" aria-live="polite" style="font-size:13px;font-weight:700;color:#fde047">点击或直接按键盘 A / S / D / X 试弹精听节奏 →</div>
+              <div class="kb60-legend">
+                <span><i class="dot-mid"></i>中排听音</span>
+                <span><i class="dot-bot"></i>下排字幕</span>
+                <span><i class="dot-top"></i>上排调参</span>
+                <span><i class="dot-rec"></i>跟读固定</span>
+              </div>
             </div>
           </div>
         </div>

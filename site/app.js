@@ -292,11 +292,13 @@ document.getElementById("dict-reset-btn")?.addEventListener("click", () => {
 
 const keyFb = document.getElementById("key-feedback");
 const pianoHints = {
+  escape: "Esc · 关闭展开的浮层或返回上一页",
   q: "Q · 打开练习方式菜单（带字幕 / 关键词盲听 / 完全盲听 · 选词 / 填空 / 整句）",
   w: "W · 打开倍速菜单，调节播放速度",
   e: "E · 打开难点菜单，查看或标记素材难度",
   r: "R · 口语跟读：开始 / 停止录音",
   t: "T · 口语跟读：回放自己的录音（紧挨 R 键）",
+  y: "Y · 继续转写尚未完成的字幕",
   a: "A · 句内微退 1.5 秒，立即重听连读处",
   s: "S · 0.75× 慢速回听 1.5 秒，到点自动恢复原速",
   d: "D · 切换单句循环，反复磨当前句",
@@ -306,10 +308,13 @@ const pianoHints = {
   x: "X · 原文 ↔ 双语一键切换，瞄一眼中文再收回",
   c: "C · 一键显示 / 隐藏字幕",
   v: "V · 打开字幕显示与翻译菜单",
+  " ": "Space · 播放 / 暂停（大拇指踏板）",
+  arrowleft: "← · 跳回上一句并立即播放",
+  arrowright: "→ · 跳到下一句并立即播放",
 };
 let slowReplayTimer = null;
 function triggerPianoKey(k) {
-  const btn = document.querySelector(`.piano-key[data-key="${k}"]`);
+  const btn = document.querySelector(`.kb60-key[data-key="${CSS.escape(k)}"]`);
   if (!btn || !keyFb) return;
   btn.classList.add("pressed");
   setTimeout(() => btn.classList.remove("pressed"), 140);
@@ -325,17 +330,17 @@ function triggerPianoKey(k) {
     }, 1500);
   }
 }
-document.querySelectorAll(".piano-key[data-key]").forEach((btn) => {
+document.querySelectorAll(".kb60-key[data-key]").forEach((btn) => {
   btn.addEventListener("click", () => triggerPianoKey(btn.dataset.key));
 });
 document.addEventListener("keydown", (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
   const tag = document.activeElement?.tagName;
   if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || document.activeElement?.isContentEditable) return;
-  const k = e.key.toLowerCase();
-  if (pianoHints[k]) {
-    triggerPianoKey(k);
-  }
+  const k = e.key === " " ? " " : e.key.toLowerCase();
+  if (!pianoHints[k]) return;
+  if (k === " " && !document.activeElement?.closest(".kb60-chassis")) return;
+  triggerPianoKey(k);
 });
 
 // 6. Interactive SRS Day Nodes + 3D Flip Card
