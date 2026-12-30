@@ -628,10 +628,17 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import urllib.parse
 
 manifest_path, existing_path, workdir, bucket, endpoint, force_str, ytdlp_bin, cookies_file, stats_path = sys.argv[1:10]
 force = force_str == "true"
+cookies_browser = os.environ.get("YT_DLP_COOKIES_FROM_BROWSER", "").strip()
+yt_cookie_args = []
+if cookies_file:
+    yt_cookie_args = ["--cookies", cookies_file]
+elif cookies_browser:
+    yt_cookie_args = ["--cookies-from-browser", cookies_browser]
 
 lessons = json.load(open(manifest_path, encoding="utf-8"))
 existing = set()
@@ -894,20 +901,54 @@ def sync_lesson(lesson):
         have_local_mp4 = False
 
         if need_video or need_sub:
+            # Fast & stable path when YouTube cookies are available: fetch official 720p MP4 + official English VTT directly from YouTube.
+            yt_tried = False
+            yt_err = ""
+            if ytdlp_bin and yt_cookie_args:
+                yt_tried = True
+                yt_cmd = [
+                    ytdlp_bin, "--no-warnings", "--no-playlist",
+                    "--socket-timeout", "30", "--retries", "4",
+                    "--sleep-requests", "1",
+                    *yt_cookie_args,
+                    "--output", os.path.join(ldir, "lesson.%(ext)s"),
+                ]
+                if need_video:
+                    yt_cmd.extend([
+                        "-f", "bestvideo[height<=720][vcodec^=avc1]+bestaudio[ext=m4a]/best[height<=720][ext=mp4]/best",
+                        "--merge-output-format", "mp4",
+                    ])
+                else:
+                    yt_cmd.append("--skip-download")
+                if need_sub:
+                    yt_cmd.extend([
+                        "--write-subs", "--write-auto-subs",
+                        "--sub-langs", "en,en-US,en-orig",
+                        "--sub-format", "vtt", "--convert-subs", "vtt",
+                    ])
+                yt_cmd.append(lesson["watchUrl"])
+                res = subprocess.run(yt_cmd, capture_output=True, text=True)
+                if res.returncode != 0:
+                    msg = (res.stderr or res.stdout).strip().splitlines()
+                    yt_err = msg[-1] if msg else f"yt-dlp yt exited {res.returncode}"
+
             page_url = lesson.get("pageUrl", "")
             mp4_url = ""
             vtt_url = ""
             page_err = ""
-            if page_url:
+            need_voa_page = (need_video and not (os.path.isfile(mp4_path) and os.path.getsize(mp4_path) > 0)) or (
+                need_sub and not glob.glob(os.path.join(ldir, "lesson*.vtt")) and not yt_tried
+            )
+            if need_voa_page and page_url:
                 page_html, page_err = curl_get_text(page_url)
                 if page_html:
                     mp4_url, vtt_url = extract_voa_media(page_html, page_url)
 
-            # 1. Obtain video MP4 (prefer direct VOA CDN, fallback yt-dlp on VOA page, then YouTube if cookies provided)
+            # 1. Obtain video MP4 (YouTube if cookies provided -> VOA CDN -> yt-dlp on VOA page)
             if need_video:
-                video_ok = False
-                last_err = page_err or "no MP4 found on VOA page"
-                if mp4_url:
+                video_ok = os.path.isfile(mp4_path) and os.path.getsize(mp4_path) > 0
+                last_err = yt_err or page_err or "no MP4 found on VOA page"
+                if not video_ok and mp4_url:
                     video_ok, last_err = curl_download(mp4_url, mp4_path, max_time="600")
                 if not video_ok and ytdlp_bin and page_url:
                     res = subprocess.run([
@@ -924,22 +965,10 @@ def sync_lesson(lesson):
                     else:
                         msg = (res.stderr or res.stdout).strip().splitlines()
                         last_err = msg[-1] if msg else f"yt-dlp voa exited {res.returncode}"
-                if not video_ok and ytdlp_bin and cookies_file:
-                    res = subprocess.run([
-                        ytdlp_bin, "--no-warnings", "--no-playlist", "--cookies", cookies_file,
-                        "-f", "bestvideo[height<=720][vcodec^=avc1]+bestaudio[ext=m4a]/best[height<=720][ext=mp4]/best",
-                        "--merge-output-format", "mp4",
-                        "--output", os.path.join(ldir, "lesson.%(ext)s"),
-                        lesson["watchUrl"],
-                    ], capture_output=True, text=True)
-                    if res.returncode == 0 and os.path.isfile(mp4_path) and os.path.getsize(mp4_path) > 0:
-                        video_ok = True
-                    else:
-                        msg = (res.stderr or res.stdout).strip().splitlines()
-                        last_err = msg[-1] if msg else f"yt-dlp yt exited {res.returncode}"
 
                 if video_ok:
                     upload_file(mp4_path, vkey, "video/mp4")
+                    existing.add(vkey)
                     have_local_mp4 = True
                     s += 1
                 else:
@@ -948,32 +977,17 @@ def sync_lesson(lesson):
             else:
                 k += 1
 
-            # 2. Obtain WebVTT subtitle (VOA VTT -> yt-dlp VTT -> faster-whisper transcription of MP4)
+            # 2. Obtain WebVTT subtitle (downloaded VTT -> VOA VTT -> CrispASR / faster-whisper transcription of MP4)
             if need_sub:
                 sub_ok = False
                 sub_err = ""
-                if vtt_url:
+                vtts = sorted(glob.glob(os.path.join(ldir, "lesson*.vtt")))
+                if vtts and os.path.getsize(vtts[0]) > 0:
+                    shutil.copyfile(vtts[0], vtt_path)
+                    sub_ok = True
+                if not sub_ok and vtt_url:
                     ok, sub_err = curl_download(vtt_url, vtt_path, max_time="60")
                     if ok and "WEBVTT" in open(vtt_path, encoding="utf-8", errors="ignore").read(64):
-                        sub_ok = True
-                if not sub_ok:
-                    vtts = sorted(glob.glob(os.path.join(ldir, "lesson*.vtt")))
-                    if vtts and os.path.getsize(vtts[0]) > 0:
-                        shutil.copyfile(vtts[0], vtt_path)
-                        sub_ok = True
-                if not sub_ok and ytdlp_bin and cookies_file:
-                    res = subprocess.run([
-                        ytdlp_bin, "--no-warnings", "--no-playlist", "--skip-download",
-                        "--cookies", cookies_file,
-                        "--write-subs", "--write-auto-subs",
-                        "--sub-langs", "en,en-US,en-orig",
-                        "--sub-format", "vtt", "--convert-subs", "vtt",
-                        "--output", os.path.join(ldir, "ytsub.%(ext)s"),
-                        lesson["watchUrl"],
-                    ], capture_output=True, text=True)
-                    vtts = sorted(glob.glob(os.path.join(ldir, "ytsub*.vtt")))
-                    if res.returncode == 0 and vtts and os.path.getsize(vtts[0]) > 0:
-                        shutil.copyfile(vtts[0], vtt_path)
                         sub_ok = True
                 if not sub_ok:
                     if not have_local_mp4 and (vkey in existing):
@@ -987,6 +1001,7 @@ def sync_lesson(lesson):
 
                 if sub_ok:
                     upload_file(vtt_path, skey, "text/vtt; charset=utf-8")
+                    existing.add(skey)
                     s += 1
                 else:
                     f += 1
@@ -1003,15 +1018,35 @@ def sync_lesson(lesson):
     return s, k, f, errs
 
 workers = max(1, int(os.environ.get("VOA_SYNC_WORKERS", "1")))
-print(f"Syncing {len(lessons)} VOA Let's Learn English lessons from VOA official pages ({workers} worker(s))...", flush=True)
-with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
-    for i, (s, k, f, errs) in enumerate(pool.map(sync_lesson, lessons), 1):
-        synced += s
-        skipped += k
-        failed += f
-        for e in errs:
-            print(f"[fail] {e}", file=sys.stderr, flush=True)
-        print(f"  voa-lle progress: {i}/{len(lessons)} lessons (synced={synced} skipped={skipped} failed={failed})", flush=True)
+max_passes = max(1, int(os.environ.get("VOA_RETRY_PASSES", "3")))
+source_label = "YouTube (browser/file cookies, VOA fallback)" if yt_cookie_args else "VOA official pages"
+pending = list(lessons)
+
+for attempt in range(1, max_passes + 1):
+    if not pending:
+        break
+    if attempt > 1:
+        print(f"\nRetry pass {attempt}/{max_passes}: retrying {len(pending)} failed lesson(s) after 5s...", flush=True)
+        time.sleep(5)
+    else:
+        print(f"Syncing {len(pending)} VOA Let's Learn English lessons from {source_label} ({workers} worker(s))...", flush=True)
+
+    next_pending = []
+    pass_failed = 0
+    with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+        for i, (lesson, (s, k, f, errs)) in enumerate(zip(pending, pool.map(sync_lesson, pending)), 1):
+            synced += s
+            if attempt == 1:
+                skipped += k
+            if f > 0:
+                pass_failed += f
+                next_pending.append(lesson)
+                for e in errs:
+                    print(f"[fail] {e}", file=sys.stderr, flush=True)
+            print(f"  voa-lle pass {attempt} progress: {i}/{len(pending)} lessons (synced={synced} skipped={skipped} pass_failed={pass_failed})", flush=True)
+
+    pending = next_pending
+    failed = pass_failed
 
 with open(stats_path, "w", encoding="utf-8") as fh:
     json.dump({"synced": synced, "skipped": skipped, "failed": failed}, fh)
