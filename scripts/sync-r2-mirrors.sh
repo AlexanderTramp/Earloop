@@ -773,9 +773,15 @@ def download_from_r2(key, local_path):
     ], capture_output=True, text=True)
     return res.returncode == 0 and os.path.isfile(local_path) and os.path.getsize(local_path) > 0
 
+doh_url = os.environ.get("VOA_DOH_URL", "https://cloudflare-dns.com/dns-query").strip()
+
+def curl_doh_args():
+    return ["--doh-url", doh_url] if doh_url else []
+
 def curl_get_text(url):
     res = subprocess.run([
         "curl", "--fail", "--location", "--silent", "--show-error",
+        *curl_doh_args(),
         "--retry", "4", "--retry-delay", "5", "--retry-all-errors",
         "--connect-timeout", "30", "--max-time", "90",
         "--user-agent", ua,
@@ -788,6 +794,7 @@ def curl_get_text(url):
 def curl_download(url, dest, max_time="300"):
     res = subprocess.run([
         "curl", "--fail", "--location", "--silent", "--show-error",
+        *curl_doh_args(),
         "--retry", "4", "--retry-delay", "5", "--retry-all-errors",
         "--connect-timeout", "30", "--max-time", max_time,
         "--user-agent", ua,
@@ -810,7 +817,7 @@ def extract_voa_media(page_html, page_url):
         search_regions.append(unescaped[start:end])
     search_regions.append(unescaped)
 
-    mp4_re = re.compile(r'https://av\.voanews\.com/[^\s"\'<>\\]+\.mp4(?:\?[^\s"\'<>\\]*)?')
+    mp4_re = re.compile(r'https://(?:av\.voanews\.com|voa-video-ns\.akamaized\.net|[^\s"\'<>\\]*akamaized\.net)/[^\s"\'<>\\]+\.mp4(?:\?[^\s"\'<>\\]*)?')
     vtt_re = re.compile(r'https?://[^\s"\'<>\\]+\.vtt(?:\?[^\s"\'<>\\]*)?')
 
     mp4_url = ""
