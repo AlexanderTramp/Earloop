@@ -13,3 +13,4 @@ node_modules/
 *.sqlite-shm
 *.sqlite-wal
 __pycache__/
+site/recommend.json

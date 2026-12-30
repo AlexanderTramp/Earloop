@@ -25,12 +25,12 @@ const (
 )
 
 // recommendURLs are tried in order to fetch the latest recommendation catalog
-// without shipping an app update. The Cloudflare R2 custom domain comes first
-// for fast, reliable access in mainland China, followed by GitHub Pages and
-// public mirrors.
+// without shipping an app update. Cloudflare R2 and the Cloudflare Workers
+// website custom domains come first for fast, reliable access in mainland
+// China, followed by GitHub and public mirrors.
 var recommendURLs = []string{
 	"https://assets.alexgilfoyle.uk/recommend.json",
-	"https://alexandertramp.github.io/Earloop/recommend.json",
+	"https://earloop.alexgilfoyle.uk/recommend.json",
 	"https://raw.githubusercontent.com/AlexanderTramp/Earloop/main/internal/desktop/recommend.json",
 	"https://gh-proxy.com/https://raw.githubusercontent.com/AlexanderTramp/Earloop/main/internal/desktop/recommend.json",
 	"https://ghproxy.net/https://raw.githubusercontent.com/AlexanderTramp/Earloop/main/internal/desktop/recommend.json",

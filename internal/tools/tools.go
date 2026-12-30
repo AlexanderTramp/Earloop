@@ -200,7 +200,7 @@ func defaultAssetsFor(goos, goarch string, avx2, fma bool) map[string]Asset {
 		ExtDict: {
 			URLs: []string{
 				"https://assets.alexgilfoyle.uk/dict/ecdict-ext-v1.json.gz",
-				"https://alexandertramp.github.io/Earloop/dict/ecdict-ext-v1.json.gz",
+				"https://earloop.alexgilfoyle.uk/dict/ecdict-ext-v1.json.gz",
 				"https://raw.githubusercontent.com/AlexanderTramp/Earloop/main/site/dict/ecdict-ext-v1.json.gz",
 				"https://gh-proxy.com/https://raw.githubusercontent.com/AlexanderTramp/Earloop/main/site/dict/ecdict-ext-v1.json.gz",
 				"https://ghproxy.net/https://raw.githubusercontent.com/AlexanderTramp/Earloop/main/site/dict/ecdict-ext-v1.json.gz",

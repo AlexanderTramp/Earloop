@@ -1,0 +1,9 @@
+{
+  "name": "earloop",
+  "compatibility_date": "2026-12-30",
+  "assets": {
+    "directory": "./site",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "none"
+  }
+}

@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build site
+    name: Build GitHub Pages redirect
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -29,10 +29,67 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Copy recommendation catalog
+      - name: Prepare redirect site and legacy static fallbacks
         run: |
           python3 -m json.tool internal/desktop/recommend.json > /dev/null
-          cp internal/desktop/recommend.json site/recommend.json
+          out="$RUNNER_TEMP/gh-pages"
+          rm -rf "$out"
+          mkdir -p "$out"
+
+          # Keep machine-readable fallback assets reachable for older desktop clients.
+          cp internal/desktop/recommend.json "$out/recommend.json"
+          if [[ -d site/dict ]]; then
+            cp -r site/dict "$out/dict"
+          fi
+
+          write_redirect() {
+            local file="$1"
+            local target="$2"
+            local title="$3"
+            cat > "$out/$file" <<EOF
+          <!doctype html>
+          <html lang="zh-CN">
+          <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <title>${title}</title>
+            <link rel="canonical" href="${target}">
+            <meta http-equiv="refresh" content="0; url=${target}">
+            <script>
+              window.location.replace("${target}" + window.location.search + window.location.hash);
+            </script>
+          </head>
+          <body>
+            <p>正在跳转到新官网：<a href="${target}">${target}</a></p>
+          </body>
+          </html>
+          EOF
+          }
+
+          write_redirect "index.html" "https://earloop.alexgilfoyle.uk/" "Earloop"
+          write_redirect "manual.html" "https://earloop.alexgilfoyle.uk/manual.html" "使用手册 · Earloop"
+
+          cat > "$out/404.html" <<'EOF'
+          <!doctype html>
+          <html lang="zh-CN">
+          <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <title>Earloop</title>
+            <meta http-equiv="refresh" content="0; url=https://earloop.alexgilfoyle.uk/">
+            <script>
+              (function () {
+                var path = window.location.pathname.replace(/^\/earloop(?=\/|$)/i, "") || "/";
+                if (!path.startsWith("/")) path = "/" + path;
+                window.location.replace("https://earloop.alexgilfoyle.uk" + path + window.location.search + window.location.hash);
+              })();
+            </script>
+          </head>
+          <body>
+            <p>正在跳转到新官网：<a href="https://earloop.alexgilfoyle.uk/">https://earloop.alexgilfoyle.uk/</a></p>
+          </body>
+          </html>
+          EOF
 
       - name: Set up Pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
@@ -40,7 +97,7 @@ jobs:
       - name: Upload site
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
         with:
-          path: site
+          path: ${{ runner.temp }}/gh-pages
 
   # Deployment runs as its own job: with upload and deploy in one job the
   # deploy step could look up the artifact before its metadata was visible
