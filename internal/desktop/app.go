@@ -192,8 +192,9 @@ type app struct {
 	importURL, importStatus  string
 	douyinDraft              *douyinImportDraft
 	importCancel             context.CancelFunc
-	shows                    []library.Show // the learner's subscriptions
-	course                   library.Show   // the built-in 新概念英语, empty until stored
+	shows                    []library.Show          // the learner's subscriptions
+	course                   library.Show            // the built-in 新概念英语, empty until stored
+	courses                  map[string]library.Show // all built-in courses by show ID
 	updates                  []library.RecentItem
 	thumbs                   thumbCache
 	showsList                ui.ListState
@@ -327,7 +328,7 @@ func Run(dataDir, media, subtitle string) (runErr error) {
 	a.loadReviews()
 	a.enableNowPlaying()
 	a.needsSetup = a.prefs.Region == ""
-	a.seedNCE()
+	a.seedCourses()
 	a.reloadShows()
 	if last, e := store.Get(autoUpdateKey); e == nil && last != "" {
 		if unix, e := strconv.ParseInt(last, 10, 64); e == nil {

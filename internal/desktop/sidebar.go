@@ -117,16 +117,25 @@ func (a *app) navSections() []navSection {
 		{"open-profile", "学习成果", "outcome", a.page == pageProfile, 0, func() { a.page = pageProfile }},
 	}
 	libraryActive := (a.page == pageLibrary || a.page == pageDocument) && materialFilterGroup(a.groups, a.groupUI.filter) == ""
+	discoverEntries := []navEntry{
+		{"open-discover", "推荐订阅", "compass", a.page == pageDiscover, 0, a.openDiscover},
+	}
+	for _, bc := range builtinCourses {
+		if bc.id != nceShowID && a.courseShow(bc.id).ID == "" {
+			continue
+		}
+		id := bc.id
+		discoverEntries = append(discoverEntries, navEntry{
+			bc.navKey, bc.navLabel, "course", a.courseOpen(id), 0, func() { a.openCourse(id) },
+		})
+	}
 	return []navSection{
 		{"学习", learn},
 		{"资料", []navEntry{
 			{"open-library", "素材库", "library", libraryActive, 0, func() { a.page = pageLibrary; a.groupUI.filter = "" }},
 			{"open-history", "播放记录", "history", a.page == pageHistory, 0, func() { a.page = pageHistory }},
 		}},
-		{"发现", []navEntry{
-			{"open-discover", "推荐订阅", "compass", a.page == pageDiscover, 0, a.openDiscover},
-			{"open-nce", "新概念英语", "course", a.nceOpen(), 0, a.openNCE},
-		}},
+		{"发现", discoverEntries},
 	}
 }
 

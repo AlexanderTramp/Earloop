@@ -242,7 +242,7 @@ func (a *app) content(c *ui.Context) {
 	case pageImport:
 		a.importPage(c)
 	case pageShows:
-		if show := a.currentShow(); vibrantOn && show != nil && channelOf(*show) == channelPodcast && !isNCE(*show) {
+		if show := a.currentShow(); vibrantOn && show != nil && channelOf(*show) == channelPodcast && !isBuiltinCourse(*show) {
 			ui.Row(c).FillWidth().Gap(space3).AlignItems(ui.Center).Children(func() {
 				if backButton(c, "podcast-back", "返回订阅").Clicked() {
 					a.showID = ""

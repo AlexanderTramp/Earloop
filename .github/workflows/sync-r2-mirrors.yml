@@ -7,7 +7,7 @@ on:
         description: "Mirror scope to sync"
         type: choice
         default: all
-        options: [all, models, tools, nce, yt-dlp]
+        options: [all, models, tools, nce, voa-lle, yt-dlp]
       key:
         description: "Optional exact R2 object key (or comma-separated keys) to sync"
         type: string
@@ -45,6 +45,12 @@ jobs:
         with:
           go-version-file: go.mod
 
+      - name: Install yt-dlp for VOA course sync
+        if: ${{ inputs.scope == 'voa-lle' || inputs.scope == 'all' }}
+        run: |
+          curl -fsSL https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o /usr/local/bin/yt-dlp
+          chmod +x /usr/local/bin/yt-dlp
+
       - name: Sync pinned assets to Cloudflare R2
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
@@ -52,6 +58,7 @@ jobs:
           AWS_DEFAULT_REGION: auto
           R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          YT_DLP_COOKIES_B64: ${{ secrets.YT_DLP_COOKIES_B64 }}
           SYNC_SCOPE: ${{ inputs.scope }}
           SYNC_KEY: ${{ inputs.key }}
           SYNC_FORCE: ${{ inputs.force }}

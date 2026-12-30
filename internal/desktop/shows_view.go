@@ -15,12 +15,12 @@ func (a *app) reloadShows() {
 		a.reportError(err.Error())
 		return
 	}
-	a.shows, a.course = splitCourse(shows)
+	a.shows, a.courses, a.course = splitCourses(shows)
 	if a.imported, err = a.store.ImportedItems(); err != nil {
 		a.reportError(err.Error())
 	}
-	// The course lists all of its lessons for good, which are not updates.
-	if a.updates, err = a.store.RecentShowItems(updateEntries, nceShowID); err != nil {
+	// Built-in courses list all of their lessons for good, which are not updates.
+	if a.updates, err = a.store.RecentShowItems(updateEntries, builtinCourseIDs()...); err != nil {
 		a.reportError(err.Error())
 	}
 }

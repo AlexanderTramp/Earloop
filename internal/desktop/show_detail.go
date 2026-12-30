@@ -40,17 +40,17 @@ func (a *app) showDetail(c *ui.Context, show library.Show) {
 	rows := a.showRows(a.showItems, a.showFilter, columns, a.canLoadMore(show))
 	a.showList.Key = func(i int) any { return rows[i].key() }
 	a.scrollToFocus(rows)
-	// The course's cards enter again whenever another book is chosen.
+	// Built-in course cards enter again whenever another book or level is chosen.
 	var run uint64
-	if isNCE(show) {
+	if isBuiltinCourse(show) {
 		run = uint64(a.showFilter.book) + 1
 	}
 	staggeredList(c, "show-items-"+show.ID, a.showList, len(rows), run, func(i int, entry listEntry) {
 		box := ui.Box(c.Key("show-row-" + rows[i].key())).FillWidth()
 		// Cards of a grid enter one by one; any other row enters as a whole,
-		// except the course's heading and filters, which stay as they are
-		// while its books are switched.
-		if !a.rowEntersByCard(rows[i], columns) && !(isNCE(show) && rows[i].kind <= rowFilters) {
+		// except a built-in course's heading and filters, which stay as they
+		// are while its books or levels are switched.
+		if !a.rowEntersByCard(rows[i], columns) && !(isBuiltinCourse(show) && rows[i].kind <= rowFilters) {
 			entry.apply(box, i, 0, 1)
 		}
 		box.Children(func() {
@@ -59,7 +59,7 @@ func (a *app) showDetail(c *ui.Context, show library.Show) {
 				return
 			}
 			column := ui.Column(c).FillWidth()
-			if !vibrantOn || channelOf(show) != channelPodcast || isNCE(show) {
+			if !vibrantOn || channelOf(show) != channelPodcast || isBuiltinCourse(show) {
 				column.MaxWidth(showPageWidth)
 			}
 			column.Children(func() {
@@ -151,7 +151,7 @@ func (a *app) showHead(c *ui.Context, show library.Show) {
 			})
 		}
 		ui.Row(c).FillWidth().Gap(space5).AlignItems(ui.Center).Children(func() {
-			podcast := vibrantOn && channelOf(show) == channelPodcast && !isNCE(show)
+			podcast := vibrantOn && channelOf(show) == channelPodcast && !isBuiltinCourse(show)
 			if podcast {
 				ui.Box(c).Size(112, 112).Radius(22).Clip().Shrink(0).Children(func() { a.thumb(c, show.Cover, "rss", 112, 112) })
 			} else {
@@ -169,8 +169,8 @@ func (a *app) showHead(c *ui.Context, show library.Show) {
 				if show.Error != "" {
 					ui.Text(c, "上次更新失败："+show.Error).FontSize(fontSmall).Bold()
 				}
-				// The course has nothing to refresh or to unsubscribe from.
-				if !isNCE(show) && !podcast {
+				// Built-in courses have nothing to refresh or to unsubscribe from.
+				if !isBuiltinCourse(show) && !podcast {
 					ui.Row(c).Gap(space2).Padding(space1, 0, 0, 0).AlignItems(ui.Center).Children(func() {
 						a.showActions(c, show)
 					})
@@ -212,8 +212,12 @@ func showMeta(show library.Show) string {
 	switch {
 	case show.Stats != "":
 		parts = append(parts, show.Stats)
-	case isNCE(show):
-		parts = append(parts, fmt.Sprintf("%d 篇课文 / 已下载 %d", show.Total, show.Imported))
+	case isBuiltinCourse(show):
+		noun := "篇课文"
+		if bc, ok := builtinCourseByID(show.ID); ok && bc.unitNoun != "" {
+			noun = bc.unitNoun
+		}
+		parts = append(parts, fmt.Sprintf("%d %s / 已下载 %d", show.Total, noun, show.Imported))
 	default:
 		parts = append(parts, fmt.Sprintf("%d 集 / 已下载 %d", show.Total, show.Imported))
 	}
@@ -414,8 +418,8 @@ func (a *app) episodeFilters(c *ui.Context) {
 	// faces, so the bar is parted from them by room alone.
 	ui.Column(c).FillWidth().Gap(space3).Padding(0, 0, space3, 0).Children(func() {
 		ui.Row(c).FillWidth().Gap(space3).AlignItems(ui.Center).Children(func() {
-			if a.nceOpen() {
-				a.bookSwitch(c)
+			if bc, ok := a.currentBuiltinCourse(); ok {
+				a.courseUnitSwitch(c, bc)
 			}
 			if i := segmented(c, "episode-filter", filterNames, int(f.kind)); i >= 0 {
 				f.kind = episodeFilter(i)
@@ -672,8 +676,8 @@ func (a *app) wideThumb(c *ui.Context, url, iconName string, progress float32, l
 	}
 	frame := ui.Box(c).FillWidth().AspectRatio(stageRatio).Radius(rad).Background(well).Clip().Center()
 	load := a.thumbImage
-	if source.IsNCEImage(url) {
-		load = a.orderedThumbImage // the course's pictures arrive one by one
+	if source.IsNCEImage(url) || source.IsVOALLEImage(url) {
+		load = a.orderedThumbImage // built-in course pictures arrive one by one
 	}
 	frame.Children(func() {
 		if bmp := load(url); bmp != nil {

@@ -95,7 +95,7 @@ func (a *app) hasSubtitles(item library.ShowItem) bool {
 }
 
 func (a *app) matches(item library.ShowItem, f showFilter) bool {
-	if book, ok := source.NCEBookOf(item.GUID); ok && book != f.book {
+	if book, ok := courseUnitGroup(item.GUID); ok && book != f.book {
 		return false
 	}
 	switch f.kind {

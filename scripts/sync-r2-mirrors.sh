@@ -14,7 +14,7 @@ usage() {
 Usage: scripts/sync-r2-mirrors.sh [options]
 
 Options:
-  --scope <all|models|tools|nce|yt-dlp>  Limit entries by category (default: all)
+  --scope <all|models|tools|nce|voa-lle|yt-dlp>  Limit entries by category (default: all)
   --key <key[,key...]>                   Limit to specific R2 object key(s)
   --force                                Re-upload even when R2 already has an object
   --dry-run                              Print planned operations without contacting R2 or downloading
@@ -59,9 +59,9 @@ while [[ $# -gt 0 ]]; do
 done
 
 case "$scope" in
-  all|models|tools|nce|yt-dlp) ;;
+  all|models|tools|nce|voa-lle|yt-dlp) ;;
   *)
-    echo "Invalid --scope '$scope' (want all, models, tools, nce, or yt-dlp)" >&2
+    echo "Invalid --scope '$scope' (want all, models, tools, nce, voa-lle, or yt-dlp)" >&2
     exit 1
     ;;
 esac
@@ -576,11 +576,211 @@ PY
   total_failed=$((total_failed + f))
 }
 
+sync_voa_lle() {
+  local manifest="$workdir/manifest-voa-lle.json"
+  go run ./cmd/r2mirror -scope voa-lle -key "$key_filter" > "$manifest"
+
+  local lesson_count
+  lesson_count="$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))))' "$manifest")"
+  echo "VOA Let's Learn English mirror manifest: $lesson_count lessons (force=$force, dry_run=$dry_run)."
+  if [[ "$lesson_count" -eq 0 ]]; then
+    return 0
+  fi
+  if [[ "$dry_run" == "true" ]]; then
+    python3 - "$manifest" <<'PY'
+import json, sys
+for l in json.load(open(sys.argv[1], encoding="utf-8")):
+    print(f"[dry-run] {l['videoKey']} + {l['subtitleKey']} + {l['thumbKey']} <- {l['watchUrl']}")
+PY
+    return 0
+  fi
+
+  local ytdlp_bin="${YT_DLP_BIN:-yt-dlp}"
+  if ! command -v "$ytdlp_bin" >/dev/null 2>&1; then
+    echo "Missing required command for voa-lle sync: $ytdlp_bin (set YT_DLP_BIN or install yt-dlp)" >&2
+    total_failed=$((total_failed + lesson_count))
+    return 0
+  fi
+
+  local cookies_file=""
+  if [[ -n "${YT_DLP_COOKIES_B64:-}" ]]; then
+    cookies_file="$workdir/yt-cookies.txt"
+    python3 -c 'import base64,os,sys; open(sys.argv[1],"wb").write(base64.b64decode(os.environ["YT_DLP_COOKIES_B64"]))' "$cookies_file"
+  fi
+
+  local existing_file="$workdir/r2-voa-lle-existing.txt"
+  echo "Listing existing R2 objects under voa-lle/..."
+  aws s3api list-objects-v2 \
+    --bucket "$R2_BUCKET" \
+    --prefix "voa-lle/" \
+    --endpoint-url "$R2_ENDPOINT" \
+    --query 'Contents[].Key' \
+    --output text > "$existing_file" 2>/dev/null || true
+
+  local stats_file="$workdir/voa-lle-stats.json"
+  python3 - "$manifest" "$existing_file" "$workdir" "$R2_BUCKET" "$R2_ENDPOINT" "$force" "$ytdlp_bin" "$cookies_file" "$stats_file" <<'PY'
+import concurrent.futures
+import glob
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+
+manifest_path, existing_path, workdir, bucket, endpoint, force_str, ytdlp_bin, cookies_file, stats_path = sys.argv[1:10]
+force = force_str == "true"
+
+lessons = json.load(open(manifest_path, encoding="utf-8"))
+existing = set()
+if os.path.exists(existing_path):
+    raw = open(existing_path, encoding="utf-8").read().strip()
+    if raw and raw != "None":
+        existing.update(raw.split())
+
+cache_control = "public, max-age=31536000, immutable"
+synced = 0
+skipped = 0
+failed = 0
+
+def upload_file(local_path, key, content_type):
+    cmd = [
+        "aws", "s3", "cp", local_path, f"s3://{bucket}/{key}",
+        "--endpoint-url", endpoint,
+        "--content-type", content_type,
+        "--cache-control", cache_control,
+        "--no-progress",
+    ]
+    res = subprocess.run(cmd, capture_output=True, text=True)
+    if res.returncode != 0:
+        raise RuntimeError(res.stderr.strip() or f"aws s3 cp exited {res.returncode}")
+
+def sync_lesson(lesson):
+    s = k = f = 0
+    errs = []
+    vkey, skey, tkey = lesson["videoKey"], lesson["subtitleKey"], lesson["thumbKey"]
+    need_video = force or vkey not in existing
+    need_sub = force or skey not in existing
+    need_thumb = force or tkey not in existing
+
+    if not need_video and not need_sub and not need_thumb:
+        return 0, 3, 0, []
+
+    ldir = tempfile.mkdtemp(dir=workdir, prefix=f"voa-{lesson['videoId']}-")
+    try:
+        if need_thumb:
+            thumb_path = os.path.join(ldir, "thumb.jpg")
+            res = subprocess.run([
+                "curl", "--fail", "--location", "--silent", "--show-error",
+                "--retry", "3", "--retry-delay", "2",
+                "--connect-timeout", "20", "--max-time", "120",
+                "--user-agent", "Earloop-R2-Mirror/1.0",
+                "--output", thumb_path, lesson["thumbUrl"],
+            ], capture_output=True, text=True)
+            if res.returncode == 0 and os.path.getsize(thumb_path) > 0:
+                upload_file(thumb_path, tkey, "image/jpeg")
+                s += 1
+            else:
+                f += 1
+                errs.append(f"{tkey}: {res.stderr.strip() or res.returncode}")
+        else:
+            k += 1
+
+        if need_video or need_sub:
+            out_tpl = os.path.join(ldir, "lesson.%(ext)s")
+            cmd = [
+                ytdlp_bin,
+                "--no-warnings",
+                "--no-playlist",
+                "--sleep-requests", "1",
+                "--retries", "3",
+                "--output", out_tpl,
+            ]
+            if cookies_file:
+                cmd.extend(["--cookies", cookies_file])
+            if need_video:
+                cmd.extend([
+                    "-f", "bestvideo[height<=720][vcodec^=avc1]+bestaudio[ext=m4a]/best[height<=720][ext=mp4]/best[ext=mp4]/best",
+                    "--merge-output-format", "mp4",
+                ])
+            else:
+                cmd.append("--skip-download")
+            if need_sub:
+                cmd.extend([
+                    "--write-subs", "--write-auto-subs",
+                    "--sub-langs", "en,en-US,en-orig",
+                    "--sub-format", "vtt",
+                    "--convert-subs", "vtt",
+                ])
+            cmd.append(lesson["watchUrl"])
+            res = subprocess.run(cmd, capture_output=True, text=True)
+            if res.returncode != 0:
+                err_msg = (res.stderr or res.stdout).strip().splitlines()[-1] if (res.stderr or res.stdout).strip() else f"yt-dlp exited {res.returncode}"
+                if need_video:
+                    f += 1
+                    errs.append(f"{vkey}: {err_msg}")
+                if need_sub:
+                    f += 1
+                    errs.append(f"{skey}: {err_msg}")
+            else:
+                if need_video:
+                    mp4_path = os.path.join(ldir, "lesson.mp4")
+                    if os.path.isfile(mp4_path) and os.path.getsize(mp4_path) > 0:
+                        upload_file(mp4_path, vkey, "video/mp4")
+                        s += 1
+                    else:
+                        f += 1
+                        errs.append(f"{vkey}: missing mp4 output")
+                else:
+                    k += 1
+
+                if need_sub:
+                    vtts = sorted(glob.glob(os.path.join(ldir, "lesson*.vtt")))
+                    if vtts and os.path.getsize(vtts[0]) > 0:
+                        upload_file(vtts[0], skey, "text/vtt; charset=utf-8")
+                        s += 1
+                    else:
+                        f += 1
+                        errs.append(f"{skey}: no English VTT subtitle found")
+                else:
+                    k += 1
+        else:
+            k += 2
+    except Exception as exc:
+        f += 1
+        errs.append(f"{lesson['key']}: {exc}")
+    finally:
+        shutil.rmtree(ldir, ignore_errors=True)
+    return s, k, f, errs
+
+print(f"Syncing {len(lessons)} VOA Let's Learn English lessons (2 workers)...")
+with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+    for i, (s, k, f, errs) in enumerate(pool.map(sync_lesson, lessons), 1):
+        synced += s
+        skipped += k
+        failed += f
+        for e in errs:
+            print(f"[fail] {e}", file=sys.stderr)
+        if i % 10 == 0 or i == len(lessons):
+            print(f"  voa-lle progress: {i}/{len(lessons)} lessons (synced={synced} skipped={skipped} failed={failed})")
+
+with open(stats_path, "w", encoding="utf-8") as fh:
+    json.dump({"synced": synced, "skipped": skipped, "failed": failed}, fh)
+PY
+
+  local s k f
+  read -r s k f < <(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["synced"], d["skipped"], d["failed"])' "$stats_file")
+  total_synced=$((total_synced + s))
+  total_skipped=$((total_skipped + k))
+  total_failed=$((total_failed + f))
+}
+
 case "$scope" in
   all)
     sync_pinned all
     sync_yt_dlp
     sync_nce
+    sync_voa_lle
     ;;
   models)
     sync_pinned models
@@ -594,6 +794,9 @@ case "$scope" in
     ;;
   nce)
     sync_nce
+    ;;
+  voa-lle)
+    sync_voa_lle
     ;;
 esac
 

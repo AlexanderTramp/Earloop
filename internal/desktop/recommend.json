@@ -178,6 +178,29 @@
     "cover": "https://bts-image.xyzcdn.net/aHR0cHM6Ly9zdGF0aWMubGlic3luLmNvbS9wL2Fzc2V0cy9hL2IvZC9kL2FiZGQxMjNiOGFkMTg0MTMvRkxBR19FQ1VCRURfRE9ORS5qcGc=.jpg"
   },
   {
+    "name": "Real Easy English",
+    "link": "https://www.xiaoyuzhoufm.com/podcast/698849233d3f4318c5193955",
+    "bbcLearning": true,
+    "region": "china",
+    "group": "learning",
+    "about": "BBC 学英语：用慢而清楚的英语讲日常生活，适合入门。",
+    "cefr": "A2",
+    "listeningTip": "从慢速日常对话中辨认时间和地点",
+    "default": false,
+    "cover": "https://image.xyzcdn.net/FhCQKU-dD2ldHH-KRWw7Xz0aNAKV.jpg"
+  },
+  {
+    "name": "EnglishPod 对话与文本",
+    "link": "https://www.xiaoyuzhoufm.com/podcast/6719bb07db2cf827578b05ea",
+    "region": "china",
+    "group": "learning",
+    "about": "短情景日常对话，附带词汇讲解与复盘。",
+    "cefr": "A2",
+    "listeningTip": "先听短情景对话，再对照讲解记住常用表达",
+    "default": false,
+    "cover": "https://image.xyzcdn.net/FkREZ8_QWCFHddw9a7JSXd-1ziiG.jpg"
+  },
+  {
     "name": "Culips Everyday English Podcast",
     "link": "https://www.xiaoyuzhoufm.com/podcast/5e37a291418a84a04687839c",
     "region": "china",
@@ -187,6 +210,39 @@
     "listeningTip": "听两人自然对话，记下常用的口语回应",
     "default": false,
     "cover": "https://bts-image.xyzcdn.net/aHR0cHM6Ly9lc2wuY3VsaXBzLmNvbS93cC1jb250ZW50L3VwbG9hZHMvMjAyMy8wOS9jdWxpcHNhcnQyLTEtMS0xLmpwZw==.jpg?imageView2/2/w/320"
+  },
+  {
+    "name": "Culips Everyday English Podcast",
+    "link": "https://esl.culips.com/feed/podcast/",
+    "region": "global",
+    "group": "learning",
+    "about": "加拿大团队录制的自然英语对话播客，涵盖 Simplified Speech 和日常闲聊。",
+    "cefr": "B1",
+    "listeningTip": "听两人自然对话，记下常用的口语回应",
+    "default": false,
+    "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts125/v4/ca/bd/be/cabdbe46-9408-6ff9-dd4c-fa944d90d9f4/mza_9088968848133222748.jpg/600x600bb.jpg"
+  },
+  {
+    "name": "Speak English Now Podcast",
+    "link": "https://rss.libsyn.com/shows/95915/destinations/491662.xml",
+    "region": "global",
+    "group": "learning",
+    "about": "语速清晰的日常主题口语与迷你故事问答。",
+    "cefr": "A2",
+    "listeningTip": "跟着迷你故事中的问答节奏复述关键句子",
+    "default": false,
+    "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/6e/fa/c8/6efac86f-d9ae-e31b-3ae6-ea6ca43380e6/mza_12347604421466927243.jpg/600x600bb.jpg"
+  },
+  {
+    "name": "Plain English",
+    "link": "https://feeds.captivate.fm/plain-english/",
+    "region": "global",
+    "group": "learning",
+    "about": "慢速清晰讲解日常话题与地道短语，每期配有表达拆解。",
+    "cefr": "A2",
+    "listeningTip": "留意主持人放慢重复的核心短语和例句",
+    "default": false,
+    "cover": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts116/v4/ac/b7/83/acb78350-ee0e-0cd4-db56-846f81d0244a/mza_10163635134295731422.png/600x600bb.jpg"
   },
   {
     "name": "IELTS TIME",

@@ -129,9 +129,9 @@ const (
 )
 
 // columnsFor is how many episodes of a subscription sit side by side: a
-// channel's own count, and for the course as many cards as fit.
+// channel's own count, and for built-in courses as many cards as fit.
 func (a *app) columnsFor(c *ui.Context, show library.Show) int {
-	if isNCE(show) {
+	if isBuiltinCourse(show) {
 		return a.cardColumns(c, nceCardMinWidth, nceCardMaxCols)
 	}
 	if source.IsDouyinSpace(show.FeedURL) {

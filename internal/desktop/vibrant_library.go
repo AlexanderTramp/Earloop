@@ -41,9 +41,12 @@ func (a *app) vibrantMediaRail(c *ui.Context) {
 						fmt.Sprintf("%d", len(a.recentItems(50))), a.page == pageHistory, func() {
 							a.page = pageHistory
 						})
-					if a.course.ID != "" {
-						a.vibrantCoreRailItem(c, "rail-nce", "新概念英语全四册", "book", ui.Hex("#059669"),
-							fmt.Sprintf("%d", a.course.Total), a.nceOpen(), a.openNCE)
+					for _, bc := range builtinCourses {
+						if show := a.courseShow(bc.id); show.ID != "" {
+							id := bc.id
+							a.vibrantCoreRailItem(c, bc.railKey, bc.railLabel, bc.railIcon, ui.Hex(bc.railColor),
+								fmt.Sprintf("%d", show.Total), a.courseOpen(id), func() { a.openCourse(id) })
+						}
 					}
 				})
 

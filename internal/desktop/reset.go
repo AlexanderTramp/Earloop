@@ -117,7 +117,7 @@ func (a *app) forgetEverything() {
 	a.sidePanel = sidePanelState{}
 	a.grammar.book.loaded = false
 	a.review.cards, a.review.daily = nil, nil
-	a.shows, a.course, a.updates, a.imported = nil, library.Show{}, nil, nil
+	a.shows, a.course, a.courses, a.updates, a.imported = nil, library.Show{}, nil, nil, nil
 	a.showID, a.showItems, a.showFocus = "", nil, ""
 	a.discover.mu.Lock()
 	a.discover.list = ui.ListState{}
@@ -132,7 +132,7 @@ func (a *app) forgetEverything() {
 	a.loadPreferences()
 	a.loadReviews()
 	a.loadProviders()
-	a.seedNCE()
+	a.seedCourses()
 	a.reloadShows()
 	if err := a.reloadMaterials(); err != nil {
 		a.reportError(err.Error())

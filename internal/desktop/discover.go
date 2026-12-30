@@ -347,8 +347,11 @@ func (a *app) discoverPage(c *ui.Context) {
 			return
 		}
 		var rows []discoverRow
-		if vibrantOn && a.course.ID != "" {
+		if vibrantOn && a.courseShow(nceShowID).ID != "" {
 			rows = append(rows, discoverRow{nceShowcase: true})
+		}
+		if vibrantOn && a.courseShow(voaLLEShowID).ID != "" {
+			rows = append(rows, discoverRow{voaShowcase: true})
 		}
 		for _, g := range recommendGroups {
 			var group []recommendation
@@ -375,6 +378,10 @@ func (a *app) discoverPage(c *ui.Context) {
 				a.vibrantNCEShowcase(c)
 				return
 			}
+			if row.voaShowcase {
+				a.vibrantVOAShowcase(c)
+				return
+			}
 			if row.heading != "" {
 				ui.Row(c.Key(row.key())).FillWidth().AlignItems(ui.Center).Padding(space5, 0, space5, 0).Children(func() {
 					ui.Text(c, row.heading).FontSize(fontBody).Bold().SingleLine()
@@ -394,6 +401,7 @@ func (a *app) discoverPage(c *ui.Context) {
 // discoverRow is a line of the page: a group's heading, or a line of show rows.
 type discoverRow struct {
 	nceShowcase bool
+	voaShowcase bool
 	heading     string
 	cards       []recommendation
 }
@@ -401,6 +409,9 @@ type discoverRow struct {
 func (r discoverRow) key() string {
 	if r.nceShowcase {
 		return "discover-nce-showcase"
+	}
+	if r.voaShowcase {
+		return "discover-voa-showcase"
 	}
 	if r.heading != "" {
 		return "discover-heading-" + r.heading
@@ -447,7 +458,51 @@ func (a *app) vibrantNCEShowcase(c *ui.Context) {
 					})
 				}).Clicked() {
 					a.openNCE()
-					a.showFilter.book = bookNum
+					a.showFilter.book = bookNum - 1
+				}
+			}
+		})
+	})
+}
+
+// vibrantVOAShowcase renders the 2 level cards for VOA Let's Learn English
+// directly under New Concept English on the discover page.
+func (a *app) vibrantVOAShowcase(c *ui.Context) {
+	levels := []struct {
+		index       int
+		level, name string
+		sub         string
+		grad        ui.LinearGradient
+	}{
+		{0, "A1-A2 · 52 课", "VOA 日常英语 · 第一级", "租房、购物、社交与日常情景对话", ui.LinearGradient{Angle: 145, Stops: []ui.GradientStop{{Color: ui.Hex("#0EA5E9"), At: 0}, {Color: ui.Hex("#0369A1"), At: 1}}}},
+		{1, "A2-B1 · 30 课", "VOA 日常英语 · 第二级", "职场面试、旅行与生活进阶对话", ui.LinearGradient{Angle: 145, Stops: []ui.GradientStop{{Color: ui.Hex("#F43F5E"), At: 0}, {Color: ui.Hex("#BE123C"), At: 1}}}},
+	}
+	ui.Column(c.Key("discover-voa-showcase")).FillWidth().Gap(space3).Margin(0, 0, space3, 0).Children(func() {
+		ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
+			ui.Text(c, "日常情景 · VOA Let's Learn English").FontSize(fontTitle).Bold().SingleLine()
+			ui.Box(c).Grow(1)
+			homeTextLink(c, "discover-open-voa-all", "进入全部课程", "打开 VOA 日常英语", func() { a.openCourse(voaLLEShowID) })
+		})
+		ui.Grid(c.Key("discover-voa-grid")).Columns(2).Gap(16).FillWidth().Children(func() {
+			for _, lv := range levels {
+				idx := lv.index
+				card := ui.ButtonBase(c.Key(fmt.Sprintf("discover-voa-level-%d", idx+1))).Label(lv.name).
+					FillWidth().Height(148).Padding(18).Radius(22).LinearGradient(lv.grad).
+					TextColor(ui.Hex("#FFFFFF")).Shadow(0, 10, 22, 0, withAlpha(ui.Hex("#171429"), .14))
+				pressFeedback(card, card.Pressed())
+				if card.Children(func() {
+					ui.Column(c).FillWidth().FillHeight().Justify(ui.SpaceBetween).Children(func() {
+						ui.Row(c).Padding(3, 10).Radius(999).Background(withAlpha(ui.Hex("#FFFFFF"), .24)).Children(func() {
+							ui.Text(c, lv.level).FontSize(11).Bold().TextColor(ui.Hex("#FFFFFF")).SingleLine()
+						})
+						ui.Column(c).FillWidth().Gap(3).Children(func() {
+							ui.Text(c, lv.name).FontSize(17).Bold().TextColor(ui.Hex("#FFFFFF")).SingleLine().TextAlign(ui.Start)
+							ui.Text(c, lv.sub).FontSize(12).TextColor(withAlpha(ui.Hex("#FFFFFF"), .88)).SingleLine().TextAlign(ui.Start)
+						})
+					})
+				}).Clicked() {
+					a.openCourse(voaLLEShowID)
+					a.showFilter.book = idx
 				}
 			}
 		})

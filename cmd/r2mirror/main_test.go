@@ -50,3 +50,14 @@ func TestBuildNCEManifest(t *testing.T) {
 		t.Fatalf("filtered = audio %d, images %d", len(filtered.Audio), len(filtered.Images))
 	}
 }
+
+func TestBuildVOALLEManifest(t *testing.T) {
+	all := buildVOALLEManifest("")
+	if len(all) != 82 {
+		t.Fatalf("voa-lle count = %d, want 82", len(all))
+	}
+	filtered := buildVOALLEManifest("voa-lle:L1:01,voa-lle/l2/01-4XaAE5NRHVM")
+	if len(filtered) != 2 {
+		t.Fatalf("filtered count = %d, want 2", len(filtered))
+	}
+}

@@ -807,6 +807,16 @@ func (a *app) workShowItem(ctx context.Context, report func(string), show librar
 		}
 	} else {
 		ep, rest, err = a.fetchPodcastEpisode(ctx, report, show, item)
+		if err != nil && ctx.Err() == nil {
+			if watchURL, ok := source.VOALLEWatchURL(item.GUID); ok {
+				if video, ok := source.VideoOf(watchURL); ok {
+					if ytEp, ytErr := a.fetchVideo(ctx, report, video, false); ytErr == nil {
+						ep, rest, err = ytEp, nil, nil
+						ep.Title, ep.Source = item.Title, show.Title
+					}
+				}
+			}
+		}
 	}
 	if err != nil {
 		return outcome{}, err
@@ -835,7 +845,11 @@ func (a *app) fetchPodcastEpisode(ctx context.Context, report func(string), show
 	if item.TranscriptURL == "" && a.prefsOf(ctx).Transcribe {
 		path, rest, err = a.downloadStart(ctx, report, item)
 	} else {
-		path, err = a.downloadDirectMedia(ctx, report, item.AudioURL, item.Title, "podcast", "正在下载音频")
+		label := "正在下载音频"
+		if isVideo(item) {
+			label = "正在下载视频"
+		}
+		path, err = a.downloadDirectMedia(ctx, report, item.AudioURL, item.Title, "podcast", label)
 	}
 	if err != nil {
 		return study.Episode{}, nil, err

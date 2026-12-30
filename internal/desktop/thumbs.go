@@ -63,8 +63,12 @@ var thumbClient = withTimeout(netx.NewClient(), 15*time.Second)
 func withTimeout(c *http.Client, d time.Duration) *http.Client { c.Timeout = d; return c }
 
 func downloadThumb(url string) ([]byte, error) {
+	candidates := source.NCECandidateURLs(url)
+	if len(candidates) == 1 && candidates[0] == url {
+		candidates = source.VOALLEThumbCandidateURLs(url)
+	}
 	var lastErr error
-	for _, candidate := range source.NCECandidateURLs(url) {
+	for _, candidate := range candidates {
 		resp, err := thumbClient.Get(candidate)
 		if err != nil {
 			lastErr = err

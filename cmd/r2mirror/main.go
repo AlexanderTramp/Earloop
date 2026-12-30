@@ -85,15 +85,38 @@ func filterEntries(entries []tools.MirrorEntry, scope, rawKeys string) ([]tools.
 	return out, nil
 }
 
+func buildVOALLEManifest(rawKeys string) []source.VOALLEMirrorLesson {
+	lessons := source.VOALLEMirrorLessons()
+	if strings.TrimSpace(rawKeys) == "" {
+		return lessons
+	}
+	keySet := make(map[string]bool)
+	for _, part := range strings.Split(rawKeys, ",") {
+		if k := strings.TrimSpace(part); k != "" {
+			keySet[k] = true
+		}
+	}
+	out := make([]source.VOALLEMirrorLesson, 0)
+	for _, l := range lessons {
+		if keySet[l.Key] || keySet[l.GUID] || keySet[l.VideoKey] || keySet[l.SubtitleKey] || keySet[l.ThumbKey] {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
 func main() {
-	scope := flag.String("scope", "all", "mirror scope: all, models, tools, or nce")
+	scope := flag.String("scope", "all", "mirror scope: all, models, tools, nce, or voa-lle")
 	key := flag.String("key", "", "optional R2 object key or comma-separated keys to include")
 	flag.Parse()
 
 	var payload any
-	if *scope == "nce" {
+	switch *scope {
+	case "nce":
 		payload = buildNCEManifest(*key)
-	} else {
+	case "voa-lle":
+		payload = buildVOALLEManifest(*key)
+	default:
 		entries, err := filterEntries(tools.MirrorEntries(), *scope, *key)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
