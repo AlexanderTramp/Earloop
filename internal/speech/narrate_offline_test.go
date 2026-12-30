@@ -244,7 +244,7 @@ func TestNarrateOfflineSplitsLongSentences(t *testing.T) {
 }
 
 func TestNarrateOfflineCacheIsolationAndRetry(t *testing.T) {
-	if narrationOfflineModel != "kokoro-multi-lang-v1_0" {
+	if narrationOfflineModel != "kokoro-int8-multi-lang-v1_0" {
 		t.Fatalf("offline model = %q", narrationOfflineModel)
 	}
 	if OfflinePartKey("voice-a", "alpha") == OfflinePartKey("voice-b", "alpha") {

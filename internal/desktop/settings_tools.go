@@ -83,7 +83,7 @@ func (a *app) toolSettings(c *ui.Context) {
 		a.toolRow(c, tools.FFmpeg, "ffmpeg")
 		if transcribe.FindWhisperX() == "" {
 			a.toolRow(c, tools.CrispASR, "语音识别引擎")
-			a.toolRow(c, "model:"+a.prefs.Model, "识别模型")
+			a.toolRow(c, "model:"+normalizeASRModel(a.prefs.Model), "识别模型")
 		}
 		if _, ok := a.toolbox().Assets[tools.RapidOCR]; ok {
 			a.toolRow(c, tools.RapidOCR, "画面字幕识别")

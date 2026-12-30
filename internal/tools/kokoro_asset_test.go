@@ -19,8 +19,8 @@ func TestKokoroAssetIsPinned(t *testing.T) {
 		if !ok {
 			t.Fatalf("%s/%s: missing %s", platform.goos, platform.goarch, KokoroModel)
 		}
-		direct := "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-multi-lang-v1_0.tar.bz2"
-		wantURLs := []string{AssetsBaseURL + "/models/kokoro/kokoro-multi-lang-v1_0.tar.bz2", direct, "https://gh-proxy.com/" + direct, "https://ghproxy.net/" + direct}
+		direct := "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-int8-multi-lang-v1_0.tar.bz2"
+		wantURLs := []string{AssetsBaseURL + "/models/kokoro/kokoro-int8-multi-lang-v1_0.tar.bz2", direct, "https://gh-proxy.com/" + direct, "https://ghproxy.net/" + direct}
 		if len(asset.URLs) != len(wantURLs) {
 			t.Fatalf("%s/%s: URLs = %v, want %v", platform.goos, platform.goarch, asset.URLs, wantURLs)
 		}
@@ -29,10 +29,10 @@ func TestKokoroAssetIsPinned(t *testing.T) {
 				t.Fatalf("%s/%s: URL %d = %q, want %q", platform.goos, platform.goarch, i, asset.URLs[i], want)
 			}
 		}
-		if asset.SHA256 != "554078e536e7f426be00f3bda601307dbc26b3baa3607af962abe61fe167c25c" || asset.Size != 349894751 {
+		if asset.SHA256 != "986f8279096a8feeba7debbb229c9d878cb52caed46ad53279b2a0557bf121d7" || asset.Size != 132371493 {
 			t.Fatalf("%s/%s: pin changed: %+v", platform.goos, platform.goarch, asset)
 		}
-		if asset.Archive != TarBz2 || filepath.Base(asset.Entry) != "model.onnx" {
+		if asset.Archive != TarBz2 || filepath.Base(asset.Entry) != "model.int8.onnx" {
 			t.Fatalf("%s/%s: archive/entry wrong: %+v", platform.goos, platform.goarch, asset)
 		}
 		for _, want := range []string{"voices.bin", "tokens.txt", "espeak-ng-data/phondata", "espeak-ng-data/phontab", "espeak-ng-data/phonindex", "espeak-ng-data/en_dict", "lexicon-us-en.txt", "lexicon-gb-en.txt", "lexicon-zh.txt", "date-zh.fst", "number-zh.fst", "phone-zh.fst", "dict"} {
@@ -78,7 +78,7 @@ func TestKokoroRequiredRejectsEmptyNativeData(t *testing.T) {
 		t.Fatal("complete fixture was rejected")
 	}
 	for _, name := range []string{"espeak-ng-data/phondata", "espeak-ng-data/phontab", "espeak-ng-data/phonindex", "espeak-ng-data/en_dict"} {
-		p := filepath.Join(dir, "kokoro-multi-lang-v1_0", filepath.FromSlash(name))
+		p := filepath.Join(dir, "kokoro-int8-multi-lang-v1_0", filepath.FromSlash(name))
 		if err := os.WriteFile(p, nil, 0o600); err != nil {
 			t.Fatal(err)
 		}

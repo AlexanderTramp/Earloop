@@ -136,7 +136,7 @@ func narrationComponentApp(t *testing.T, handler http.HandlerFunc) (*app, map[st
 	}))
 	sum := sha256.Sum256([]byte("component"))
 	assets := map[string]tools.Asset{}
-	for i, name := range []string{tools.FFmpeg, tools.CrispASR, "model:small.en", tools.YtDlp, tools.KokoroModel, tools.SherpaRuntime} {
+	for i, name := range []string{tools.FFmpeg, tools.CrispASR, "model:small", tools.YtDlp, tools.KokoroModel, tools.SherpaRuntime} {
 		assets[name] = tools.Asset{
 			URLs: []string{srv.URL + "/" + fmt.Sprint(i)}, SHA256: hex.EncodeToString(sum[:]),
 			Dir: fmt.Sprintf("asset-%d", i), Entry: "bin", Size: 9,
@@ -144,7 +144,7 @@ func narrationComponentApp(t *testing.T, handler http.HandlerFunc) (*app, map[st
 	}
 	a := newImportTestApp(t, podcastServer(t))
 	a.model.hasRuntime = func() bool { return false }
-	a.prefs.Model = "small.en"
+	a.prefs.Model = "small"
 	a.prefs.Region = regionGlobal
 	a.tools = &tools.Manager{Dir: t.TempDir(), HTTP: srv.Client(), Assets: assets}
 	return a, counts, func() { srv.Close() }
@@ -172,7 +172,7 @@ func TestStartupPreparesOnlyMissingNarrationComponents(t *testing.T) {
 	if a.components.busy || counts["0"] != 0 || counts["1"] != 0 || counts["2"] != 0 || counts["3"] != 0 {
 		t.Fatalf("startup downloaded unrelated components: busy=%v counts=%v", a.components.busy, counts)
 	}
-	for i, name := range []string{tools.FFmpeg, tools.CrispASR, "model:small.en", tools.YtDlp, tools.KokoroModel, tools.SherpaRuntime} {
+	for i, name := range []string{tools.FFmpeg, tools.CrispASR, "model:small", tools.YtDlp, tools.KokoroModel, tools.SherpaRuntime} {
 		if desired[name] {
 			if counts[fmt.Sprint(i)] == 0 {
 				t.Fatalf("startup did not download %s: counts=%v", name, counts)
@@ -483,7 +483,7 @@ func TestRefreshComponentsReadsOnlyUntilPrepareAhead(t *testing.T) {
 			},
 		},
 	}
-	a.prefs.Model = "small.en"
+	a.prefs.Model = "small"
 	a.refreshComponents()
 	if requests.Load() != 0 || a.components.busy {
 		t.Fatalf("startup refreshed components with a download: requests=%d busy=%v", requests.Load(), a.components.busy)

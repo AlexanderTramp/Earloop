@@ -8,6 +8,7 @@ import (
 	"earloop/internal/grammar"
 	"earloop/internal/providers"
 	"earloop/internal/study"
+	"earloop/internal/translate"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -100,9 +101,18 @@ func (a *app) rememberGrammar(s study.Segment, n *grammarNote) {
 // that was done already, a request is out, or no model is chosen. A failure
 // is tried again only on the learner's click.
 func (a *app) requestGrammar(s study.Segment, enrich bool) {
-	provider, model, err := a.prov.settings.Resolve(providers.TaskGrammar)
-	if err != nil || a.grammar.busy {
+	if a.grammar.busy {
 		return
+	}
+	provider, model, err := a.prov.settings.Resolve(providers.TaskGrammar)
+	var offlineBundled translate.Bundled
+	var offlinePath string
+	useOffline := false
+	if err != nil {
+		offlineBundled, offlinePath, useOffline = a.offlineAssistantEngine()
+		if !useOffline {
+			return
+		}
 	}
 	note := a.grammar.notes[s.Text]
 	if note != nil && !(enrich && note.analysis.Legacy) {
@@ -119,6 +129,9 @@ func (a *app) requestGrammar(s study.Segment, enrich bool) {
 	a.grammar.busy = true
 	request := assistant.Request{Kind: "sentence_analysis", Segment: study.Segment{Text: s.Text}}
 	config := assistant.Config{BaseURL: provider.BaseURL, Model: model}
+	if useOffline {
+		config = offlineAssistantConfig(offlinePath)
+	}
 	var result assistant.Result
 	var analysis grammar.Analysis
 	var document string
@@ -134,8 +147,13 @@ func (a *app) requestGrammar(s study.Segment, enrich bool) {
 		}
 		opID = a.diagHookStart("other", diagAISourceGrammar)
 		a.diagHookStep(opID, "分析中", "running", "", diagHookDepAI, "")
-		client := assistant.Client{Config: config, Key: a.providerKey(provider.ID)}
-		if result, failed = client.Generate(context.Background(), request, nil); failed != nil {
+		if useOffline {
+			result, failed = a.offlineAI.generate(context.Background(), offlineBundled, offlinePath, request)
+		} else {
+			client := assistant.Client{Config: config, Key: a.providerKey(provider.ID)}
+			result, failed = client.Generate(context.Background(), request, nil)
+		}
+		if failed != nil {
 			a.diagAIFinish(opID, failed)
 			return
 		}
@@ -155,8 +173,10 @@ func (a *app) requestGrammar(s study.Segment, enrich bool) {
 	}, func() {
 		a.grammar.busy = false
 		note.enriching = false
-		if u := result.Usage; u.Prompt+u.Completion > 0 {
-			a.recordUsage(provider, model, providers.TaskGrammar, u.Prompt, u.Completion)
+		if !useOffline {
+			if u := result.Usage; u.Prompt+u.Completion > 0 {
+				a.recordUsage(provider, model, providers.TaskGrammar, u.Prompt, u.Completion)
+			}
 		}
 		if failed != nil {
 			if enrich {

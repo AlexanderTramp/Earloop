@@ -104,13 +104,13 @@ const (
 	// the formats of a video. The app has to bring its own: one launched from
 	// the Finder has no shell PATH, so a bun the learner installed is not found.
 	Bun = "bun"
-	// TranslationModel is Tencent's Hy-MT2 for offline subtitle translation. It
-	// is too large to ship in the installer, so it is downloaded the first time
-	// it is wanted.
-	TranslationModel = "model:hy-mt2"
-	// KokoroModel is the local Kokoro multi-language voice model for reading
-	// documents aloud. Its archive holds model.onnx with its voices, tokens,
-	// espeak data and lexicons beside it.
+	// TranslationModel is Qwen3.5-2B for offline subtitle translation, word
+	// context notes, and sentence analysis. It is too large to ship in the
+	// installer, so it is downloaded the first time it is wanted.
+	TranslationModel = "model:qwen3.5-2b"
+	// KokoroModel is the local INT8 quantized Kokoro multi-language voice model
+	// for reading documents aloud. Its archive holds model.int8.onnx with its
+	// voices, tokens, espeak data and lexicons beside it.
 	KokoroModel = "model:kokoro"
 	// ExtDict is the optional extended ECDICT dictionary pack, downloaded from
 	// the settings when the core dictionary does not have a word.
@@ -183,19 +183,17 @@ func DefaultAssets(goos, goarch string) map[string]Asset {
 
 func defaultAssetsFor(goos, goarch string, avx2, fma bool) map[string]Asset {
 	assets := map[string]Asset{
-		"model:base":           modelAsset("ggml-base-q5_1.bin", "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898", 59707625),
 		"model:small":          modelAsset("ggml-small-q5_1.bin", "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb", 190085487),
-		"model:base.en":        modelAsset("ggml-base.en-q5_1.bin", "4baf70dd0d7c4247ba2b81fafd9c01005ac77c2f9ef064e00dcf195d0e2fdd2f", 59721011),
-		"model:small.en":       modelAsset("ggml-small.en-q5_1.bin", "bfdff4894dcb76bbf647d56263ea2a96645423f1669176f4844a1bf8e478ad30", 190098681),
 		"model:large-v3-turbo": modelAsset("ggml-large-v3-turbo-q5_0.bin", "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2", 574041195),
 		TranslationModel: {
 			URLs: r2MirrorURLs(
-				"models/translation/Hy-MT2-1.8B-Q4_K_M.gguf",
-				"https://huggingface.co/tencent/Hy-MT2-1.8B-GGUF/resolve/main/Hy-MT2-1.8B-Q4_K_M.gguf",
-				"https://hf-mirror.com/tencent/Hy-MT2-1.8B-GGUF/resolve/main/Hy-MT2-1.8B-Q4_K_M.gguf",
+				"models/translation/Qwen3.5-2B-Q4_K_M.gguf",
+				"https://modelscope.cn/models/unsloth/Qwen3.5-2B-GGUF/resolve/master/Qwen3.5-2B-Q4_K_M.gguf",
+				"https://hf-mirror.com/unsloth/Qwen3.5-2B-GGUF/resolve/main/Qwen3.5-2B-Q4_K_M.gguf",
+				"https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/main/Qwen3.5-2B-Q4_K_M.gguf",
 			),
-			SHA256: "dc5f44fcf1fa496ee7ad725982c0c8c553a4de00259b53af84c4b89fb0c06699",
-			Dir:    "translation", Entry: "Hy-MT2-1.8B-Q4_K_M.gguf", Size: 1133080448,
+			SHA256: "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223",
+			Dir:    "translation", Entry: "Qwen3.5-2B-Q4_K_M.gguf", Size: 1280835840,
 		},
 		ExtDict: {
 			URLs: []string{
@@ -211,26 +209,26 @@ func defaultAssetsFor(goos, goarch string, avx2, fma bool) map[string]Asset {
 			Dir:    "dict", Entry: "ecdict-ext-v1.json.gz", Size: 6882124,
 		},
 		KokoroModel: {
-			URLs:    r2MirrorURLs("models/kokoro/kokoro-multi-lang-v1_0.tar.bz2", githubReleaseURLs("k2-fsa", "sherpa-onnx", "tts-models", "kokoro-multi-lang-v1_0.tar.bz2")...),
-			SHA256:  "554078e536e7f426be00f3bda601307dbc26b3baa3607af962abe61fe167c25c",
+			URLs:    r2MirrorURLs("models/kokoro/kokoro-int8-multi-lang-v1_0.tar.bz2", githubReleaseURLs("k2-fsa", "sherpa-onnx", "tts-models", "kokoro-int8-multi-lang-v1_0.tar.bz2")...),
+			SHA256:  "986f8279096a8feeba7debbb229c9d878cb52caed46ad53279b2a0557bf121d7",
 			Archive: TarBz2, Dir: "kokoro",
-			Entry: "kokoro-multi-lang-v1_0/model.onnx",
+			Entry: "kokoro-int8-multi-lang-v1_0/model.int8.onnx",
 			Required: []string{
-				"kokoro-multi-lang-v1_0/voices.bin",
-				"kokoro-multi-lang-v1_0/tokens.txt",
-				"kokoro-multi-lang-v1_0/espeak-ng-data/phondata",
-				"kokoro-multi-lang-v1_0/espeak-ng-data/phontab",
-				"kokoro-multi-lang-v1_0/espeak-ng-data/phonindex",
-				"kokoro-multi-lang-v1_0/espeak-ng-data/en_dict",
-				"kokoro-multi-lang-v1_0/lexicon-us-en.txt",
-				"kokoro-multi-lang-v1_0/lexicon-gb-en.txt",
-				"kokoro-multi-lang-v1_0/lexicon-zh.txt",
-				"kokoro-multi-lang-v1_0/date-zh.fst",
-				"kokoro-multi-lang-v1_0/number-zh.fst",
-				"kokoro-multi-lang-v1_0/phone-zh.fst",
-				"kokoro-multi-lang-v1_0/dict",
+				"kokoro-int8-multi-lang-v1_0/voices.bin",
+				"kokoro-int8-multi-lang-v1_0/tokens.txt",
+				"kokoro-int8-multi-lang-v1_0/espeak-ng-data/phondata",
+				"kokoro-int8-multi-lang-v1_0/espeak-ng-data/phontab",
+				"kokoro-int8-multi-lang-v1_0/espeak-ng-data/phonindex",
+				"kokoro-int8-multi-lang-v1_0/espeak-ng-data/en_dict",
+				"kokoro-int8-multi-lang-v1_0/lexicon-us-en.txt",
+				"kokoro-int8-multi-lang-v1_0/lexicon-gb-en.txt",
+				"kokoro-int8-multi-lang-v1_0/lexicon-zh.txt",
+				"kokoro-int8-multi-lang-v1_0/date-zh.fst",
+				"kokoro-int8-multi-lang-v1_0/number-zh.fst",
+				"kokoro-int8-multi-lang-v1_0/phone-zh.fst",
+				"kokoro-int8-multi-lang-v1_0/dict",
 			},
-			Size: 349894751,
+			Size: 132371493,
 		},
 	}
 	switch goos {

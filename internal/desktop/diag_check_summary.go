@@ -40,9 +40,9 @@ type diagCheckEndpoint struct {
 // diagCheckEndpoints are the only public addresses the network check visits:
 // fixed files the app itself downloads for components.
 var diagCheckEndpoints = []diagCheckEndpoint{
-	{label: "加速镜像（R2）", url: "https://assets.alexgilfoyle.uk/models/whisper/ggml-base-q5_1.bin"},
-	{label: "GitHub 组件文件", url: "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-multi-lang-v1_0.tar.bz2"},
-	{label: "Hugging Face 模型文件", url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin"},
+	{label: "加速镜像（R2）", url: "https://assets.alexgilfoyle.uk/models/whisper/ggml-small-q5_1.bin"},
+	{label: "GitHub 组件文件", url: "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-int8-multi-lang-v1_0.tar.bz2"},
+	{label: "Hugging Face 模型文件", url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin"},
 }
 
 // diagCheckHTTPClient builds the client used by the network check. It reuses

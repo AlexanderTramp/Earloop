@@ -61,12 +61,12 @@ fetch_translation_runtime() {
   local license=${EARLOOP_TRANSLATION_LICENSE:-}
   local runtime=${EARLOOP_TRANSLATION_RUNTIME:-}
   local cache="$PWD/build/translation-assets"
-  local model_base="https://huggingface.co/tencent/Hy-MT2-1.8B-GGUF/resolve/main"
+  local model_base="https://huggingface.co/Qwen/Qwen3.5-2B/resolve/main"
   local runtime_base="https://github.com/ggml-org/llama.cpp/releases/download/b12774"
   mkdir -p "$cache"
   if [[ -z "$license" ]]; then
-    license="$cache/HY-MT2-LICENSE.txt"
-    fetch_translation_asset "$model_base/LICENSE.txt" "$license"
+    license="$cache/QWEN3.5-2B-LICENSE.txt"
+    fetch_translation_asset "$model_base/LICENSE" "$license"
   fi
   if [[ -z "$runtime" ]]; then
     local asset checksum

@@ -58,9 +58,7 @@ func videoDownloadHint(region string) string {
 }
 
 func learningComponents(model, region string) []learningComponent {
-	if model == "" {
-		model = defaultPreferences.Model
-	}
+	model = normalizeASRModel(model)
 	steps := []learningComponent{
 		{name: tools.FFmpeg, label: "媒体处理", hint: "播放兼容与音频转换"},
 		{name: tools.CrispASR, label: "语音识别", hint: "在本机将音频转成字幕"},

@@ -51,9 +51,9 @@ printf '1\n00:00:00,000 --> 00:00:01,000\nCompatible line.\n' > "$out.srt"
 	}
 	dir := t.TempDir()
 	m := &tools.Manager{Dir: dir, Assets: map[string]tools.Asset{
-		tools.FFmpeg:    {Dir: "ffmpeg", Entry: "bin"},
-		tools.CrispASR:  standard,
-		"model:base.en": {Dir: "models", Entry: "base.en.bin"},
+		tools.FFmpeg:   {Dir: "ffmpeg", Entry: "bin"},
+		tools.CrispASR: standard,
+		"model:small":  {Dir: "models", Entry: "small.bin"},
 	}}
 	ffmpegPath := filepath.Join(dir, "ffmpeg", "bin")
 	writeTool(t, ffmpegPath, fakeFFmpeg)
@@ -61,14 +61,14 @@ printf '1\n00:00:00,000 --> 00:00:01,000\nCompatible line.\n' > "$out.srt"
 	writeTool(t, standardPath, standardScript)
 	legacyPath := filepath.Join(dir, legacy.Dir, filepath.FromSlash(legacy.Entry))
 	writeTool(t, legacyPath, compatibleScript)
-	writeTool(t, filepath.Join(dir, "models", "base.en.bin"), "model")
+	writeTool(t, filepath.Join(dir, "models", "small.bin"), "model")
 
 	a := &app{dataDir: t.TempDir(), bookmarks: map[string]bool{}}
 	a.tools = m
-	a.jobPrefs = preferences{Transcribe: true, Model: "base.en"}
+	a.jobPrefs = preferences{Transcribe: true, Model: "small"}
 	ctx := withPrefs(context.Background(), a.jobPrefs)
 	engine, model, err := a.speechEngine(ctx, func(string) {}, "en")
-	if err != nil || model != "base.en" || engine.CrispASR != standardPath {
+	if err != nil || model != "small" || engine.CrispASR != standardPath {
 		t.Fatalf("engine = %+v, model %q, err %v", engine, model, err)
 	}
 	media := writeMedia(t, "talk.wav", testWAV())

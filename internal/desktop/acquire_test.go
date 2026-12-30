@@ -66,7 +66,7 @@ func installFakeTools(t *testing.T, a *app) {
 	t.Helper()
 	dir := t.TempDir()
 	m := &tools.Manager{Dir: dir, Assets: map[string]tools.Asset{}}
-	for name, body := range map[string]string{tools.FFmpeg: fakeFFmpeg, tools.CrispASR: fakeCrispASR, tools.YtDlp: fakeYtDlp, "model:base.en": "model", "model:base": "model"} {
+	for name, body := range map[string]string{tools.FFmpeg: fakeFFmpeg, tools.CrispASR: fakeCrispASR, tools.YtDlp: fakeYtDlp, "model:small": "model"} {
 		m.Assets[name] = tools.Asset{Dir: name, Entry: "bin", Executable: !strings.HasPrefix(name, "model:")}
 		path := filepath.Join(dir, name, "bin")
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -77,7 +77,7 @@ func installFakeTools(t *testing.T, a *app) {
 		}
 	}
 	a.tools = m
-	a.jobPrefs = preferences{Transcribe: true, Model: "base.en"}
+	a.jobPrefs = preferences{Transcribe: true, Model: "small"}
 }
 
 func writeMedia(t *testing.T, name string, data []byte) string {
@@ -101,10 +101,10 @@ func TestMediaWithoutSubtitlesIsTranscribed(t *testing.T) {
 		t.Fatalf("subtitle progress should describe the work without filenames: %q", progress)
 	}
 	ep := out.episodes[0].episode
-	if ep.SubtitleSource != "自动转写（Whisper base）" || ep.Segments[0].Text != "Spoken line." || ep.Source != "本地文件" {
+	if ep.SubtitleSource != "自动转写（Whisper small）" || ep.Segments[0].Text != "Spoken line." || ep.Source != "本地文件" {
 		t.Fatalf("episode = %+v", ep)
 	}
-	if got := sourceLabel(ep); got != "本地文件 / 自动转写（Whisper base）" {
+	if got := sourceLabel(ep); got != "本地文件 / 自动转写（Whisper small）" {
 		t.Fatalf("label = %q", got)
 	}
 }
@@ -274,7 +274,7 @@ func TestPreferencesPersistOverDefaults(t *testing.T) {
 	a.savePreferences()
 	a.prefs = preferences{}
 	a.loadPreferences()
-	if a.prefs.Transcribe || a.prefs.Browser != "chrome" || a.prefs.AutoUpdateHours != 0 || a.prefs.Model != "small.en" {
+	if a.prefs.Transcribe || a.prefs.Browser != "chrome" || a.prefs.AutoUpdateHours != 0 || a.prefs.Model != "small" {
 		t.Fatalf("loaded = %+v", a.prefs)
 	}
 }
@@ -501,10 +501,10 @@ func TestChinesePodcastIsRecognisedWithTheMultilingualModel(t *testing.T) {
 	if err != nil || len(out.episodes) != 1 {
 		t.Fatalf("%+v, %v", out, err)
 	}
-	if got := out.episodes[0].episode.SubtitleSource; !strings.HasSuffix(got, "（Whisper base）") {
-		t.Fatalf("a Chinese episode needs the model without .en: %s", got)
+	if got := out.episodes[0].episode.SubtitleSource; !strings.HasSuffix(got, "（Whisper small）") {
+		t.Fatalf("a Chinese episode uses the unified multilingual small model: %s", got)
 	}
-	if asrModelFor("small.en", "en") != "small.en" || asrModelFor("small.en", "zh") != "small" || asrModelFor("small.en", transcribe.Auto) != "small" || asrModelFor("large-v3-turbo", "zh") != "large-v3-turbo" {
+	if asrModelFor("small.en", "en") != "small" || asrModelFor("small.en", "zh") != "small" || asrModelFor("base.en", transcribe.Auto) != "small" || asrModelFor("large-v3-turbo", "zh") != "large-v3-turbo" {
 		t.Fatal("model choice per language")
 	}
 }

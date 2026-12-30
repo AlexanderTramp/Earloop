@@ -132,7 +132,7 @@ func TestOfflineModelRowShowsPendingAndHidesWithoutRuntime(t *testing.T) {
 		a.openSettings(settingsTools)
 		tt := newTester(a, size[0], size[1])
 		tt.Frame()
-		if !tt.HasText("离线翻译模型  未下载，约 1.1 GB；需要时会先询问") || !tt.HasText("立即下载") {
+		if !tt.HasText("离线翻译模型  未下载，约 1.3 GB；需要时会先询问") || !tt.HasText("立即下载") {
 			t.Fatalf("%v: pending model not shown: %v", size, tt.Texts())
 		}
 		saveScreenshot(t, tt, "offline-model-row", size)

@@ -168,7 +168,9 @@ func (a *app) grammarBody(c *ui.Context, s study.Segment) {
 	}
 	n := a.grammar.notes[s.Text]
 	if n == nil || n.state != noteReady {
-		if _, _, err := a.prov.settings.Resolve(providers.TaskGrammar); err != nil {
+		_, _, err := a.prov.settings.Resolve(providers.TaskGrammar)
+		_, _, hasOffline := a.offlineAssistantEngine()
+		if err != nil && !hasOffline {
 			ui.Row(c.Key("grammar-no-model")).FillWidth().Gap(space3).AlignItems(ui.Center).Wrap().Children(func() {
 				note(c, "暂无可用模型")
 				if button(c, "grammar-add-model", "去添加模型", "spark", secondaryButton).Clicked() {
@@ -183,7 +185,9 @@ func (a *app) grammarBody(c *ui.Context, s study.Segment) {
 	a.rememberGrammar(s, n)
 	var enrich func()
 	if n.analysis.Legacy {
-		if _, _, err := a.prov.settings.Resolve(providers.TaskGrammar); err == nil {
+		_, _, err := a.prov.settings.Resolve(providers.TaskGrammar)
+		_, _, hasOffline := a.offlineAssistantEngine()
+		if err == nil || hasOffline {
 			enrich = func() {
 				label := "补充习惯用法"
 				if n.enriching {

@@ -8,6 +8,7 @@ import (
 	"earloop/internal/grammar"
 	"earloop/internal/providers"
 	"earloop/internal/study"
+	"earloop/internal/translate"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -109,8 +110,14 @@ func (a *app) requestPhraseNote() {
 		return
 	}
 	provider, model, err := a.prov.settings.Resolve(providers.TaskExplain)
+	var offlineBundled translate.Bundled
+	var offlinePath string
+	useOffline := false
 	if err != nil {
-		return
+		offlineBundled, offlinePath, useOffline = a.offlineAssistantEngine()
+		if !useOffline {
+			return
+		}
 	}
 	card.asked = true
 	card.loading = true
@@ -125,14 +132,20 @@ func (a *app) requestPhraseNote() {
 	var result assistant.Result
 	var runErr error
 	a.background(func() {
+		if useOffline {
+			result, runErr = a.generateOfflineTextWithDiag(diagAISourceLookup, offlineBundled, offlinePath, req, assistant.TidyPhraseNote)
+			return
+		}
 		result, runErr = a.generateTextWithDiag(diagAISourceLookup, provider, model, req, assistant.TidyPhraseNote)
 	}, func() {
 		if a.phrase.card.key != key || !a.phrase.card.open {
 			return
 		}
 		a.phrase.card.loading = false
-		if u := result.Usage; u.Prompt+u.Completion > 0 {
-			a.recordUsage(provider, model, providers.TaskExplain, u.Prompt, u.Completion)
+		if !useOffline {
+			if u := result.Usage; u.Prompt+u.Completion > 0 {
+				a.recordUsage(provider, model, providers.TaskExplain, u.Prompt, u.Completion)
+			}
 		}
 		if runErr != nil {
 			a.phrase.card.failed = true
@@ -213,7 +226,8 @@ func (a *app) phraseCardBody(c *ui.Context) {
 	}
 	hasDetails := ctxText != "" || usage != "" || example != ""
 	_, _, provErr := a.prov.settings.Resolve(providers.TaskExplain)
-	canFetch := provErr == nil && !card.asked
+	_, _, hasOffline := a.offlineAssistantEngine()
+	canFetch := (provErr == nil || hasOffline) && !card.asked
 
 	ui.Column(c.Key("phrase-card-body")).FillWidth().Gap(10).Children(func() {
 		// Header: phrase + close button

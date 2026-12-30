@@ -253,6 +253,7 @@ type app struct {
 	studyFrom              page   // the page the study page was opened from
 	sidebarTab             int
 	prov                   providerState
+	offlineAI              offlineAssistant
 	appUpdate              appUpdateState
 	secrets                secretStore // nil means the system keychain
 	keys                   keyCache
@@ -486,6 +487,7 @@ func (a *app) close() {
 	a.cancelJobs()
 	a.cancelTranslation()
 	a.cancelOfflineModel()
+	a.offlineAI.close()
 	a.cancelExtDict()
 	a.cancelRecognition()
 	a.cancelNarration("")

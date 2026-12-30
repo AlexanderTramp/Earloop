@@ -52,15 +52,15 @@ func TestWhisperXTranscriptionNeedsNoLogin(t *testing.T) {
 	log := installFakeWhisperXTranscriber(t)
 	a := newImportTestApp(t, podcastServer(t))
 	installFakeTools(t, a)
-	a.prefs = preferences{Transcribe: true, Model: "base.en"}
+	a.prefs = preferences{Transcribe: true, Model: "small"}
 	a.jobPrefs = a.prefs
-	a.rememberWhisperXApproval("base", transcribe.Auto)
+	a.rememberWhisperXApproval("small", transcribe.Auto)
 	out, err := a.workPaths(context.Background(), func(string) {}, []string{writeMedia(t, "talk.wav", testWAV())})
 	if err != nil || len(out.episodes) != 1 {
 		t.Fatalf("outcome %+v, %v", out, err)
 	}
 	ep := out.episodes[0].episode
-	if ep.SubtitleSource != "自动转写（WhisperX base）" || len(ep.Segments) != 1 || ep.Segments[0].Text != "Hello from WhisperX." {
+	if ep.SubtitleSource != "自动转写（WhisperX small）" || len(ep.Segments) != 1 || ep.Segments[0].Text != "Hello from WhisperX." {
 		t.Fatalf("text transcript = %+v", ep)
 	}
 	data, err := os.ReadFile(log)
@@ -103,11 +103,11 @@ func TestWordAlignmentDoesNotDownloadWhisperXModelsSilently(t *testing.T) {
 	installFakeWhisperXTranscriber(t)
 	a := studyApp(t)
 	installFakeTools(t, a)
-	a.prefs = preferences{Model: "base.en"}
+	a.prefs = preferences{Model: "small"}
 	if a.canAlignSilently() {
 		t.Fatal("background word alignment must wait for an approved WhisperX model")
 	}
-	a.rememberWhisperXApproval("base.en", "en")
+	a.rememberWhisperXApproval("small", "en")
 	if !a.canAlignSilently() {
 		t.Fatal("approved WhisperX model may align silently")
 	}

@@ -15,8 +15,8 @@ func TestFilterEntries(t *testing.T) {
 	}
 
 	models, err := filterEntries(all, "models", "")
-	if err != nil || len(models) != 11 {
-		t.Fatalf("scope=models: len=%d err=%v, want 11", len(models), err)
+	if err != nil || len(models) != 8 {
+		t.Fatalf("scope=models: len=%d err=%v, want 8", len(models), err)
 	}
 	for _, e := range models {
 		if e.Category != "models" {
@@ -24,7 +24,7 @@ func TestFilterEntries(t *testing.T) {
 		}
 	}
 
-	byKey, err := filterEntries(all, "all", "models/whisper/ggml-base-q5_1.bin,tools/bun/v1.4.5/bun-darwin-aarch64.zip")
+	byKey, err := filterEntries(all, "all", "models/whisper/ggml-small-q5_1.bin,tools/bun/v1.4.5/bun-darwin-aarch64.zip")
 	if err != nil || len(byKey) != 2 {
 		t.Fatalf("key filter: len=%d err=%v, want 2", len(byKey), err)
 	}

@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	kokoroValidBz2  = "QlpoOTFBWSZTWY+NSwUAAxrfgMmEQAP/377v31D/799QCOhAAe4ZqYCSgjSn6TUGgAAAD0m1Bpp6h6nqbSaZBik8kyoPRBo0aaDEAMmmTQAMIMcwJiaDCZMmTIwmCaaZGJgCGARSEkGnqMgD1GmgAA0AADQGmjLV5ZFQxD7GuNQS2ExATJFODA3pqZ30tgIId0Ot7mogN/WrvX536ou1Uv0J2vhAmLabBA1iqcUJSnjsp0iiBbC2gQipAIECHimrh1fRA+ED2SdpAzPQnjez7zJE9vaywlAkRBBLeFkgacIieaBdQJCInJxnOamDBe15mCfZ19NYCAGRAC4uOstZPRAIEUIwR5M5ACEO4xqZTnCU3iGd2lHbYkzNIdF1Eko2CpGIFNAkYvqKdISjWMZCIk1sZXTSCXbp4seK+pc1eEayqMX1+Nb32fJPquHh4S92ap4Kiv8VeIYPsKdYNsp0HVggDrrkAdBNKKUA1AfiXhhut9Uo2os9nebhs+VF6BJj97nIk1VQoiRNmREJ0BRkWkr019El1u5nYzOzQ9zHucPlQGpcQM5xCESQNOpqYlE0ykCRSKq8KBZ4Z9iBY4WyJoGFMkK0CutAuSy4TEzQLdjkMEjHHGogSvIGTWlxAtZuJAhAqrpDdSgU2VV/xdyRThQkI+NSwUA="
+	kokoroValidBz2  = "QlpoOTFBWSZTWSsrjckAAzXfgMmEQAf/8L7v31D/799QCOhAAe5TMYCSgVPGoanqBoNNA0GjaTENNqNpMJoBopmhIAAAAAAGgAAAc0xMmTRhMExNMAmAQwRgRgEUmkQKflTNJ6j1P1TJvVNBhPUaAxAPUGan9sxY9SdO1FbGlAlxJiAlSMFNLb2JnjgbIIJL8nc90ogOPFd5cYxsjfm3GpNuUP0gVFyOAgcJaVK0nNME0rFUDImgWIYVEgECATsS5quaUBWgO9AaEPkQFGcdEm0L6mgOH9t7dBrBIiCCnKLRA0wiJ9UDQgUERNWs2Hrvy7NnsOOff023AgQQgXcc5Jib5RiA/iBjPSTW21vKU4Oa+DREaxakBE4luDARNmEpxMAY+GALM0J54xLc0BiyRFAiR5pqQPnCNFlNBAGCwR4NsGVbm2rGNZkjF9WKp76/ki8e3LJne+eDWOortZh5Chk04/fZBhBltAYOFAW0sKMKAagNKVOPXf9Uo4UV5XZHDbGxFmQh75tbkQoVpREiXaiIWEBa1KZWZZUBm0pk/f5190R3RurMVmStqB486BwO4QiiBrsbGKRKd5AoVqIUsv2oGH01YIGDtdUSgbUzhegX3IG9S+E3MoGjBzMFC0QyjFUCnEgZ7k3kC3g3IEIFl1Yd9KhXzKr/xdyRThQkCsrjckA="
 	kokoroMissing   = "QlpoOTFBWSZTWanms3QAApV/gMmAAQBAA//Pvm/fUP/v31AI6EABq5MVgkoTVP1GT1NEaD1DQGg09I0ZMmhjQmjQSQhGqeoAGgbUAAAAAAGhzTEyZNGEwTE0wCYBDBGBGARSRBBgjQDJphBkNAAyaZAxu2YfXUk7O2cQt5IpwYG3sLL9LYAlDxg4nQkkdHLYvfDJr75Xy90JkLSEK2xoHegzw2ohXBchMgUgEYF9w0ZUc6OYOSgjVyk1LM/U0ibaLsAREEFzAjJHghADIjXRkIAYsXacOPHbwwc0YyABtXWUMY4FWHZYfpCYfjKRdVrZFa0tnmSQqq0mwUQmUBJ4sq0wkUYqhNZWkWzQXseXFkW3NgGs861aTN8ZpM/0SuINxQ+5JIvax0+ePuSD7TK9kktsewey4hX7iF3ipClCahVC8tejGivoDTkdhc2XYE0H5dOtwPnIqVAbUShMhR1FYmhbB+j+P5sTx+RBKaFgz0LNMQkzoWCZMZ2gLkJyTTsVIVGXgoQqCpUMchVBKEUKMUK02ywNychTcRsMEqaUp0ZWkdmoFdGjuakYRoVJ4LAThPcUA1i7kinChIVPNZug"
 	kokoroTraversal = "QlpoOTFBWSZTWfRjUVoAAFt/gMmAAADAAf8ANAAIAGoAXkAICCAAVDSjTINDBGCep6CSUZABoNMgH3dxQhBs5CEY9QsIX21oEMDGGXLZvE9hE8yEVCUevFsmlFC9DO5iX6M9TdpEQGBdyRThQkPRjUVo"
 	kokoroAbsolute  = "QlpoOTFBWSZTWRVe2SIAAFz9gMmAAADAA/8ANCBqBt5ACAggAFQ0poA00aaB6IHpqCSkNA0BoAGgfduIkIMZEIRfB8491EyBDAYQ4ZZa0TWCDYQZtvB3D6rTWNI750SHUjs9QIhYTXFs1a8iID8XckU4UJAVXtki"
@@ -65,7 +65,7 @@ func TestKokoroTarBz2InstallsAtomicallyWithCompleteResources(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantPath := filepath.Join(m.Dir, asset.Dir, filepath.FromSlash(asset.Entry))
-	if path != wantPath || filepath.Base(path) != "model.onnx" {
+	if path != wantPath || filepath.Base(path) != "model.int8.onnx" {
 		t.Fatalf("Ensure path = %q, want %q", path, wantPath)
 	}
 	if !sawDownload || !sawExtract {
@@ -75,7 +75,7 @@ func TestKokoroTarBz2InstallsAtomicallyWithCompleteResources(t *testing.T) {
 		t.Fatalf("Find = %q, %v, managed=%v", found, ok, m.Managed(KokoroModel))
 	}
 	base := filepath.Dir(path)
-	for _, name := range []string{"model.onnx", "voices.bin", "tokens.txt", "lexicon-us-en.txt", "lexicon-gb-en.txt", "lexicon-zh.txt", "date-zh.fst", "number-zh.fst", "phone-zh.fst", "dict/zh.txt", "espeak-ng-data/phondata", "espeak-ng-data/phontab", "espeak-ng-data/phonindex", "espeak-ng-data/en_dict"} {
+	for _, name := range []string{"model.int8.onnx", "voices.bin", "tokens.txt", "lexicon-us-en.txt", "lexicon-gb-en.txt", "lexicon-zh.txt", "date-zh.fst", "number-zh.fst", "phone-zh.fst", "dict/zh.txt", "espeak-ng-data/phondata", "espeak-ng-data/phontab", "espeak-ng-data/phonindex", "espeak-ng-data/en_dict"} {
 		info, err := os.Stat(filepath.Join(base, filepath.FromSlash(name)))
 		if err != nil || info.Size() == 0 {
 			t.Fatalf("resource %s is missing: %v", name, err)

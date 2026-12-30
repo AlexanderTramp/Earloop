@@ -45,7 +45,7 @@ func speechResegmentApp(t *testing.T) *app {
 	a := studyApp(t)
 	a.setMode(study.Watch)
 	installFakeTools(t, a)
-	a.prefs.Model = "base.en"
+	a.prefs.Model = "small"
 	t.Setenv("ASR_SUBTITLES", speechWordsSRT)
 	item := a.item()
 	item.Episode.Segments = []study.Segment{

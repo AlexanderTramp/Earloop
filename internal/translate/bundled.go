@@ -68,9 +68,21 @@ func isRegular(path string) bool {
 
 // Start loads the model once for an episode. Canceling ctx stops the engine.
 func (b Bundled) Start(ctx context.Context) (Translator, func(), error) {
-	listener, err := net.Listen("tcp4", "127.0.0.1:0")
+	client, stop, err := b.StartClient(ctx)
 	if err != nil {
 		return nil, nil, err
+	}
+	return bundledTranslator{client: client}, stop, nil
+}
+
+// StartClient starts the bundled local llama-server and returns an OpenAI-
+// compatible assistant client backed by the local model (Qwen3.5-2B) with
+// reasoning disabled for low-latency offline translation, word notes, and
+// sentence analysis.
+func (b Bundled) StartClient(ctx context.Context) (assistant.Client, func(), error) {
+	listener, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		return assistant.Client{}, nil, err
 	}
 	port := fmt.Sprint(listener.Addr().(*net.TCPAddr).Port)
 	listener.Close()
@@ -80,11 +92,12 @@ func (b Bundled) Start(ctx context.Context) (Translator, func(), error) {
 	key := hex.EncodeToString(secret[:])
 	ctx, cancel := context.WithCancel(ctx)
 	cmd := subprocess.CommandContext(ctx, b.server, "--model", b.model, "--alias", "earloop-offline",
-		"--host", "127.0.0.1", "--port", port, "--api-key", key, "--ctx-size", "4096", "--parallel", "1", "--no-webui")
+		"--host", "127.0.0.1", "--port", port, "--api-key", key, "--ctx-size", "4096",
+		"--parallel", "1", "--reasoning-budget", "0", "--no-webui")
 	cmd.Dir = filepath.Dir(b.server)
 	if err := cmd.Start(); err != nil {
 		cancel()
-		return nil, nil, fmt.Errorf("无法启动离线翻译引擎：%w", err)
+		return assistant.Client{}, nil, fmt.Errorf("无法启动离线语言引擎：%w", err)
 	}
 	done := make(chan struct{})
 	var processErr error
@@ -109,11 +122,11 @@ func (b Bundled) Start(ctx context.Context) (Translator, func(), error) {
 		case <-done:
 			stop()
 			transport.CloseIdleConnections()
-			return nil, nil, fmt.Errorf("离线翻译引擎启动失败：%v", processErr)
+			return assistant.Client{}, nil, fmt.Errorf("离线语言引擎启动失败：%v", processErr)
 		case <-ready.Done():
 			stop()
 			transport.CloseIdleConnections()
-			return nil, nil, fmt.Errorf("无法载入离线翻译模型：%w", ready.Err())
+			return assistant.Client{}, nil, fmt.Errorf("无法载入离线语言模型：%w", ready.Err())
 		case <-ticker.C:
 			req, _ := http.NewRequestWithContext(ready, http.MethodGet, base+"/health", nil)
 			resp, err := health.Do(req)
@@ -122,10 +135,10 @@ func (b Bundled) Start(ctx context.Context) (Translator, func(), error) {
 			}
 			resp.Body.Close()
 			if resp.StatusCode == http.StatusOK {
-				return bundledTranslator{client: assistant.Client{
+				return assistant.Client{
 					Config: assistant.Config{BaseURL: base + "/v1", Model: "earloop-offline"},
 					Key:    key, HTTP: client,
-				}}, func() {
+				}, func() {
 					stop()
 					transport.CloseIdleConnections()
 				}, nil

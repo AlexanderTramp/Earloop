@@ -16,7 +16,7 @@ import (
 func TestComponentPreparationRetriesOnlyMissingComponentsBeforeImporting(t *testing.T) {
 	a := newImportTestApp(t, podcastServer(t))
 	installFakeTools(t, a)
-	a.prefs.Model = "base.en"
+	a.prefs.Model = "small"
 	var modelCalls, engineCalls atomic.Int32
 	var failEngine atomic.Bool
 	failEngine.Store(true)
@@ -35,7 +35,7 @@ func TestComponentPreparationRetriesOnlyMissingComponentsBeforeImporting(t *test
 	defer srv.Close()
 	a.tools.HTTP = srv.Client()
 	sum := sha256.Sum256([]byte("component"))
-	for name, path := range map[string]string{tools.CrispASR: "/engine", "model:base.en": "/model"} {
+	for name, path := range map[string]string{tools.CrispASR: "/engine", "model:small": "/model"} {
 		installed, _ := a.tools.Find(name)
 		if err := os.Remove(installed); err != nil {
 			t.Fatal(err)

@@ -99,7 +99,7 @@ func TestToolSettingsRowSpacing(t *testing.T) {
 		}
 		for _, group := range [][]string{
 			{"提前准备全部组件", "媒体处理", "语音识别", "英语识别模型", "视频下载"},
-			{"没有字幕时自动转写", "快速"},
+			{"没有字幕时自动转写", "均衡"},
 		} {
 			// A lower row can sit below the 760-high window until scrolled in.
 			if last, ok := tt.Find(group[len(group)-1]); !ok || last.H <= 0 {

@@ -39,8 +39,8 @@ func retranscribeApp(t *testing.T) *app {
 	t.Helper()
 	a := studyApp(t)
 	installFakeTools(t, a)
-	a.prefs.Model = "base.en"
-	a.jobPrefs = preferences{Transcribe: true, Model: "base.en"}
+	a.prefs.Model = "small"
+	a.jobPrefs = preferences{Transcribe: true, Model: "small"}
 	a.setMode(study.Watch)
 	a.player.Pause()
 	item := a.item()
@@ -230,8 +230,8 @@ func TestChineseTitleEnglishAudioIsAutoDetectedNotForcedChinese(t *testing.T) {
 		t.Fatalf("import = %+v, %v", out, err)
 	}
 	ep := out.episodes[0].episode
-	if !strings.Contains(ep.SubtitleSource, "Whisper base）") {
-		t.Fatalf("auto detection must use the multilingual model when the chosen one is English-only: %s", ep.SubtitleSource)
+	if !strings.Contains(ep.SubtitleSource, "Whisper small）") {
+		t.Fatalf("auto detection must use the unified multilingual model: %s", ep.SubtitleSource)
 	}
 	args, err := os.ReadFile(log)
 	if err != nil {
@@ -244,14 +244,14 @@ func TestChineseTitleEnglishAudioIsAutoDetectedNotForcedChinese(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if engine.Language != "en" || engine.Prompt != "" || model != "base.en" {
+	if engine.Language != "en" || engine.Prompt != "" || model != "small" {
 		t.Fatalf("explicit English must not carry a Chinese prompt: engine=%+v model=%s", engine, model)
 	}
 	zhEngine, zhModel, err := a.speechEngine(withPrefs(context.Background(), a.jobPrefs), func(string) {}, "zh")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if zhEngine.Language != "zh" || zhEngine.Prompt == "" || strings.Contains(zhEngine.Prompt, "Traditional") || zhModel != "base" {
+	if zhEngine.Language != "zh" || zhEngine.Prompt == "" || strings.Contains(zhEngine.Prompt, "Traditional") || zhModel != "small" {
 		t.Fatalf("explicit Chinese uses its prompt and multilingual model: engine=%+v model=%s", zhEngine, zhModel)
 	}
 }

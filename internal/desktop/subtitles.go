@@ -607,11 +607,9 @@ func subtitleGrouping(origin, subtitleOrigin string, segments []study.Segment) (
 	return study.GroupSubtitles, "subtitle-groups-v1|"
 }
 
-// asrModelFor is the Whisper model to use for a language: the chosen one for
-// English, its multilingual counterpart otherwise.
+// asrModelFor returns the Whisper model used for any spoken language.
+// Multilingual small / large-v3-turbo handle both English and other languages,
+// avoiding downloading separate English-only duplicates.
 func asrModelFor(model, language string) string {
-	if language == "en" {
-		return model
-	}
-	return strings.TrimSuffix(model, ".en")
+	return normalizeASRModel(model)
 }

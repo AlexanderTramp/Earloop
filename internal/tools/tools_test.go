@@ -580,7 +580,7 @@ func TestLiveDownloads(t *testing.T) {
 		a.System = nil
 		m.Assets[name] = a
 	}
-	for _, name := range []string{YtDlp, FFmpeg, CrispASR, "model:base.en"} {
+	for _, name := range []string{YtDlp, FFmpeg, CrispASR, "model:small"} {
 		path, err := m.Ensure(context.Background(), name, nil)
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)

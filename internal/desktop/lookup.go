@@ -10,6 +10,7 @@ import (
 	"earloop/internal/grammar"
 	"earloop/internal/providers"
 	"earloop/internal/study"
+	"earloop/internal/translate"
 	"earloop/internal/wordbook"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -616,8 +617,17 @@ func (a *app) noteModel() (providers.Provider, string, bool) {
 // that was done already (a failure is tried again) or there is no model.
 func (a *app) requestNote(token string, seg study.Segment) {
 	provider, model, ok := a.noteModel()
+	var offlineBundled translate.Bundled
+	var offlinePath string
+	useOffline := false
 	if !ok {
-		return
+		if !a.prefs.WordAI {
+			return
+		}
+		offlineBundled, offlinePath, useOffline = a.offlineAssistantEngine()
+		if !useOffline {
+			return
+		}
 	}
 	key := noteKey(a.lemmaOf(token), seg)
 	if a.lookup.notes == nil {
@@ -632,6 +642,10 @@ func (a *app) requestNote(token string, seg study.Segment) {
 	var result assistant.Result
 	var err error
 	a.background(func() {
+		if useOffline {
+			result, err = a.generateOfflineTextWithDiag(diagAISourceLookup, offlineBundled, offlinePath, request, tidyNote)
+			return
+		}
 		result, err = a.generateTextWithDiag(diagAISourceLookup, provider, model, request, tidyNote)
 	}, func() {
 		if err != nil || result.Text == "" {
@@ -639,8 +653,10 @@ func (a *app) requestNote(token string, seg study.Segment) {
 			return
 		}
 		note.state, note.text = noteReady, result.Text
-		if u := result.Usage; u.Prompt+u.Completion > 0 {
-			a.recordUsage(provider, model, providers.TaskExplain, u.Prompt, u.Completion)
+		if !useOffline {
+			if u := result.Usage; u.Prompt+u.Completion > 0 {
+				a.recordUsage(provider, model, providers.TaskExplain, u.Prompt, u.Completion)
+			}
 		}
 		if lemma := a.lemmaOf(token); a.words().HasWord(lemma) {
 			a.words().SetContext(lemma, note.text)

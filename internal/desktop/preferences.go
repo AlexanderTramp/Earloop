@@ -3,6 +3,7 @@ package desktop
 import (
 	"encoding/json"
 	"path/filepath"
+	"strings"
 
 	"earloop/internal/dict"
 	"earloop/internal/tools"
@@ -84,12 +85,23 @@ type preferences struct {
 	Shortcuts map[string]string `json:"shortcuts,omitempty"`
 }
 
-var defaultPreferences = preferences{AutoUpdateHours: 6, Transcribe: true, AutoTranslate: true, Model: "small.en", Lookup: true, Level: string(dict.CET4), MarkNew: true, StepHints: true, WordAI: true, ReviewSounds: true}
+var defaultPreferences = preferences{AutoUpdateHours: 6, Transcribe: true, AutoTranslate: true, Model: "small", Lookup: true, Level: string(dict.CET4), MarkNew: true, StepHints: true, WordAI: true, ReviewSounds: true}
 
 var asrModels = []struct{ id, name, size string }{
-	{"base.en", "快速", "约 60 MB"},
-	{"small.en", "均衡", "约 190 MB"},
+	{"small", "均衡", "约 190 MB"},
 	{"large-v3-turbo", "高精度", "约 570 MB"},
+}
+
+// normalizeASRModel collapses retired or English-only Whisper presets onto the
+// two supported models (small and large-v3-turbo) so upgrades keep working and
+// English/multilingual transcription never downloads duplicate copies.
+func normalizeASRModel(model string) string {
+	switch strings.TrimSpace(model) {
+	case "large-v3-turbo":
+		return "large-v3-turbo"
+	default:
+		return "small"
+	}
 }
 
 var browsers = []struct{ id, name string }{
@@ -108,6 +120,7 @@ func (a *app) loadPreferences() {
 	if saved, err := a.store.Get(preferencesKey); err == nil && saved != "" {
 		_ = json.Unmarshal([]byte(saved), &a.prefs)
 	}
+	a.prefs.Model = normalizeASRModel(a.prefs.Model)
 	if a.prefs.NarrationVoice != "" {
 		a.prefs.NarrationVoice = narrationVoiceChoice(a.prefs.NarrationVoice)
 	}

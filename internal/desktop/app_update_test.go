@@ -367,9 +367,9 @@ func TestSettingsRowsAreCardRowsWithControlsOnTheRight(t *testing.T) {
 		tt.Frame()
 		heading, ok1 := tt.Find("自动转写")
 		high, ok2 := tt.Find("高精度")
-		fast, ok3 := tt.Find("快速")
-		if !ok1 || !ok2 || !ok3 || high.Y <= heading.Y || fast.X >= high.X {
-			t.Fatalf("%v: the model choice sits in a row below the section title: %+v %+v %+v", size, heading, fast, high)
+		balanced, ok3 := tt.Find("均衡")
+		if !ok1 || !ok2 || !ok3 || high.Y <= heading.Y || balanced.X >= high.X {
+			t.Fatalf("%v: the model choice sits in a row below the section title: %+v %+v %+v", size, heading, balanced, high)
 		}
 		if right := high.X + high.W; right < float32(size[0])*0.6 {
 			t.Fatalf("%v: the segmented control belongs at the right edge of the card, got %v", size, right)

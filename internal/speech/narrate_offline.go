@@ -17,7 +17,7 @@ import (
 )
 
 const (
-	narrationOfflineModel = "kokoro-multi-lang-v1_0"
+	narrationOfflineModel = "kokoro-int8-multi-lang-v1_0"
 	narrationOfflineMagic = "earloop-narrate-pcm-v1\n"
 	offlineSampleRate     = 24000
 	offlineMaxSpeechRunes = 180
