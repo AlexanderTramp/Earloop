@@ -134,9 +134,9 @@ func (a *app) aboutSettings(c *ui.Context) {
 		settingRow(c, "应用版本", "", func() { ui.Text(c, appVersion()).Font("monospace").FontSize(fontSmall) })
 		settingRow(c, "MyGo", "", func() { ui.Text(c, mygoVersion()).Font("monospace").FontSize(fontSmall) })
 	})
+	a.appUpdateSettings(c)
 	a.communitySettings(c)
 	dictionarySources(c)
-	a.appUpdateSettings(c)
 	a.qqGroupDialog(c)
 }
 

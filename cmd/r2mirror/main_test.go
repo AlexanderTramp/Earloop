@@ -15,8 +15,8 @@ func TestFilterEntries(t *testing.T) {
 	}
 
 	models, err := filterEntries(all, "models", "")
-	if err != nil || len(models) != 8 {
-		t.Fatalf("scope=models: len=%d err=%v, want 8", len(models), err)
+	if err != nil || len(models) != 9 {
+		t.Fatalf("scope=models: len=%d err=%v, want 9", len(models), err)
 	}
 	for _, e := range models {
 		if e.Category != "models" {
