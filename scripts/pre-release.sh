@@ -18,7 +18,7 @@ case "${1:-}" in
     ;;
 esac
 
-echo "==> 1/5 Check version sync (mygo.json vs fallbackAppVersion) and CHANGELOG.md"
+echo "==> 1/5 Check version sync (mygo.json vs fallbackAppVersion), CHANGELOG.md and site/index.html"
 python3 - <<'PY'
 import json, re
 from pathlib import Path
@@ -38,7 +38,13 @@ entries = [body.strip() for s in sections for h, _, body in [s.partition("\n")] 
 if len(entries) != 1 or not re.search(r"[\u4e00-\u9fff]", entries[0]):
     raise SystemExit(f"CHANGELOG.md must have a unique Chinese ## {tag} section")
 
-print(f"OK: {tag} synced and documented in CHANGELOG.md")
+site_html = Path("site/index.html").read_text(encoding="utf-8")
+log_match = re.search(r'<section[^>]+id="changelog"[\s\S]*?<article class="log-item">\s*<h3><span>([^<]+)</span><span class="ver-badge">最新</span>', site_html)
+if not log_match or log_match.group(1) != tag:
+    got = log_match.group(1) if log_match else "<missing>"
+    raise SystemExit(f"site/index.html #changelog latest entry ({got}) must match {tag}")
+
+print(f"OK: {tag} synced in version.go, CHANGELOG.md and site/index.html")
 PY
 
 echo "==> 2/5 Check gofmt"
