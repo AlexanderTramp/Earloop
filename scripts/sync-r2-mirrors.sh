@@ -650,6 +650,29 @@ whisper_lock = threading.Lock()
 whisper_model = None
 whisper_checked = False
 
+def find_crispasr():
+    bin_env = os.environ.get("CRISPASR_BIN", "")
+    model_env = os.environ.get("CRISPASR_MODEL", "")
+    home = os.path.expanduser("~")
+    bin_candidates = [bin_env] if bin_env else []
+    bin_candidates.extend(sorted(glob.glob(os.path.join(home, "Library", "Application Support", "Earloop", "tools", "crispasr-*", "*", "crispasr")), reverse=True))
+    bin_candidates.extend(sorted(glob.glob(os.path.join(home, ".local", "share", "earloop", "tools", "crispasr-*", "*", "crispasr")), reverse=True))
+    crisp_bin = next((p for p in bin_candidates if p and os.path.isfile(p) and os.access(p, os.X_OK)), "")
+
+    model_candidates = [model_env] if model_env else []
+    for base in [
+        os.path.join(home, "Library", "Application Support", "Earloop", "tools", "models"),
+        os.path.join(home, ".local", "share", "earloop", "tools", "models"),
+    ]:
+        for name in ("ggml-large-v3-turbo-q5_0.bin", "ggml-small.en-q5_1.bin", "ggml-small-q5_1.bin"):
+            model_candidates.append(os.path.join(base, name))
+    crisp_model = next((p for p in model_candidates if p and os.path.isfile(p) and os.path.getsize(p) > 0), "")
+    return crisp_bin, crisp_model
+
+crisp_bin, crisp_model = find_crispasr()
+if crisp_bin and crisp_model:
+    print(f"Using local CrispASR ({os.path.basename(crisp_model)}) for lessons without upstream VTT.")
+
 def get_whisper_model():
     global whisper_model, whisper_checked
     with whisper_lock:
@@ -671,7 +694,32 @@ def format_vtt_ts(sec):
     s, ms = divmod(ms, 1000)
     return f"{h:02d}:{m:02d}:{s:02d}.{ms:03d}"
 
+def transcribe_with_crispasr(media_path, vtt_path):
+    if not (crisp_bin and crisp_model):
+        return False
+    ldir = os.path.dirname(vtt_path)
+    wav_path = os.path.join(ldir, "audio16k.wav")
+    out_prefix = os.path.join(ldir, "crisp_out")
+    ff = subprocess.run([
+        "ffmpeg", "-y", "-loglevel", "error", "-i", media_path,
+        "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", wav_path,
+    ], capture_output=True, text=True)
+    if ff.returncode != 0 or not os.path.isfile(wav_path):
+        return False
+    with whisper_lock:
+        res = subprocess.run([
+            crisp_bin, "-m", crisp_model, "-l", "en", "-sp", "-ovtt",
+            "-of", out_prefix, "-f", wav_path,
+        ], capture_output=True, text=True)
+    gen = out_prefix + ".vtt"
+    if res.returncode == 0 and os.path.isfile(gen) and os.path.getsize(gen) > 0:
+        shutil.copyfile(gen, vtt_path)
+        return True
+    return False
+
 def transcribe_to_vtt(media_path, vtt_path):
+    if transcribe_with_crispasr(media_path, vtt_path):
+        return True
     model = get_whisper_model()
     if model is None:
         return False
@@ -721,8 +769,8 @@ def download_from_r2(key, local_path):
 def curl_get_text(url):
     res = subprocess.run([
         "curl", "--fail", "--location", "--silent", "--show-error",
-        "--retry", "3", "--retry-delay", "2",
-        "--connect-timeout", "20", "--max-time", "60",
+        "--retry", "4", "--retry-delay", "5", "--retry-all-errors",
+        "--connect-timeout", "30", "--max-time", "90",
         "--user-agent", ua,
         url,
     ], capture_output=True)
@@ -733,8 +781,8 @@ def curl_get_text(url):
 def curl_download(url, dest, max_time="300"):
     res = subprocess.run([
         "curl", "--fail", "--location", "--silent", "--show-error",
-        "--retry", "3", "--retry-delay", "2",
-        "--connect-timeout", "20", "--max-time", max_time,
+        "--retry", "4", "--retry-delay", "5", "--retry-all-errors",
+        "--connect-timeout", "30", "--max-time", max_time,
         "--user-agent", ua,
         "--output", dest, url,
     ], capture_output=True, text=True)
@@ -864,6 +912,7 @@ def sync_lesson(lesson):
                 if not video_ok and ytdlp_bin and page_url:
                     res = subprocess.run([
                         ytdlp_bin, "--no-warnings", "--playlist-items", "1",
+                        "--socket-timeout", "30", "--retries", "4",
                         "-f", "best[height<=720][ext=mp4]/best[ext=mp4]/best",
                         "--merge-output-format", "mp4",
                         "--write-subs", "--sub-langs", "en,en-US", "--sub-format", "vtt",
@@ -929,7 +978,9 @@ def sync_lesson(lesson):
                 if not sub_ok:
                     if not have_local_mp4 and (vkey in existing):
                         have_local_mp4 = download_from_r2(vkey, mp4_path)
-                    if have_local_mp4 and transcribe_to_vtt(mp4_path, vtt_path):
+                    if not have_local_mp4:
+                        sub_err = "no MP4 available to transcribe"
+                    elif transcribe_to_vtt(mp4_path, vtt_path):
                         sub_ok = True
                     else:
                         sub_err = sub_err or "no VTT on VOA page and transcription unavailable"
@@ -951,16 +1002,16 @@ def sync_lesson(lesson):
         shutil.rmtree(ldir, ignore_errors=True)
     return s, k, f, errs
 
-print(f"Syncing {len(lessons)} VOA Let's Learn English lessons from VOA official pages (4 workers)...")
-with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+workers = max(1, int(os.environ.get("VOA_SYNC_WORKERS", "1")))
+print(f"Syncing {len(lessons)} VOA Let's Learn English lessons from VOA official pages ({workers} worker(s))...", flush=True)
+with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
     for i, (s, k, f, errs) in enumerate(pool.map(sync_lesson, lessons), 1):
         synced += s
         skipped += k
         failed += f
         for e in errs:
-            print(f"[fail] {e}", file=sys.stderr)
-        if i % 10 == 0 or i == len(lessons):
-            print(f"  voa-lle progress: {i}/{len(lessons)} lessons (synced={synced} skipped={skipped} failed={failed})")
+            print(f"[fail] {e}", file=sys.stderr, flush=True)
+        print(f"  voa-lle progress: {i}/{len(lessons)} lessons (synced={synced} skipped={skipped} failed={failed})", flush=True)
 
 with open(stats_path, "w", encoding="utf-8") as fh:
     json.dump({"synced": synced, "skipped": skipped, "failed": failed}, fh)
