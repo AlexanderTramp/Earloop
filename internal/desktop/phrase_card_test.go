@@ -20,25 +20,65 @@ import (
 
 func TestToggleSubtitlesShortcutRemembersLastMode(t *testing.T) {
 	a := studyApp(t)
-	a.subtitleView = 1 // 原文
+	a.subtitleView = subtitleBilingual
 	tt := newTester(a, 1340, 900)
 	tt.Frame()
 	tt.Key(0, ui.KeyC)
 	tt.Frame()
-	if a.subtitleView != 3 {
+	if a.subtitleView != subtitleHidden {
 		t.Fatalf("pressing C did not hide subtitles: view=%d", a.subtitleView)
 	}
 	tt.Key(0, ui.KeyC)
 	tt.Frame()
-	if a.subtitleView != 1 {
-		t.Fatalf("pressing C again did not restore 原文: view=%d", a.subtitleView)
+	if a.subtitleView != subtitleBilingual {
+		t.Fatalf("pressing C again did not restore 双语: view=%d", a.subtitleView)
 	}
 	// Shadow mode ignores subtitle hiding.
 	a.items[0].Session.Mode = study.Shadow
 	tt.Key(0, ui.KeyC)
 	tt.Frame()
-	if a.subtitleView != 1 {
+	if a.subtitleView != subtitleBilingual {
 		t.Fatalf("pressing C in shadow mode changed view=%d", a.subtitleView)
+	}
+}
+
+func TestToggleBilingualShortcutSwitchesOriginalAndBilingual(t *testing.T) {
+	a := studyApp(t)
+	if a.subtitleView != subtitleOriginal {
+		t.Fatalf("watch mode must default to 原文, got %d", a.subtitleView)
+	}
+	tt := newTester(a, 1340, 900)
+	tt.Frame()
+	tt.Key(0, ui.KeyX)
+	tt.Frame()
+	if a.subtitleView != subtitleBilingual {
+		t.Fatalf("pressing X from 原文 did not switch to 双语: view=%d", a.subtitleView)
+	}
+	tt.Key(0, ui.KeyX)
+	tt.Frame()
+	if a.subtitleView != subtitleOriginal {
+		t.Fatalf("pressing X from 双语 did not switch back to 原文: view=%d", a.subtitleView)
+	}
+	// From 译文 or 隐藏, pressing X enters 双语 and remembers it for C.
+	a.subtitleView = subtitleHidden
+	tt.Key(0, ui.KeyX)
+	tt.Frame()
+	if a.subtitleView != subtitleBilingual || a.lastSubtitleView != subtitleBilingual {
+		t.Fatalf("pressing X from 隐藏 must enter 双语: view=%d last=%d", a.subtitleView, a.lastSubtitleView)
+	}
+	// Shadow mode and blind listening ignore the toggle.
+	a.items[0].Session.Mode = study.Shadow
+	tt.Key(0, ui.KeyX)
+	tt.Frame()
+	if a.subtitleView != subtitleBilingual {
+		t.Fatalf("pressing X in shadow mode changed view=%d", a.subtitleView)
+	}
+	a.items[0].Session.Mode = study.Watch
+	a.listening.Blind = blindHints
+	tt.Key(0, ui.KeyX)
+	tt.Frame()
+	if a.subtitleView != subtitleBilingual {
+		t.Fatalf("pressing X in blind listening changed view=%d", a.subtitleView)
 	}
 }
 

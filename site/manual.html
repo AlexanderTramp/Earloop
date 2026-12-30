@@ -464,9 +464,45 @@
         <!-- 6. 快捷键 -->
         <section id="shortcuts" class="manual-section">
           <h2>快捷键</h2>
-          <p class="section-lead">播放页常用操作均支持单键触发。所有播放区快捷键都可以在「设置 → 快捷键」中自定义、清除或恢复默认。</p>
+          <p class="section-lead">播放页快捷键采用「左手三排钢琴键位」编排：食指停在带凸点的 F 键，大拇指管 Space，右手留在鼠标查词/选词或 ← / → 切句。所有播放区快捷键均可在「设置 → 快捷键」中自定义、清除或恢复默认。</p>
 
-          <div class="manual-block" data-keywords="快捷键 键盘 空格 播放 暂停 循环 重听 录音 回放">
+          <div class="manual-block" data-keywords="快捷键 键盘 钢琴 手位 空格 播放 暂停 循环 重听 双语 原文 录音 回放">
+            <figure class="piano-map">
+              <figcaption>左手三排键位分区（每排由左向右递进）</figcaption>
+              <div class="piano-map-rows">
+                <div class="piano-map-row">
+                  <span class="piano-map-tag">上排 · 调参与跟读</span>
+                  <div class="piano-map-keys">
+                    <span><kbd>Q</kbd> 练习方式</span>
+                    <span><kbd>W</kbd> 倍速</span>
+                    <span><kbd>E</kbd> 难点</span>
+                    <span><kbd>R</kbd> 跟读录音</span>
+                    <span><kbd>T</kbd> 跟读回放</span>
+                    <span><kbd>Y</kbd> 继续转写</span>
+                  </div>
+                </div>
+                <div class="piano-map-row">
+                  <span class="piano-map-tag">中排 · 听音主旋律</span>
+                  <div class="piano-map-keys">
+                    <span><kbd>A</kbd> 微退 1.5s</span>
+                    <span><kbd>S</kbd> 慢听 1.5s</span>
+                    <span><kbd>D</kbd> 单句循环</span>
+                    <span class="home-mark"><kbd>F</kbd> 重听本句</span>
+                    <span><kbd>G</kbd> AB 循环</span>
+                  </div>
+                </div>
+                <div class="piano-map-row">
+                  <span class="piano-map-tag">下排 · 字幕四连键</span>
+                  <div class="piano-map-keys">
+                    <span><kbd>Z</kbd> 查看原句</span>
+                    <span><kbd>X</kbd> 原文 / 双语</span>
+                    <span><kbd>C</kbd> 隐显字幕</span>
+                    <span><kbd>V</kbd> 字幕菜单</span>
+                  </div>
+                </div>
+              </div>
+            </figure>
+
             <div tabindex="0" role="region" aria-labelledby="shortcuts-caption" class="table-wrapper">
               <table class="shortcut-table">
                 <caption id="shortcuts-caption">播放页默认快捷键一览</caption>
@@ -489,74 +525,84 @@
                     <td>跳转并立即从该句开头播放</td>
                   </tr>
                   <tr>
-                    <th scope="row">单句循环</th>
-                    <td><kbd>L</kbd></td>
-                    <td>反复循环当前句子</td>
-                  </tr>
-                  <tr>
-                    <th scope="row">重听本句</th>
-                    <td><kbd>Shift</kbd> + <kbd>R</kbd></td>
-                    <td>口语跟读、听写练习</td>
+                    <th scope="row">返回上一页</th>
+                    <td><kbd>Esc</kbd></td>
+                    <td>关闭展开的菜单或退出当前播放页</td>
                   </tr>
                   <tr>
                     <th scope="row">句内微退 1.5s</th>
-                    <td><kbd>Z</kbd></td>
-                    <td>在当前句内回退 1.5 秒并播放（钳位在句首）</td>
+                    <td><kbd>A</kbd></td>
+                    <td>中排 · 在当前句内回退 1.5 秒并播放（钳位在句首）</td>
                   </tr>
                   <tr>
                     <th scope="row">慢速回听 1.5s</th>
-                    <td><kbd>X</kbd></td>
-                    <td>回退 1.5 秒并以 0.75× 播放，到触发点自动恢复原速</td>
+                    <td><kbd>S</kbd></td>
+                    <td>中排 · 回退 1.5 秒并以 0.75× 播放，到触发点自动恢复原速</td>
                   </tr>
                   <tr>
-                    <th scope="row">查看 / 隐藏原句</th>
-                    <td><kbd>E</kbd></td>
-                    <td>盲听模式</td>
+                    <th scope="row">单句循环</th>
+                    <td><kbd>D</kbd></td>
+                    <td>中排 · 反复循环当前句子</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">重听本句</th>
+                    <td><kbd>F</kbd></td>
+                    <td>中排（食指定位键）· 口语跟读、听写练习</td>
                   </tr>
                   <tr>
                     <th scope="row">AB 区间循环</th>
-                    <td><kbd>A</kbd></td>
-                    <td>设定或取消片段循环</td>
+                    <td><kbd>G</kbd></td>
+                    <td>中排 · 设定或取消片段循环</td>
                   </tr>
                   <tr>
-                    <th scope="row">切换练习方式</th>
-                    <td><kbd>M</kbd></td>
-                    <td>打开聆听 / 听写方式菜单</td>
+                    <th scope="row">查看 / 隐藏原句</th>
+                    <td><kbd>Z</kbd></td>
+                    <td>下排 · 盲听模式临时查看原句</td>
                   </tr>
                   <tr>
-                    <th scope="row">切换字幕显示</th>
-                    <td><kbd>T</kbd></td>
-                    <td>打开双语与翻译菜单</td>
+                    <th scope="row">原文 / 双语切换</th>
+                    <td><kbd>X</kbd></td>
+                    <td>下排 · 在原文与双语字幕之间一键切换</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">显示 / 隐藏字幕</th>
+                    <td><kbd>C</kbd></td>
+                    <td>下排 · 隐藏字幕或恢复上次可见状态</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">字幕显示菜单</th>
+                    <td><kbd>V</kbd></td>
+                    <td>下排 · 打开字幕显示与翻译菜单</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">练习方式</th>
+                    <td><kbd>Q</kbd></td>
+                    <td>上排 · 打开聆听 / 跟读 / 听写方式菜单</td>
                   </tr>
                   <tr>
                     <th scope="row">倍速菜单</th>
-                    <td><kbd>P</kbd></td>
-                    <td>调整播放速度</td>
+                    <td><kbd>W</kbd></td>
+                    <td>上排 · 调整播放速度</td>
                   </tr>
                   <tr>
                     <th scope="row">难点菜单</th>
-                    <td><kbd>D</kbd></td>
-                    <td>查看或标记素材难度</td>
-                  </tr>
-                  <tr>
-                    <th scope="row">继续转写</th>
-                    <td><kbd>G</kbd></td>
-                    <td>继续生成尚未完成的字幕</td>
+                    <td><kbd>E</kbd></td>
+                    <td>上排 · 查看或标记素材难度</td>
                   </tr>
                   <tr>
                     <th scope="row">开始 / 停止跟读录音</th>
                     <td><kbd>R</kbd></td>
-                    <td>口语跟读（固定快捷键）</td>
+                    <td>上排 · 口语跟读（固定快捷键）</td>
                   </tr>
                   <tr>
                     <th scope="row">回放自己的录音</th>
-                    <td><kbd>S</kbd></td>
-                    <td>口语跟读（固定快捷键）</td>
+                    <td><kbd>T</kbd></td>
+                    <td>上排 · 口语跟读（固定快捷键）</td>
                   </tr>
                   <tr>
-                    <th scope="row">返回上一页</th>
-                    <td><kbd>Esc</kbd></td>
-                    <td>退出当前播放页</td>
+                    <th scope="row">继续转写</th>
+                    <td><kbd>Y</kbd></td>
+                    <td>上排 · 继续生成尚未完成的字幕</td>
                   </tr>
                 </tbody>
               </table>

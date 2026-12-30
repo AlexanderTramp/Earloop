@@ -181,6 +181,12 @@ func TestImportPageLayout(t *testing.T) {
 	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
 		tt := newTester(a, size[0], size[1])
 		wantTexts(t, tt, "添加素材", "在线链接", "搜索节目", "本地音视频", "文档与离线朗读")
+		if _, ok := tt.AccessByRole(ui.RoleRadio, "本地音视频"); ok {
+			t.Fatal("本地音视频 must not repeat in the top segmented switch")
+		}
+		if _, ok := tt.AccessByRole(ui.RoleRadio, "导入文档"); ok {
+			t.Fatal("导入文档 must not repeat in the top segmented switch")
+		}
 		var last ui.Rect
 		for i, name := range []string{"添加本地文件", "添加 OPML 订阅列表", "选择封面图片", "选择本地文档"} {
 			info, ok := tt.AccessByRole(ui.RoleButton, name)

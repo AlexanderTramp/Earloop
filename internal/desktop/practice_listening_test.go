@@ -57,14 +57,15 @@ func TestPracticeListeningModes(t *testing.T) {
 
 			a.seek(3, false)
 			chooseStudyMode(t, tt, "听写练习")
-			studyClick(t, tt, "第 1 个词")
-			tt.Type("my draft")
-			if _, ok := tt.AccessByRole(ui.RoleMenuButton, "听写方式：整句听写"); !ok {
-				t.Fatal("the dictation methods are one menu button")
+			if _, ok := tt.AccessByRole(ui.RoleMenuButton, "听写方式：听音选词"); !ok {
+				t.Fatal("the dictation methods are one menu button defaulting to 听音选词")
 			}
-			if _, ok := tt.AccessByRole(ui.RoleRadio, "听音选词"); ok {
+			if _, ok := tt.AccessByRole(ui.RoleRadio, "整句听写"); ok {
 				t.Fatal("the methods are listed in a menu, not as segments")
 			}
+			chooseMethod(t, a, tt, "整句听写")
+			studyClick(t, tt, "第 1 个词")
+			tt.Type("my draft")
 			chooseMethod(t, a, tt, "听音填空")
 			seg = a.segment()
 			blanks := study.FillBlanks(seg.Text)
@@ -156,6 +157,17 @@ func TestStudyListeningPractice(t *testing.T) {
 			studyClick(t, tt, "重新隐藏原句")
 			chooseStudyMode(t, tt, "听写练习")
 			tt.Advance(200 * time.Millisecond)
+			if a.listening.AnswerMode != fillByChoice {
+				t.Fatalf("dictation must default to 听音选词, got %d", a.listening.AnswerMode)
+			}
+			for _, blank := range study.FillBlanks(seg.Text) {
+				studyClick(t, tt, seg.Text[blank[0]:blank[1]])
+			}
+			studyClick(t, tt, "检查答案")
+			tt.Advance(200 * time.Millisecond)
+			saveScreenshot(t, tt, "study-fill-shared", size)
+			chooseMethod(t, a, tt, "整句听写")
+			tt.Advance(200 * time.Millisecond)
 			studyReview, studyReviewOK := tt.Find("加入复习")
 			studyCheck, studyCheckOK := tt.Find("检查答案")
 			if !studyReviewOK || !studyCheckOK {
@@ -168,13 +180,6 @@ func TestStudyListeningPractice(t *testing.T) {
 			} else if studyReview.H != studyCheck.H {
 				t.Fatal("inline actions should match heights")
 			}
-			chooseMethod(t, a, tt, "听音选词")
-			for _, blank := range study.FillBlanks(seg.Text) {
-				studyClick(t, tt, seg.Text[blank[0]:blank[1]])
-			}
-			studyClick(t, tt, "检查答案")
-			tt.Advance(200 * time.Millisecond)
-			saveScreenshot(t, tt, "study-fill-shared", size)
 		})
 	}
 }

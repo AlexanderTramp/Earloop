@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"earloop/internal/providers"
 	"earloop/internal/study"
 	"github.com/egoist/mygo/ui"
 )
@@ -187,6 +188,38 @@ func TestAutomaticTranslationOnlyAsksThroughTheFreeModel(t *testing.T) {
 	}
 }
 
+func TestOfflineAutoTranslationPrewarmsInOriginalSubtitleMode(t *testing.T) {
+	a := translationApp(t, 2, nil)
+	a.prov.settings = providers.Settings{Tasks: map[string]string{providers.TaskTranslate: offlineTranslationRef}}
+	installModel(t, a)
+	a.current, a.page = 0, pageStudy
+	a.items[0].Session = study.Session{Mode: study.Watch, Rate: 1, SegmentID: "s0"}
+	a.prefs.AutoTranslate = true
+	// Hold execution of translateNext so the test observes queueing without needing the native offline runtime.
+	a.tr.running = true
+	a.tr.episode = "other"
+
+	// Hidden captions and blind listening do not trigger background pre-translation.
+	a.subtitleView = subtitleHidden
+	a.watchTranslationNeed()
+	if a.tr.autoAsked["ep"] || len(a.tr.queue) != 0 {
+		t.Fatalf("hidden subtitles triggered auto-translation: asked=%v queue=%v", a.tr.autoAsked["ep"], a.tr.queue)
+	}
+	a.subtitleView = subtitleOriginal
+	a.listening.Blind = blindHints
+	a.watchTranslationNeed()
+	if a.tr.autoAsked["ep"] || len(a.tr.queue) != 0 {
+		t.Fatalf("blind listening triggered auto-translation: asked=%v queue=%v", a.tr.autoAsked["ep"], a.tr.queue)
+	}
+
+	// Default 原文 mode pre-translates quietly through the free offline model.
+	a.listening.Blind = blindOff
+	a.watchTranslationNeed()
+	if !a.tr.autoAsked["ep"] || len(a.tr.queue) != 1 || a.tr.queue[0] != "ep" {
+		t.Fatalf("原文 mode must queue offline pre-translation: asked=%v queue=%v", a.tr.autoAsked["ep"], a.tr.queue)
+	}
+}
+
 func TestBilingualMaterialNeedsNoModelAndShowsNoTranslationControls(t *testing.T) {
 	tr := &echoTranslator{}
 	a := translationApp(t, 3, tr)
@@ -194,6 +227,7 @@ func TestBilingualMaterialNeedsNoModelAndShowsNoTranslationControls(t *testing.T
 		a.items[0].Episode.Segments[i].Translation = fmt.Sprintf("第 %d 行。", i)
 	}
 	a.current, a.page = 0, pageStudy
+	a.subtitleView = subtitleBilingual
 	a.prefs.AutoTranslate = true
 	a.watchTranslationNeed()
 	tt := newTester(a, 1340, 900)
@@ -224,6 +258,7 @@ func TestTranslationArrivesWithoutMovingTheEnglish(t *testing.T) {
 	tr := &echoTranslator{}
 	a := translationApp(t, 3, tr)
 	a.current, a.page = 0, pageStudy
+	a.subtitleView = subtitleBilingual
 	a.items[0].Session = study.Session{Mode: study.Watch, Rate: 1, SegmentID: "s0"}
 	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
 		for i := range a.items[0].Episode.Segments {
@@ -254,6 +289,7 @@ func TestTranslationArrivesWithoutMovingTheEnglish(t *testing.T) {
 func TestTranslationStateOfAFailedSentenceOffersRetryInPlace(t *testing.T) {
 	tr := &echoTranslator{fail: errors.New("额度已用完")}
 	a := translationApp(t, 2, tr)
+	a.subtitleView = subtitleBilingual
 	a.current, a.page = 0, pageStudy
 	a.items[0].Session = study.Session{Mode: study.Watch, Rate: 1, SegmentID: "s0"}
 	tt := newTester(a, 1340, 900)

@@ -135,11 +135,13 @@ type app struct {
 	lastSave            time.Time
 	lastPersisted       string
 	err, notice         string
-	// capturing is the playback action whose shortcut the settings page is
-	// waiting for a key press for; openMenus are the playback menus a
-	// shortcut opened, by menu id.
-	capturing string
-	openMenus map[string]*bool
+	// capturing is the playback action whose shortcut the settings page or
+	// study shortcut popover is waiting for a key press for; shortcutsOpen
+	// toggles the study page's floating 60% keyboard popover; openMenus are
+	// the playback menus a shortcut opened, by menu id.
+	capturing     string
+	shortcutsOpen bool
+	openMenus     map[string]*bool
 	// np is what the system's media controls were last told, and npOff
 	// stops hearing their commands.
 	np                nowPlayingSync

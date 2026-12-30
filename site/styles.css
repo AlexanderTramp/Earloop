@@ -426,7 +426,7 @@ section.band { padding: 88px 0; }
   box-shadow: 0 32px 72px -24px rgba(18, 9, 51, 0.45);
 }
 .night-band .band-head p { color: #c4bee6; }
-.practice-grid { display: grid; grid-template-columns: 1.25fr 0.9fr; gap: 24px; align-items: stretch; }
+.practice-grid { display: grid; grid-template-columns: 1fr 1.2fr; gap: 24px; align-items: stretch; }
 .glass-card {
   padding: 28px; border-radius: var(--r-xl);
   background: rgba(255,255,255,0.08); border: 1.5px solid rgba(255,255,255,0.14);
@@ -444,20 +444,54 @@ section.band { padding: 88px 0; }
   background: rgba(0, 229, 168, 0.2); color: #6ee7b7; border-color: #00e5a8;
   transform: scale(1.05);
 }
-.keycap-row { display: flex; flex-wrap: wrap; gap: 12px; }
-.keycap-btn {
-  display: inline-flex; align-items: center; gap: 8px;
-  padding: 11px 16px; border-radius: 14px; font-weight: 800; font-size: 13px;
-  color: #fff;
-  transition: transform 120ms var(--ease-spring), box-shadow 120ms ease;
+.piano-card { gap: 16px; }
+.piano-board { display: flex; flex-direction: column; gap: 10px; }
+.piano-row {
+  display: grid; grid-template-columns: 78px minmax(0, 1fr);
+  align-items: center; gap: 10px;
 }
-.keycap-btn kbd {
-  padding: 2px 8px; border-radius: 7px; font: 800 13px/1.2 var(--font-mono);
-  background: rgba(0,0,0,0.28);
+.piano-row-label {
+  font-size: 11.5px; font-weight: 800; color: #c4bee6;
+  letter-spacing: 0.02em; white-space: nowrap;
 }
-.keycap-btn.z { background: var(--grad-sky); box-shadow: 0 4px 0 var(--blue-lip); }
-.keycap-btn.x { background: var(--grad-primary); box-shadow: 0 4px 0 var(--rose-lip); }
-.keycap-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,0.4); }
+.piano-keys { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.piano-key {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  min-block-size: 46px; padding: 6px 4px 8px; border-radius: 12px;
+  color: #fff; font-weight: 800; font-size: 11px; line-height: 1.1; cursor: pointer;
+  transition: transform 110ms var(--ease-spring), box-shadow 110ms ease, filter 110ms ease;
+}
+.piano-key kbd {
+  font: 800 13px/1 var(--font-mono); letter-spacing: 0.02em;
+}
+.piano-key span { opacity: 0.92; white-space: nowrap; }
+.piano-key.tone-top { background: rgba(167, 139, 250, 0.24); border: 1px solid rgba(196, 181, 253, 0.34); box-shadow: 0 3px 0 rgba(76, 29, 149, 0.55); }
+.piano-key.tone-rec { background: rgba(251, 146, 60, 0.28); border: 1px solid rgba(253, 186, 116, 0.42); box-shadow: 0 3px 0 rgba(154, 52, 18, 0.55); }
+.piano-key.tone-mid { background: var(--grad-primary); border: 1px solid rgba(255, 255, 255, 0.22); box-shadow: 0 4px 0 var(--rose-lip); }
+.piano-key.tone-bot { background: var(--grad-sky); border: 1px solid rgba(255, 255, 255, 0.22); box-shadow: 0 4px 0 var(--blue-lip); }
+.piano-key.home-key::after {
+  content: ""; position: absolute; bottom: 3px; width: 14px; height: 2px;
+  border-radius: 2px; background: #fde047;
+}
+.piano-key:hover { filter: brightness(1.08); }
+.piano-key:active,
+.piano-key.pressed {
+  transform: translateY(3px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+}
+.piano-key:focus-visible {
+  outline: 3px solid #fde047; outline-offset: 2px;
+}
+.piano-foot {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+}
+.piano-pedal { font-size: 12px; color: #c4bee6; font-weight: 700; }
+.piano-pedal kbd {
+  padding: 2px 6px; border-radius: 6px; font: 700 11px/1 var(--font-mono);
+  background: rgba(255, 255, 255, 0.14); color: #fff;
+}
+@media (max-width: 600px) {
+  .piano-row { grid-template-columns: 1fr; gap: 6px; }
+}
 
 /* Interactive 3D Flip Flashcard */
 .srs-grid { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 28px; align-items: center; }

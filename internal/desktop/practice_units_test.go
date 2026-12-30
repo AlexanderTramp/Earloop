@@ -274,6 +274,7 @@ func TestPracticeUnitsLongPromptEditorAndRecordingRemainWhole(t *testing.T) {
 	a := studyApp(t)
 	text := "We reviewed " + strings.Repeat("the evidence ", 180) + "carefully."
 	a.item().Episode.Segments[1].Text = text
+	a.listening.AnswerMode = fullDictation
 	a.setMode(study.Dictation)
 	tt := ui.NewTester(a.view, 1120, 760)
 	studyClick(t, tt, "第 1 个词")

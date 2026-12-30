@@ -29,6 +29,7 @@ func retranslateApp(t *testing.T, texts, translations []string) (*app, *recordin
 		t.Fatal(err)
 	}
 	a.items[0].Session = study.Session{Mode: study.Watch, Rate: 1, SegmentID: "s0"}
+	a.subtitleView = subtitleBilingual
 	a.current, a.page = 0, pageStudy
 	return a, rec
 }

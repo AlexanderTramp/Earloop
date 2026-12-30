@@ -66,8 +66,8 @@ func readLane(t *testing.T, tt *ui.Tester, size [2]int) laneRows {
 	}
 	rows.seek = find("上一句", "播放位置")
 	rows.loop = find("单句循环")
-	rows.toolbar = find("AB 循环", "1×", "双语")
-	rows.rightEnd = find("双语")
+	rows.toolbar = find("AB 循环", "1×", "原文", "双语")
+	rows.rightEnd = find("原文", "双语")
 	for _, node := range tt.AccessAll() {
 		if node.Role == ui.RoleScroll && node.Bounds.W > 300 && node.Bounds.Y >= bottom(rows.seek)-2 {
 			rows.task = node.Bounds

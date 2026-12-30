@@ -24,6 +24,7 @@ func TestSharedSentenceAndDictationPrivacy(t *testing.T) {
 	unlockAll(t, a)
 	tt := ui.NewTester(a.view, 1340, 900)
 	chooseStudyMode(t, tt, "听写练习")
+	chooseMethod(t, a, tt, "整句听写")
 	if tt.HasText("fill me in") || tt.HasText("a future secret") {
 		t.Fatal("dictation leaked an answer")
 	}
@@ -295,6 +296,7 @@ func TestPassedDictationOffersTheNextSentence(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := &app{store: s, current: 0, items: []library.Item{{Episode: ep, Session: study.Session{Mode: study.Dictation, SegmentID: "a", Rate: 1}}}, bookmarks: map[string]bool{}}
+	a.listening.AnswerMode = fullDictation
 	unlockAll(t, a)
 	a.sidebarTab = tabPractice
 	tt := ui.NewTester(a.view, 1340, 900)

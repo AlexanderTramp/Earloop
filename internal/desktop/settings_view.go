@@ -48,13 +48,14 @@ func (a *app) settingsPage(c *ui.Context) {
 		case settingsData:
 			a.dataSettings(c)
 		case settingsShortcuts:
+			a.shortcutKeyboardSection(c)
 			settingsSection(c, "快捷键", func() {
 				for _, action := range playbackActions {
 					a.shortcutSetting(c, action)
 				}
 				if shadowSupported {
 					shortcutRow(c, "口语跟读：开始 / 停止录音", "R", "mic")
-					shortcutRow(c, "口语跟读：回放录音", "S", "volume")
+					shortcutRow(c, "口语跟读：回放录音", "T", "volume")
 				}
 				settingRow(c, "恢复默认", "", func() {
 					if button(c, "shortcut-reset", "恢复默认快捷键", "", secondaryButton).Disabled(len(a.prefs.Shortcuts) == 0).Clicked() {
@@ -273,32 +274,42 @@ func (a *app) shortcutCaptureButton(c *ui.Context, action playbackAction) {
 	}
 	b := button(c, "shortcut-"+action.id, label, "", secondaryButton).Label("修改快捷键 " + action.name)
 	b.HandleInput(func(ev ui.InputEvent) bool {
-		if a.capturing != action.id || ev.Kind != ui.InputKeyDown {
+		if a.capturing != action.id {
 			return false
 		}
-		switch ev.Key {
-		case ui.KeyEscape:
-			a.capturing = ""
-		case ui.KeyTab:
-			a.capturing = ""
-			return false
-		case ui.KeyDelete, ui.KeyBackspace:
-			a.assignShortcut(action.id, keyCombo{}, true)
-			a.capturing = ""
-		case ui.KeyUnknown:
-			// A modifier on its own: keep waiting for the key.
-		default:
-			if _, ok := shortcutKeyNames[ev.Key]; !ok || ev.Repeat {
-				return true
-			}
-			if conflict := a.assignShortcut(action.id, keyCombo{mods: ev.Mods, key: ev.Key}, false); conflict != "" {
-				a.notice = "该快捷键已用于「" + conflict + "」"
-			}
-			a.capturing = ""
-		}
-		return true
+		return a.handleShortcutCaptureInput(action.id, ev)
 	})
 	if b.Clicked() {
 		a.capturing = action.id
 	}
+}
+
+// handleShortcutCaptureInput consumes a key press while the settings page is
+// waiting for a new combo for actionID. Shared by the list row button and the
+// 60% keyboard keycaps.
+func (a *app) handleShortcutCaptureInput(actionID string, ev ui.InputEvent) bool {
+	if ev.Kind != ui.InputKeyDown {
+		return false
+	}
+	switch ev.Key {
+	case ui.KeyEscape:
+		a.capturing = ""
+	case ui.KeyTab:
+		a.capturing = ""
+		return false
+	case ui.KeyDelete, ui.KeyBackspace:
+		a.assignShortcut(actionID, keyCombo{}, true)
+		a.capturing = ""
+	case ui.KeyUnknown:
+		// A modifier on its own: keep waiting for the key.
+	default:
+		if _, ok := shortcutKeyNames[ev.Key]; !ok || ev.Repeat {
+			return true
+		}
+		if conflict := a.assignShortcut(actionID, keyCombo{mods: ev.Mods, key: ev.Key}, false); conflict != "" {
+			a.notice = "该快捷键已用于「" + conflict + "」"
+		}
+		a.capturing = ""
+	}
+	return true
 }

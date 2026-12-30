@@ -26,6 +26,7 @@ const (
 	scRate            = "rate"
 	scSubtitles       = "subtitles"
 	scToggleSubtitles = "toggle-subtitles"
+	scToggleBilingual = "toggle-bilingual"
 )
 
 // playbackAction is one function button of the playback area that a
@@ -38,26 +39,29 @@ type playbackAction struct {
 	def  string // the default combo, encoded as in encodeCombo
 }
 
-// playbackActions are the function buttons of the seek row and the control
-// bar under it, in the order they stand there. The task area's own buttons
-// are not here: 跟读录音 keeps its fixed R and S.
+// playbackActions are the function buttons of the playback page, arranged in
+// the left-hand piano layout (home row ASDF G for listening rhythm, bottom row
+// ZXCV for subtitles, top row QWE + Y for mode/speed/aids, with Space and
+// Left/Right for transport). 口语跟读 keeps its fixed R (录音) and T (回放) on
+// the top row beside QWE.
 var playbackActions = []playbackAction{
 	{scBack, "返回", "back", "escape"},
 	{scPrevious, "上一句", "previous", "left"},
 	{scPlay, "播放 / 暂停", "play", "space"},
 	{scNext, "下一句", "next", "right"},
-	{scLoop, "单句循环", "repeat-one", "l"},
-	{scReplay, "重听本句", "replay", "shift+r"},
-	{scRewind, "句内微退 1.5s", "replay", "z"},
-	{scSlowReplay, "慢速回听 1.5s", "gauge", "x"},
-	{scReveal, "查看原句", "eye", "e"},
-	{scRange, "AB 循环", "repeat-range", "a"},
-	{scMethod, "练习方式", "tasks", "m"},
-	{scRecognize, "继续转写", "wave", "g"},
-	{scDifficulty, "难点", "level-fit", "d"},
-	{scRate, "倍速", "gauge", "p"},
-	{scSubtitles, "字幕显示", "captions", "t"},
+	{scRewind, "句内微退 1.5s", "replay", "a"},
+	{scSlowReplay, "慢速回听 1.5s", "gauge", "s"},
+	{scLoop, "单句循环", "repeat-one", "d"},
+	{scReplay, "重听本句", "replay", "f"},
+	{scRange, "AB 循环", "repeat-range", "g"},
+	{scReveal, "查看原句", "eye", "z"},
+	{scToggleBilingual, "原文 / 双语", "captions", "x"},
 	{scToggleSubtitles, "显示 / 隐藏字幕", "captions", "c"},
+	{scSubtitles, "字幕显示", "captions", "v"},
+	{scMethod, "练习方式", "tasks", "q"},
+	{scRate, "倍速", "gauge", "w"},
+	{scDifficulty, "难点", "level-fit", "e"},
+	{scRecognize, "继续转写", "wave", "y"},
 }
 
 // keyCombo is one shortcut: modifiers held with a key.
@@ -189,7 +193,7 @@ func (a *app) shortcutConflict(id string, combo keyCombo) string {
 		switch combo.key {
 		case ui.KeyR:
 			return "跟读录音"
-		case ui.KeyS:
+		case ui.KeyT:
 			return "跟读回放"
 		}
 	}
@@ -292,6 +296,16 @@ func (a *app) handlePlaybackShortcuts(c *ui.Context) {
 	if item == nil {
 		return
 	}
+	if a.shortcutsOpen && a.capturing != "" {
+		return
+	}
+	if !c.FocusTakesText() && c.Shortcut(ui.Shift, ui.KeySlash) && !c.ShortcutRepeated() {
+		a.shortcutsOpen = !a.shortcutsOpen
+		if !a.shortcutsOpen {
+			a.capturing = ""
+		}
+		return
+	}
 	if a.shortcutPressed(c, scPlay) && a.player != nil && a.player.Ready() && a.media == mediaUsable {
 		a.togglePlay()
 	}
@@ -332,5 +346,8 @@ func (a *app) handlePlaybackShortcuts(c *ui.Context) {
 	a.openMenuByShortcut(c, scSubtitles, "subtitle-display", !a.concealsPracticeAnswer())
 	if a.shortcutPressed(c, scToggleSubtitles) && !a.concealsPracticeAnswer() && item.Session.Mode != study.Shadow {
 		a.toggleSubtitles()
+	}
+	if a.shortcutPressed(c, scToggleBilingual) && !a.concealsPracticeAnswer() && item.Session.Mode != study.Shadow {
+		a.toggleBilingual()
 	}
 }

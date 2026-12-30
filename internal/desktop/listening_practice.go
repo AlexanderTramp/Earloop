@@ -13,9 +13,9 @@ import (
 )
 
 const (
-	fullDictation = iota
+	fillByChoice = iota
 	fillByTyping
-	fillByChoice
+	fullDictation
 )
 
 const (
@@ -269,7 +269,7 @@ func (a *app) practiceMethod() (practiceMethod, bool) {
 			}
 		}}, true
 	case study.Dictation:
-		return practiceMethod{"听写方式", []string{"整句听写", "听音填空", "听音选词"}, &a.listening.AnswerMode, func() {
+		return practiceMethod{"听写方式", []string{"听音选词", "听音填空", "整句听写"}, &a.listening.AnswerMode, func() {
 			a.listening.FillReveal = false
 		}}, true
 	}

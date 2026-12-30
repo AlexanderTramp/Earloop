@@ -236,6 +236,8 @@ func TestWorkspaceLayouts(t *testing.T) {
 					tt.Frame()
 				}
 				if screen == "dictation" {
+					a.listening.AnswerMode = fullDictation
+					tt.Frame()
 					if err = tt.Click("第 1 个词"); err != nil {
 						t.Fatal(err)
 					}

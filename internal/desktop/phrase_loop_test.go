@@ -120,24 +120,24 @@ func TestMicroRewindZClampsToSentenceStart(t *testing.T) {
 	tt := newTester(a, 1340, 900)
 	tt.Frame()
 
-	// Z starts playback inside the current sentence and never leaves it.
+	// A starts playback inside the current sentence and never leaves it.
 	a.item().Session.Position = 13.0
 	a.seekSettles = time.Now().Add(time.Minute)
-	tt.Key(0, ui.KeyZ)
+	tt.Key(0, ui.KeyA)
 	if !a.player.Playing() {
-		t.Fatal("Z should start playback")
+		t.Fatal("A should start playback")
 	}
 	if a.phrase.rewindHint != "↺ -1.5s" || a.segment().ID != "s1" {
-		t.Fatalf("after Z mid-sentence: hint=%q seg=%q", a.phrase.rewindHint, a.segment().ID)
+		t.Fatalf("after A mid-sentence: hint=%q seg=%q", a.phrase.rewindHint, a.segment().ID)
 	}
 	a.player.Pause()
 
-	// Z at sentence start stays clamped on s1 and reports "已到句首".
+	// A at sentence start stays clamped on s1 and reports "已到句首".
 	a.item().Session.Position = 10.0
 	a.seekSettles = time.Now().Add(time.Minute)
-	tt.Key(0, ui.KeyZ)
+	tt.Key(0, ui.KeyA)
 	if a.phrase.rewindHint != "已到句首" || a.segment().ID != "s1" {
-		t.Fatalf("after Z at start: hint=%q seg=%q, want 已到句首 / s1", a.phrase.rewindHint, a.segment().ID)
+		t.Fatalf("after A at start: hint=%q seg=%q, want 已到句首 / s1", a.phrase.rewindHint, a.segment().ID)
 	}
 	a.player.Pause()
 }
@@ -147,10 +147,10 @@ func TestSlowReplayXSlowsTemporarilyAndAutoRestoresRate(t *testing.T) {
 	tt := newTester(a, 1340, 900)
 	tt.Frame()
 
-	// X activates temporary 0.75x slow replay without mutating saved session rate.
+	// S activates temporary 0.75x slow replay without mutating saved session rate.
 	a.item().Session.Position = 13.5
 	a.seekSettles = time.Now().Add(time.Minute)
-	tt.Key(0, ui.KeyX)
+	tt.Key(0, ui.KeyS)
 	a.player.Pause()
 	tt.Frame()
 	if !a.slowReplay.active || a.effectiveRate() != 0.75 {

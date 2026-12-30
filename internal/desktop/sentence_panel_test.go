@@ -238,6 +238,8 @@ func TestSentencePanelTabsAndSubtitleFilters(t *testing.T) {
 
 func TestSentencePanelDictationPrivacy(t *testing.T) {
 	a := panelApp(t)
+	a.subtitleView = subtitleBilingual
+	a.listening.AnswerMode = fullDictation
 	a.item().Session.Mode = study.Dictation
 	tt := ui.NewTester(a.sentencePanel, 390, 1000)
 	assertHidden := func() {

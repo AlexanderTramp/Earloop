@@ -18,6 +18,7 @@ func TestDictationHasOneBoxPerWordAndTicksWhileTyping(t *testing.T) {
 		t.Run(fmt.Sprintf("%dx%d", size[0], size[1]), func(t *testing.T) {
 			clicks = 0
 			a := studyApp(t)
+			a.listening.AnswerMode = fullDictation
 			a.setMode(study.Dictation)
 			a.prefs.KeySwitch = "mxblack"
 			words := len(strings.Fields(a.segment().Text))
@@ -54,6 +55,7 @@ func TestDictationOffersRetryBeforeAnyAnswer(t *testing.T) {
 	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
 		t.Run(fmt.Sprintf("%dx%d", size[0], size[1]), func(t *testing.T) {
 			a := studyApp(t)
+			a.listening.AnswerMode = fullDictation
 			a.setMode(study.Dictation)
 			tt := ui.NewTester(a.view, size[0], size[1])
 			tt.Frame()

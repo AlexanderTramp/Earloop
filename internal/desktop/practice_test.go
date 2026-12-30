@@ -227,6 +227,7 @@ func TestPracticeDictationAndShadowNextButtonsFinishAtTheEnd(t *testing.T) {
 			label := "通过了，听下一句"
 			view := a.dictationPrimary
 			if mode == study.Dictation {
+				a.listening.AnswerMode = fullDictation
 				a.grade = &grade
 			} else {
 				speech := &study.Speech{}

@@ -119,6 +119,7 @@ func TestStudyPageOffersToTranslateAnEpisodeWithoutChinese(t *testing.T) {
 	tr := &echoTranslator{}
 	a := translationApp(t, 3, tr)
 	a.current, a.page = 0, pageStudy
+	a.subtitleView = subtitleBilingual
 	a.items[0].Session = study.Session{Mode: study.Watch, Rate: 1, SegmentID: "s0"}
 	tt := newTester(a, 1340, 900)
 	if !tt.HasText("暂无译文") || !tt.HasText("翻译本句") || !tt.HasText("翻译全文") {

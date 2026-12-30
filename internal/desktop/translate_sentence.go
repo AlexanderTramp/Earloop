@@ -467,9 +467,10 @@ func (a *app) retrySentence(segmentID string) {
 	a.translateSentence(segmentID)
 }
 
-// watchTranslationNeed asks for an episode's translation when the learner has
-// chosen to see it, the sentence they are on has none, the preference says to
-// translate by itself, and the translation costs nothing: the offline model.
+// watchTranslationNeed asks for an episode's translation when the learner is
+// viewing subtitles (including 原文, so toggling to 双语 is instant), the
+// sentence they are on has none, the preference says to translate by itself,
+// and the translation costs nothing: the offline model.
 // A configured AI service is paid for by the request, and without the
 // preference nothing is asked either: the sentence offers 翻译本句 and
 // 翻译全文 instead, so that a whole episode is never sent by accident.
@@ -478,7 +479,7 @@ func (a *app) watchTranslationNeed() {
 	if item == nil || a.page != pageStudy || !a.prefs.AutoTranslate || a.hasTranslationProvider() || a.concealsPracticeAnswer() {
 		return
 	}
-	if a.subtitleView != 0 && a.subtitleView != 2 {
+	if a.subtitleView == subtitleHidden {
 		return
 	}
 	if _, ok := a.offlineModelPath(); !ok {

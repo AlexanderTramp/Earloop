@@ -291,17 +291,51 @@ document.getElementById("dict-reset-btn")?.addEventListener("click", () => {
 });
 
 const keyFb = document.getElementById("key-feedback");
-document.getElementById("btn-key-z")?.addEventListener("click", () => {
-  keyFb.textContent = "↺ 已微退 1.5 秒，立即重听连读处！";
-  sbWordTick = Math.max(0, sbWordTick - 2);
+const pianoHints = {
+  q: "Q · 打开练习方式菜单（带字幕 / 关键词盲听 / 完全盲听 · 选词 / 填空 / 整句）",
+  w: "W · 打开倍速菜单，调节播放速度",
+  e: "E · 打开难点菜单，查看或标记素材难度",
+  r: "R · 口语跟读：开始 / 停止录音",
+  t: "T · 口语跟读：回放自己的录音（紧挨 R 键）",
+  a: "A · 句内微退 1.5 秒，立即重听连读处",
+  s: "S · 0.75× 慢速回听 1.5 秒，到点自动恢复原速",
+  d: "D · 切换单句循环，反复磨当前句",
+  f: "F（定位键）· 从句首重听本句",
+  g: "G · 设定或取消 AB 区间循环",
+  z: "Z · 盲听模式下临时查看 / 隐藏原句",
+  x: "X · 原文 ↔ 双语一键切换，瞄一眼中文再收回",
+  c: "C · 一键显示 / 隐藏字幕",
+  v: "V · 打开字幕显示与翻译菜单",
+};
+let slowReplayTimer = null;
+function triggerPianoKey(k) {
+  const btn = document.querySelector(`.piano-key[data-key="${k}"]`);
+  if (!btn || !keyFb) return;
+  btn.classList.add("pressed");
+  setTimeout(() => btn.classList.remove("pressed"), 140);
+  keyFb.textContent = pianoHints[k] || "";
+  if (k === "a") {
+    sbWordTick = Math.max(0, sbWordTick - 2);
+  } else if (k === "s") {
+    clearTimeout(slowReplayTimer);
+    window.__setWaveSpeed?.(0.5);
+    slowReplayTimer = setTimeout(() => {
+      window.__setWaveSpeed?.(1);
+      keyFb.textContent = "S · 已自动恢复 1.0× 原速播放";
+    }, 1500);
+  }
+}
+document.querySelectorAll(".piano-key[data-key]").forEach((btn) => {
+  btn.addEventListener("click", () => triggerPianoKey(btn.dataset.key));
 });
-document.getElementById("btn-key-x")?.addEventListener("click", () => {
-  keyFb.textContent = "🐢 已切至 0.75× 慢速回听（1.5 秒后自动恢复原速）";
-  window.__setWaveSpeed?.(0.5);
-  setTimeout(() => {
-    window.__setWaveSpeed?.(1);
-    keyFb.textContent = "✓ 已自动恢复 1.0× 原速播放";
-  }, 1500);
+document.addEventListener("keydown", (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+  const tag = document.activeElement?.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || document.activeElement?.isContentEditable) return;
+  const k = e.key.toLowerCase();
+  if (pianoHints[k]) {
+    triggerPianoKey(k);
+  }
 });
 
 // 6. Interactive SRS Day Nodes + 3D Flip Card

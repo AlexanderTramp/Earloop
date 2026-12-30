@@ -17,6 +17,7 @@ func TestVideoDictationShowsShortResultAboveActions(t *testing.T) {
 		// Exercise the 16:9 video stage without requiring native decoding.
 		a.item().Episode.MediaPath = "fixture.mp4"
 		a.item().Episode.Segments[a.index()].Text = original
+		a.listening.AnswerMode = fullDictation
 		a.setMode(study.Dictation)
 		tt := newTester(a, size[0], size[1])
 		tt.Advance(time.Second)
@@ -58,6 +59,7 @@ func TestDictationWordRowsShareLeftEdge(t *testing.T) {
 	for _, size := range homeSizes {
 		a := studyApp(t)
 		a.item().Episode.Segments[a.index()].Text = strings.TrimSpace(strings.Repeat("elephant ", 18))
+		a.listening.AnswerMode = fullDictation
 		a.setMode(study.Dictation)
 		tt := newTester(a, size[0], size[1])
 		tt.Advance(time.Second)
@@ -86,6 +88,7 @@ func TestDictationWordRowsShareLeftEdge(t *testing.T) {
 func TestStudyTaskBelowMediaScrollsAndPreservesDraft(t *testing.T) {
 	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
 		a := studyApp(t)
+		a.listening.AnswerMode = fullDictation
 		a.setMode(study.Dictation)
 		tt := ui.NewTester(a.view, size[0], size[1])
 		transport, found := tt.Find("播放位置")
@@ -106,6 +109,7 @@ func TestStudyTaskBelowMediaScrollsAndPreservesDraft(t *testing.T) {
 		}
 		saveScreenshot(t, tt, "study-dictation", size)
 		a.setMode(study.Watch)
+		a.subtitleView = subtitleBilingual
 		text := strings.Repeat("这是需要滚动阅读的字幕。", 140)
 		a.item().Episode.Segments[a.index()].Translation = text
 		tt.Frame()
@@ -143,6 +147,7 @@ func TestStudyTaskBelowMediaScrollsAndPreservesDraft(t *testing.T) {
 
 func TestDictationBackspaceDeletesContinuouslyAcrossSlots(t *testing.T) {
 	a := studyApp(t)
+	a.listening.AnswerMode = fullDictation
 	a.setMode(study.Dictation)
 	tt := ui.NewTester(a.view, 1280, 800)
 	studyClick(t, tt, "第 1 个词")
@@ -173,12 +178,16 @@ func TestStudyWorkbenchLayoutForDictation(t *testing.T) {
 		}
 	}
 
-	// Clicking 听写练习 opens the right workbench on 练习 tab.
+	// Clicking 听写练习 opens the right workbench on 练习 tab (default: 听音选词).
 	studyClick(t, tt, "听写练习")
 	tt.Frame()
 	if a.sidebarTab != tabPractice {
 		t.Fatalf("expected right workbench on 练习 tab, got tab=%d", a.sidebarTab)
 	}
+	if a.listening.AnswerMode != fillByChoice {
+		t.Fatalf("dictation must default to 听音选词, got %d", a.listening.AnswerMode)
+	}
+	chooseMethod(t, a, tt, "整句听写")
 	seek, ok := tt.Find("播放位置")
 	if !ok {
 		t.Fatal("missing seek bar")

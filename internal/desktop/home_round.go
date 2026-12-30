@@ -112,7 +112,7 @@ func (a *app) methodNameOf(mode study.Mode) string {
 	case study.Watch:
 		return []string{"带字幕听", "关键词盲听", "完全盲听"}[min(max(a.listening.Blind, 0), 2)]
 	case study.Dictation:
-		return []string{"整句听写", "听音填空", "听音选词"}[min(max(a.listening.AnswerMode, 0), 2)]
+		return []string{"听音选词", "听音填空", "整句听写"}[min(max(a.listening.AnswerMode, 0), 2)]
 	}
 	return modeName(mode)
 }

@@ -232,6 +232,7 @@ func TestImportedSubtitleGroupsRoundTripAndStudyUI(t *testing.T) {
 	// exercise behavior is explicitly entered rather than inferred from import.
 	tt.Frame()
 	chooseStudyMode(t, tt, "听写练习")
+	chooseMethod(t, a, tt, "整句听写")
 	if tt.HasText("We need to finish this sentence.") || tt.HasText("Another sentence stays separate.") {
 		t.Fatal("dictation leaked imported answers")
 	}

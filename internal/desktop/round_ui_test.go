@@ -70,6 +70,7 @@ func TestRoundChipSaysWhenTheLearnerLeftTheRound(t *testing.T) {
 func TestDictationTaskStaysPutAcrossAnswersAndSentences(t *testing.T) {
 	for _, size := range homeSizes {
 		a, tt := longRoundApp(t)
+		a.listening.AnswerMode = fullDictation
 		a.setMode(study.Dictation)
 		tt = ui.NewTester(a.view, size[0], size[1])
 		tt.Frame()

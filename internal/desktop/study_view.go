@@ -134,7 +134,10 @@ func (a *app) posterNotice(c *ui.Context) {
 // its controls laid over it and the caption below, and a sentence list.
 func (a *app) studyPage(c *ui.Context) {
 	if a.shortcutPressed(c, scBack) && !a.anyMenuOpen() {
-		if a.phrase.active {
+		if a.shortcutsOpen {
+			a.shortcutsOpen = false
+			a.capturing = ""
+		} else if a.phrase.active {
 			a.clearPhraseLoop()
 		} else {
 			a.leaveStudy()
@@ -277,6 +280,8 @@ func (a *app) showStudy() {
 // leaveStudy goes back to the page the study page was opened from. The episode
 // goes on playing in the player bar.
 func (a *app) leaveStudy() {
+	a.shortcutsOpen = false
+	a.capturing = ""
 	a.clearTemporaryPlayback()
 	a.pageSwapped = true
 	a.practice.Finished, a.practice.RoundEnd = false, false
@@ -430,8 +435,8 @@ func (a *app) studyLane(c *ui.Context, height float32, mode study.Mode, taskMinH
 				if workbench && a.concealsPracticeAnswer() {
 					a.blindReadingZone(c, mode)
 				} else {
-					original := a.subtitleView == 0 || a.subtitleView == 1 || mode == study.Shadow || a.blindListeningActive()
-					showTranslation := a.subtitleView == 0 || a.subtitleView == 2 || mode == study.Shadow
+					original := a.subtitleView == subtitleOriginal || a.subtitleView == subtitleBilingual || mode == study.Shadow || a.blindListeningActive()
+					showTranslation := a.subtitleView == subtitleBilingual || a.subtitleView == subtitleTranslation || mode == study.Shadow
 					metrics := captionStageMetrics()
 					readingZone(c, 2*space4+metrics.blockHeight(original, showTranslation), func() {
 						a.listeningPrompt(c, func() { a.captionArea(c, captionWidth) })
@@ -457,6 +462,7 @@ func (a *app) studyLane(c *ui.Context, height float32, mode study.Mode, taskMinH
 		})
 	})
 	a.floatingModeDock(c)
+	a.studyShortcutFooter(c)
 }
 
 type studyStageMatch struct{ id string }
@@ -722,8 +728,8 @@ func (a *app) captionArea(c *ui.Context, width float32) {
 	}
 	s := a.segment()
 	shadow := item.Session.Mode == study.Shadow
-	original := a.subtitleView == 0 || a.subtitleView == 1 || shadow
-	showTranslation := a.subtitleView == 0 || a.subtitleView == 2 || shadow
+	original := a.subtitleView == subtitleOriginal || a.subtitleView == subtitleBilingual || shadow
+	showTranslation := a.subtitleView == subtitleBilingual || a.subtitleView == subtitleTranslation || shadow
 	translation := showTranslation && s.Translation != ""
 	align := ui.Center
 	m := captionStageMetrics()
@@ -751,7 +757,7 @@ func (a *app) captionArea(c *ui.Context, width float32) {
 				a.translationStateLine(c, s)
 			})
 		}
-		if a.subtitleView == 3 && !shadow {
+		if a.subtitleView == subtitleHidden && !shadow {
 			ui.Text(c, "字幕已隐藏，专注听原声。").FontSize(fontTitle).TextColor(muted)
 		}
 		a.phraseLoopBar(c, s)
@@ -1347,9 +1353,16 @@ func (a *app) speedMenuButtonIn(c *ui.Context, style buttonStyle) {
 	a.withShortcut(b, scRate, "").PopoverMenuButton(a.rateMenu, ui.PopoverMenuButtonOptions{Open: a.menuOpen("rate")})
 }
 
+const (
+	subtitleOriginal = iota
+	subtitleBilingual
+	subtitleTranslation
+	subtitleHidden
+)
+
 // subtitleViews are the ways the subtitles are shown, in the order of
 // app.subtitleView.
-var subtitleViews = []string{"双语", "原文", "译文", "隐藏"}
+var subtitleViews = []string{"原文", "双语", "译文", "隐藏"}
 
 // subtitleDisplayMenu is the menu of what the subtitles show, with the choice
 // made on its button.
@@ -1359,15 +1372,26 @@ func (a *app) subtitleDisplayMenu(c *ui.Context) {
 
 // toggleSubtitles switches between hidden captions and the last visible mode.
 func (a *app) toggleSubtitles() {
-	if a.subtitleView == 3 {
-		if a.lastSubtitleView < 0 || a.lastSubtitleView >= 3 {
-			a.lastSubtitleView = 0
+	if a.subtitleView == subtitleHidden {
+		if a.lastSubtitleView < 0 || a.lastSubtitleView >= subtitleHidden {
+			a.lastSubtitleView = subtitleOriginal
 		}
 		a.subtitleView = a.lastSubtitleView
 		return
 	}
 	a.lastSubtitleView = a.subtitleView
-	a.subtitleView = 3
+	a.subtitleView = subtitleHidden
+}
+
+// toggleBilingual switches between 原文 and 双语 (from any other subtitle mode,
+// it switches to 双语 so the learner sees both).
+func (a *app) toggleBilingual() {
+	if a.subtitleView == subtitleBilingual {
+		a.subtitleView = subtitleOriginal
+	} else {
+		a.subtitleView = subtitleBilingual
+	}
+	a.lastSubtitleView = a.subtitleView
 }
 
 func (a *app) subtitleDisplayMenuIn(c *ui.Context, style buttonStyle) {
@@ -1380,7 +1404,7 @@ func (a *app) subtitleDisplayMenuIn(c *ui.Context, style buttonStyle) {
 	a.withShortcut(b, scSubtitles, "").PopoverMenuButton(func(m *ui.Menu) {
 		for i, view := range subtitleViews {
 			if m.Item(view).Radio(a.subtitleView == i).Chosen() {
-				if i != 3 {
+				if i != subtitleHidden {
 					a.lastSubtitleView = i
 				}
 				a.subtitleView = i

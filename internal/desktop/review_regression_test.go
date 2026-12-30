@@ -11,6 +11,7 @@ import (
 // controls.
 func TestReviewPageBackButtonClearsTheWindowControls(t *testing.T) {
 	a := studyApp(t)
+	a.listening.AnswerMode = fullDictation
 	a.setMode(study.Dictation)
 	a.answer = "We can practise short passage."
 	tt := ui.NewTester(a.view, 1340, 900)
@@ -56,6 +57,7 @@ func TestIconToneFollowsTheSkin(t *testing.T) {
 // page; going to another page ends it.
 func TestReviewRoundOpensInThePageAndEndsWhenLeaving(t *testing.T) {
 	a := studyApp(t)
+	a.listening.AnswerMode = fullDictation
 	a.setMode(study.Dictation)
 	a.answer = "We can practise short passage."
 	tt := ui.NewTester(a.view, 1340, 900)

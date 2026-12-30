@@ -27,6 +27,7 @@ func resultApp(t *testing.T, size [2]int) (*app, *ui.Tester, *[]resultSound) {
 	segments := a.item().Episode.Segments
 	segments[1].Text, segments[2].Text = textTwo, textThree
 	a.invalidatePracticeUnits()
+	a.listening.AnswerMode = fullDictation
 	a.setMode(study.Dictation)
 	a.seek(1, false)
 	tt := ui.NewTester(a.view, size[0], size[1])

@@ -27,11 +27,11 @@ func TestStudyControlsAndCaptionsFitTheWindow(t *testing.T) {
 			if !found {
 				t.Fatal("the sentence panel is missing")
 			}
-			subtitles, found := tt.Find("双语")
+			subtitles, found := tt.Find("原文")
 			if !found {
 				t.Fatal("the subtitle toggle is missing")
 			}
-			for _, label := range []string{"继续转写 1:13:03 / 2:00:04", "双语"} {
+			for _, label := range []string{"继续转写 1:13:03 / 2:00:04", "原文"} {
 				control, found := tt.Find(label)
 				if !found || control.W <= 0 || control.X+control.W > search.X-space3 {
 					t.Fatalf("%q must fit left of the workbench: %+v, subtitles %+v, sidebar %+v", label, control, subtitles, search)
@@ -40,7 +40,7 @@ func TestStudyControlsAndCaptionsFitTheWindow(t *testing.T) {
 			if size[0] == 1120 {
 				a.sidebarTab = tabGrammar
 				tt.Frame()
-				if option, ok := tt.Find("双语"); !ok || option.X+option.W > search.X-space3*2 {
+				if option, ok := tt.Find("原文"); !ok || option.X+option.W > search.X-space3*2 {
 					t.Fatalf("subtitle control was cut off with the grammar tab open: %+v", option)
 				}
 				a.sidebarTab = tabSentences
@@ -52,6 +52,17 @@ func TestStudyControlsAndCaptionsFitTheWindow(t *testing.T) {
 					t.Fatalf("all controls should share one row in the reported window size: loop %+v, subtitles %+v", loop, subtitles)
 				}
 			}
+			if err := tt.Click("原文"); err != nil || !tt.HasText("翻译中 · 140 / 395 句") || !tt.HasText("暂停翻译") {
+				t.Fatalf("the subtitle menu must carry the translation progress and its pause: %v, %v", err, tt.Texts())
+			}
+			chooseErr := tt.ChooseMenuItem("双语")
+			if chooseErr != nil || a.subtitleView != subtitleBilingual {
+				t.Fatalf("subtitle display menu should still work: %v, mode %d", chooseErr, a.subtitleView)
+			}
+			subtitles, found = tt.Find("双语")
+			if !found {
+				t.Fatal("the subtitle toggle did not update to 双语")
+			}
 			translation, found := tt.Find(a.segment().Translation)
 			if !found || translation.Y+translation.H >= float32(size[1]) || translation.X >= search.X {
 				t.Fatalf("translation should fit in the page: %+v, present %t", translation, found)
@@ -60,13 +71,6 @@ func TestStudyControlsAndCaptionsFitTheWindow(t *testing.T) {
 				t.Fatalf("translation should fit below the controls with the list open: %+v, subtitles %+v", translation, subtitles)
 			}
 			saveScreenshot(t, tt, "study-captions", size)
-			if err := tt.Click("双语"); err != nil || !tt.HasText("翻译中 · 140 / 395 句") || !tt.HasText("暂停翻译") {
-				t.Fatalf("the subtitle menu must carry the translation progress and its pause: %v, %v", err, tt.Texts())
-			}
-			chooseErr := tt.ChooseMenuItem("原文")
-			if chooseErr != nil || a.subtitleView != 1 {
-				t.Fatalf("subtitle display menu should still work: %v, mode %d", chooseErr, a.subtitleView)
-			}
 		})
 	}
 }
@@ -96,6 +100,7 @@ func TestStudySpaceTogglesPlaybackAndPreservesTyping(t *testing.T) {
 	if a.query != "new idea" || a.player.Playing() {
 		t.Fatalf("space in search: query %q, playing %t", a.query, a.player.Playing())
 	}
+	a.listening.AnswerMode = fullDictation
 	a.setMode(study.Dictation)
 	tt.Frame()
 	studyClick(t, tt, "第 1 个词")

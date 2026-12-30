@@ -347,7 +347,7 @@ func (a *app) youSaid(c *ui.Context, sh *shadow) {
 				}
 			}
 			a.saidAction(c, "shadow-play", playLabel, "play", playing, sh.file == "" || comparing, togglePlay)
-			if shadowKey(c, ui.KeyS, sh.stage == shadowDone && sh.file != "") {
+			if shadowKey(c, ui.KeyT, sh.stage == shadowDone && sh.file != "") {
 				togglePlay()
 			}
 			a.saidAction(c, "shadow-compare", compareLabel, "volume", comparing, sh.file == "", func() {

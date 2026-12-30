@@ -700,7 +700,7 @@ func (a *app) sentenceEntry(c *ui.Context, i int) {
 				hiddenLine(c, seg.ID, active)
 				return
 			}
-			if a.subtitleView == 0 || a.subtitleView == 1 {
+			if a.subtitleView == subtitleOriginal || a.subtitleView == subtitleBilingual {
 				a.englishLine(c, "list", seg, func(line ui.Element) {
 					line.FillWidth().FontSize(fontTitle).LineHeight(lineHeight).MaxLines(6).TextAlign(ui.Start)
 					if active {
@@ -708,7 +708,7 @@ func (a *app) sentenceEntry(c *ui.Context, i int) {
 					}
 				})
 			}
-			if (a.subtitleView == 0 || a.subtitleView == 2) && seg.Translation != "" {
+			if (a.subtitleView == subtitleBilingual || a.subtitleView == subtitleTranslation) && seg.Translation != "" {
 				ui.Text(c, seg.Translation).FillWidth().FontSize(fontBody).LineHeight(lineHeight).TextColor(muted).MaxLines(3).TextAlign(ui.Start)
 			}
 		})
@@ -752,6 +752,9 @@ func (a *app) studyMoreMenu(c *ui.Context) {
 				a.toggleRange()
 			}
 			m.Separator()
+		}
+		if m.Item("快捷键 · ?").Chosen() {
+			a.shortcutsOpen = true
 		}
 		if m.Item("问题诊断").Chosen() {
 			a.openDiagnosis("play", "")

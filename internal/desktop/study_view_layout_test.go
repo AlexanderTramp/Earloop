@@ -18,6 +18,7 @@ func TestStudyTasksAreCentredInTheirArea(t *testing.T) {
 	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
 		t.Run(fmt.Sprintf("%dx%d", size[0], size[1]), func(t *testing.T) {
 			a := studyApp(t)
+			a.listening.AnswerMode = fullDictation
 			a.setMode(study.Dictation)
 			tt := ui.NewTester(a.view, size[0], size[1])
 			tt.Frame()
@@ -94,7 +95,7 @@ func TestStudyControlsStayOnOneLine(t *testing.T) {
 		tt.Advance(time.Second)
 		tt.Frame()
 		loop, ok := tt.AccessByRole(ui.RoleButton, "循环本句")
-		rightLabel := "双语"
+		rightLabel := "原文"
 		if tc.mode == study.Dictation {
 			rightLabel = "1×"
 		}
@@ -203,7 +204,7 @@ func TestQuickRowAidsStayGroupedAndOpenWithTheKeyboard(t *testing.T) {
 	if !ok {
 		t.Fatal("the loop button is missing")
 	}
-	for _, name := range []string{"聆听方式：带字幕听", "1×", "双语"} {
+	for _, name := range []string{"聆听方式：带字幕听", "1×", "原文"} {
 		menu, found := tt.AccessByRole(ui.RoleMenuButton, name)
 		if !found {
 			t.Fatalf("missing %s menu", name)
@@ -229,6 +230,7 @@ func TestWatchAndShadowCaptionsShareTheReadingZone(t *testing.T) {
 	const text = "And one Christmas when my sister and I were really little, we woke up in the middle of the night."
 	const translation = "有一次圣诞节，我和妹妹还很小的时候，我们在半夜突然醒了。"
 	a := designApp(t, study.Watch)
+	a.subtitleView = subtitleBilingual
 	s := &a.item().Episode.Segments[a.index()]
 	s.Text, s.Translation = text, translation
 	tt := newTester(a, 1291, 949)
@@ -316,6 +318,7 @@ func TestCaptionStageKeepsItsHeightAcrossSentences(t *testing.T) {
 	for _, size := range [][2]int{{1120, 760}, {1340, 900}} {
 		t.Run(fmt.Sprintf("%dx%d", size[0], size[1]), func(t *testing.T) {
 			a := designApp(t, study.Watch)
+			a.subtitleView = subtitleBilingual
 			tt := newTester(a, size[0], size[1])
 			tt.SetTitleBar(macBar)
 			settle(tt)

@@ -14,6 +14,7 @@ import (
 func TestSubtitleHighlights(t *testing.T) {
 	for _, size := range [][2]int{{1340, 900}, {1120, 760}} {
 		a := studyApp(t)
+		a.subtitleView = subtitleBilingual
 		a.prefs.Lookup, a.prefs.MarkNew = true, true
 		ep := &a.item().Episode
 		ep.Segments[1].Text = "We can pick up new vocabulary on the go."
