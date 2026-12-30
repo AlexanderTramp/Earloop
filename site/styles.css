@@ -624,9 +624,13 @@ footer {
 .discover-controls {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 22px;
+}
+.discover-pause-btn {
+  margin-inline-start: auto;
 }
 .filter-group {
   display: flex;
@@ -650,10 +654,59 @@ footer {
   border-color: transparent;
   box-shadow: 0 8px 18px -8px rgba(232, 52, 109, 0.55);
 }
-.discover-grid {
+.discover-stage {
+  position: relative;
+}
+.discover-stage.is-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 18px;
+}
+.discover-marquee {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  overflow: hidden;
+  padding: 6px 0 10px;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 4%, #000 96%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 4%, #000 96%, transparent);
+}
+.discover-track {
+  display: flex;
+  gap: 18px;
+  width: max-content;
+  will-change: transform;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .discover-track {
+    animation: discover-scroll var(--marquee-dur, 48s) linear infinite;
+  }
+  .discover-track.reverse {
+    animation-direction: reverse;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .discover-marquee {
+    overflow-x: auto;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .discover-track [aria-hidden="true"] {
+    display: none;
+  }
+}
+.discover-marquee:hover .discover-track,
+.discover-marquee:focus-within .discover-track,
+.discover-marquee.is-paused .discover-track {
+  animation-play-state: paused;
+}
+@keyframes discover-scroll {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-50%, 0, 0); }
+}
+.discover-marquee .show-card {
+  width: 288px;
+  flex-shrink: 0;
 }
 .show-card {
   display: flex;
@@ -667,6 +720,7 @@ footer {
   transition: transform 220ms var(--ease-spring), border-color 180ms ease;
 }
 .show-card:hover { transform: translateY(-4px); border-color: rgba(232, 52, 109, 0.35); }
+.show-card:focus-visible { outline: 3px solid var(--rose); outline-offset: 2px; }
 .show-card-head {
   display: flex;
   align-items: center;
@@ -739,16 +793,17 @@ footer {
 }
 
 @media (max-width: 1120px) {
-  .discover-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .discover-stage.is-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 960px) {
-  .sb-body, .practice-grid, .srs-grid { grid-template-columns: 1fr; }
-  .poster-grid, .discover-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sb-body, .srs-grid { grid-template-columns: 1fr; }
+  .poster-grid, .discover-stage.is-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dl-grid { grid-template-columns: 1fr; }
   .nav-links { display: none; }
   .night-band { padding: 48px 22px; }
   .deco-planet, .deco-star { display: none; }
 }
 @media (max-width: 600px) {
-  .discover-grid { grid-template-columns: 1fr; }
+  .discover-stage.is-grid { grid-template-columns: 1fr; }
+  .discover-marquee .show-card { width: 256px; }
 }

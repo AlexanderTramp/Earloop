@@ -445,14 +445,15 @@ async function initDiscoverCatalog() {
   const countEl = document.getElementById("discover-count");
   const moreWrap = document.getElementById("discover-more-wrap");
   const toggleBtn = document.getElementById("discover-toggle-btn");
+  const pauseBtn = document.getElementById("discover-pause-btn");
   if (!grid) return;
 
   const groupLabels = { news: "实时新闻", podcast: "实时播客", learning: "学习类" };
-  const initialLimit = 12;
   let allShows = [];
   let region = "all";
   let group = "all";
   let expanded = false;
+  let paused = false;
 
   const urls = [
     "https://assets.alexgilfoyle.uk/recommend.json",
@@ -495,31 +496,56 @@ async function initDiscoverCatalog() {
     return String(str ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
   }
 
+  function cardHTML(s, clone) {
+    const cover = typeof s.cover === "string" && s.cover.startsWith("https://") ? escapeHTML(s.cover) : "assets/icon.svg";
+    const grp = groupLabels[s.group] || "推荐";
+    const reg = s.region === "china" ? "国内" : "海外";
+    const cloneAttrs = clone ? ` aria-hidden="true" tabindex="-1"` : "";
+    return `<a class="show-card" href="${escapeHTML(s.link)}" target="_blank" rel="noopener noreferrer"${cloneAttrs}>
+      <div class="show-card-head">
+        <img class="show-cover" src="${cover}" alt="" width="34" height="34" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+        ${s.cefr ? `<span class="show-cefr">${escapeHTML(s.cefr)}</span>` : ""}
+        <span class="show-source">${escapeHTML(sourceLabel(s))}</span>
+      </div>
+      <h3>${escapeHTML(s.name)}</h3>
+      <p>${escapeHTML(s.about || s.listeningTip || "")}</p>
+      <div class="show-meta">
+        <span>${reg} · ${grp}</span>
+        <span class="show-link-hint">查看源 ↗</span>
+      </div>
+    </a>`;
+  }
+
+  function syncPauseState() {
+    const marquee = grid.querySelector(".discover-marquee");
+    if (marquee) marquee.classList.toggle("is-paused", paused);
+    if (pauseBtn) pauseBtn.textContent = paused ? "继续滚动" : "暂停滚动";
+  }
+
   function render() {
     const filtered = allShows.filter(s =>
       (region === "all" || s.region === region || !s.region) &&
       (group === "all" || s.group === group)
     );
     if (countEl) countEl.textContent = `${allShows.length} 档`;
-    const visible = expanded ? filtered : filtered.slice(0, initialLimit);
-    grid.innerHTML = visible.map(s => {
-      const cover = typeof s.cover === "string" && s.cover.startsWith("https://") ? escapeHTML(s.cover) : "assets/icon.svg";
-      const grp = groupLabels[s.group] || "推荐";
-      const reg = s.region === "china" ? "国内" : "海外";
-      return `<a class="show-card" href="${escapeHTML(s.link)}" target="_blank" rel="noopener noreferrer">
-        <div class="show-card-head">
-          <img class="show-cover" src="${cover}" alt="" width="34" height="34" loading="lazy" decoding="async" referrerpolicy="no-referrer">
-          ${s.cefr ? `<span class="show-cefr">${escapeHTML(s.cefr)}</span>` : ""}
-          <span class="show-source">${escapeHTML(sourceLabel(s))}</span>
-        </div>
-        <h3>${escapeHTML(s.name)}</h3>
-        <p>${escapeHTML(s.about || s.listeningTip || "")}</p>
-        <div class="show-meta">
-          <span>${reg} · ${grp}</span>
-          <span class="show-link-hint">查看源 ↗</span>
-        </div>
-      </a>`;
-    }).join("");
+
+    const useMarquee = !expanded && filtered.length > 4;
+    grid.classList.toggle("is-grid", !useMarquee);
+
+    if (useMarquee) {
+      const rows = filtered.length >= 8
+        ? [filtered.filter((_, i) => i % 2 === 0), filtered.filter((_, i) => i % 2 === 1)]
+        : [filtered];
+      const tracks = rows.map((items, idx) => {
+        const dur = Math.max(28, items.length * 6.5);
+        const orig = items.map(s => cardHTML(s, false)).join("");
+        const dup = items.map(s => cardHTML(s, true)).join("");
+        return `<div class="discover-track${idx === 1 ? " reverse" : ""}" style="--marquee-dur:${dur}s">${orig}${dup}</div>`;
+      }).join("");
+      grid.innerHTML = `<div class="discover-marquee${paused ? " is-paused" : ""}">${tracks}</div>`;
+    } else {
+      grid.innerHTML = filtered.map(s => cardHTML(s, false)).join("");
+    }
 
     grid.querySelectorAll("img.show-cover").forEach(img => {
       img.addEventListener("error", () => {
@@ -529,10 +555,15 @@ async function initDiscoverCatalog() {
       }, { once: true });
     });
 
+    if (pauseBtn) {
+      const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      pauseBtn.hidden = !useMarquee || Boolean(reduced);
+      pauseBtn.textContent = paused ? "继续滚动" : "暂停滚动";
+    }
     if (moreWrap && toggleBtn) {
-      if (filtered.length > initialLimit) {
+      if (filtered.length > 4) {
         moreWrap.hidden = false;
-        toggleBtn.textContent = expanded ? "收起部分" : `展开全部（${filtered.length}）`;
+        toggleBtn.textContent = expanded ? "切回滚动预览" : `查看全部节目（${filtered.length}）`;
       } else {
         moreWrap.hidden = true;
       }
@@ -554,6 +585,10 @@ async function initDiscoverCatalog() {
       document.querySelectorAll("#discover-groups .filter-pill").forEach(b => b.classList.toggle("active", b === btn));
       render();
     });
+  });
+  pauseBtn?.addEventListener("click", () => {
+    paused = !paused;
+    syncPauseState();
   });
   toggleBtn?.addEventListener("click", () => {
     expanded = !expanded;
