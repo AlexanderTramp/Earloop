@@ -237,10 +237,18 @@ func TestFillInResultCases(t *testing.T) {
 		if len(*played) != 1 || (*played)[0] != soundMissed {
 			t.Fatalf("cues = %v", *played)
 		}
-		original, ok := tt.Find("原文")
-		blank, found := tt.Find("第 1 空")
-		if !ok || !found || original.X != blank.X || original.Y >= blank.Y {
-			t.Fatalf("fill result labels: %v %v", original, blank)
+		if vibrantOn {
+			sentence, ok := tt.Find(seg.Text)
+			blank, found := tt.Find("第 1 空")
+			if !ok || !found || sentence.Y+sentence.H >= blank.Y {
+				t.Fatalf("fill result layout: sentence=%v (%v) blank=%v (%v)", sentence, ok, blank, found)
+			}
+		} else {
+			original, ok := tt.Find("原文")
+			blank, found := tt.Find("第 1 空")
+			if !ok || !found || original.X != blank.X || original.Y >= blank.Y {
+				t.Fatalf("fill result labels: %v %v", original, blank)
+			}
 		}
 		saveScreenshot(t, tt, "result-fill-partial", size)
 		a.submitFill(a.fillAttempt(seg), 2)

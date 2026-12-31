@@ -359,7 +359,7 @@ func (a *app) fillPrompt(c *ui.Context) {
 	attempt := a.fillAttempt(seg)
 	choice := a.listening.AnswerMode == fillByChoice
 	if attempt.Submitted {
-		resultView(c, fmt.Sprintf("fill-result-%s-%d", seg.ID, a.resultSerial), fillResultOf(seg.Text, blanks, attempt.Answers, a.fillHelped(seg.ID)), &a.resultAt, true)
+		resultViewCentered(c, fmt.Sprintf("fill-result-%s-%d", seg.ID, a.resultSerial), fillResultOf(seg.Text, blanks, attempt.Answers, a.fillHelped(seg.ID)), &a.resultAt, true)
 		return
 	}
 	instruction := "听原声，填入缺少的词。"
@@ -368,7 +368,15 @@ func (a *app) fillPrompt(c *ui.Context) {
 	}
 	note(c, instruction).FillWidth().FontSize(fontBody).TextAlign(ui.Center)
 	next := slices.Index(attempt.Answers[:len(blanks)], "")
-	ui.Row(c.Key(fmt.Sprintf("fill-line-%d-%s", a.listening.AnswerMode, seg.ID))).FillWidth().Wrap().Justify(ui.Center).Gap(space1).AlignItems(ui.End).Children(func() {
+	line := ui.Row(c.Key(fmt.Sprintf("fill-line-%d-%s", a.listening.AnswerMode, seg.ID))).FillWidth().Wrap().Justify(ui.Center).Gap(space1).AlignItems(ui.End)
+	if vibrantOn {
+		trayBg := ui.Hex("#F8F6FF")
+		if appDark {
+			trayBg = withAlpha(ui.Hex("#FFFFFF"), .05)
+		}
+		line.Padding(20, 20).Radius(16).Background(trayBg).Border(1, vibrantBorder())
+	}
+	line.Children(func() {
 		end := 0
 		for i, blank := range blanks {
 			fillContext(c, seg.Text[end:blank[0]])
@@ -399,6 +407,13 @@ func (a *app) fillSlot(c *ui.Context, attempt *study.FillAttempt, i, count int, 
 		caption(c, label).TextColor(tone)
 		if !choice {
 			input := ui.TextInput(c.Key(fmt.Sprintf("fill-slot-%d", i)), &attempt.Answers[i]).Label("填写" + label).Width(132).Height(heightLarge).FontSize(fontHeading).MaxLength(80)
+			if vibrantOn {
+				borderCol, borderW := vibrantBorder(), float32(1.5)
+				if current || input.Focused() {
+					borderCol, borderW = accent, 2
+				}
+				input.Radius(12).Background(surface).Border(borderW, borderCol).TextAlign(ui.Center)
+			}
 			if i == 0 {
 				input.AutoFocus()
 			}
@@ -409,17 +424,41 @@ func (a *app) fillSlot(c *ui.Context, attempt *study.FillAttempt, i, count int, 
 		if !filled {
 			value = "____"
 		}
-		slot := ui.ButtonBase(c.Key(fmt.Sprintf("word-slot-%d", i))).Label(label+"："+value).Height(heightLarge).MinWidth(88).Padding(0, space3).Gap(space2).Radius(radiusControl).Background(well).TextColor(muted).Disabled(!filled)
-		switch {
-		case filled:
-			slot.Background(accentSoft).Border(1, withAlpha(accent, .45)).TextColor(ink).Tooltip("撤销" + label)
-		case current:
-			slot.Border(2, accent).Background(accentSoft)
+		slot := ui.ButtonBase(c.Key(fmt.Sprintf("word-slot-%d", i))).Label(label+"："+value).Height(heightLarge).MinWidth(88).Padding(0, space3).Gap(space2).Disabled(!filled).Transition(colorTransition)
+		if vibrantOn {
+			slot.Radius(12)
+			switch {
+			case filled:
+				bg, bd, lip := vibrantLavender, ui.Hex("#C4B5FD"), ui.Hex("#C4B5FD")
+				if appDark {
+					bg, bd, lip = withAlpha(vibrantViolet, .22), withAlpha(ui.Hex("#C4B5FD"), .40), withAlpha(ui.Hex("#000000"), .35)
+				} else if !vibrantDefaultTheme {
+					bg, bd, lip = accentSoft, withAlpha(accent, .45), withAlpha(accent, .35)
+				}
+				slot.Background(bg).Border(1.5, bd).TextColor(ink).Shadow(0, 2, 0, 0, lip).Tooltip("撤销" + label)
+				pressFeedback(slot, slot.Pressed())
+			case current:
+				slot.Border(2, accent).Background(accentSoft).TextColor(accentFg)
+			default:
+				slot.Background(surface).Border(1.5, vibrantBorder()).TextColor(muted)
+			}
+		} else {
+			slot.Radius(radiusControl).Background(well).TextColor(muted)
+			switch {
+			case filled:
+				slot.Background(accentSoft).Border(1, withAlpha(accent, .45)).TextColor(ink).Tooltip("撤销" + label)
+			case current:
+				slot.Border(2, accent).Background(accentSoft)
+			}
 		}
 		slot.Children(func() {
 			ui.Text(c, value).FontSize(fontHeading).SingleLine()
 			if filled {
-				ui.Icon(c, icons["close"]).Size(12, 12).TextColor(muted)
+				iconFg := muted
+				if vibrantOn {
+					iconFg = vibrantSecondaryText()
+				}
+				ui.Icon(c, icons["close"]).Size(12, 12).TextColor(iconFg)
 			}
 		})
 		if slot.Clicked() {
@@ -492,12 +531,47 @@ func (a *app) wordBank(c *ui.Context, text string, blanks [][2]int, attempt *stu
 	ui.Row(c.Key("word-bank")).FillWidth().Wrap().Justify(ui.Center).Gap(space2).Children(func() {
 		for _, word := range slices.Sorted(maps.Keys(remaining)) {
 			used := remaining[word] < 1
-			b := ui.ButtonBase(c.Key("word-choice-"+word)).Label(word).Height(heightLarge).Padding(0, space3).Gap(space2).Radius(radiusControl).Background(well).TextColor(ink).Disabled(used || next < 0)
-			switch {
-			case used:
-				b.Background(pressed).TextColor(muted)
-			case b.Hovered():
-				b.Background(pressed)
+			b := ui.ButtonBase(c.Key("word-choice-"+word)).Label(word).Height(heightLarge).Padding(0, space3).Gap(space2).Disabled(used || next < 0).Transition(colorTransition)
+			if vibrantOn {
+				b.Radius(12)
+				switch {
+				case used:
+					bg := vibrantLightWell
+					if appDark {
+						bg = withAlpha(ui.Hex("#FFFFFF"), .05)
+					}
+					b.Background(bg).Border(1, vibrantBorder()).TextColor(muted)
+				default:
+					bg, bd, lip := surface, ui.Hex("#DDD6FE"), ui.Hex("#DDD6FE")
+					if appDark {
+						bg, bd, lip = withAlpha(ui.Hex("#FFFFFF"), .10), withAlpha(ui.Hex("#FFFFFF"), .18), withAlpha(ui.Hex("#000000"), .35)
+					} else if !vibrantDefaultTheme {
+						bg, bd, lip = well, line, line
+					}
+					if b.Hovered() {
+						if appDark {
+							bg = withAlpha(ui.Hex("#FFFFFF"), .16)
+						} else if !vibrantDefaultTheme {
+							bg = pressed
+						} else {
+							bg, bd = ui.Hex("#F5F1FF"), ui.Hex("#C4B5FD")
+						}
+					}
+					lipY := float32(2)
+					if b.Pressed() {
+						lipY = 0
+					}
+					b.Background(bg).Border(1, bd).TextColor(ink).Shadow(0, lipY, 0, 0, lip)
+					pressFeedback(b, b.Pressed())
+				}
+			} else {
+				b.Radius(radiusControl).Background(well).TextColor(ink)
+				switch {
+				case used:
+					b.Background(pressed).TextColor(muted)
+				case b.Hovered():
+					b.Background(pressed)
+				}
 			}
 			b.Children(func() {
 				ui.Text(c, word).FontSize(fontHeading).SingleLine()

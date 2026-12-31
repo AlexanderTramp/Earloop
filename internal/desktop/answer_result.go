@@ -232,11 +232,112 @@ func spansOf(tokens []feedbackToken) []ui.Span {
 	return spans
 }
 
+// vibrantResultPalette returns the high-energy semantic colors of a checked
+// answer when the vibrant default Earloop theme is active.
+func vibrantResultPalette(res reviewResult) (fg, soft, chipBg, border, wash, lineCol ui.Color, grad ui.LinearGradient, lip ui.Color) {
+	tone, classicWash := res.toneColors()
+	fg, soft, chipBg, border, wash, lineCol, lip = tone, classicWash, classicWash, withAlpha(tone, .35), classicWash, tone, withAlpha(tone, .4)
+	grad = ui.LinearGradient{Angle: 135, Stops: []ui.GradientStop{{Color: tone, At: 0}, {Color: tone, At: 1}}}
+	if !vibrantOn || !vibrantDefaultTheme {
+		return
+	}
+	switch {
+	case res.kind.good():
+		if appDark {
+			fg, soft, chipBg = ui.Hex("#6EE7B7"), withAlpha(ui.Hex("#10B981"), .18), withAlpha(ui.Hex("#10B981"), .22)
+			border, wash, lineCol = withAlpha(ui.Hex("#10B981"), .36), withAlpha(ui.Hex("#10B981"), .09), ui.Hex("#34D399")
+			lip = withAlpha(ui.Hex("#047857"), .70)
+		} else {
+			fg, soft, chipBg = ui.Hex("#047857"), ui.Hex("#ECFDF5"), ui.Hex("#D1FAE5")
+			border, wash, lineCol = ui.Hex("#A7F3D0"), ui.Hex("#F3FDF9"), ui.Hex("#10B981")
+			lip = vibrantMintLip
+		}
+		grad = ui.LinearGradient{Angle: 135, Stops: []ui.GradientStop{{Color: ui.Hex("#10B981"), At: 0}, {Color: ui.Hex("#059669"), At: 1}}}
+	case res.kind == resultMissed:
+		if appDark {
+			fg, soft, chipBg = ui.Hex("#FDA4AF"), withAlpha(ui.Hex("#E11D48"), .18), withAlpha(ui.Hex("#E11D48"), .24)
+			border, wash, lineCol = withAlpha(ui.Hex("#FB7185"), .38), withAlpha(ui.Hex("#E11D48"), .09), ui.Hex("#FB7185")
+			lip = ui.Hex("#881337")
+		} else {
+			fg, soft, chipBg = ui.Hex("#E11D48"), ui.Hex("#FFF1F2"), ui.Hex("#FFE4E6")
+			border, wash, lineCol = ui.Hex("#FECDD3"), ui.Hex("#FFF7F9"), ui.Hex("#E11D48")
+			lip = ui.Hex("#9F1239")
+		}
+		grad = ui.LinearGradient{Angle: 135, Stops: []ui.GradientStop{{Color: ui.Hex("#FB7185"), At: 0}, {Color: ui.Hex("#E11D48"), At: 1}}}
+	default:
+		if appDark {
+			fg, soft, chipBg = ui.Hex("#DDD6FE"), withAlpha(ui.Hex("#FFFFFF"), .10), withAlpha(ui.Hex("#FFFFFF"), .12)
+			border, wash, lineCol = withAlpha(ui.Hex("#FFFFFF"), .16), withAlpha(ui.Hex("#FFFFFF"), .05), ui.Hex("#C4B5FD")
+			lip = withAlpha(ui.Hex("#000000"), .35)
+		} else {
+			fg, soft, chipBg = vibrantSecondaryText(), vibrantLavender, vibrantLavender
+			border, wash, lineCol = ui.Hex("#DDD6FE"), ui.Hex("#F8F6FF"), vibrantViolet
+			lip = ui.Hex("#DDD6FE")
+		}
+		grad = ui.LinearGradient{Angle: 135, Stops: []ui.GradientStop{{Color: soft, At: 0}, {Color: soft, At: 1}}}
+	}
+	return
+}
+
+// vibrantResultSpans mirrors resultSpans timing with rounded vibrant pill
+// highlights so filled blanks glow right where their slots stood.
+func vibrantResultSpans(tokens []feedbackToken, elapsed time.Duration, still bool) ([]ui.Span, bool) {
+	if !vibrantOn || !vibrantDefaultTheme {
+		return resultSpans(tokens, elapsed, still)
+	}
+	count := 0
+	for _, token := range tokens {
+		if token.state == study.WordRecovered {
+			count++
+		}
+	}
+	okFg, okBg, okLine := ui.Hex("#047857"), ui.Hex("#D1FAE5"), ui.Hex("#10B981")
+	missFg, missBg, missLine := ui.Hex("#E11D48"), ui.Hex("#FFE4E6"), ui.Hex("#E11D48")
+	if appDark {
+		okFg, okBg, okLine = ui.Hex("#6EE7B7"), withAlpha(ui.Hex("#10B981"), .22), ui.Hex("#34D399")
+		missFg, missBg, missLine = ui.Hex("#FDA4AF"), withAlpha(ui.Hex("#E11D48"), .24), ui.Hex("#FB7185")
+	}
+	lit := true
+	spans := make([]ui.Span, 0, len(tokens))
+	for _, token := range tokens {
+		span := ui.Span{Text: token.text}
+		switch token.state {
+		case study.WordMissed:
+			span.Weight = 700
+			span.Color, span.Background, span.Radius = missFg, missBg, 8
+			span.PaddingX, span.PaddingY = 6, 2
+			span.WavyUnderline, span.DecorationColor = true, missLine
+		case study.WordRecovered:
+			if still || elapsed >= litAt(token.order, count) {
+				span.Weight = 700
+				span.Color, span.Background, span.Radius = okFg, okBg, 8
+				span.PaddingX, span.PaddingY = 6, 2
+				span.Underline, span.DecorationColor = true, okLine
+			} else {
+				lit = false
+			}
+		}
+		spans = append(spans, span)
+	}
+	return spans, lit
+}
+
 // resultView is the result of a checked answer: its badge and headline, the
 // original with its words marked, what the learner wrote against it, the lines
 // of what went wrong and what happens next. Compact results use a smaller
 // badge. The key and first display time keep the entrance from replaying.
 func resultView(c *ui.Context, key string, res reviewResult, at *time.Time, compact bool) {
+	resultViewIn(c, key, res, at, compact, false)
+}
+
+// resultViewCentered draws a checked result that replaces a centered prompt
+// (such as 听音选词 / 听音填空), preserving the prompt's font size, alignment
+// and rounded tray container.
+func resultViewCentered(c *ui.Context, key string, res reviewResult, at *time.Time, compact bool) {
+	resultViewIn(c, key, res, at, compact, true)
+}
+
+func resultViewIn(c *ui.Context, key string, res reviewResult, at *time.Time, compact, centered bool) {
 	// A correct single word needs no stagger. Keep the verdict at full
 	// opacity from the first frame while the supporting text enters.
 	if res.word != nil && res.kind.good() {
@@ -247,9 +348,84 @@ func resultView(c *ui.Context, key string, res reviewResult, at *time.Time, comp
 		*at = c.Now()
 	}
 	still := c.Preferences().ReduceMotion
-	spans, lit := resultSpans(res.tokens, c.Now().Sub(*at), still)
+	spans, lit := vibrantResultSpans(res.tokens, c.Now().Sub(*at), still)
 	if !lit {
 		c.After(16 * time.Millisecond)
+	}
+	if vibrantOn && res.word == nil {
+		fg, _, chipBg, border, wash, _, grad, lip := vibrantResultPalette(res)
+		headGap := float32(space3)
+		if compact {
+			headGap = space2 + 2
+		}
+		ui.Column(c.Key(key)).FillWidth().Gap(space3).AlignItems(ui.Center).Transition(practiceSwap).Children(func() {
+			head := ui.Row(c.Key("result-head")).FillWidth().Gap(headGap).AlignItems(ui.Center).Justify(ui.Center)
+			head.Children(func() {
+				size := float32(42)
+				if compact {
+					size = 34
+				}
+				badge := ui.Box(c.Key("result-badge")).Size(size, size).Shrink(0).Radius(size / 2).Center().Transition(resultBadge)
+				iconFg := onAccent
+				if res.kind == resultRevealed {
+					badge.Background(chipBg).Border(1, border).Shadow(0, 2, 0, 0, lip)
+					iconFg = fg
+				} else {
+					badge.LinearGradient(grad).Shadow(0, 2, 0, 0, lip).Shadow(0, 6, 14, 0, withAlpha(border, .55))
+				}
+				badge.Children(func() {
+					ui.Icon(c, icons[res.badgeIcon()]).Size(size/2, size/2).TextColor(iconFg)
+				})
+				line := ui.Text(c, res.title).FontSize(fontHeading).Bold().SingleLine().Shrink(0)
+				if res.kind != resultRevealed && len(res.recovered) == 0 || res.kind.good() {
+					line.TextColor(fg)
+				}
+				var pillText string
+				if res.schedule != "" {
+					pillText = res.schedule
+				} else if compact && res.detail != "" {
+					pillText = res.detail
+				}
+				if pillText != "" {
+					pillBg, pillBd, pillFg := vibrantLightWell, vibrantBorder(), muted
+					if appDark {
+						pillBg, pillBd, pillFg = withAlpha(ui.Hex("#FFFFFF"), .08), withAlpha(ui.Hex("#FFFFFF"), .16), ui.Hex("#DDD6FE")
+					}
+					ui.Row(c).Padding(3, 10).Radius(999).Background(pillBg).Border(1, pillBd).Shrink(1).MinWidth(0).Children(func() {
+						ui.Text(c, pillText).FontSize(fontSmall).TextColor(pillFg).MaxLines(2)
+					})
+				}
+			})
+
+			padY, padX := float32(14), float32(16)
+			textSize := float32(fontTitle + 2)
+			if centered {
+				padY, padX = 20, 20
+				textSize = fontHeading
+			}
+			ui.Column(c.Key("result-tray")).FillWidth().Padding(padY, padX).Gap(space3).Radius(16).
+				Background(wash).Border(1, border).AlignItems(ui.Center).Children(func() {
+				if len(res.yours) > 0 {
+					resultLine(c, "result-yours", "你的答案", spansOf(res.yours))
+					resultLine(c, "result-original", originalLabel(res), spans)
+				} else {
+					ui.RichText(c.Key("result-original-text"), spans...).FillWidth().
+						FontSize(textSize).LineHeight(1.7).TextAlign(ui.Center)
+				}
+				if len(res.rows) > 0 {
+					ui.Box(c).FillWidth().Height(1).Background(withAlpha(border, .8))
+					ui.Column(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
+						for i, row := range res.rows {
+							vibrantResultRowView(c, i, row)
+						}
+					})
+				}
+			})
+			if res.detail != "" && (!compact || res.schedule != "") {
+				ui.Text(c, res.detail).FontSize(fontBody).LineHeight(lineHeight).FillWidth().TextAlign(ui.Center)
+			}
+		})
+		return
 	}
 	tone, wash := res.toneColors()
 	ui.Column(c.Key(key)).FillWidth().Gap(space2).Transition(practiceSwap).Children(func() {
@@ -285,6 +461,31 @@ func resultView(c *ui.Context, key string, res reviewResult, at *time.Time, comp
 		if res.detail != "" && (!compact || res.schedule != "") {
 			ui.Text(c, res.detail).FontSize(fontBody).LineHeight(lineHeight).FillWidth()
 		}
+	})
+}
+
+func vibrantResultRowView(c *ui.Context, i int, row resultRow) {
+	got := row.got
+	if got == "" {
+		got = "空"
+	}
+	okFg, okBg, okLine := ui.Hex("#047857"), ui.Hex("#D1FAE5"), ui.Hex("#10B981")
+	missFg, missBg, missLine := ui.Hex("#E11D48"), ui.Hex("#FFE4E6"), ui.Hex("#E11D48")
+	if !vibrantDefaultTheme {
+		okFg, okBg, okLine = good, goodSoft, good
+		missFg, missBg, missLine = bad, badSoft, bad
+	} else if appDark {
+		okFg, okBg, okLine = ui.Hex("#6EE7B7"), withAlpha(ui.Hex("#10B981"), .22), ui.Hex("#34D399")
+		missFg, missBg, missLine = ui.Hex("#FDA4AF"), withAlpha(ui.Hex("#E11D48"), .24), ui.Hex("#FB7185")
+	}
+	ui.Row(c.Key(fmt.Sprintf("result-row-%d", i))).FillWidth().Gap(space2).Justify(ui.Center).AlignItems(ui.Center).Wrap().Children(func() {
+		note(c, row.label).Bold().Shrink(0)
+		ui.RichText(c,
+			ui.Span{Text: "你填 ", Color: muted},
+			ui.Span{Text: got, Weight: 700, Color: missFg, Background: missBg, Radius: 6, PaddingX: 5, PaddingY: 1, WavyUnderline: true, DecorationColor: missLine},
+			ui.Span{Text: "  应为 ", Color: muted},
+			ui.Span{Text: row.want, Weight: 700, Color: okFg, Background: okBg, Radius: 6, PaddingX: 5, PaddingY: 1, Underline: true, DecorationColor: okLine},
+		).FontSize(fontBody).LineHeight(1.6)
 	})
 }
 
