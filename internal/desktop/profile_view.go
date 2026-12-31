@@ -142,35 +142,39 @@ func (a *app) profilePage(c *ui.Context) {
 			col.MaxWidth(1280)
 		}
 		col.Children(func() {
-			ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(space3).Shrink(0).Children(func() {
-				ui.Text(c, "学习成果").FontSize(fontHeading).Bold().Shrink(0)
-				if a.prefs.StarMode {
-					total := a.totalStars()
-					ui.Text(c, fmt.Sprintf("等级 %d", progress.Level(total))).Bold().TextColor(accentText()).Shrink(0)
-					ui.Row(c.Key("rank-symbols")).Gap(3).AlignItems(ui.Center).MaxWidth(160).Clip().Children(func() { rankRow(c, total, 18) })
-					text := a.rankSummary(total)
-					caption(c, text).Grow(1).MinWidth(0).SingleLine().Tooltip(text)
-					if progress.RankOf(total).Loops > 0 {
-						a.loopBadge(c)
+			if !vibrantOn || a.prefs.StarMode {
+				ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(space3).Shrink(0).Children(func() {
+					if !vibrantOn {
+						ui.Text(c, "学习成果").FontSize(fontHeading).Bold().Shrink(0)
 					}
-					if a.profile.shared != "" {
-						caption(c, "已保存："+a.profile.shared).MaxWidth(180).SingleLine().Tooltip(a.profile.shared)
-					}
-					if len(a.stars.list) > 0 {
-						history := button(c, "open-star-history", "星星历史", "star", secondaryButton).Height(32).Shrink(0)
-						if history.Clicked() {
-							a.profile.historyOpen = !a.profile.historyOpen
+					if a.prefs.StarMode {
+						total := a.totalStars()
+						ui.Text(c, fmt.Sprintf("等级 %d", progress.Level(total))).Bold().TextColor(accentText()).Shrink(0)
+						ui.Row(c.Key("rank-symbols")).Gap(3).AlignItems(ui.Center).MaxWidth(160).Clip().Children(func() { rankRow(c, total, 18) })
+						text := a.rankSummary(total)
+						caption(c, text).Grow(1).MinWidth(0).SingleLine().Tooltip(text)
+						if progress.RankOf(total).Loops > 0 {
+							a.loopBadge(c)
 						}
-						ui.PopoverBase(c.Key("star-list"), history, &a.profile.historyOpen, func(p ui.Element) {
-							p.Width(400)
-							a.starHistoryCard(c)
-						})
+						if a.profile.shared != "" {
+							caption(c, "已保存："+a.profile.shared).MaxWidth(180).SingleLine().Tooltip(a.profile.shared)
+						}
+						if len(a.stars.list) > 0 {
+							history := button(c, "open-star-history", "星星历史", "star", secondaryButton).Height(32).Shrink(0)
+							if history.Clicked() {
+								a.profile.historyOpen = !a.profile.historyOpen
+							}
+							ui.PopoverBase(c.Key("star-list"), history, &a.profile.historyOpen, func(p ui.Element) {
+								p.Width(400)
+								a.starHistoryCard(c)
+							})
+						}
+						if button(c, "share-progress", "生成分享图", "share", primaryButton).Height(32).Shrink(0).Clicked() {
+							a.shareProgress()
+						}
 					}
-					if button(c, "share-progress", "生成分享图", "share", primaryButton).Height(32).Shrink(0).Clicked() {
-						a.shareProgress()
-					}
-				}
-			})
+				})
+			}
 			ui.Row(c.Key("profile-overview")).FillWidth().Grow(1).Basis(0).MinHeight(0).Gap(gap).Children(func() {
 				a.outcomeCalendarCard(c, summary)
 				ui.Column(c).Grow(6).Basis(0).MinWidth(0).FillHeight().Gap(gap).Children(func() {

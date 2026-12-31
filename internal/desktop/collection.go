@@ -228,11 +228,9 @@ func (a *app) collectionList(c *ui.Context) {
 		counts[tab] += len(picks)
 	}
 	ui.Row(c.Key("collection-tabs")).FillWidth().Gap(space3).AlignItems(ui.Center).Children(func() {
-		heading := "收藏"
-		if vibrantOn {
-			heading = "生词宝库"
+		if !vibrantOn {
+			ui.Text(c, "收藏").FontSize(fontHeading).LetterSpacing(trackingFor(fontHeading, "收藏")).Bold().SingleLine()
 		}
-		ui.Text(c, heading).FontSize(fontHeading).LetterSpacing(trackingFor(fontHeading, heading)).Bold().SingleLine()
 		ui.Box(c).Grow(1)
 		if clicked := headerSegmented(c, "collection-switch", collectionNames[:], a.collectTab); clicked >= 0 && clicked != a.collectTab {
 			a.openCollection(clicked)

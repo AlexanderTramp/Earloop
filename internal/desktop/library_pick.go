@@ -71,10 +71,14 @@ func (a *app) pickedHasDocument(ids []string) bool {
 func (a *app) libraryToolbar(c *ui.Context, visible []string, materials []materialItem) {
 	total := len(materials)
 	ui.Row(c.Key("library-header")).FillWidth().Gap(space3).AlignItems(ui.Center).Children(func() {
-		ui.Column(c).Gap(space1).Children(func() {
-			ui.Text(c, "素材库").FontSize(fontHeading).LetterSpacing(trackingFor(fontHeading, "素材库")).Bold().SingleLine()
+		if !vibrantOn {
+			ui.Column(c).Gap(space1).Children(func() {
+				ui.Text(c, "素材库").FontSize(fontHeading).LetterSpacing(trackingFor(fontHeading, "素材库")).Bold().SingleLine()
+				caption(c, fmt.Sprintf("%d 份素材", total))
+			})
+		} else {
 			caption(c, fmt.Sprintf("%d 份素材", total))
-		})
+		}
 		ui.Box(c).Grow(1)
 		view := 0
 		if a.groupUI.byGroup {

@@ -150,7 +150,7 @@ func TestReviewEmptyListIllustrationDownloadsAndFirstLesson(t *testing.T) {
 	a.page = pageReviews
 	tt := ui.NewTester(a.view, 1340, 900)
 	tt.Frame()
-	reviewText(t, tt, "复习清单", true)
+	reviewText(t, tt, "复习", true)
 	reviewText(t, tt, "还没有待复习的句子", true)
 	reviewText(t, tt, "去已下载选一集听写", true)
 	reviewText(t, tt, "从过去的听写找错句", false)

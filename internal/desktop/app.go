@@ -158,8 +158,14 @@ type app struct {
 	noticeSince       time.Time                // when the toast first showed it
 	importing, closed bool
 	// needsSetup is set while the first-run setup, which asks for the learner's
-	// region, is on screen.
-	needsSetup bool
+	// region, is on screen. detectingRegion is true while auto-detection runs.
+	// setupShown records that the overlay has rendered at least once so
+	// chooseRegion triggers the full-screen headphone soundwave reveal.
+	needsSetup      bool
+	detectingRegion bool
+	setupShown      bool
+	setupReveal     setupRevealState
+	regionDetect    func(context.Context) string
 	// firstLesson is the GUID of the first lesson being brought in for a new
 	// learner, or empty.
 	firstLesson string
@@ -383,6 +389,7 @@ func Run(dataDir, media, subtitle string) (runErr error) {
 		after := a.components.after
 		a.components.after = nil
 		after()
+		a.autoDetectRegion()
 		a.prepareStartupComponents()
 	})
 	mygo.App.OnWillQuit(func(e *mygo.QuitEvent) {

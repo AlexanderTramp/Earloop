@@ -162,6 +162,27 @@ func appTheme() *ui.Theme {
 		} else {
 			t.Inverse, t.InverseText = ui.Hex("#2E1A55"), ui.Hex("#FFFFFF")
 		}
+		// Sleek translucent capsule scrollbar that harmonizes with the vibrant canvas.
+		thumb := withAlpha(accent, .22)
+		hover := withAlpha(vibrantGlow(), .52)
+		active := withAlpha(vibrantGlow(), .80)
+		if vibrantDefaultTheme {
+			if appDark {
+				thumb = withAlpha(ui.Hex("#C4B5FD"), .26)
+			} else {
+				thumb = withAlpha(vibrantViolet, .22)
+			}
+		}
+		t.Scrollbar = thumb
+		t.ScrollbarStyle = ui.ScrollbarStyle{
+			TrackWidth: 11,
+			ThumbWidth: 5,
+			Radius:     999,
+			MinLength:  32,
+			Thumb:      thumb,
+			Hover:      hover,
+			Active:     active,
+		}
 	}
 	return t
 }
@@ -208,7 +229,7 @@ func divider(c *ui.Context) { ui.Box(c).FillWidth().Height(1).Background(line) }
 // clear of it. Page and toolbar rules keep divider, which spans the width.
 func insetDivider(c *ui.Context) {
 	ui.Column(c).FillWidth().Padding(0, space4).Children(func() {
-		ui.Box(c).FillWidth().Height(1).Background(line)
+		ui.Box(c).FillWidth().Height(1).Background(vibrantBorder())
 	})
 }
 

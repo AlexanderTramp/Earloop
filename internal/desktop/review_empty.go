@@ -63,7 +63,9 @@ func (a *app) reviewEmptyList(c *ui.Context) {
 			col.MaxWidth(952).AlignSelf(ui.Center)
 		}
 		col.Children(func() {
-			ui.Text(c, "复习清单").FontSize(fontHeading).LetterSpacing(trackingFor(fontHeading, "复习清单")).Bold().SingleLine()
+			if !vibrantOn {
+				ui.Text(c, "复习清单").FontSize(fontHeading).LetterSpacing(trackingFor(fontHeading, "复习清单")).Bold().SingleLine()
+			}
 			ui.Row(c.Key("review-empty-hero")).FillWidth().Gap(space5 + space4).AlignItems(ui.Center).Children(func() {
 				ui.Box(c.Key("review-empty-art")).Size(220, 190).Shrink(0).AccessHidden(true).
 					Draw(func(p *ui.Painter, r ui.Rect) { paintReviewEmptyArt(p, r) })

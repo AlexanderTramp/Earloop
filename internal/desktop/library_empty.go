@@ -18,13 +18,19 @@ func (a *app) emptyLibrary(c *ui.Context) {
 	ui.Scroll(c.Key("empty-library")).Grow(1).FillWidth().Children(func() {
 		ui.Row(c).FillWidth().Justify(ui.Center).Children(func() {
 			ui.Column(c).Grow(1).MaxWidth(maxWidth).Gap(space5).Padding(space3, 0, space5, 0).Children(func() {
-				ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
-					ui.Text(c, "素材库").FontSize(fontHeading).LetterSpacing(trackingFor(fontHeading, "素材库")).Bold().Grow(1)
-					if len(a.groups) > 0 {
-						button(c, "manage-groups", "管理分组", "", secondaryButton).Height(heightLarge).
-							FocusBind(&a.groupUI.editor.focus, "manage-groups").OnClick(a.toggleGroupManage)
-					}
-				})
+				if !vibrantOn || len(a.groups) > 0 {
+					ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
+						if !vibrantOn {
+							ui.Text(c, "素材库").FontSize(fontHeading).LetterSpacing(trackingFor(fontHeading, "素材库")).Bold().Grow(1)
+						} else {
+							ui.Box(c).Grow(1)
+						}
+						if len(a.groups) > 0 {
+							button(c, "manage-groups", "管理分组", "", secondaryButton).Height(heightLarge).
+								FocusBind(&a.groupUI.editor.focus, "manage-groups").OnClick(a.toggleGroupManage)
+						}
+					})
+				}
 				a.manageGroups(c)
 				ui.Row(c).FillWidth().Gap(space5 * 2).AlignItems(ui.Center).Children(func() {
 					ui.Box(c.Key("library-art")).Size(size, size).Draw(drawLibraryFolder)

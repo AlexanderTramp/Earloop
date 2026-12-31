@@ -334,13 +334,11 @@ func (a *app) discoverPage(c *ui.Context) {
 		}
 	}
 	layout(c, "discover-page", func() {
-		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(space3).Margin(0, 0, space2, 0).Children(func() {
-			heading := "推荐订阅"
-			if vibrantOn {
-				heading = "发现广场"
-			}
-			ui.Text(c, heading).FontSize(fontHeading).LetterSpacing(trackingFor(fontHeading, heading)).Bold().Grow(1).SingleLine()
-		})
+		if !vibrantOn {
+			ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(space3).Margin(0, 0, space2, 0).Children(func() {
+				ui.Text(c, "推荐订阅").FontSize(fontHeading).LetterSpacing(trackingFor(fontHeading, "推荐订阅")).Bold().Grow(1).SingleLine()
+			})
+		}
 		offered := a.regionRecommendations()
 		if len(offered) == 0 {
 			note(c, "这个地区暂时没有推荐的节目。")
@@ -419,19 +417,53 @@ func (r discoverRow) key() string {
 	return "discover-cards-" + r.cards[0].Link
 }
 
-// vibrantNCEShowcase renders the 4 colorful hardcover New Concept English cards
-// at the top of 发现广场 when the course is installed.
+var nceShowcaseCovers = sync.OnceValue(func() [4]string {
+	var covers [4]string
+	feed := source.NCEFeed()
+	seen := [4]bool{}
+	for _, it := range feed.Items {
+		for i, prefix := range []string{"第一册", "第二册", "第三册", "第四册"} {
+			if !seen[i] && strings.HasPrefix(it.Title, prefix) {
+				covers[i] = it.Thumb
+				seen[i] = true
+			}
+		}
+	}
+	return covers
+})
+
+var voaShowcaseCovers = sync.OnceValue(func() [2]string {
+	var covers [2]string
+	feed := source.VOALLEFeed()
+	firstDesc := ""
+	for _, it := range feed.Items {
+		if covers[0] == "" {
+			covers[0] = it.Thumb
+			firstDesc = it.Description
+			continue
+		}
+		if it.Description != firstDesc {
+			covers[1] = it.Thumb
+			break
+		}
+	}
+	return covers
+})
+
+// vibrantNCEShowcase renders the 4 New Concept English book cards as clean
+// elevated softCards with real cover artwork and subtle level pills.
 func (a *app) vibrantNCEShowcase(c *ui.Context) {
+	covers := nceShowcaseCovers()
 	books := []struct {
 		book        int
 		level, name string
 		sub         string
-		grad        ui.LinearGradient
+		tint        ui.Color
 	}{
-		{1, "A1 · 零基础", "新概念英语 1", "First Things First", ui.LinearGradient{Angle: 145, Stops: []ui.GradientStop{{Color: ui.Hex("#10B981"), At: 0}, {Color: ui.Hex("#047857"), At: 1}}}},
-		{2, "A2-B1 · 进阶", "新概念英语 2", "Practice & Progress", ui.LinearGradient{Angle: 145, Stops: []ui.GradientStop{{Color: ui.Hex("#38BDF8"), At: 0}, {Color: ui.Hex("#2563EB"), At: 1}}}},
-		{3, "B2 · 提升", "新概念英语 3", "Developing Skills", ui.LinearGradient{Angle: 145, Stops: []ui.GradientStop{{Color: ui.Hex("#FF9F43"), At: 0}, {Color: ui.Hex("#EA580C"), At: 1}}}},
-		{4, "C1 · 流利", "新概念英语 4", "Fluency in English", ui.LinearGradient{Angle: 145, Stops: []ui.GradientStop{{Color: ui.Hex("#A855F7"), At: 0}, {Color: ui.Hex("#5B21B6"), At: 1}}}},
+		{1, "A1 · 零基础", "新概念英语 1", "First Things First", ui.Hex("#059669")},
+		{2, "A2-B1 · 进阶", "新概念英语 2", "Practice & Progress", ui.Hex("#0284C7")},
+		{3, "B2 · 提升", "新概念英语 3", "Developing Skills", ui.Hex("#D97706")},
+		{4, "C1 · 流利", "新概念英语 4", "Fluency in English", ui.Hex("#7C3AED")},
 	}
 	ui.Column(c.Key("discover-nce-showcase")).FillWidth().Gap(space3).Margin(space2, 0, space3, 0).Children(func() {
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
@@ -439,21 +471,35 @@ func (a *app) vibrantNCEShowcase(c *ui.Context) {
 			ui.Box(c).Grow(1)
 			homeTextLink(c, "discover-open-nce-all", "进入全部课程", "打开新概念英语", a.openNCE)
 		})
-		ui.Grid(c.Key("discover-nce-grid")).Columns(4).Gap(16).FillWidth().Children(func() {
-			for _, bk := range books {
+		ui.Grid(c.Key("discover-nce-grid")).Columns(4).Gap(14).FillWidth().Children(func() {
+			for i, bk := range books {
 				bookNum := bk.book
 				card := ui.ButtonBase(c.Key(fmt.Sprintf("discover-nce-book-%d", bookNum))).Label(bk.name).
-					FillWidth().Height(210).Padding(18).Radius(22).LinearGradient(bk.grad).
-					TextColor(ui.Hex("#FFFFFF")).Shadow(0, 12, 26, 0, withAlpha(ui.Hex("#171429"), .16))
+					FillWidth().Padding(12).Radius(20).Justify(ui.Start).Transition(colorTransition)
+				softCard(card)
+				if card.Hovered() {
+					border := mix(vibrantBorder(), bk.tint, .38)
+					if appDark {
+						border = withAlpha(ui.Hex("#FFFFFF"), .24)
+					}
+					card.Border(1, border)
+				}
 				pressFeedback(card, card.Pressed())
 				if card.Children(func() {
-					ui.Column(c).FillWidth().FillHeight().Justify(ui.SpaceBetween).Children(func() {
-						ui.Row(c).Padding(3, 10).Radius(999).Background(withAlpha(ui.Hex("#FFFFFF"), .24)).Children(func() {
-							ui.Text(c, bk.level).FontSize(11).Bold().TextColor(ui.Hex("#FFFFFF")).SingleLine()
+					ui.Column(c).FillWidth().Gap(space2 + 2).AlignItems(ui.Start).Children(func() {
+						ui.Box(c).FillWidth().Height(124).Radius(12).Clip().Background(well).Center().Children(func() {
+							a.fillThumb(c, covers[i], "book")
 						})
-						ui.Column(c).FillWidth().Gap(3).Children(func() {
-							ui.Text(c, bk.name).FontSize(17).Bold().TextColor(ui.Hex("#FFFFFF")).SingleLine().TextAlign(ui.Start)
-							ui.Text(c, bk.sub).FontSize(12).TextColor(withAlpha(ui.Hex("#FFFFFF"), .85)).SingleLine().TextAlign(ui.Start)
+						ui.Row(c).Padding(3, 9).Radius(999).Background(withAlpha(bk.tint, .12)).Children(func() {
+							fg := bk.tint
+							if appDark {
+								fg = mix(bk.tint, ui.Hex("#FFFFFF"), .42)
+							}
+							ui.Text(c, bk.level).FontSize(11).Bold().TextColor(fg).SingleLine()
+						})
+						ui.Column(c).FillWidth().Gap(2).Children(func() {
+							ui.Text(c, bk.name).FontSize(fontBody).Bold().SingleLine().TextAlign(ui.Start)
+							caption(c, bk.sub).SingleLine()
 						})
 					})
 				}).Clicked() {
@@ -466,38 +512,55 @@ func (a *app) vibrantNCEShowcase(c *ui.Context) {
 }
 
 // vibrantVOAShowcase renders the 2 level cards for VOA Let's Learn English
-// directly under New Concept English on the discover page.
+// as clean elevated softCards with real video thumbnails and compact pills.
 func (a *app) vibrantVOAShowcase(c *ui.Context) {
+	covers := voaShowcaseCovers()
 	levels := []struct {
 		index       int
 		level, name string
 		sub         string
-		grad        ui.LinearGradient
+		tint        ui.Color
 	}{
-		{0, "A1-A2 · 52 课", "VOA 日常英语 · 第一级", "租房、购物、社交与日常情景对话", ui.LinearGradient{Angle: 145, Stops: []ui.GradientStop{{Color: ui.Hex("#0EA5E9"), At: 0}, {Color: ui.Hex("#0369A1"), At: 1}}}},
-		{1, "A2-B1 · 30 课", "VOA 日常英语 · 第二级", "职场面试、旅行与生活进阶对话", ui.LinearGradient{Angle: 145, Stops: []ui.GradientStop{{Color: ui.Hex("#F43F5E"), At: 0}, {Color: ui.Hex("#BE123C"), At: 1}}}},
+		{0, "A1-A2 · 52 课", "VOA 日常英语 · 第一级", "", ui.Hex("#0284C7")},
+		{1, "A2-B1 · 30 课", "VOA 日常英语 · 第二级", "", ui.Hex("#E11D48")},
 	}
-	ui.Column(c.Key("discover-voa-showcase")).FillWidth().Gap(space3).Margin(0, 0, space3, 0).Children(func() {
+	ui.Column(c.Key("discover-voa-showcase")).FillWidth().Gap(space3).Children(func() {
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
 			ui.Text(c, "日常情景 · VOA Let's Learn English").FontSize(fontTitle).Bold().SingleLine()
 			ui.Box(c).Grow(1)
 			homeTextLink(c, "discover-open-voa-all", "进入全部课程", "打开 VOA 日常英语", func() { a.openCourse(voaLLEShowID) })
 		})
-		ui.Grid(c.Key("discover-voa-grid")).Columns(2).Gap(16).FillWidth().Children(func() {
-			for _, lv := range levels {
+		ui.Grid(c.Key("discover-voa-grid")).Columns(2).Gap(14).FillWidth().Children(func() {
+			for i, lv := range levels {
 				idx := lv.index
 				card := ui.ButtonBase(c.Key(fmt.Sprintf("discover-voa-level-%d", idx+1))).Label(lv.name).
-					FillWidth().Height(148).Padding(18).Radius(22).LinearGradient(lv.grad).
-					TextColor(ui.Hex("#FFFFFF")).Shadow(0, 10, 22, 0, withAlpha(ui.Hex("#171429"), .14))
+					FillWidth().Padding(12).Radius(20).Justify(ui.Start).Transition(colorTransition)
+				softCard(card)
+				if card.Hovered() {
+					border := mix(vibrantBorder(), lv.tint, .38)
+					if appDark {
+						border = withAlpha(ui.Hex("#FFFFFF"), .24)
+					}
+					card.Border(1, border)
+				}
 				pressFeedback(card, card.Pressed())
 				if card.Children(func() {
-					ui.Column(c).FillWidth().FillHeight().Justify(ui.SpaceBetween).Children(func() {
-						ui.Row(c).Padding(3, 10).Radius(999).Background(withAlpha(ui.Hex("#FFFFFF"), .24)).Children(func() {
-							ui.Text(c, lv.level).FontSize(11).Bold().TextColor(ui.Hex("#FFFFFF")).SingleLine()
+					ui.Row(c).FillWidth().Gap(space3 + 2).AlignItems(ui.Center).Children(func() {
+						ui.Box(c).Size(136, 82).Radius(12).Clip().Shrink(0).Background(well).Center().Children(func() {
+							a.fillThumb(c, covers[i], "play")
 						})
-						ui.Column(c).FillWidth().Gap(3).Children(func() {
-							ui.Text(c, lv.name).FontSize(17).Bold().TextColor(ui.Hex("#FFFFFF")).SingleLine().TextAlign(ui.Start)
-							ui.Text(c, lv.sub).FontSize(12).TextColor(withAlpha(ui.Hex("#FFFFFF"), .88)).SingleLine().TextAlign(ui.Start)
+						ui.Column(c).Grow(1).MinWidth(0).Gap(space1 + 2).AlignItems(ui.Start).Children(func() {
+							ui.Row(c).Padding(3, 9).Radius(999).Background(withAlpha(lv.tint, .12)).Children(func() {
+								fg := lv.tint
+								if appDark {
+									fg = mix(lv.tint, ui.Hex("#FFFFFF"), .42)
+								}
+								ui.Text(c, lv.level).FontSize(11).Bold().TextColor(fg).SingleLine()
+							})
+							ui.Text(c, lv.name).FontSize(16).Bold().SingleLine().TextAlign(ui.Start)
+							if lv.sub != "" {
+								caption(c, lv.sub).SingleLine()
+							}
 						})
 					})
 				}).Clicked() {
@@ -586,7 +649,7 @@ func (a *app) discoverRow(c *ui.Context, r recommendation) {
 	}
 	key := c.Key("discover-row-" + r.Link)
 	if vibrantOn {
-		softCard(ui.Column(key).FillWidth().Height(206).Padding(18).Gap(8).Radius(22)).Children(func() {
+		softCard(ui.Column(key).FillWidth().Height(152).Padding(18).Gap(10).Radius(22)).Children(func() {
 			ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(6).Children(func() {
 				ui.Box(c).Size(28, 28).Radius(8).Clip().Shrink(0).Children(func() { a.thumb(c, cover, "rss", 28, 28) })
 				if r.CEFR != "" {
@@ -596,7 +659,6 @@ func (a *app) discoverRow(c *ui.Context, r recommendation) {
 				info()
 			})
 			ui.Text(c, r.Name).FontSize(fontTitle).Bold().MaxLines(2)
-			caption(c, r.About).MaxLines(2)
 			ui.Box(c).Grow(1)
 			subscribe()
 		})

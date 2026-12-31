@@ -329,7 +329,15 @@ func segmented(c *ui.Context, key string, names []string, selected int) int {
 			trackBg = vibrantLightWell
 		}
 	}
-	ui.Row(c.Key(key)).Padding(3).Gap(2).Background(trackBg).Radius(rad).Children(func() {
+	track := ui.Row(c.Key(key)).Padding(3).Gap(2).Background(trackBg).Radius(rad)
+	if vibrantOn {
+		border := vibrantBorder()
+		if appDark {
+			border = withAlpha(ui.Hex("#FFFFFF"), .14)
+		}
+		track.Border(1, border)
+	}
+	track.Children(func() {
 		for i, name := range names {
 			b := ui.ButtonBase(c.Key(fmt.Sprintf("%s-%d", key, i))).Label(name).Height(heightControl-4).Padding(0, space3).Radius(vibrantPillRadius()).TextColor(muted)
 			if i == selected {
@@ -365,7 +373,8 @@ func selectedStyle(b ui.Element) ui.Element {
 func segmentOn(b ui.Element, tint ui.Color) ui.Element {
 	if branded {
 		if vibrantOn {
-			return b.LinearGradient(vibrantPrimaryGrad(90)).TextColor(onAccent)
+			return b.LinearGradient(vibrantPrimaryGrad(90)).TextColor(onAccent).
+				Shadow(0, 4, 12, 0, withAlpha(vibrantGlow(), .24))
 		}
 		return b.Background(accent).BorderColor(accent).TextColor(onAccent)
 	}

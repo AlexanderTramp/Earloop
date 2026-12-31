@@ -127,7 +127,7 @@ func TestDiscoverPageListsShowsWithTheirNewestEpisode(t *testing.T) {
 		t.Fatalf("open: %v, page %d", err, a.page)
 	}
 	tt.Advance(400 * time.Millisecond)
-	for _, want := range []string{"发现广场", "实时新闻", "实时播客", "BBC Global News Podcast", "BBC Learning English", "NPR"} {
+	for _, want := range []string{"发现", "实时新闻", "实时播客", "BBC Global News Podcast", "BBC Learning English", "NPR"} {
 		if !tt.HasText(want) {
 			t.Fatalf("missing %q: %v", want, tt.Texts())
 		}

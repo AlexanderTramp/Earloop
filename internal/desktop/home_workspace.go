@@ -61,11 +61,22 @@ func (a *app) vibrantHomePage(c *ui.Context) {
 		top += floatingNavClear(c)
 		bottom += floatingPlayerClear()
 	}
+	gap := space5
+	if len(a.items) == 0 {
+		gap = space4
+		bottom = space4
+		if a.floatingChrome() {
+			bottom += floatingPlayerClear()
+		}
+	}
 	ui.Scroll(c.Key("home-scroll")).Grow(1).FillWidth().Children(func() {
 		ui.Column(c.Key("home-content")).FillWidth().MinWidth(0).
-			Gap(space5).Padding(top, 0, bottom, 0).Children(func() {
+			Gap(gap).Padding(top, 0, bottom, 0).Children(func() {
 			a.vibrantHomeArena(c)
 			if len(a.items) == 0 {
+				if a.courseShow(voaLLEShowID).ID != "" {
+					a.vibrantVOAShowcase(c)
+				}
 				a.homeRecommendedSection(c)
 				return
 			}
@@ -623,9 +634,10 @@ func (a *app) homeUpdateRow(c *ui.Context, u library.RecentItem) {
 // lesson (05): a few real offers from the embedded list, never samples.
 func (a *app) homeRecommendedSection(c *ui.Context) {
 	recs := a.offeredRecommendations()
-	if len(recs) > 3 {
-		recs = recs[:3]
+	if len(recs) > 6 {
+		recs = recs[:6]
 	}
+	cols := min(len(recs), 3)
 	ui.Column(c.Key("home-recommended")).FillWidth().Gap(space3).Children(func() {
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
 			ui.Text(c, "推荐订阅").FontSize(fontTitle).Bold()
@@ -636,7 +648,7 @@ func (a *app) homeRecommendedSection(c *ui.Context) {
 			note(c, "推荐的节目都已经订阅了。")
 			return
 		}
-		ui.Grid(c.Key("home-recommended-row")).Columns(len(recs)).Gap(space3).FillWidth().Children(func() {
+		ui.Grid(c.Key("home-recommended-row")).Columns(cols).Gap(space3).FillWidth().Children(func() {
 			for _, r := range recs {
 				a.homeRecommendedCard(c, r)
 			}
@@ -646,14 +658,28 @@ func (a *app) homeRecommendedSection(c *ui.Context) {
 
 func (a *app) homeRecommendedCard(c *ui.Context, r recommendation) {
 	b := ui.ButtonBase(c.Key("home-recommend-" + r.Link)).Label("查看推荐 " + r.Name).Tooltip(r.Name).
-		FillWidth().Padding(space2).Radius(radiusControl).Justify(ui.Start)
-	if b.Hovered() {
-		b.Background(well)
+		FillWidth().Justify(ui.Start)
+	if vibrantOn {
+		b.Padding(space3).Radius(20).Transition(colorTransition)
+		softCard(b)
+		if b.Hovered() {
+			border := mix(vibrantBorder(), accent, .35)
+			if appDark {
+				border = withAlpha(ui.Hex("#FFFFFF"), .24)
+			}
+			b.Border(1, border)
+		}
+		pressFeedback(b, b.Pressed())
+	} else {
+		b.Padding(space2).Radius(radiusControl)
+		if b.Hovered() {
+			b.Background(well)
+		}
 	}
 	b.Children(func() {
 		ui.Row(c).FillWidth().Gap(space3).AlignItems(ui.Center).Children(func() {
-			ui.Box(c).Size(72, 72).Shrink(0).Children(func() {
-				a.thumb(c, r.Cover, "rss", 72, 72)
+			ui.Box(c).Size(68, 68).Radius(10).Clip().Shrink(0).Children(func() {
+				a.thumb(c, r.Cover, "rss", 68, 68)
 			})
 			ui.Column(c).Grow(1).MinWidth(0).Gap(space1).Children(func() {
 				ui.Text(c, r.Name).FontSize(fontBody).Bold().SingleLine().Tooltip(r.Name).TextAlign(ui.Start)

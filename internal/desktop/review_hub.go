@@ -108,8 +108,7 @@ func (a *app) reviewList(c *ui.Context) {
 		}
 		ui.Scroll(c.Key("review-hub-scroll")).Grow(1).FillWidth().Children(func() {
 			ui.Column(c.Key("review-hub-page")).FillWidth().MinWidth(0).Gap(space5).Padding(top, 0, bottom, 0).Children(func() {
-				ui.Row(c).FillWidth().Gap(space3).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, "复习清单").FontSize(fontHeading).Bold().Grow(1)
+				ui.Row(c).FillWidth().Gap(space3).AlignItems(ui.Center).Justify(ui.End).Children(func() {
 					button(c, "review-import", "从过去的听写找错句", "", secondaryButton).Height(36).
 						Tooltip("把以前听写出错、还没进复习的句子加进来").OnClick(a.importReviewMistakes)
 				})

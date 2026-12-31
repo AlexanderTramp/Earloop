@@ -81,10 +81,42 @@ func (a *app) settingsPage(c *ui.Context) {
 			top = floatingNavClear(c)
 			bottom += floatingPlayerClear()
 		}
-		ui.Row(c).FillWidth().Shrink(0).Justify(ui.Center).Padding(top, 0, 0, 0).Children(func() {
-			ui.Column(c.Key("settings-header")).FillWidth().MaxWidth(1120).MinWidth(0).Children(func() { a.settingsNav(c) })
+		headerRow := ui.Row(c).FillWidth().Shrink(0).Justify(ui.Center).Padding(top, 0, 0, 0)
+		scrollState := ui.Local(headerRow, key, func() ui.ScrollState { return ui.ScrollState{} })
+		scrollLift := scrollState.Y / 36
+		if scrollLift < 0 {
+			scrollLift = 0
+		} else if scrollLift > 1 {
+			scrollLift = 1
+		}
+		scrollProgress := float32(0)
+		if scrollState.MaxY > 8 {
+			scrollProgress = scrollState.Y / scrollState.MaxY
+			if scrollProgress < 0 {
+				scrollProgress = 0
+			} else if scrollProgress > 1 {
+				scrollProgress = 1
+			}
+		}
+		headerRow.Children(func() {
+			ui.Column(c.Key("settings-header")).FillWidth().MaxWidth(1120).MinWidth(0).Gap(space2).Children(func() {
+				a.settingsNavWithLift(c, scrollLift)
+				if scrollState.MaxY > 8 {
+					ui.Box(c.Key("settings-scroll-progress")).FillWidth().Height(2).Radius(1).Draw(func(p *ui.Painter, r ui.Rect) {
+						track := vibrantBorder()
+						if appDark {
+							track = withAlpha(ui.Hex("#FFFFFF"), .10)
+						}
+						p.Fill(r, withAlpha(track, 0.7), 1)
+						if scrollProgress > 0 {
+							fill := ui.Rect{X: r.X, Y: r.Y, W: max(4, r.W*scrollProgress), H: r.H}
+							p.FillGradient(fill, vibrantPrimaryGrad(90), 1)
+						}
+					})
+				}
+			})
 		})
-		ui.Scroll(c.Key(key)).Grow(1).FillWidth().Children(func() {
+		ui.Scroll(c.Key(key)).TrackScroll(scrollState).ScrollbarInsets(6, 4, 6, 4).Grow(1).FillWidth().Children(func() {
 			ui.Row(c).FillWidth().Justify(ui.Center).Children(func() {
 				ui.Column(c).FillWidth().MaxWidth(1120).MinWidth(0).Gap(space5).Padding(6, 0, bottom, 0).Children(body)
 			})

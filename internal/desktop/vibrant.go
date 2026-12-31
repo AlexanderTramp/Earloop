@@ -184,6 +184,15 @@ func vibrantBorder() ui.Color {
 	return line
 }
 
+// vibrantGlow returns the accent glow color for active vibrant pills and
+// switches.
+func vibrantGlow() ui.Color {
+	if vibrantDefaultTheme {
+		return vibrantRose
+	}
+	return accent
+}
+
 // vibrantIconPill is the square icon action of the high-energy theme: the same
 // lavender pill with its 2 px lip that a secondary button has, so the more
 // menus of the playback page and the lobby share one shape.

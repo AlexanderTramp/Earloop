@@ -96,6 +96,55 @@ func (a *app) firstLessonCard(c *ui.Context) {
 		return
 	}
 	job := a.firstLessonJob()
+	if vibrantOn {
+		card := ui.Row(c.Key("first-lesson")).FillWidth().Padding(24, 28).Gap(28).AlignItems(ui.Center).Radius(26).Clip()
+		softCard(card)
+		card.Children(func() {
+			ui.Column(c).Grow(1).MinWidth(0).Gap(space2 + 2).AlignItems(ui.Start).Children(func() {
+				ui.Row(c).Gap(space2).AlignItems(ui.Center).Wrap().Children(func() {
+					ui.Row(c).Padding(4, 11).Radius(999).Background(accentSoft).Children(func() {
+						ui.Text(c, "新手起步").FontSize(11).Bold().TextColor(accentFg).SingleLine()
+					})
+					caption(c, show.Title+" · "+lesson.Description).SingleLine()
+				})
+				ui.Text(c, lesson.Title).FillWidth().FontSize(28).LetterSpacing(trackingFor(28, lesson.Title)).Bold().MaxLines(2).Tooltip(lesson.Title)
+				ui.Row(c).Gap(space2).AlignItems(ui.Center).Children(func() {
+					ui.Icon(c, icons["headphones"]).Size(14, 14).TextColor(muted)
+					ui.Text(c, fmt.Sprintf("先练前 %d 句", firstLessonSize)).FontSize(fontBody).TextColor(muted)
+				})
+				switch {
+				case job != nil:
+					ui.Column(c.Key("first-lesson-progress")).FillWidth().MaxWidth(360).Gap(space2).Children(func() {
+						note(c, job.status)
+						if job.known {
+							progressBar(c, float32(job.fraction))
+						}
+					})
+					ui.Row(c).Wrap().Gap(space2).Children(func() {
+						button(c, "first-lesson-cancel", "取消准备", "close", secondaryButton).Height(heightLarge).OnClick(func() { a.cancelJob(job) })
+					})
+				default:
+					label := "下载并练习"
+					if a.firstLessonFailed {
+						label = "重试"
+						note(c, "下载失败，请检查网络后重试。")
+					}
+					ui.Row(c).Wrap().Gap(space2).Margin(space1, 0, 0, 0).Children(func() {
+						button(c, "home-first-lesson", label, "download", primaryButton).OnClick(a.startFirstLesson)
+						button(c, "home-first-import", "选择其他素材", "plus", secondaryButton).Height(heightLarge).OnClick(func() { a.page = pageImport })
+					})
+				}
+			})
+			width, _ := c.Size()
+			coverW := min(320, max(200, width*0.26))
+			coverH := coverW * 0.62
+			ui.Box(c.Key("first-lesson-cover")).Size(coverW, coverH).Radius(16).Clip().Shrink(0).Background(well).Center().
+				Shadow(0, 10, 24, 0, withAlpha(ui.Hex("#171429"), .12)).Label("课程封面").Children(func() {
+				a.fillThumb(c, itemThumb(&show, lesson), "headphones")
+			})
+		})
+		return
+	}
 	side := workspaceCoverSide(a.homeRoom(c))
 	ui.Row(c.Key("first-lesson")).FillWidth().Gap(space5).AlignItems(ui.Center).Children(func() {
 		ui.Box(c.Key("first-lesson-cover")).Size(side, side).Shrink(0).Label("课程封面").Children(func() {

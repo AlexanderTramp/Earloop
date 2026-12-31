@@ -121,10 +121,12 @@ func TestReviewHardSentenceAndArchiveRoutes(t *testing.T) {
 	studyClick(t, tt, "复习")
 	reviewText(t, tt, "以前的错句", true)
 	reviewText(t, tt, a.item().Episode.Title+" · "+clock(card.Prompt.Start), true)
-	heading, _ := tt.Find("复习清单")
-	importButton, _ := tt.Find("从过去的听写找错句")
-	if importButton.X < heading.X+heading.W || importButton.Y >= heading.Y+heading.H {
-		t.Fatalf("import action does not share the title bar: %+v / %+v", heading, importButton)
+	importButton, ok := tt.Find("从过去的听写找错句")
+	if !ok {
+		t.Fatal("missing import button")
+	}
+	if importButton.X < 600 || importButton.Y > 180 {
+		t.Fatalf("import action should sit at the top-right: %+v", importButton)
 	}
 	reviewScreenshot(t, tt, "review-list-1120x760")
 	studyClick(t, tt, "重新加入")

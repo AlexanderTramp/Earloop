@@ -237,6 +237,16 @@ func (a *app) thumb(c *ui.Context, url, iconName string, w, h float32) {
 	a.framedThumb(c, url, iconName, w, h, radiusControl)
 }
 
+// fillThumb draws the picture at url covering the full bounds of its parent
+// box, falling back to a centered icon while loading.
+func (a *app) fillThumb(c *ui.Context, url, iconName string) {
+	if bmp := a.thumbImage(url); bmp != nil {
+		ui.Image(c, bmp).Fill().Fit(ui.Cover)
+		return
+	}
+	ui.Icon(c, icons[iconName]).Size(24, 24).TextColor(muted)
+}
+
 // coverThumb is the picture at url across the full width of its parent, 16:9
 // and cropped to fill; a neutral tile with an icon stands in until it arrives.
 // length, when given, is laid over its foot.

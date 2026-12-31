@@ -86,6 +86,7 @@ func (a *app) resetEarloop() {
 		}
 	}
 	a.forgetEverything()
+	a.autoDetectRegion()
 	a.notice = "已初始化 Earloop。"
 }
 
@@ -138,4 +139,6 @@ func (a *app) forgetEverything() {
 		a.reportError(err.Error())
 	}
 	a.needsSetup = a.prefs.Region == ""
+	a.setupShown = false
+	a.setupReveal = setupRevealState{}
 }

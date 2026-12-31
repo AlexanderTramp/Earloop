@@ -34,8 +34,14 @@ func defaultShowsOf(region string) []recommendation {
 
 // chooseRegion completes first-run setup and starts the initial subscriptions.
 func (a *app) chooseRegion(region string) {
+	wasSetup := a.needsSetup
 	a.prefs.Region = region
 	a.needsSetup = false
+	a.detectingRegion = false
+	if wasSetup && a.setupShown && !a.reduceMotion {
+		a.setupReveal = setupRevealState{active: true}
+	}
+	a.setupShown = false
 	a.savePreferences()
 	if a.components.after == nil {
 		a.seedDefaults()

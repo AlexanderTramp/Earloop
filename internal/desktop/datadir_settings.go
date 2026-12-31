@@ -10,27 +10,26 @@ import (
 // dataDirSetting is the data folder in the settings: where it is, and a way
 // to move it. The move happens when the app starts next.
 func (a *app) dataDirSetting(c *ui.Context) {
-	hint := ""
 	if a.configBase == "" {
-		hint = "由命令行参数指定，不能在这里更改"
+		settingRow(c, "数据目录", "由命令行参数指定，不能在这里更改", func() {})
+		return
 	}
-	settingBlock(c, "数据目录", hint, func() {
-		timecode(c, a.dataDir)
-		if a.configBase == "" {
-			return
-		}
-		if target := PendingMove(a.configBase); target != "" {
+	if target := PendingMove(a.configBase); target != "" {
+		settingBlock(c, "数据目录", "", func() {
+			timecode(c, a.dataDir)
 			a.pendingMoveRow(c, target)
-			return
-		}
+		})
+		return
+	}
+	settingRow(c, "数据目录", a.dataDir, func() {
 		ui.Row(c).Gap(space2).AlignItems(ui.Center).Children(func() {
-			if button(c, "change-data-dir", "更改位置…", "folder", secondaryButton).Height(28).Clicked() {
-				a.chooseDataDir()
-			}
 			if a.dataDir != DefaultDataDir(a.configBase) {
-				if button(c, "reset-data-dir", "恢复默认位置", "", secondaryButton).Height(28).Clicked() {
+				if button(c, "reset-data-dir", "恢复默认位置", "", secondaryButton).Clicked() {
 					a.scheduleDataDir(DefaultDataDir(a.configBase))
 				}
+			}
+			if button(c, "change-data-dir", "更改位置…", "folder", secondaryButton).Clicked() {
+				a.chooseDataDir()
 			}
 		})
 	})
