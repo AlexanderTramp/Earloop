@@ -72,3 +72,30 @@ func TestDictationChoiceAndCheckShareCenteredStyle(t *testing.T) {
 	settle(tt)
 	saveScreenshot(t, tt, "dictation-choice-passed-dark", [2]int{1340, 900})
 }
+
+func TestLongWordChoiceFitsAboveActionsAtCompactSize(t *testing.T) {
+	a, tt, _ := fillApp(t, [2]int{1120, 760}, "听音选词")
+	a.seek(2, false)
+	tt.Frame()
+	settle(tt)
+	seg := a.segment()
+	blanks := study.FillBlanks(seg.Text)
+	first, second := seg.Text[blanks[0][0]:blanks[0][1]], seg.Text[blanks[1][0]:blanks[1][1]]
+	saveScreenshot(t, tt, "dictation-long-choice-compact-before", [2]int{1120, 760})
+
+	// Pick the second word first (matches TestChooseWordBeforeAndAfterTheCheck)
+	// and verify the remaining choice still stays fully visible above 检查答案.
+	studyClick(t, tt, second)
+	settle(tt)
+	saveScreenshot(t, tt, "dictation-long-choice-compact-partial", [2]int{1120, 760})
+	firstBtn, ok := tt.Find(first)
+	submitBtn, subOK := tt.Find("检查答案")
+	if !ok || !subOK {
+		t.Fatalf("missing buttons: first=%v (%v) submit=%v (%v)", firstBtn, ok, submitBtn, subOK)
+	}
+	t.Logf("1120x760 long choice margin: %.1f px (first bottom=%.1f, submit top=%.1f)", submitBtn.Y-(firstBtn.Y+firstBtn.H), firstBtn.Y+firstBtn.H, submitBtn.Y)
+	if firstBtn.Y+firstBtn.H > submitBtn.Y-16 {
+		t.Fatalf("choice %q is too close to or below 检查答案: first=%+v submit=%+v", first, firstBtn, submitBtn)
+	}
+	studyClick(t, tt, first)
+}

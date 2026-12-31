@@ -374,7 +374,7 @@ func (a *app) fillPrompt(c *ui.Context) {
 		if appDark {
 			trayBg = withAlpha(ui.Hex("#FFFFFF"), .05)
 		}
-		line.Padding(20, 20).Radius(16).Background(trayBg).Border(1, vibrantBorder())
+		line.Padding(14, 14).Radius(16).Background(trayBg).Border(1, vibrantBorder())
 	}
 	line.Children(func() {
 		end := 0
@@ -406,13 +406,17 @@ func (a *app) fillSlot(c *ui.Context, attempt *study.FillAttempt, i, count int, 
 		}
 		caption(c, label).TextColor(tone)
 		if !choice {
-			input := ui.TextInput(c.Key(fmt.Sprintf("fill-slot-%d", i)), &attempt.Answers[i]).Label("填写" + label).Width(132).Height(heightLarge).FontSize(fontHeading).MaxLength(80)
+			fontSize, slotH := fontHeading, heightLarge
+			if vibrantOn {
+				fontSize, slotH = fontTitle+3, 34
+			}
+			input := ui.TextInput(c.Key(fmt.Sprintf("fill-slot-%d", i)), &attempt.Answers[i]).Label("填写" + label).Width(132).Height(slotH).FontSize(fontSize).MaxLength(80)
 			if vibrantOn {
 				borderCol, borderW := vibrantBorder(), float32(1.5)
 				if current || input.Focused() {
 					borderCol, borderW = accent, 2
 				}
-				input.Radius(12).Background(surface).Border(borderW, borderCol).TextAlign(ui.Center)
+				input.Radius(10).Background(surface).Border(borderW, borderCol).TextAlign(ui.Center)
 			}
 			if i == 0 {
 				input.AutoFocus()
@@ -424,9 +428,13 @@ func (a *app) fillSlot(c *ui.Context, attempt *study.FillAttempt, i, count int, 
 		if !filled {
 			value = "____"
 		}
-		slot := ui.ButtonBase(c.Key(fmt.Sprintf("word-slot-%d", i))).Label(label+"："+value).Height(heightLarge).MinWidth(88).Padding(0, space3).Gap(space2).Disabled(!filled).Transition(colorTransition)
+		slotH, minW, padX, fontSize := heightLarge, float32(88), float32(space3), fontHeading
 		if vibrantOn {
-			slot.Radius(12)
+			slotH, minW, padX, fontSize = 34, 76, 10, fontTitle+3
+		}
+		slot := ui.ButtonBase(c.Key(fmt.Sprintf("word-slot-%d", i))).Label(label+"："+value).Height(slotH).MinWidth(minW).Padding(0, padX).Gap(space1 + 2).Disabled(!filled).Transition(colorTransition)
+		if vibrantOn {
+			slot.Radius(10)
 			switch {
 			case filled:
 				bg, bd, lip := vibrantLavender, ui.Hex("#C4B5FD"), ui.Hex("#C4B5FD")
@@ -452,7 +460,7 @@ func (a *app) fillSlot(c *ui.Context, attempt *study.FillAttempt, i, count int, 
 			}
 		}
 		slot.Children(func() {
-			ui.Text(c, value).FontSize(fontHeading).SingleLine()
+			ui.Text(c, value).FontSize(fontSize).SingleLine()
 			if filled {
 				iconFg := muted
 				if vibrantOn {
@@ -509,8 +517,12 @@ func (a *app) lookedInRound(segmentID string) bool {
 }
 
 func fillContext(c *ui.Context, text string) {
+	size, bottomMargin := fontHeading, space2
+	if vibrantOn {
+		size, bottomMargin = fontTitle+3, space1+2
+	}
 	for _, word := range strings.Fields(text) {
-		ui.Text(c, word).FontSize(fontHeading).Margin(0, 0, space2, 0)
+		ui.Text(c, word).FontSize(size).Margin(0, 0, bottomMargin, 0)
 	}
 }
 
@@ -528,12 +540,20 @@ func (a *app) wordBank(c *ui.Context, text string, blanks [][2]int, attempt *stu
 		}
 	}
 	next := slices.Index(attempt.Answers[:len(blanks)], "")
-	ui.Row(c.Key("word-bank")).FillWidth().Wrap().Justify(ui.Center).Gap(space2).Children(func() {
+	chipGap := float32(space2)
+	if vibrantOn {
+		chipGap = space1 + 2
+	}
+	ui.Row(c.Key("word-bank")).FillWidth().Wrap().Justify(ui.Center).Gap(chipGap).Children(func() {
 		for _, word := range slices.Sorted(maps.Keys(remaining)) {
 			used := remaining[word] < 1
-			b := ui.ButtonBase(c.Key("word-choice-"+word)).Label(word).Height(heightLarge).Padding(0, space3).Gap(space2).Disabled(used || next < 0).Transition(colorTransition)
+			chipH, chipPad, chipFont := heightLarge, float32(space3), fontHeading
 			if vibrantOn {
-				b.Radius(12)
+				chipH, chipPad, chipFont = heightControl, 12, fontTitle
+			}
+			b := ui.ButtonBase(c.Key("word-choice-"+word)).Label(word).Height(chipH).Padding(0, chipPad).Gap(space1 + 2).Disabled(used || next < 0).Transition(colorTransition)
+			if vibrantOn {
+				b.Radius(10)
 				switch {
 				case used:
 					bg := vibrantLightWell
@@ -574,7 +594,10 @@ func (a *app) wordBank(c *ui.Context, text string, blanks [][2]int, attempt *stu
 				}
 			}
 			b.Children(func() {
-				ui.Text(c, word).FontSize(fontHeading).SingleLine()
+				text := ui.Text(c, word).FontSize(chipFont).SingleLine()
+				if vibrantOn && !used {
+					text.FontWeight(500)
+				}
 				if used {
 					if at := slices.Index(attempt.Answers[:len(blanks)], word); at >= 0 {
 						caption(c, fmt.Sprintf("第 %d 空", at+1))

@@ -400,8 +400,8 @@ func resultViewIn(c *ui.Context, key string, res reviewResult, at *time.Time, co
 			padY, padX := float32(14), float32(16)
 			textSize := float32(fontTitle + 2)
 			if centered {
-				padY, padX = 20, 20
-				textSize = fontHeading
+				padY, padX = 14, 14
+				textSize = fontTitle + 3
 			}
 			ui.Column(c.Key("result-tray")).FillWidth().Padding(padY, padX).Gap(space3).Radius(16).
 				Background(wash).Border(1, border).AlignItems(ui.Center).Children(func() {
