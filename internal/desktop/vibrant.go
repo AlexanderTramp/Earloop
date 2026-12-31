@@ -129,6 +129,39 @@ func applyVibrantPrimary(b ui.Element, hovered, pressed bool) ui.Element {
 		Shadow(0, 10, 22, 0, withAlpha(glowCol, .26))
 }
 
+// applyVibrantPrimaryCircle styles a compact circular CTA (32–36 px) with a
+// tighter 3 px bottom lip so the disc stays optically round.
+func applyVibrantPrimaryCircle(b ui.Element, pressed bool) ui.Element {
+	lipY := float32(3)
+	if pressed {
+		lipY = 1
+	}
+	lipCol := vibrantRoseLip
+	glowCol := vibrantRose
+	if !vibrantDefaultTheme {
+		lipCol = mix(accent, ui.Hex("#000000"), .28)
+		glowCol = accent
+	}
+	return b.Radius(999).
+		LinearGradient(vibrantPrimaryGrad(135)).
+		TextColor(onAccent).
+		Shadow(0, lipY, 0, 0, lipCol).
+		Shadow(0, 8, 18, 0, withAlpha(glowCol, .26))
+}
+
+// vibrantSecondaryText returns the foreground color used by secondary vibrant
+// pills so icons drawn inside non-button containers stay in sync with
+// applyVibrantSecondary.
+func vibrantSecondaryText() ui.Color {
+	if appDark {
+		return ui.Hex("#EDE9FE")
+	}
+	if !vibrantDefaultTheme {
+		return ink
+	}
+	return ui.Hex("#5B21B6")
+}
+
 // applyVibrantSecondary styles a secondary button as a tactile high-energy
 // lavender pill with crisp border and subtle 2px 3D bottom lip (light) or
 // frosted glass pill (dark).
@@ -137,6 +170,7 @@ func applyVibrantSecondary(b ui.Element, hovered, isPressed bool) ui.Element {
 	if isPressed {
 		lipY = 0
 	}
+	fg := vibrantSecondaryText()
 	if appDark {
 		bg := withAlpha(ui.Hex("#FFFFFF"), .10)
 		border := withAlpha(ui.Hex("#FFFFFF"), .18)
@@ -146,18 +180,16 @@ func applyVibrantSecondary(b ui.Element, hovered, isPressed bool) ui.Element {
 		if isPressed {
 			bg = withAlpha(ui.Hex("#FFFFFF"), .22)
 		}
-		return b.Radius(999).Background(bg).Border(1, border).TextColor(ui.Hex("#EDE9FE")).
+		return b.Radius(999).Background(bg).Border(1, border).TextColor(fg).
 			Shadow(0, lipY, 0, 0, withAlpha(ui.Hex("#000000"), .35))
 	}
 	bg := ui.Hex("#F5F1FF")
 	border := ui.Hex("#DDD6FE")
 	lip := ui.Hex("#DDD6FE")
-	fg := ui.Hex("#5B21B6")
 	if !vibrantDefaultTheme {
 		bg = well
 		border = line
 		lip = line
-		fg = ink
 	}
 	if hovered {
 		bg = ui.Hex("#EDE7FE")

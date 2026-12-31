@@ -223,25 +223,27 @@ func continueButton(c *ui.Context, key, label string, onClick func()) {
 }
 
 func (a *app) playlistToggle(c *ui.Context) {
-	rad := radiusControl
 	if vibrantOn {
-		rad = 999
-	}
-	b := ui.ButtonBase(c.Key("playlist")).Label("播放列表").Height(heightLarge).Padding(0, space3).Radius(rad).TextColor(ink).Transition(colorTransition)
-	if vibrantOn {
+		b := ui.ButtonBase(c.Key("playlist")).Label("播放列表").Height(heightLarge).Padding(0, 14).Radius(999).Shrink(0).Transition(colorTransition)
 		if a.playlistOpen {
-			b.LinearGradient(vibrantPrimaryGrad(90)).TextColor(ui.Hex("#FFFFFF"))
+			applyVibrantPrimary(b, b.Hovered(), b.Pressed())
 		} else {
-			bg := vibrantLightWell
-			if appDark {
-				bg = withAlpha(ui.Hex("#FFFFFF"), .08)
-			}
-			if b.Hovered() {
-				bg = mix(bg, accent, .12)
-			}
-			b.Background(bg)
+			applyVibrantSecondary(b, b.Hovered(), b.Pressed())
 		}
-	} else if a.playlistOpen || b.Hovered() {
+		pressFeedback(b, b.Pressed())
+		b.Children(func() {
+			ui.Row(c).Gap(space2).AlignItems(ui.Center).Children(func() {
+				icon(c, "history", 16)
+				ui.Text(c, "播放列表").FontSize(fontBody).Bold().SingleLine()
+			})
+		})
+		if b.Clicked() {
+			a.playlistOpen = !a.playlistOpen
+		}
+		return
+	}
+	b := ui.ButtonBase(c.Key("playlist")).Label("播放列表").Height(heightLarge).Padding(0, space3).Radius(radiusControl).TextColor(ink).Transition(colorTransition)
+	if a.playlistOpen || b.Hovered() {
 		b.Background(well)
 	}
 	b.Children(func() {

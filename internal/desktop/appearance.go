@@ -35,6 +35,9 @@ const backButtonWidth float32 = heightLarge
 // backButton is the shared navigation control: a back arrow in an outlined
 // square. The accessible name and the tooltip identify the destination.
 func backButton(c *ui.Context, key, destination string) ui.Element {
+	if vibrantOn {
+		return vibrantIconPill(c, key, destination, destination, "back", backButtonWidth)
+	}
 	b := ui.ButtonBase(c.Key(key)).Label(destination).Size(backButtonWidth, heightLarge).Radius(radiusControl).Background(well).TextColor(ink).Shrink(0).Transition(colorTransition)
 	if b.Hovered() {
 		b.Background(pressed)

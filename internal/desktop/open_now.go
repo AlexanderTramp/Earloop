@@ -297,7 +297,11 @@ func (a *app) downloadControl(c *ui.Context, show library.Show, item library.Sho
 			}
 		}
 		b := ui.ButtonBase(c.Key(key)).Label(state+"，"+label).Tooltip(state+" · 点击取消").Size(size, size).Radius(size / 2)
-		if b.Hovered() {
+		if vibrantOn {
+			b.Radius(999).Shrink(0).Transition(colorTransition)
+			applyVibrantSecondary(b, b.Hovered(), b.Pressed())
+			pressFeedback(b, b.Pressed())
+		} else if b.Hovered() {
 			b.Background(pressed)
 		}
 		if b.Children(func() { a.downloadRing(c, j) }).Clicked() {
@@ -305,9 +309,39 @@ func (a *app) downloadControl(c *ui.Context, show library.Show, item library.Sho
 		}
 		return b
 	case failure != nil:
+		if vibrantOn {
+			b := ui.ButtonBase(c.Key(key)).Label("重试下载《"+item.Title+"》").Tooltip(failure.message).
+				Size(size, size).Radius(999).Shrink(0).Transition(colorTransition)
+			bg, border, lip, fg := ui.Hex("#FFF1F2"), ui.Hex("#FECDD3"), ui.Hex("#FECDD3"), ui.Hex("#E11D48")
+			lipY := float32(2)
+			if appDark {
+				bg, border, lip, fg = withAlpha(ui.Hex("#E11D48"), .18), withAlpha(ui.Hex("#FB7185"), .38), withAlpha(ui.Hex("#000000"), .35), ui.Hex("#FDA4AF")
+			} else if !vibrantDefaultTheme {
+				bg, border, lip, fg = badSoft, withAlpha(bad, .35), withAlpha(bad, .25), bad
+			}
+			if b.Hovered() {
+				bg = mix(bg, fg, .10)
+			}
+			if b.Pressed() {
+				lipY = 0
+			}
+			b.Background(bg).Border(1, border).TextColor(fg).Shadow(0, lipY, 0, 0, lip)
+			pressFeedback(b, b.Pressed())
+			if b.Children(func() { icon(c, "refresh", 16) }).Clicked() {
+				a.retryDownload(show, item)
+			}
+			return b
+		}
 		b := toneIconAction(c, key, "重试下载《"+item.Title+"》", "refresh", onCanvas()).Size(size, size).Radius(size / 2).Tooltip(failure.message)
 		if b.Clicked() {
 			a.retryDownload(show, item)
+		}
+		return b
+	}
+	if vibrantOn {
+		b := vibrantIconPill(c, key, "下载《"+item.Title+"》", "下载到素材库", "download", size)
+		if b.Clicked() {
+			a.importItem(show, item)
 		}
 		return b
 	}
@@ -323,11 +357,17 @@ func (a *app) downloadControl(c *ui.Context, show library.Show, item library.Sho
 // its centre. A queued download has the track alone.
 func (a *app) downloadRing(c *ui.Context, j *importJob) {
 	const size float32 = 22
+	trackColor := line
+	if vibrantOn && vibrantDefaultTheme && !appDark {
+		trackColor = withAlpha(vibrantViolet, .18)
+	} else if vibrantOn && appDark {
+		trackColor = withAlpha(ui.Hex("#FFFFFF"), .22)
+	}
 	ui.Box(c).Size(size, size).Shrink(0).Center().Draw(func(p *ui.Painter, r ui.Rect) {
 		cx, cy, radius := r.X+r.W/2, r.Y+r.H/2, r.W/2-1.5
 		var track ui.Path
 		track.Circle(cx, cy, radius)
-		p.StrokePath(&track, 2, line)
+		p.StrokePath(&track, 2, trackColor)
 		if j.running && j.known && j.fraction > 0 {
 			var arc ui.Path
 			arc.Circle(cx, cy, radius)
@@ -339,7 +379,11 @@ func (a *app) downloadRing(c *ui.Context, j *importJob) {
 			ui.Spinner(c)
 			return
 		}
-		ui.Icon(c, icons["close"]).Size(9, 9).TextColor(muted)
+		stopColor := muted
+		if vibrantOn {
+			stopColor = vibrantSecondaryText()
+		}
+		ui.Icon(c, icons["close"]).Size(9, 9).TextColor(stopColor)
 	})
 }
 

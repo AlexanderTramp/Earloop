@@ -351,51 +351,143 @@ func (a *app) monthCalendar(c *ui.Context, now time.Time) {
 		total += n
 		busiest = max(busiest, n)
 	}
-	softCard(ui.Column(c).FillWidth().Padding(space3, space4).Gap(space2).Radius(radiusCard)).Children(func() {
-		ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
-			icon(c, "calendar", 15)
-			if iconAction(c, "year-before", "上一年", "back").Disabled(f.year <= first).Clicked() {
-				f.year, f.month = f.year-1, 0
-			}
-			ui.Text(c, fmt.Sprint(f.year)).FontSize(fontBody).Bold()
-			if iconAction(c, "year-after", "下一年", "chevron").Disabled(f.year >= last).Clicked() {
-				f.year, f.month = f.year+1, 0
-			}
-			caption(c, fmt.Sprintf("%d 期", total))
-		})
-		ui.Row(c).FillWidth().Gap(space1).Children(func() {
-			for m := 1; m <= 12; m++ {
-				a.monthCell(c, m, counts[m-1], busiest)
-			}
+	padY, padX, bodyGap, cellGap, cardRad := space3, space4, space2, space1, radiusCard
+	if vibrantOn {
+		padY, padX, bodyGap, cellGap, cardRad = space4, space5, space3+2, space2, 20
+	}
+	ui.Box(c.Key("month-calendar-wrap")).FillWidth().Padding(0, 0, space4, 0).Children(func() {
+		softCard(ui.Column(c.Key("month-calendar-card")).FillWidth().Padding(padY, padX).Gap(bodyGap).Radius(cardRad)).Children(func() {
+			ui.Row(c).FillWidth().Gap(space2).AlignItems(ui.Center).Children(func() {
+				if vibrantOn {
+					ui.Icon(c, icons["calendar"]).Size(15, 15).TextColor(vibrantSecondaryText()).Shrink(0)
+					yearStep := func(key, label, glyph string, disabled bool, delta int) {
+						b := ui.ButtonBase(c.Key(key)).Label(label).Tooltip(label).Size(28, 28).Radius(999).
+							Shrink(0).Disabled(disabled).Transition(colorTransition)
+						applyVibrantSecondary(b, b.Hovered() && !disabled, b.Pressed() && !disabled)
+						if disabled {
+							b.Opacity(.4)
+						} else {
+							pressFeedback(b, b.Pressed())
+						}
+						if b.Children(func() { icon(c, glyph, 13) }).Clicked() {
+							f.year, f.month = f.year+delta, 0
+						}
+					}
+					yearStep("year-before", "上一年", "back", f.year <= first, -1)
+					ui.Text(c, fmt.Sprint(f.year)).FontSize(fontTitle).Bold().SingleLine().Padding(0, space1)
+					yearStep("year-after", "下一年", "chevron", f.year >= last, 1)
+					pillBg, pillFg := vibrantLavender, vibrantViolet
+					if appDark {
+						pillBg, pillFg = withAlpha(vibrantViolet, .22), ui.Hex("#C4B5FD")
+					} else if !vibrantDefaultTheme {
+						pillBg, pillFg = well, muted
+					}
+					ui.Row(c).Padding(3, 10).Radius(999).Background(pillBg).Margin(0, 0, 0, space1).Shrink(0).Children(func() {
+						ui.Text(c, fmt.Sprintf("%d 期", total)).FontSize(fontCaption).Bold().TextColor(pillFg).SingleLine()
+					})
+					return
+				}
+				icon(c, "calendar", 15)
+				if iconAction(c, "year-before", "上一年", "back").Disabled(f.year <= first).Clicked() {
+					f.year, f.month = f.year-1, 0
+				}
+				ui.Text(c, fmt.Sprint(f.year)).FontSize(fontBody).Bold()
+				if iconAction(c, "year-after", "下一年", "chevron").Disabled(f.year >= last).Clicked() {
+					f.year, f.month = f.year+1, 0
+				}
+				caption(c, fmt.Sprintf("%d 期", total))
+			})
+			ui.Row(c).FillWidth().Gap(cellGap).Children(func() {
+				for m := 1; m <= 12; m++ {
+					a.monthCell(c, m, counts[m-1], busiest)
+				}
+			})
 		})
 	})
 }
 
 func (a *app) monthCell(c *ui.Context, month, count, busiest int) {
 	f := &a.showFilter
-	b := ui.ButtonBase(c.Key(fmt.Sprintf("month-%d", month))).Label(fmt.Sprintf("%d月 %d 期", month, count)).Grow(1).Padding(space2, 0).Radius(radiusControl).Disabled(count == 0)
-	switch {
-	case f.month == month:
-		b.Background(pressed)
-	case b.Hovered() && count > 0:
-		b.Background(well)
-	}
-	b.Children(func() {
-		ui.Column(c).FillWidth().Gap(space1).AlignItems(ui.Center).Children(func() {
-			textColor := ink
-			if count == 0 {
-				textColor = line
+	selected := f.month == month
+	b := ui.ButtonBase(c.Key(fmt.Sprintf("month-%d", month))).Label(fmt.Sprintf("%d月 %d 期", month, count)).Grow(1).Basis(0).Disabled(count == 0)
+	if vibrantOn {
+		b.Padding(space2+2, space1).Radius(12).Border(1, ui.Transparent).Transition(colorTransition)
+		if count > 0 {
+			pressFeedback(b, b.Pressed())
+		}
+		switch {
+		case selected:
+			lipCol, glowCol := vibrantRoseLip, vibrantRose
+			if !vibrantDefaultTheme {
+				lipCol, glowCol = mix(accent, ui.Hex("#000000"), .28), accent
 			}
-			ui.Text(c, fmt.Sprintf("%d月", month)).FontSize(fontCaption).TextColor(muted)
-			ui.Text(c, countText(count)).FontSize(fontBody).Bold().TextColor(textColor)
-			bar := ui.Box(c).Width(28).Height(3).Radius(2)
-			if count > 0 {
-				bar.Background(withAlpha(ink, .25+.6*float32(count)/float32(busiest)))
+			lipY := float32(2)
+			if b.Pressed() {
+				lipY = 0
 			}
+			b.LinearGradient(vibrantPrimaryGrad(135)).
+				Shadow(0, lipY, 0, 0, lipCol).
+				Shadow(0, 6, 14, 0, withAlpha(glowCol, .22))
+		case b.Hovered() && count > 0:
+			if appDark {
+				b.Background(withAlpha(ui.Hex("#FFFFFF"), .10)).Border(1, withAlpha(ui.Hex("#FFFFFF"), .18))
+			} else if !vibrantDefaultTheme {
+				b.Background(well).Border(1, line)
+			} else {
+				b.Background(ui.Hex("#F5F1FF")).Border(1, ui.Hex("#DDD6FE"))
+			}
+		}
+		b.Children(func() {
+			ui.Column(c).FillWidth().Gap(6).AlignItems(ui.Center).Children(func() {
+				labelColor, textColor := muted, ink
+				if count == 0 {
+					labelColor, textColor = withAlpha(muted, .6), withAlpha(muted, .4)
+				} else if selected {
+					labelColor, textColor = withAlpha(onAccent, .88), onAccent
+				}
+				ui.Text(c, fmt.Sprintf("%d月", month)).FontSize(fontCaption).TextColor(labelColor).SingleLine()
+				ui.Text(c, countText(count)).FontSize(fontBody).Bold().TextColor(textColor).SingleLine()
+				bar := ui.Box(c).Width(32).Height(4).Radius(999)
+				if count > 0 {
+					ratio := float32(count) / float32(busiest)
+					switch {
+					case selected:
+						bar.Background(withAlpha(onAccent, .92))
+					case appDark && vibrantDefaultTheme:
+						bar.Background(withAlpha(ui.Hex("#C4B5FD"), .28+.55*ratio))
+					case vibrantDefaultTheme:
+						bar.Background(withAlpha(vibrantViolet, .22+.58*ratio))
+					default:
+						bar.Background(withAlpha(accent, .25+.60*ratio))
+					}
+				}
+			})
 		})
-	})
+	} else {
+		b.Padding(space2, 0).Radius(radiusControl)
+		switch {
+		case selected:
+			b.Background(pressed)
+		case b.Hovered() && count > 0:
+			b.Background(well)
+		}
+		b.Children(func() {
+			ui.Column(c).FillWidth().Gap(space1).AlignItems(ui.Center).Children(func() {
+				textColor := ink
+				if count == 0 {
+					textColor = line
+				}
+				ui.Text(c, fmt.Sprintf("%d月", month)).FontSize(fontCaption).TextColor(muted)
+				ui.Text(c, countText(count)).FontSize(fontBody).Bold().TextColor(textColor)
+				bar := ui.Box(c).Width(28).Height(3).Radius(2)
+				if count > 0 {
+					bar.Background(withAlpha(ink, .25+.6*float32(count)/float32(busiest)))
+				}
+			})
+		})
+	}
 	if b.Clicked() {
-		if f.month == month {
+		if selected {
 			f.month = 0
 		} else {
 			f.month = month
@@ -432,17 +524,17 @@ func (a *app) episodeFilters(c *ui.Context) {
 			// A listing with no dates, the course's, has no months to pick.
 			if anyDated(a.showItems) {
 				if vibrantOn {
-					cal := ui.ButtonBase(c.Key("calendar-toggle")).Label("按月份查看").Tooltip("按月份查看").
-						Size(36, 36).Radius(999).Transition(colorTransition).Shrink(0)
+					var cal ui.Element
 					if f.calendar {
-						cal.LinearGradient(vibrantPrimaryGrad(135)).TextColor(ui.Hex("#FFFFFF"))
+						cal = ui.ButtonBase(c.Key("calendar-toggle")).Label("按月份查看").Tooltip("按月份查看").
+							Size(heightLarge, heightLarge).Radius(999).Transition(colorTransition).Shrink(0)
+						applyVibrantPrimaryCircle(cal, cal.Pressed())
+						pressFeedback(cal, cal.Pressed())
+						cal.Children(func() { icon(c, "calendar", 16) })
 					} else {
-						cal.Background(surface).Border(1, vibrantBorder()).TextColor(muted)
-						if cal.Hovered() {
-							cal.Background(well).TextColor(ink)
-						}
+						cal = vibrantIconPill(c, "calendar-toggle", "按月份查看", "按月份查看", "calendar", heightLarge)
 					}
-					if cal.Children(func() { icon(c, "calendar", 16) }).Clicked() {
+					if cal.Clicked() {
 						f.calendar = !f.calendar
 						if !f.calendar {
 							f.month = 0
@@ -503,14 +595,16 @@ func (a *app) episodeListItem(c *ui.Context, show library.Show, item library.Sho
 			cardRad = 20
 		}
 		card := softCard(ui.ButtonBase(c.Key("episode-" + item.GUID)).FillWidth().Padding(space4).Radius(cardRad).Label(item.Title).Transition(colorTransition))
+		cardHovered := card.Hovered()
+		cardPressed := card.Pressed()
 		switch {
 		case focused:
 			card.Background(well).Border(2, accent)
-		case card.Pressed():
+		case cardPressed:
 			card.Background(pressed)
-		case card.Hovered():
+		case cardHovered:
 			if vibrantOn {
-				card.Border(1.5, accent)
+				card.Border(1, accent)
 			} else {
 				card.Background(well)
 			}
@@ -545,9 +639,23 @@ func (a *app) episodeListItem(c *ui.Context, show library.Show, item library.Sho
 					}
 				})
 				if imported {
-					ui.Box(c.Key("episode-open-"+item.GUID)).Size(heightControl, heightControl).Radius(heightControl / 2).Background(well).Center().Shrink(0).Children(func() {
-						ui.Icon(c, icons["chevron"]).Size(14, 14).TextColor(muted)
-					})
+					openBadge := ui.Box(c.Key("episode-open-"+item.GUID)).Size(heightControl, heightControl).Radius(999).Center().Shrink(0).Transition(colorTransition)
+					if vibrantOn {
+						iconFg := vibrantSecondaryText()
+						if cardHovered || cardPressed || focused {
+							applyVibrantPrimaryCircle(openBadge, cardPressed)
+							iconFg = onAccent
+						} else {
+							applyVibrantSecondary(openBadge, false, false)
+						}
+						openBadge.Children(func() {
+							ui.Icon(c, icons["chevron"]).Size(15, 15).TextColor(iconFg)
+						})
+					} else {
+						openBadge.Radius(heightControl / 2).Background(well).Children(func() {
+							ui.Icon(c, icons["chevron"]).Size(14, 14).TextColor(muted)
+						})
+					}
 				}
 			})
 		}).OnClick(func() {
